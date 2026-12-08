@@ -1672,6 +1672,9 @@ bool SegmentationPlugin::onSmilePluginDisable_()
     if ( const auto step = sSegmentationStep() )
         step->setStartWork( std::nullopt );
 
+    if ( segmentsReady_ && !isSegmentedAndHasCrown_( jawType_ ) )
+        commitSegmentation_( false );
+
     reset_();
 
     CameraUtils::setFrontView( viewer->viewport().id );
@@ -1730,16 +1733,7 @@ std::function<void()> SegmentationPlugin::getAssignCallback_()
     {
         return [&]()
         {
-            MR::FilterHistoryByCondition(
-                [&]( const std::shared_ptr<MR::HistoryAction>& action )
-                {
-                    return bool( std::dynamic_pointer_cast<ChangePickedPointsActionSegmentation>( action ) ) ||
-                        bool( std::dynamic_pointer_cast<ToothChartActionSegmentation>( action ) );
-                } );
-
-            removeLabels_();
-            updateTeethFaces_();
-            separateTeeth_();
+            commitSegmentation_( true );
             autoAiSegmentation_();
         };
     }
@@ -2790,7 +2784,21 @@ void SegmentationPlugin::updateTeethFaces_()
     }
 }
 
-void SegmentationPlugin::separateTeeth_()
+void SegmentationPlugin::commitSegmentation_( const bool switchJawAfterwards )
+{
+    MR::FilterHistoryByCondition(
+        [&]( const std::shared_ptr<MR::HistoryAction>& action )
+        {
+            return bool( std::dynamic_pointer_cast<ChangePickedPointsActionSegmentation>( action ) ) ||
+                bool( std::dynamic_pointer_cast<ToothChartActionSegmentation>( action ) );
+        } );
+
+    removeLabels_();
+    updateTeethFaces_();
+    separateTeeth_( switchJawAfterwards );
+}
+
+void SegmentationPlugin::separateTeeth_( const bool switchJawAfterwards )
 {
     std::vector<Workflow::Segmentation::ToothContour> contours;
     contours.reserve( selections_.size() );
@@ -2809,7 +2817,8 @@ void SegmentationPlugin::separateTeeth_()
     if ( pairTurn && separateAction )
         separateAction->pairTurned( *pairTurn );
 
-    switchJawOrShowCrowns_();
+    if ( switchJawAfterwards )
+        switchJawOrShowCrowns_();
 }
 
 void SegmentationPlugin::swapTeeth_( const ToothID& toothA, const ToothID& toothB )

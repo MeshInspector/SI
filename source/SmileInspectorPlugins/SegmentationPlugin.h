@@ -201,7 +201,8 @@ private:
     void removeLabels_(); // remove labels
     void drawGui2D_TeethNumeration_(); // for right click teeth numeration selection every frame redraw 2D GUI.
 
-    void separateTeeth_(); // separate segmented teeth
+    void separateTeeth_( bool switchJawAfterwards ); // separate segmented teeth
+    void commitSegmentation_( bool switchJawAfterwards );
     bool trySetupToothNumerationMenu_( MR::FaceId face );
     bool setupToothNumerationMenu_( ToothID tid );
 
