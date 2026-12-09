@@ -126,6 +126,7 @@ private:
     virtual bool hasSimpleInterface_() const override { return true; }
     virtual bool onSmilePluginEnable_() override;
     virtual bool onSmilePluginDisable_() override;
+    virtual bool shouldRunModalDialog_() override;
     // One jaw at a time, but which one is the user's to choose - the plugin only offers the next one
     // that still needs segmenting.
     virtual ActiveJaw::Usage jawUsage_() const override { return ActiveJaw::Usage::Single; }
@@ -272,6 +273,7 @@ private:
     std::vector<ToothID> toothOrder_;
 
     bool segmentsReady_ = false;
+    bool segmentationCloseHandled_ = false;
     bool showToothMenu_ = false;
     bool handlePickPoint_ = false;
     bool handleSegmentModeOn_ = false;
