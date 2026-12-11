@@ -120,7 +120,7 @@ jobs:
 
       - name: Push tag
         if: ${{ inputs.UPLOAD_ARTIFACTS && env.TAG_EXISTS != 'true' }}
-        uses: mathieudutour/github-tag-action@v6.2
+        uses: mathieudutour/github-tag-action@v7
         with:
           github_token: ${{ secrets.CHECKOUT_TOKEN }}
           release_branches: main
