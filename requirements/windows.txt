@@ -1,0 +1,9 @@
+boost-asio
+boost-beast
+boost-system
+boost-url
+openssl
+lunasvg
+inja
+curl[openssl]
+gettext[tools]

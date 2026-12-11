@@ -1,0 +1,78 @@
+BasedOnStyle: Microsoft
+
+AccessModifierOffset: -4
+AlignAfterOpenBracket: AlwaysBreak
+AlignEscapedNewlines: DontAlign
+AlignOperands: DontAlign
+AlignTrailingComments: false
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortLambdasOnASingleLine: Inline
+AlwaysBreakBeforeMultilineStrings: true
+AlwaysBreakTemplateDeclarations: Yes
+BreakStringLiterals: false
+ColumnLimit: 120
+ConstructorInitializerIndentWidth: 2
+EmptyLineBeforeAccessModifier: Never
+FixNamespaceComments: true
+IndentCaseBlocks: true
+IndentExternBlock: NoIndent
+InsertNewlineAtEOF: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+LineEnding: LF
+MaxEmptyLinesToKeep: 1
+PointerAlignment: Left
+SortIncludes: false
+SortUsingDeclarations: false
+SpaceAfterCStyleCast: false
+SpaceAfterTemplateKeyword: true
+SpacesInParentheses: true
+UseTab: Never
+
+BraceWrapping:
+    AfterCaseLabel: true
+    AfterUnion: true
+    BeforeLambdaBody: true
+    BeforeWhile: true
+    SplitEmptyFunction: false
+    SplitEmptyNamespace: false
+    SplitEmptyRecord: false
+
+WhitespaceSensitiveMacros:
+    # The emscripten macros take JavaScript, not C++: without this the formatter splits
+    # `===` into `== =`, which compiles fine and only fails when emscripten parses the
+    # generated .js. The whole standard set is listed, not just the four we use today.
+    - EM_ASM
+    - EM_ASM_DOUBLE
+    - EM_ASM_INT
+    - EM_ASM_PTR
+    - EM_ASYNC_JS
+    - EM_JS
+    - EM_JS_DEPS
+    - MAIN_THREAD_ASYNC_EM_ASM
+    - MAIN_THREAD_EM_ASM
+    - MAIN_THREAD_EM_ASM_DOUBLE
+    - MAIN_THREAD_EM_ASM_INT
+    - MAIN_THREAD_EM_ASM_PTR
+    - BOOST_PP_STRINGIZE
+    - MLHELPERS_ADJUST
+    - MLHELPERS_FINALLY
+    - MLHELPERS_FINALLY_ON_SUCCESS
+    - MLHELPERS_FINALLY_ON_THROW
+    - MLHELPERS_MAYBE_CONST
+    - MLHELPERS_MEMBERS
+    - MLHELPERS_OLD_PLUGIN
+    - MLHELPERS_PLUGIN
+    - MLHELPERS_PRIVATE
+    - MLHELPERS_PROTECTED
+    - MLHELPERS_PUBLIC
+    - MLHELPERS_REFLECTED
+    - MLHELPERS_STR
+    - MLHELPERS_WRAP_INTERFACE
+    - MLHELPERS_IF_CLANG
+    - MLHELPERS_IF_NOT_CLANG
+    - MLHELPERS_IF_MSVC
+    - MLHELPERS_IF_NOT_MSVC
+    - MLHELPERS_IF_VS_INTELLISENSE
+    - MLHELPERS_IF_NOT_VS_INTELLISENSE
+    - MLHELPERS_IF_WINDOWS
+    - MLHELPERS_IF_NOT_WINDOWS

@@ -1,0 +1,12 @@
+<Project>
+  <ItemDefinitionGroup Condition="'$(SolutionName)'=='SmileInspectorViewer'">
+    <ClCompile>
+      <PreprocessorDefinitions>VIEWER_ONLY%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(SolutionName)'=='SmileInspectorPatientViewer'">
+    <ClCompile>
+      <PreprocessorDefinitions>PATIENT_VIEWER;VIEWER_ONLY%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

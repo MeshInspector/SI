@@ -1,0 +1,64 @@
+﻿<WixLocalization Culture="en-us" Language="1033" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Caption" Value="SmileInspector Setup" />
+  <String Id="Title" Value="Prerequisite required for [WixBundleName] setup" />
+  <String Id="NonPrereqTitle" Value="[WixBundleName] setup" />
+  <String Id="ConfirmCancelMessage" Value="Are you sure you want to cancel?" />
+  <String Id="HelpHeader" Value="Setup Help" />
+  <String Id="HelpText" Value="/passive | /quiet -  displays minimal UI with no prompts or displays no UI and&#xA;   no prompts. By default UI and all prompts are displayed.&#xA;&#xA;/norestart   - suppress any attempts to restart. By default UI will prompt before restart.&#xA;/log log.txt - logs to a specific file. By default a log file is created in %TEMP%." />
+  <String Id="HelpCloseButton" Value="&amp;Close" />
+  <String Id="InstallLicenseTerms" Value="Click the &quot;Accept and Install&quot; button to accept the prerequisite &lt;a href=&quot;#&quot;&gt;license terms&lt;/a&gt;." />
+  <String Id="InstallTitle" Value="Welcome to the Installation Wizard for [WixBundleName] [WixBundleVersion]" />
+  <String Id="InstallTextField" Value="This wizard will guide you through the installation process for [WixBundleName] version [WixBundleVersion]." />
+  <String Id="InstallAcceptAndInstallButton" Value="&amp;Accept and Install" />
+  <String Id="InstallDeclineButton" Value="&amp;Decline" />
+  <String Id="InstallAcceptCheckbox" Value="I agree to the Terms of Use" />
+  <String Id="InstallLCSCheckbox" Value="Install local cache service for better performance" />
+  <String Id="InstallLCSCheckboxTooltip" Value="Install Local Cache Service - option which can significantly increase case loading speed but requires a lot additional space in disk." />
+  <String Id="InstallNextButton" Value="&amp;Next"/>
+  <String Id="InstallOptionsButton" Value="&amp;Options"/>
+  <String Id="OptionsOkButton" Value="&amp;Install"/>
+  <String Id="OptionsCancelButton" Value="&amp;Cancel"/>
+  <String Id="OptionsBrowseButton" Value="&amp;Browse"/>
+  <String Id="OptionsLocationLabel" Value="Install location:"/>
+  <String Id="OptionsHeader" Value="Options"/>
+  <String Id="ModifyHeader" Value="Modify installation"/>
+  <String Id="ProgressHeader" Value="Setup Progress" />
+  <String Id="ProgressLabel" Value="Processing:" />
+  <String Id="ProgressCancelButton" Value="&amp;Cancel" />
+  <String Id="SuccessHeader" Value="Setup successful" />
+  <String Id="SuccessLaunchButton" Value="Launch [WixBundleName]"/>
+  <String Id="SuccessLayoutHeader" Value="Layout Successfully Completed" />
+  <String Id="SuccessUnsafeUninstallHeader" Value="Uninstall completed" />
+  <String Id="SuccessRestartText" Value="You must restart your computer before [WixBundleName] setup can continue." />
+  <String Id="SuccessUninstallRestartText" Value="Please restart your computer to complete the removal of [WixBundleName]." />
+  <String Id="SuccessRestartButton" Value="&amp;Restart" />
+  <String Id="SuccessInstallHeader" Value="Installation completed successfully" />
+  <String Id="SuccessCacheHeader" Value="Cache successfully completed" />
+  <String Id="SuccessUninstallHeader" Value="Uninstall completed" />
+  <String Id="SuccessModifyHeader" Value="Modify successfully completed" />
+  <String Id="SuccessRepairHeader" Value="Repair completed successfully" />
+  <String Id="SuccessCloseButton" Value="&amp;Close" />
+  <String Id="ModifyRepairButton" Value="&amp;Repair" />
+  <String Id="ModifyUninstallButton" Value="&amp;Uninstall" />
+  <String Id="FailureHeader" Value="Setup failed" />
+  <String Id="FailureCacheHeader" Value="Cache failed" />
+  <String Id="FailureInstallHeader" Value="Installation failed" />
+  <String Id="FailureLayoutHeader" Value="Layout failed" />
+  <String Id="FailureModifyHeader" Value="Modify failed" />
+  <String Id="FailureRepairHeader" Value="Repair failed" />
+  <String Id="FailureUninstallHeader" Value="Uninstall failed" />
+  <String Id="FailureUnsafeUninstallHeader" Value="Uninstall failed" />
+  <String Id="FailureLogLinkText" Value="One or more issues caused the setup to fail. Please fix the issues and then retry setup. For more information see the &lt;a href=&quot;#&quot;&gt;log file&lt;/a&gt;." />
+  <String Id="FailureRestartText" Value="You must restart your computer to complete the rollback of the software." />
+  <String Id="FailureRestartButton" Value="&amp;Restart" />
+  <String Id="FailureCloseButton" Value="&amp;Close" />
+  <String Id="PREREQBAINFINITELOOPErrorMessage" Value="[WixBundleName] failed to start even though all of the prerequisites are installed." />
+  <String Id="FilesInUseTitle" Value="Files In Use" />
+  <String Id="FilesInUseLabel" Value="The following applications are using files that need to be updated:" />
+  <String Id="FilesInUseNetfxCloseRadioButton" Value="Close the &amp;applications." />
+  <String Id="FilesInUseCloseRadioButton" Value="Close the &amp;applications and attempt to restart them." />
+  <String Id="FilesInUseDontCloseRadioButton" Value="&amp;Do not close applications. A reboot will be required." />
+  <String Id="FilesInUseRetryButton" Value="&amp;Retry" />
+  <String Id="FilesInUseIgnoreButton" Value="&amp;Ignore" />
+  <String Id="FilesInUseExitButton" Value="E&amp;xit" />
+</WixLocalization>

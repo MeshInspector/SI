@@ -1,0 +1,550 @@
+{
+  "ImGuiPreset": "SmileInspector",
+  "Palette": {
+    "White": [ 255, 255, 255 ],
+    "BasicBlack": [ 24, 26, 29 ],
+    "Gray": [ 121, 121, 121 ],
+    "Accent": [ 28, 156, 1 ],
+    "AccentBlue": [ 40, 119, 215 ],
+    "FrameBackground": "White",
+    "Background": [ 238, 240, 245 ],
+    "Hover": [ 187, 225, 179 ],
+    "Surface": [ 241, 243, 247 ],
+    "Tertiary": [ 219, 221, 229 ],
+    "SecondaryGray": [ 214, 216, 224 ],
+    "Text": "BasicBlack",
+    "SectionTitle": [ 47, 50, 54 ],
+    "ButtonMuted": [ 152, 162, 179 ],
+    "ButtonMain": [ 70, 173, 50 ],
+    "ButtonMainHovered": [ 56, 142, 60 ],
+    "ButtonMainPressed": [ 46, 125, 50 ],
+    "ButtonSecondary": [ 41, 121, 255 ],
+    "ButtonSecondaryHovered": [ 41, 98, 255 ],
+    "ButtonSecondaryPressed": [ 28, 84, 178 ],
+    "ButtonDestructive": [ 211, 47, 47 ],
+    "ButtonDestructiveHovered": [ 183, 28, 28 ],
+    "ButtonDestructiveText": [ 176, 0, 0 ],
+    "ButtonDestructivePressed": [ 255, 235, 238 ],
+    "ButtonDestructiveDisabled": [ 229, 115, 115 ],
+    "ButtonOptionHovered": [ 243, 246, 249 ],
+    "ButtonTertiaryTextActive": [ 52, 64, 84 ],
+    "ButtonDisabled": [ 241, 244, 248 ]
+  },
+  "BackFaces": {
+    "a": 255,
+    "b": 85,
+    "g": 145,
+    "r": 123
+  },
+  "Edges": {
+    "a": 255,
+    "b": 0,
+    "g": 0,
+    "r": 0
+  },
+  "Points": {
+    "a": 255,
+    "b": 0,
+    "g": 72,
+    "r": 246
+  },
+  "Labels": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "LabelsGood": {
+    "a": 255,
+    "b": 0,
+    "g": 255,
+    "r": 0
+  },
+  "LabelsBad": {
+    "a": 255,
+    "b": 128,
+    "g": 128,
+    "r": 255
+  },
+  "Ribbon Colors": {
+    "Background": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "Background of all plugin-dialogs; left panel (View, Visibility, Grid, IP Contacts, Occlusogram, etc.); faces of the gizmo-cube (in the bottom-right corner) + its arrows."
+    },
+    "BackgroundSecStyle": {
+      "a": 51,
+      "ref": "Accent",
+      "comment": "Non-selected and non-hovered 'unique' buttons (as in the bottom of the Offset Table or Cleanup-Primitives)."
+    },
+    "Borders": {
+      "a": 255,
+      "ref": "Tertiary",
+      "comment": "Separators inside the ribbon; borders of the entire app window, widgets, dialogs, radio buttons, 'unique' buttons, combo boxes, sliders, checkboxes, tooltips, etc. But not simple buttons!"
+    },
+    "HeaderBackground": {
+      "a": 255,
+      "b": 24,
+      "g": 26,
+      "r": 29,
+      "comment": "Header line with tabs: Smile Inspector, Diagnosis, Mesh, View, Debug Tools."
+    },
+    "HeaderSeparator": {
+      "a": 255,
+      "b": 24,
+      "g": 26,
+      "r": 29,
+      "comment": "Tiny line below the app header."
+    },
+    "RibbonButtonHovered": {
+      "a": 77,
+      "ref": "Accent",
+      "comment": "Ribbon plugin buttons hovered; Search-line for text input in the top right corner."
+    },
+    "RibbonButtonClicked": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "RibbonButtonActive": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "Active plugin buttons."
+    },
+    "RibbonButtonActiveHovered": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "RibbonButtonActiveClicked": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "TabActive": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "Active tab in the header line."
+    },
+    "TabActiveHovered": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "TabActiveClicked": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "TabText": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255,
+      "comment": "Text of all unselected tabs in the header line."
+    },
+    "TabActiveText": {
+      "a": 255,
+      "b": 0,
+      "g": 0,
+      "r": 0
+    },
+    "TabHovered": {
+      "a": 255,
+      "ref": "Hover",
+      "comment": "Hovered tabs, and the Header Quick Access icons, which MRRibbonButtonDrawer paints with this one too. The header behind them is dark, so the tint has to be opaque."
+    },
+    "TabClicked": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "DialogTab": {
+      "a": 255,
+      "b": 19,
+      "g": 26,
+      "r": 24,
+      "comment": "???"
+    },
+    "DialogTabHovered": {
+      "a": 51,
+      "ref": "Accent",
+      "comment": "Hovered tab: the ButtonHoveredColor of StandardButton, so a tab answers the mouse like a button."
+    },
+    "DialogTabActive": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "???"
+    },
+    "DialogTabActiveHovered": {
+      "a": 204,
+      "ref": "Accent",
+      "comment": "As StandardActiveButton is hovered: the same green, lightened, not a different hue."
+    },
+    "DialogTabText": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255
+    },
+    "DialogTabActiveText": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255
+    },
+    "ToolbarHovered": {
+      "a": 255,
+      "ref": "Hover",
+      "comment": "Background of: hovered of the header quick access toolbar."
+    },
+    "ToolbarClicked": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "ModalBackground": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "Background of: tooltips, modal dialogs."
+    },
+    "Text": {
+      "a": 255,
+      "ref": "Text",
+      "comment": "Text and some icons."
+    },
+    "TextDisabled": {
+      "a": 77,
+      "ref": "Text"
+    },
+    "TextEnabled": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255
+    },
+    "TextSelectedBg": {
+      "a": 77,
+      "ref": "Accent",
+      "comment": "???"
+    },
+    "TopPanelBackground": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "Panel with ribbon plugins."
+    },
+    "TopPanelSearchBackground": {
+      "a": 255,
+      "b": 58,
+      "g": 52,
+      "r": 48,
+      "comment": "Background of search in app field in top panel header."
+    },
+    "QuickAccessBackground": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "Ours is drawn by QuickAccessToolbarPlugin under the QuickAccessToolbar style, so MeshLib never gets to use this one."
+    },
+    "ThirdpartyBackground": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "A library plugin panel at rest, as white as ours: what turns green there is the hover, which comes off the accent."
+    },
+    "FrameBackground": {
+      "a": 255,
+      "ref": "FrameBackground",
+      "comment": "ImGuiCol_FrameBg: an input, a slider, a combo box at rest, wherever no style of ours paints over it."
+    },
+    "ProgressBarBackground": {
+      "a": 255,
+      "b": 90,
+      "g": 90,
+      "r": 90,
+      "comment": "Progress bar background."
+    },
+    "CollapseHeaderBackground": {
+      "a": 255,
+      "ref": "Tertiary",
+      "comment": "???"
+    },
+    "SelectedObjectText": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255
+    },
+    "SelectedObjectFrame": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "Active 'unique' button (as in the bottom of the Offset Table or Cleanup-Primitives)."
+    },
+    "GradientStart": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "Upper part of: progress bar, selected radio button, selected checkbox."
+    },
+    "GradientEnd": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "Lower part of: progress bar, selected radio button, selected checkbox."
+    },
+    "TextContrastBackground": {
+      "ref": "Surface",
+      "a": 204,
+      "comment": "The plate under the value written on a slider, so that the grab does not read through it."
+    },
+    "GradBtnStart": {
+      "a": 255,
+      "ref": "ButtonMain",
+      "comment": "Upper part of active: buttons."
+    },
+    "GradBtnHoverStart": {
+      "a": 255,
+      "ref": "ButtonMainHovered",
+      "comment": "Upper part of active hovered: buttons, and the grab of a slider under the mouse."
+    },
+    "GradBtnActiveStart": {
+      "a": 255,
+      "ref": "ButtonMainPressed",
+      "comment": "Upper part of active pressed: buttons, and the grab of a slider being dragged."
+    },
+    "GradBtnDisableStart": {
+      "a": 255,
+      "ref": "ButtonDisabled"
+    },
+    "GradBtnEnd": {
+      "a": 255,
+      "ref": "ButtonMain",
+      "comment": "Lower part of active: buttons."
+    },
+    "GradBtnHoverEnd": {
+      "a": 255,
+      "ref": "ButtonMainHovered",
+      "comment": "Lower part of active hovered: buttons, and the grab of a slider under the mouse."
+    },
+    "GradBtnActiveEnd": {
+      "a": 255,
+      "ref": "ButtonMainPressed",
+      "comment": "Lower part of active pressed: buttons, and the grab of a slider being dragged."
+    },
+    "GradBtnDisableEnd": {
+      "a": 255,
+      "ref": "ButtonDisabled"
+    },
+    "GradBtnText": {
+      "a": 255,
+      "b": 255,
+      "g": 255,
+      "r": 255
+    },
+    "GradBtnSecStyleStart": {
+      "a": 255,
+      "ref": "Accent",
+      "comment": "The second gradient button, which no dialog of ours draws: only Mesh Healer, Nesting, Boolean and 3-2-1 Align ask for it."
+    },
+    "GradBtnSecStyleHoverStart": {
+      "a": 204,
+      "ref": "Accent"
+    },
+    "GradBtnSecStyleActiveStart": {
+      "a": 233,
+      "ref": "Accent"
+    },
+    "GradBtnSecStyleEnd": {
+      "a": 255,
+      "ref": "Accent"
+    },
+    "GradBtnSecStyleHoverEnd": {
+      "a": 204,
+      "ref": "Accent"
+    },
+    "GradBtnSecStyleActiveEnd": {
+      "a": 233,
+      "ref": "Accent"
+    }
+  },
+  "Viewport Colors": {
+    "Background": {
+      "a": 255,
+      "ref": "Background",
+      "comment": "The ground the scene stands on, and the one colour of the palette an account brands by that is not of the interface."
+    },
+    "Borders": {
+      "a": 255,
+      "ref": "Hover"
+    }
+  },
+  "SelectedEdges": {
+    "a": 255,
+    "b": 178,
+    "g": 51,
+    "r": 178
+  },
+  "SelectedFaces": {
+    "a": 255,
+    "b": 52,
+    "g": 52,
+    "r": 204
+  },
+  "SelectedPoints": {
+    "a": 255,
+    "b": 52,
+    "g": 52,
+    "r": 204
+  },
+  "SelectedFeatures": {
+    "a": 255,
+    "b": 107,
+    "g": 40,
+    "r": 193
+  },
+  "UnselectedFeatures": {
+    "a": 255,
+    "b": 70,
+    "g": 128,
+    "r": 216
+  },
+  "FeatureBackFaces": {
+    "a": 255,
+    "b": 91,
+    "g": 124,
+    "r": 176
+  },
+  "SelectedFeatureDecorations": {
+    "a": 255,
+    "b": 192,
+    "g": 64,
+    "r": 255
+  },
+  "UnselectedFeatureDecorations": {
+    "a": 255,
+    "b": 192,
+    "g": 64,
+    "r": 255
+  },
+  "SelectedMeasurements": {
+    "a": 255,
+    "b": 240,
+    "g": 255,
+    "r": 50
+  },
+  "UnselectedMeasurements": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "UnselectedMeasurementsX": {
+    "a": 255,
+    "b": 100,
+    "g": 100,
+    "r": 255
+  },
+  "UnselectedMeasurementsY": {
+    "a": 255,
+    "b": 100,
+    "g": 255,
+    "r": 100
+  },
+  "UnselectedMeasurementsZ": {
+    "a": 255,
+    "b": 255,
+    "g": 100,
+    "r": 100
+  },
+  "SelectedTemporaryMeasurements": {
+    "a": 255,
+    "b": 255,
+    "g": 197,
+    "r": 0
+  },
+  "UnselectedTemporaryMeasurements": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 0
+  },
+  "SelectedObjectMesh": {
+    "a": 255,
+    "b": 79,
+    "g": 205,
+    "r": 201
+  },
+  "UnselectedObjectMesh": {
+    "a": 255,
+    "b": 208,
+    "g": 208,
+    "r": 208
+  },
+  "SelectedObjectPoints": {
+    "a": 255,
+    "b": 236,
+    "g": 78,
+    "r": 55
+  },
+  "UnselectedObjectPoints": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "SelectedObjectLines": {
+    "a": 255,
+    "b": 236,
+    "g": 78,
+    "r": 55
+  },
+  "UnselectedObjectLines": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "SelectedObjectVoxels": {
+    "a": 255,
+    "b": 236,
+    "g": 78,
+    "r": 55
+  },
+  "UnselectedObjectVoxels": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "SelectedObjectDistanceMap": {
+    "a": 255,
+    "b": 236,
+    "g": 78,
+    "r": 55
+  },
+  "UnselectedObjectDistanceMap": {
+    "a": 255,
+    "b": 255,
+    "g": 255,
+    "r": 255
+  },
+  "BrushAdd": {
+    "a": 200,
+    "b": 225,
+    "g": 169,
+    "r": 39
+  },
+  "BrushRemove": {
+    "a": 200,
+    "b": 63,
+    "g": 91,
+    "r": 228
+  },
+  "BrushSmooth": {
+    "a": 200,
+    "b": 163,
+    "g": 111,
+    "r": 240
+  },
+  "BrushDeform": {
+    "a": 200,
+    "b": 50,
+    "g": 159,
+    "r": 181
+  },
+  "BrushPatch": {
+    "a": 200,
+    "b": 227,
+    "g": 109,
+    "r": 155
+  }
+}

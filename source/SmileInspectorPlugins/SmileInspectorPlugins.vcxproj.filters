@@ -1,0 +1,680 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Widgets">
+      <UniqueIdentifier>{68268E4A-0447-4500-A7CD-8657EF74D225}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Nightguards">
+      <UniqueIdentifier>{2e1c0be6-3cda-4d77-89d1-018c5b98cf29}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CBCT">
+      <UniqueIdentifier>{1e9f12d3-2c04-4dbc-b799-e3b4c009629a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pontic">
+      <UniqueIdentifier>{01ff67dc-e783-45e6-877d-41fd065553de}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Export">
+      <UniqueIdentifier>{25bbafd6-ba2e-496a-86d3-cfe8b9292c25}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Staging">
+      <UniqueIdentifier>{f14263f9-6642-473d-9368-79d1c1f1659d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MLSegmentation">
+      <UniqueIdentifier>{493556be-a92a-4455-9fff-88eae3de52ed}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary">
+      <UniqueIdentifier>{fae89f90-875f-484a-9c67-f24006300276}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary\html_template">
+      <UniqueIdentifier>{50919797-d583-4640-ad69-e881adc37c55}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary\html_template\teeth">
+      <UniqueIdentifier>{eb4e3465-23a0-40fc-a7d0-d0218c6d6699}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary\html_template\teeth\fdi">
+      <UniqueIdentifier>{62221274-c5b3-4935-ac94-c94806c296b1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary\html_template\teeth\palmer">
+      <UniqueIdentifier>{9b4be9dc-e347-41fc-ae8a-f375e04843df}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseSummary\html_template\teeth\universal">
+      <UniqueIdentifier>{bbce5442-0ed7-4b25-acbf-319472bbf97b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MechanicalArticulator">
+      <UniqueIdentifier>{8fb1abaa-71c2-45ee-b539-84a5c5591e9d}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AboutPlugin.cpp" />
+    <ClCompile Include="ResetDialogsPositionPlugin.cpp" />
+    <ClCompile Include="SmileSplashWindow.cpp" />
+    <ClCompile Include="SummaryPlugin.cpp" />
+    <ClCompile Include="FinalPosTools.cpp" />
+    <ClCompile Include="CompassPlugin.cpp" />
+    <ClCompile Include="TeethBBoxPlugin.cpp" />
+    <ClCompile Include="AddCustomTheme.cpp" />
+    <ClCompile Include="OpenCaseFolder.cpp" />
+    <ClCompile Include="OpenLCSPanel.cpp" />
+    <ClCompile Include="OpenPortal.cpp" />
+    <ClCompile Include="CaseExportBilling.cpp" />
+    <ClCompile Include="DrawLabelsByMeasrements.cpp" />
+    <ClCompile Include="LibrarySelector.cpp" />
+    <ClCompile Include="PointInterpolationWidgets.cpp" />
+    <ClCompile Include="AlignIOScansToCBCTPlugin.cpp" />
+    <ClCompile Include="ArchFormEditorWidget.cpp" />
+    <ClCompile Include="ArticulationPlugin.cpp" />
+    <ClCompile Include="AttachmentsLibraryEditorPlugin.cpp" />
+    <ClCompile Include="BillingWidget.cpp" />
+    <ClCompile Include="BrushWidget.cpp" />
+    <ClCompile Include="CTBonesExtractionPlugin.cpp" />
+    <ClCompile Include="CTSegmentationPlugin.cpp" />
+    <ClCompile Include="CustomMRVolumeRenderingPlugin.cpp" />
+    <ClCompile Include="CutRootsByGingivaPlugin.cpp" />
+    <ClCompile Include="EditableArchWidget.cpp" />
+    <ClCompile Include="LibraryEditorPlugin.cpp" />
+    <ClCompile Include="LoadCBCTFolderPlugin.cpp" />
+    <ClCompile Include="ManualAlignViewportsHelper.cpp" />
+    <ClCompile Include="ManualFillersPlugin.cpp" />
+    <ClCompile Include="MatchTeethPlugin.cpp" />
+    <ClCompile Include="MoveObjectByCursorPlugin.cpp" />
+    <ClCompile Include="NewCasePlugin.cpp" />
+    <ClCompile Include="OcclusalFacialSetupPlugin.cpp" />
+    <ClCompile Include="OcclusalFacialSetupWidget.cpp" />
+    <ClCompile Include="ScanDeviationPlugin.cpp" />
+    <ClCompile Include="SculptingPlugin.cpp" />
+    <ClCompile Include="SegmentationPlugin.cpp" />
+    <ClCompile Include="SurfaceManipulationWidget.cpp" />
+    <ClCompile Include="ToothLandmarksPositioningPlugin.cpp" />
+    <ClCompile Include="PointsWidgetConfiguration.cpp" />
+    <ClCompile Include="TrimlineKeyPointsEditor.cpp" />
+    <ClCompile Include="RealGingivaCreatePlugin.cpp" />
+    <ClCompile Include="WrapperSurfaceManipulationWidget.cpp" />
+    <ClCompile Include="Nightguards\NightguardsExportPlugin.cpp">
+      <Filter>Nightguards</Filter>
+    </ClCompile>
+    <ClCompile Include="Nightguards\NightguardsGeneratorPlugin.cpp">
+      <Filter>Nightguards</Filter>
+    </ClCompile>
+    <ClCompile Include="FinalPosAiModelsService.cpp" />
+    <ClCompile Include="FinalPosPlugin.cpp" />
+    <ClCompile Include="InactiveJawHighlight.cpp" />
+    <ClCompile Include="FinalPosPredictionUtils.cpp" />
+    <ClCompile Include="SaveCasePlugin.cpp" />
+    <ClCompile Include="TeethArchShapeWidget.cpp" />
+    <ClCompile Include="TeethRangeSelector.cpp" />
+    <ClCompile Include="PluginsManager.cpp" />
+    <ClCompile Include="SelectPrimitivesPlugin.cpp" />
+    <ClCompile Include="CloseCasePlugin.cpp" />
+    <ClCompile Include="ScreenSpaceSelector.cpp" />
+    <ClCompile Include="CBCT\AttachCTRootsPlugin.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCT\SeedsBrushWidget.cpp" />
+    <ClCompile Include="CBCT\SceneBoxWidget.cpp" />
+    <ClCompile Include="CBCT\SetActiveVoxelsBoxPlugin.cpp" />
+    <ClCompile Include="CBCT\VoxelsSlicePlugin.cpp" />
+    <ClCompile Include="CBCT\CbctToolAccess.cpp" />
+    <ClCompile Include="CBCT\ChangeIsoPlugin.cpp" />
+    <ClCompile Include="QuickAccessToolbarPlugin.cpp" />
+    <ClCompile Include="SmileInspectorAnalysisPanelPlugin.cpp" />
+    <ClCompile Include="FastForwardPlugin.cpp" />
+    <ClCompile Include="RegisterShortcuts.cpp" />
+    <ClCompile Include="WorkflowPlugin.cpp" />
+    <ClCompile Include="ExportToViewerPlugin.cpp" />
+    <ClCompile Include="PresetupScansPlugin.cpp" />
+    <ClCompile Include="VelocityVectorsWidget.cpp" />
+    <ClCompile Include="PrintableModelRegionsView.cpp" />
+    <ClCompile Include="TeethPathWidget.cpp" />
+    <ClCompile Include="AnatomicalBasisShowerPlugin.cpp" />
+    <ClCompile Include="AntagonistSectionPlugin.cpp" />
+    <ClCompile Include="SectionPlugin.cpp" />
+    <ClCompile Include="ToothDirectionsGraphics.cpp" />
+    <ClCompile Include="RenumberPlugin.cpp" />
+    <ClCompile Include="SubmitBug.cpp" />
+    <ClCompile Include="SubmitBugPlugin.cpp" />
+    <ClCompile Include="CBCT\DentalMeshAPI.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCT\AICBCTSegmentationManager.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCT\VoxelsHash.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCT\AICBCTSegmentationRibbonItems.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCTDataLoader.cpp" />
+    <ClCompile Include="Pontic\PonticSetupPlugin.cpp">
+      <Filter>Pontic</Filter>
+    </ClCompile>
+    <ClCompile Include="Pontic\PonticSetupPluginHistoryAction.cpp">
+      <Filter>Pontic</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportCheckers.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportDataStorage.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportDataSupplier.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportFilesNaming.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportLazyPlugin.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportLazyPluginSubmenu.cpp">
+      <Filter>Export</Filter>
+    </ClCompile>
+    <ClCompile Include="Pontic\PonticPositioner.cpp">
+      <Filter>Pontic</Filter>
+    </ClCompile>
+    <ClCompile Include="Pontic\PonticUpdatePlugin.cpp">
+      <Filter>Pontic</Filter>
+    </ClCompile>
+    <ClCompile Include="StagingPlugin.cpp">
+      <Filter>Staging</Filter>
+    </ClCompile>
+    <ClCompile Include="StagingWidget.cpp">
+      <Filter>Staging</Filter>
+    </ClCompile>
+    <ClCompile Include="MLSegmentation\MLPrepareSegmentationPlugin.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+    <ClCompile Include="MLSegmentation\MLRestoreSegmentationPlugin.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseSummary\CaseSummaryPdf.cpp">
+      <Filter>CaseSummary</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseSummary\CaseSummaryPlugin.cpp">
+      <Filter>CaseSummary</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseSummary\SIPdf.cpp">
+      <Filter>CaseSummary</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseSummary\CaseSummaryHtml.cpp">
+      <Filter>CaseSummary</Filter>
+    </ClCompile>
+    <ClCompile Include="MechanicalArticulator\MechanicalArticulatorPlugin.cpp">
+      <Filter>MechanicalArticulator</Filter>
+    </ClCompile>
+    <ClCompile Include="MechanicalArticulator\CollisionSimulatorTestPlugin.cpp">
+      <Filter>MechanicalArticulator</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AboutPlugin.h" />
+    <ClInclude Include="ResetDialogsPositionPlugin.h" />
+    <ClInclude Include="SmileSplashWindow.h" />
+    <ClInclude Include="SummaryPlugin.h" />
+    <ClInclude Include="FinalPosTools.h" />
+    <ClInclude Include="CompassPlugin.h" />
+    <ClInclude Include="TeethBBoxPlugin.h" />
+    <ClInclude Include="AddCustomTheme.h" />
+    <ClInclude Include="CaseExportBilling.h" />
+    <ClInclude Include="DrawLabelsByMeasrements.h" />
+    <ClInclude Include="LibrarySelector.h" />
+    <ClInclude Include="PointInterpolationWidgets.h" />
+    <ClInclude Include="PointsWidgetConfiguration.h" />
+    <ClInclude Include="AlignIOScansToCBCTPlugin.h" />
+    <ClInclude Include="ArchFormEditorWidget.h" />
+    <ClInclude Include="ArticulationPlugin.h" />
+    <ClInclude Include="AttachmentsLibraryEditorPlugin.h" />
+    <ClInclude Include="BillingWidget.h" />
+    <ClInclude Include="BrushWidget.h" />
+    <ClInclude Include="CTBonesExtractionPlugin.h" />
+    <ClInclude Include="CTSegmentationPlugin.h" />
+    <ClInclude Include="CustomMRVolumeRenderingPlugin.h" />
+    <ClInclude Include="CutRootsByGingivaPlugin.h" />
+    <ClInclude Include="EditableArchWidget.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="LibraryEditorPlugin.h" />
+    <ClInclude Include="LoadCBCTFolderPlugin.h" />
+    <ClInclude Include="ManualAlignViewportsHelper.h" />
+    <ClInclude Include="ManualFillersPlugin.h" />
+    <ClInclude Include="MatchTeethPlugin.h" />
+    <ClInclude Include="MoveObjectByCursorPlugin.h" />
+    <ClInclude Include="NewCasePlugin.h" />
+    <ClInclude Include="OcclusalFacialSetupPlugin.h" />
+    <ClInclude Include="OcclusalFacialSetupWidget.h" />
+    <ClInclude Include="ScanDeviationPlugin.h" />
+    <ClInclude Include="SculptingPlugin.h" />
+    <ClInclude Include="SegmentationPlugin.h" />
+    <ClInclude Include="SurfaceManipulationWidget.h" />
+    <ClInclude Include="ToothLandmarksPositioningPlugin.h" />
+    <ClInclude Include="TrimlineKeyPointsEditor.h" />
+    <ClInclude Include="RealGingivaCreatePlugin.h" />
+    <ClInclude Include="WrapperSurfaceManipulationWidget.h" />
+    <ClInclude Include="Nightguards\NightguardsExportPlugin.h">
+      <Filter>Nightguards</Filter>
+    </ClInclude>
+    <ClInclude Include="Nightguards\NightguardsGeneratorPlugin.h">
+      <Filter>Nightguards</Filter>
+    </ClInclude>
+    <ClInclude Include="FinalPosAiModelsService.h" />
+    <ClInclude Include="FinalPosPlugin.h" />
+    <ClInclude Include="InactiveJawHighlight.h" />
+    <ClInclude Include="FinalPosPredictionUtils.h" />
+    <ClInclude Include="SaveCasePlugin.h" />
+    <ClInclude Include="TeethArchShapeWidget.h" />
+    <ClInclude Include="TeethRangeSelector.h" />
+    <ClInclude Include="PluginsManager.h" />
+    <ClInclude Include="SelectPrimitivesPlugin.h" />
+    <ClInclude Include="CloseCasePlugin.h" />
+    <ClInclude Include="ScreenSpaceSelector.h" />
+    <ClInclude Include="CBCT\AttachCTRootsPlugin.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="CBCT\SeedsBrushWidget.h" />
+    <ClInclude Include="CBCT\SceneBoxWidget.h" />
+    <ClInclude Include="CBCT\SetActiveVoxelsBoxPlugin.h" />
+    <ClInclude Include="CBCT\VoxelsSlicePlugin.h" />
+    <ClInclude Include="CBCT\CbctToolAccess.h" />
+    <ClInclude Include="CBCT\ChangeIsoPlugin.h" />
+    <ClInclude Include="QuickAccessToolbarPlugin.h" />
+    <ClInclude Include="SmileInspectorAnalysisPanelPlugin.h" />
+    <ClInclude Include="FastForwardPlugin.h" />
+    <ClInclude Include="RegisterShortcuts.h" />
+    <ClInclude Include="WorkflowPlugin.h" />
+    <ClInclude Include="ExportToViewerPlugin.h" />
+    <ClInclude Include="PresetupScansPlugin.h" />
+    <ClInclude Include="VelocityVectorsWidget.h" />
+    <ClInclude Include="PrintableModelRegionsView.h" />
+    <ClInclude Include="TeethPathWidget.h" />
+    <ClInclude Include="AnatomicalBasisShowerPlugin.h" />
+    <ClInclude Include="AntagonistSectionPlugin.h" />
+    <ClInclude Include="SectionPlugin.h" />
+    <ClInclude Include="ToothDirectionsGraphics.h" />
+    <ClInclude Include="CBCT\DentalMeshAPI.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="CBCT\AICBCTSegmentationManager.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="CBCT\VoxelsHash.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="CBCT\AICBCTSegmentationRibbonItems.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="RenumberPlugin.h" />
+    <ClInclude Include="SubmitBug.h" />
+    <ClInclude Include="SubmitBugPlugin.h" />
+    <ClInclude Include="CBCTDataLoader.h" />
+    <ClInclude Include="Pontic\PonticSetupPlugin.h">
+      <Filter>Pontic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pontic\PonticSetupPluginHistoryAction.h">
+      <Filter>Pontic</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportCheckers.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportDataStorage.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportDataSupplier.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportFilesNaming.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportLazyPlugin.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportLazyPluginSubmenu.h">
+      <Filter>Export</Filter>
+    </ClInclude>
+    <ClInclude Include="Pontic\PonticPositioner.h">
+      <Filter>Pontic</Filter>
+    </ClInclude>
+    <ClInclude Include="Pontic\PonticUpdatePlugin.h">
+      <Filter>Pontic</Filter>
+    </ClInclude>
+    <ClInclude Include="StagingPlugin.h">
+      <Filter>Staging</Filter>
+    </ClInclude>
+    <ClInclude Include="StagingWidget.h">
+      <Filter>Staging</Filter>
+    </ClInclude>
+    <ClInclude Include="MLSegmentation\MLPrepareSegmentationPlugin.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+    <ClInclude Include="MLSegmentation\MLRestoreSegmentationPlugin.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseSummary\CaseSummaryPdf.h">
+      <Filter>CaseSummary</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseSummary\CaseSummaryPlugin.h">
+      <Filter>CaseSummary</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseSummary\SIPdf.h">
+      <Filter>CaseSummary</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseSummary\CaseSummaryHtml.h">
+      <Filter>CaseSummary</Filter>
+    </ClInclude>
+    <ClInclude Include="MechanicalArticulator\MechanicalArticulatorPlugin.h">
+      <Filter>MechanicalArticulator</Filter>
+    </ClInclude>
+    <ClInclude Include="MechanicalArticulator\CollisionSimulatorTestPlugin.h">
+      <Filter>MechanicalArticulator</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="CaseSummary\html_template\template.html">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\coords.json">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_18.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_17.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_16.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_15.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_14.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_13.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_12.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_11.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_21.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_22.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_23.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_24.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_25.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_26.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_27.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_28.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_48.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_47.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_46.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_45.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_44.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_43.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_42.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_41.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_31.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_32.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_33.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_34.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_35.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_36.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_37.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_38.svg">
+      <Filter>CaseSummary\html_template\teeth\fdi</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_18.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_17.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_16.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_15.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_14.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_13.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_12.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_11.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_21.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_22.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_23.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_24.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_25.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_26.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_27.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_28.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_48.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_47.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_46.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_45.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_44.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_43.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_42.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_41.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_31.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_32.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_33.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_34.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_35.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_36.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_37.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_38.svg">
+      <Filter>CaseSummary\html_template\teeth\universal</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_18.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_17.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_16.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_15.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_14.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_13.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_12.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_11.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_21.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_22.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_23.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_24.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_25.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_26.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_27.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_28.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_48.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_47.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_46.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_45.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_44.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_43.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_42.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_41.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_31.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_32.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_33.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_34.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_35.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_36.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_37.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_38.svg">
+      <Filter>CaseSummary\html_template\teeth\palmer</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\IprPageLegend.svg">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\AttachmentLegend.svg">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\AlignerPageLegend.svg">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\_page_header.html">
+      <Filter>CaseSummary\html_template</Filter>
+    </CopyFileToFolders>
+  </ItemGroup>
+</Project>

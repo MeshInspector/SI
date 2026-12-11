@@ -1,0 +1,37 @@
+﻿<Project>
+  <Import Project="Sdk.props" Sdk="WixToolset.Sdk" Version="4.0.2" />
+  <PropertyGroup>
+    <WixdefManufacturer>SmileInspector</WixdefManufacturer>
+    <WixdefVersion>0.0.1.0</WixdefVersion>
+    <WixdefProjectName>SmileInspector</WixdefProjectName>
+    <WixdefDescription>Smile Inspector Project</WixdefDescription>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputName>$(WixdefProjectName)</OutputName>
+  </PropertyGroup>
+  <PropertyGroup>
+    <BaseOutputFolder>..\..\..\build\</BaseOutputFolder>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
+    <OutputPath>$(BaseOutputFolder)Installer\</OutputPath>
+    <IntermediateOutputPath>$(BaseOutputFolder)temp\Installer\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="4.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.2" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="4.0.2" />
+    <PackageReference Include="WixToolset.Heat" Version="4.0.2" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="WixToolset.Sdk" Version="4.0.2" />
+  <Target Name="BeforeBuild">
+    <Exec Command="python &quot;$(MSBuildProjectDirectory)/../../../scripts/build_installer_folder.py&quot; &quot;$(MSBuildProjectDirectory)&quot; " />
+    <PropertyGroup>
+      <DefineConstants>BasePath=$(BaseOutputFolder)temp\InstallerFolder;WixdefManufacturer=$(WixdefManufacturer);WixdefVersion=$(WixdefVersion);WixdefProjectName=$(WixdefProjectName);WixdefDescription=$(WixdefDescription);</DefineConstants>
+      <SuppressIces>ICE60</SuppressIces>
+    </PropertyGroup>
+    <HeatDirectory OutputFile="Assembly.wxs" DirectoryRefId="INSTALLFOLDER" ComponentGroupName="PublishedComponents" SuppressCom="true" Directory="$(BaseOutputFolder)temp\InstallerFolder" SuppressFragments="true" SuppressRegistry="true" SuppressRootDirectory="true" AutoGenerateGuids="false" GenerateGuidsNow="true" ToolPath="$(WixToolPath)" PreprocessorVariable="var.BasePath" />
+  </Target>
+  <ItemGroup>
+    <Compile Remove="BootstrapBundle.wxs" />
+  </ItemGroup>
+</Project>

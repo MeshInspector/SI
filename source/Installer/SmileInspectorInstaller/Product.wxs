@@ -1,0 +1,93 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" >
+  <?include Version.wxi?>
+
+  <Package Name="$(var.WixdefProjectName)" Language="1033" Version="$(var.ProductVersion)" Manufacturer="$(var.WixdefManufacturer)" UpgradeCode="bf3d13cf-720d-4312-9e41-b82ef2107b4b" InstallerVersion="200">
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of $(var.WixdefProjectName) is already installed." />
+
+    <!-- Set from an action, not the Property table: Burn passes REINSTALLMODE=muso on the command line and
+         that wins over the table. Before costing, so a shipped library whose version went down is not skipped.
+         Only on upgrade: forcing every file also on a repair would rewrite the whole package for nothing. -->
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Sequence="execute"
+                 Condition="WIX_UPGRADE_DETECTED" />
+
+    <!-- The Local Cache Service can leave a zombie process behind when it is removed, and only a restart
+         clears it. -->
+    <Property Id="SI_LCS_INSTALLED" Secure="yes" />
+    <InstallExecuteSequence>
+      <ScheduleReboot After="InstallFinalize"
+                      Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND SI_LCS_INSTALLED" />
+    </InstallExecuteSequence>
+
+    <Feature Id="ProductFeature" Title="SmileInspector" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="ApplicationShortcut" />
+      <ComponentRef Id="ApplicationShortcut2" />
+    </Feature>
+    <Media Id="1" Cabinet="media.cab" EmbedCab="yes" DiskPrompt="CD-ROM #1" />
+    <Property Id="DiskPrompt" Value="Smile Design Software CD-ROM #1" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER"></Property>
+    <WixVariable Id="WixUIDialogBmp" Value="..\..\..\scripts\installer_back.jpg" />
+    <WixVariable Id="WixUIBannerBmp" Value="..\..\..\scripts\installer_top.jpg" />
+    <UIRef Id="WixUI_ErrorProgressText" />
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+    </UI>
+    <Icon Id="icon.ico" SourceFile="..\..\SmileInspectorApp\smile_ins.ico" />
+    <Property Id="ARPPRODUCTICON" Value="icon.ico" />
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="VENDORFOLDER" Name="$(var.WixdefManufacturer)">
+        <Directory Id="INSTALLFOLDER" Name="$(var.WixdefProjectName)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder">
+        <Component Id="ApplicationShortcut" Guid="{55796CED-D1A0-4D89-AC77-765717B6497B}">
+          <Shortcut Id="ApplicationStartMenuShortcut" Name="$(var.WixdefProjectName)" Description="Smile Inspector software" Target="[INSTALLFOLDER]SmileInspectorApp.exe" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\$(var.WixdefManufacturer)\$(var.WixdefProjectName)" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Fragment>
+  <Fragment>
+    <StandardDirectory Id="DesktopFolder">
+      <Directory Id="UserDesktopFolder">
+
+        <Component Id="ApplicationShortcut2" Guid="{C56EDFA2-ABE2-41E8-A639-A920854160A3}">
+          <Shortcut Id="ApplicationDesktopShortcut"
+                    Name="$(var.WixdefProjectName)"
+                    Description="Smile Inspector software"
+                    Target="[INSTALLFOLDER]SmileInspectorApp.exe"
+                    WorkingDirectory="INSTALLFOLDER"/>
+          <RemoveFolder Id="UserDesktopFolder" On="uninstall" />
+
+          <RegistryValue Root="HKCU" Key="Software\$(var.WixdefManufacturer)\$(var.WixdefProjectName)" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+	  <!-- Registers the 'smileinspector:' protocol (URL scheme) in the registry to support deep linking -->
+	  <RegistryKey Root="HKCR" Key="smileinspector">
+            <RegistryValue Type="string" Name="URL Protocol" Value=""/>
+            <RegistryKey Key="shell\open\command">
+              <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]SmileInspectorApp.exe&quot; -url %1"/>
+            </RegistryKey>
+        </RegistryKey>
+        </Component>
+      </Directory>
+
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <ComponentGroupRef Id="PublishedComponents" />
+    </ComponentGroup>
+  </Fragment>
+
+</Wix>

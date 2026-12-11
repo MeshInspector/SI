@@ -1,0 +1,161 @@
+name: Set Outputs
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Environment
+        required: false
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: string
+      DEPLOY_WASM:
+        required: false
+        type: string
+      DEPLOY_VIEWER_WASM:
+        required: false
+        type: string
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: string
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: string
+      DEPLOY_KEYCLOAK_WASM:
+        required: false
+        type: string
+      IMPLICIT_WASM_DEPLOY:
+        required: false
+        type: string
+      FULL_BUILD:
+        required: false
+        type: string
+    outputs:
+      upload_artifacts:
+        description: "Upload or not artifacts to github"
+        value: ${{ jobs.setenv.outputs.upload_artifacts }}
+      version_namespace:
+        description: "Version namespace needed for versioning"
+        value: ${{ jobs.setenv.outputs.version_namespace }}
+      environment:
+        description: "Environment [production, qa, dev]"
+        value: ${{ jobs.setenv.outputs.environment }}
+      full_build:
+        description: "Additionaly builds Debug and custom products "
+        value: ${{ jobs.setenv.outputs.full_build }}
+      deploy_wasm:
+        description: "Deploy wasm artifacts to web"
+        value: ${{ jobs.setenv.outputs.deploy_wasm }}
+      deploy_wasm_viewer:
+        description: "Deploy viewer wasm to web"
+        value: ${{ jobs.setenv.outputs.deploy_wasm_viewer }}
+      deploy_wasm_viewer_embed:
+        description: "Deploy embedded viewer to web"
+        value: ${{ jobs.setenv.outputs.deploy_wasm_viewer_embed }}
+      deploy_patient_wasm_viewer:
+        description: "Deploy patient viewer to web"
+        value: ${{ jobs.setenv.outputs.deploy_patient_wasm_viewer }}
+      deploy_keycloak_wasm:
+        description: "Deploy the Keycloak wasm app and viewer to web"
+        value: ${{ jobs.setenv.outputs.deploy_keycloak_wasm }}
+      run_tests:
+        description: "Run python-based unit tests."
+        value: ${{ jobs.setenv.outputs.run_tests }}
+
+jobs:
+  setenv:
+    runs-on: aws-micro
+    timeout-minutes: 10
+    outputs:
+      upload_artifacts: ${{ steps.set-outputs.outputs.upload_artifacts }}
+      version_namespace: ${{ steps.set-outputs.outputs.version_namespace }}
+      environment: ${{ steps.set-outputs.outputs.environment }}
+      full_build: ${{ steps.set-outputs.outputs.full_buil }}
+      deploy_wasm: ${{ steps.set-outputs.outputs.deploy_wasm }}
+      deploy_wasm_viewer: ${{ steps.set-outputs.outputs.deploy_wasm_viewer }}
+      deploy_wasm_viewer_embed: ${{ steps.set-outputs.outputs.deploy_wasm_viewer_embed }}
+      deploy_patient_wasm_viewer: ${{ steps.set-outputs.outputs.deploy_patient_wasm_viewer }}
+      deploy_keycloak_wasm: ${{ steps.set-outputs.outputs.deploy_keycloak_wasm }}
+      run_tests: ${{ steps.set-outputs.outputs.run_tests }}
+    steps:
+      - name: "Set Outputs"
+        id: set-outputs
+        run: |
+          upload_by_event="${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}"
+          full_build="${{ inputs.FULL_BUILD == true || contains(github.event.pull_request.labels.*.name, 'full-build') }}"
+          upload_artifacts_input="${{ inputs.UPLOAD_ARTIFACTS == true || inputs.UPLOAD_ARTIFACTS == 'true' }}"
+          upload_artifacts='false'
+          if [[ "${upload_by_event}" == 'true' || "${upload_artifacts_input}" == 'true' ]]; then
+            upload_artifacts='true'
+          fi
+          echo "upload_artifacts=${upload_artifacts}" >> $GITHUB_OUTPUT
+          echo "upload_artifacts = ${upload_artifacts}"
+          echo "upload_artifacts (== true?) = $([ "${upload_artifacts_input}" == 'true' ] && echo 'true' || echo 'false')"
+
+          echo "full_build=${full_build}"
+          version_namespace="${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event_name != 'push' && 'pr-test' || '' }}"
+          echo "version_namespace=${version_namespace}" >> $GITHUB_OUTPUT
+          echo "version_namespace = ${version_namespace}"
+
+          if [ "${{ github.event.inputs.environment }}" == "next" ] || [ "${{ inputs.environment }}" == "next" ]; then
+            environment="next"
+          elif [ "${{ github.event.inputs.environment }}" == "production" ] || [ "${{ inputs.environment }}" == "production" ] || [ "${{ github.event_name }}" == "release" ]; then
+            environment="production"
+          elif [ "${{ github.event.inputs.environment }}" == "qa" ] || [ "${{ inputs.environment }}" == "qa" ]; then
+            environment="qa"
+          else
+            environment="dev"
+            # for release branches redirect to qa environment (on push or merge to the branch)
+            is_release_branch="${{ github.event_name == 'push' && contains(github.ref, 'release/SmileInspector') }}"
+            if [[ "${is_release_branch}" == 'true' ]]; then
+              environment="qa"
+            fi
+          fi
+          echo "environment=${environment}" >> $GITHUB_OUTPUT
+          echo "environment = ${environment}"
+          deploy_wasm_bool=false
+          if [[ "${upload_artifacts}" == 'true' && "${environment}" == 'production' ]]; then
+            echo "set deploy wasm from input"
+            deploy_wasm_bool="${{ inputs.DEPLOY_WASM == true || inputs.DEPLOY_WASM == 'true' }}"
+          else
+            echo "set deploy wasm from upload_artifacts"
+            deploy_wasm_bool=${upload_artifacts}
+          fi
+          if [[ "${deploy_wasm_bool}" == 'true' || "${deploy_wasm_bool}" == true ]]; then
+            deploy_wasm='true'
+          else
+            deploy_wasm='false'
+          fi
+          echo "deploy_wasm=${deploy_wasm}" >> $GITHUB_OUTPUT
+
+          deploy_keycloak_wasm="${{ inputs.DEPLOY_KEYCLOAK_WASM == true || inputs.DEPLOY_KEYCLOAK_WASM == 'true' }}"
+          if [[ "${deploy_wasm}" != 'true' ]]; then
+            deploy_keycloak_wasm='false'
+          fi
+          echo "deploy_keycloak_wasm=${deploy_keycloak_wasm}" >> $GITHUB_OUTPUT
+          echo "deploy_keycloak_wasm = ${deploy_keycloak_wasm}"
+
+          echo "IMPLICIT_WASM_DEPLOY = ${{ inputs.IMPLICIT_WASM_DEPLOY}}"
+          if [[ "${{ inputs.IMPLICIT_WASM_DEPLOY}}" == 'true' ]]; then
+            deploy_wasm_viewer_bool="${{ inputs.DEPLOY_VIEWER_WASM == true || inputs.DEPLOY_VIEWER_WASM == 'true' }}"
+            deploy_wasm_embedviewer_bool="${{ inputs.DEPLOY_EMBEDDED_VIEWER_WASM == true || inputs.DEPLOY_EMBEDDED_VIEWER_WASM == 'true' }}"
+            deploy_patient_wasm_viewer_bool="${{ inputs.DEPLOY_PATIENT_VIEWER_WASM == true || inputs.DEPLOY_PATIENT_VIEWER_WASM == 'true' }}"
+
+            echo "deploy_wasm_viewer=${deploy_wasm_viewer_bool}" >> $GITHUB_OUTPUT
+            echo "deploy_wasm_viewer_embed=${deploy_wasm_embedviewer_bool}" >> $GITHUB_OUTPUT
+            echo "deploy_patient_wasm_viewer=${deploy_patient_wasm_viewer_bool}" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_wasm_viewer=${deploy_wasm}" >> $GITHUB_OUTPUT
+            echo "deploy_wasm_viewer_embed=${deploy_wasm}" >> $GITHUB_OUTPUT
+            echo "deploy_patient_wasm_viewer=${deploy_wasm}" >> $GITHUB_OUTPUT
+          fi
+
+          echo "setting run_tests (on main branch or using run-tests label)"
+          run_tests="${{ github.event_name == 'push' && contains(github.event.pull_request.labels.*.name, 'run-tests') }}"
+          if [[ "${run_tests}" != true ]]; then
+            echo "run-tests tag was not set, check branch name"
+            run_tests="${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+          fi
+          echo "run_tests=${run_tests}" >> $GITHUB_OUTPUT
+

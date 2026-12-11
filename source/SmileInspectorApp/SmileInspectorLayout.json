@@ -1,0 +1,788 @@
+{
+  "NewCaseDialogLayout": {
+    "type": "frame",
+    "00_headerBg": {
+      "type": "label",
+      "text": " ",
+      "x": 1,
+      "y": 1,
+      "width": "100%",
+      "height": 148,
+      "style": "NewCaseBand"
+    },
+    "0_titleLabel": {
+      "type": "label",
+      "text": "Create New Case",
+      "style": "NewCaseScreenTitle",
+      "x": 40,
+      "y": 22,
+      "height": 36
+    },
+    "tableProducts": {
+      "type": "tableContainer",
+      "columns": 4,
+      "width": "58%",
+      "x": 40,
+      "y": 92,
+      "cellPadding": { "x": 7.0 },
+      "controls": [
+        {
+          "createAlignersButton": {
+            "height": 44,
+            "type": "button",
+            "text": "Aligners",
+            "icon": "aligners.svg",
+            "iconSize": 21,
+            "iconSizeY": 21,
+            "textUnderIcon": false,
+            "style": "NewCaseCaseTypeButton"
+          }
+        },
+        {
+          "retainerComboButton": {
+            "height": 44,
+            "type": "button",
+            "text": "Retainer",
+            "icon": "retainer.svg",
+            "iconSize": 21,
+            "iconSizeY": 21,
+            "textUnderIcon": false,
+            "style": "NewCaseCaseTypeButton"
+          }
+        },
+        {
+          "nightguardsComboButton": {
+            "height": 44,
+            "type": "button",
+            "text": "Night guards",
+            "icon": "nightguards.svg",
+            "iconSize": 21,
+            "iconSizeY": 21,
+            "textUnderIcon": false,
+            "style": "NewCaseCaseTypeButton"
+          }
+        },
+        {
+          "refinementComboButton": {
+            "height": 44,
+            "type": "button",
+            "text": "Refinement",
+            "icon": "aligners.svg",
+            "iconSize": 21,
+            "iconSizeY": 21,
+            "textUnderIcon": false,
+            "style": "NewCaseCaseTypeButton"
+          }
+        }
+      ]
+    },
+    "1_separatorHeader": {
+      "type": "separator",
+      "y": 76
+    },
+
+    "2_contentScroll": {
+      "type": "scroll",
+      "x": 1,
+      "y": 164,
+      "width": "100%",
+      "height": "-84",
+      "controls": [
+        {
+          "2a_caseInfoCardBg": {
+            "type": "label",
+            "text": " ",
+            "x": "2.5%",
+            "y": 1,
+            "width": "24%",
+            "height": "-16",
+            "style": "NewCaseCard"
+          }
+        },
+        {
+          "2b_loadScanCardBg": {
+            "type": "label",
+            "text": " ",
+            "x": "28%",
+            "y": 1,
+            "width": "69.5%",
+            "height": 300,
+            "style": "NewCaseCard"
+          }
+        },
+        {
+          "2c_cbctCardBg": {
+            "type": "label",
+            "text": " ",
+            "x": "28%",
+            "y": 316,
+            "width": "30%",
+            "height": "-16",
+            "style": "NewCaseCard"
+          }
+        },
+        {
+          "2d_attachCardBg": {
+            "type": "label",
+            "text": " ",
+            "x": "59.5%",
+            "y": 316,
+            "width": "38%",
+            "height": "-16",
+            "style": "NewCaseCard"
+          }
+        },
+        {
+          "3_caseInfoCard": {
+            "type": "tableContainer",
+            "columns": 1,
+            "x": "2.5%",
+            "y": 18,
+            "width": "24%",
+            "cellPadding": {
+              "x": 24.0,
+              "y": 6.0
+            },
+            "controls": [
+              {
+                "caseInfoTitle": {
+                  "type": "label",
+                  "text": "Case information",
+                  "style": "NewCaseLabelStyleHeadLine"
+                }
+              },
+              {
+                "caseInfoTitleSpacer": {
+                  "height": 10,
+                  "type": "label",
+                  "text": " "
+                }
+              },
+              {
+                "parentCaseInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "Parent case code",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": true
+                }
+              },
+              {
+                "tableParentCase": {
+                  "type": "tableContainer",
+                  "columns": 3,
+                  "columsWidths": [ null, 12, 96 ],
+                  "cellPadding": { "x": 0.0 },
+                  "controls": [
+                    {
+                      "parentCaseCodeInput": {
+                        "height": 36,
+                        "mobileTitle": "Parent case code",
+                        "style": "NewCaseLabelStyle",
+                        "editStyle": "NewCaseTextEdit",
+                        "placeholder": "Enter case code",
+                        "type": "textInput",
+                        "required": true
+                      }
+                    },
+                    {
+                      "parentCaseGap": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    },
+                    {
+                      "loadParentCaseButton": {
+                        "height": 36,
+                        "type": "button",
+                        "text": "Load",
+                        "style": "NewCaseActionButton"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "nameCaseInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "Case Name",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": true
+                }
+              },
+              {
+                "nameCaseInput": {
+                  "height": 36,
+                  "style": "NewCaseLabelStyle",
+                  "editStyle": "NewCaseTextEdit",
+                  "type": "textInput",
+                  "placeholder": "Enter case name",
+                  "mobileTitle": "Case Name",
+                  "required": true
+                }
+              },
+              {
+                "patientInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "Patient",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": true
+                }
+              },
+              {
+                "tablePatient": {
+                  "type": "tableContainer",
+                  "columns": 3,
+                  "columsWidths": [ null, 12, null ],
+                  "cellPadding": { "x": 0.0 },
+                  "controls": [
+                    {
+                      "patientFirstNameInput": {
+                        "height": 36,
+                        "mobileTitle": "Patient First Name",
+                        "style": "NewCaseLabelStyle",
+                        "editStyle": "NewCaseTextEdit",
+                        "placeholder": "First Name",
+                        "type": "textInput",
+                        "required": true
+                      }
+                    },
+                    {
+                      "patientNamesGap": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    },
+                    {
+                      "patientLastNameInput": {
+                        "height": 36,
+                        "mobileTitle": "Patient Last Name",
+                        "style": "NewCaseLabelStyle",
+                        "editStyle": "NewCaseTextEdit",
+                        "placeholder": "Last Name",
+                        "type": "textInput",
+                        "required": true
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "commentInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "Comment",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": false
+                }
+              },
+              {
+                "commentInput": {
+                  "height": 150,
+                  "style": "NewCaseLabelStyle",
+                  "editStyle": "NewCaseTextEdit",
+                  "placeholder": "Leave a comment",
+                  "mobileTitle": "Comment",
+                  "multiline": true,
+                  "type": "textInput"
+                }
+              },
+              {
+                "externalIDInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "External ID",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": false
+                }
+              },
+              {
+                "externalIDInput": {
+                  "height": 36,
+                  "style": "NewCaseLabelStyle",
+                  "editStyle": "NewCaseTextEdit",
+                  "placeholder": "ID32478829005",
+                  "mobileTitle": "External ID",
+                  "type": "textInput",
+                  "required": false
+                }
+              },
+              {
+                "doctorInputLabel": {
+                  "height": 24,
+                  "type": "label",
+                  "text": "Doctor",
+                  "style": "NewCaseLabelStyleSemiBold",
+                  "required": false
+                }
+              },
+              {
+                "tableDoctor": {
+                  "type": "tableContainer",
+                  "columns": 3,
+                  "columsWidths": [ null, 12, null ],
+                  "cellPadding": { "x": 0.0 },
+                  "controls": [
+                    {
+                      "doctorFirstNameInput": {
+                        "height": 36,
+                        "mobileTitle": "Doctor First Name",
+                        "style": "NewCaseLabelStyle",
+                        "editStyle": "NewCaseTextEdit",
+                        "placeholder": "First Name",
+                        "type": "textInput"
+                      }
+                    },
+                    {
+                      "doctorNamesGap": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    },
+                    {
+                      "doctorLastNameInput": {
+                        "height": 36,
+                        "mobileTitle": "Doctor Last Name",
+                        "style": "NewCaseLabelStyle",
+                        "editStyle": "NewCaseTextEdit",
+                        "placeholder": "Last Name",
+                        "type": "textInput"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "4_loadScanCard": {
+            "type": "tableContainer",
+            "columns": 1,
+            "x": "28%",
+            "y": 18,
+            "width": "69.5%",
+            "cellPadding": {
+              "x": 24.0,
+              "y": 4.0
+            },
+            "controls": [
+              {
+                "loadScanTitleRow": {
+                  "type": "tableContainer",
+                  "columns": 3,
+                  "columsWidths": [ 92, 78, null ],
+                  "cellPadding": {
+                    "x": 4.0,
+                    "y": 0.0
+                  },
+                  "controls": [
+                    {
+                      "jawScansLabel": {
+                        "type": "label",
+                        "text": "Load scan",
+                        "style": "NewCaseLabelStyleHeadLine"
+                      }
+                    },
+                    {
+                      "jawScansRequiredBadge": {
+                        "type": "label",
+                        "text": "Required",
+                        "style": "NewCaseBadgeRequired",
+                        "width": 70,
+                        "height": 22
+                      }
+                    },
+                    {
+                      "jawScansTitleFiller": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "jawScansLabelSpacer": {
+                  "height": 10,
+                  "type": "label",
+                  "text": " "
+                }
+              },
+              {
+                "tableJawScansLoader": {
+                  "type": "tableContainer",
+                  "columns": 7,
+                  "columsWidths": [ null, 36, null, 36, null, 36, null ],
+                  "cellPadding": { "x": 7.0 },
+                  "controls": [
+                    {
+                      "upperJawLoadStatic": {
+                        "type": "custom",
+                        "style": "NewCaseCustomAreasStyle",
+                        "height": 200
+                      }
+                    },
+                    {
+                      "swapJawsStatic": {
+                        "type": "custom",
+                        "height": 200
+                      }
+                    },
+                    {
+                      "lowerJawLoadStatic": {
+                        "type": "custom",
+                        "style": "NewCaseCustomAreasStyle",
+                        "height": 200
+                      }
+                    },
+                    {
+                      "orJawsLabel": {
+                        "height": 110,
+                        "type": "label",
+                        "text": "OR",
+                        "style": "NewCaseLabelStyleSemiBold"
+                      }
+                    },
+                    {
+                      "folderJawLoadStatic": {
+                        "type": "custom",
+                        "style": "NewCaseCustomAreasStyle",
+                        "height": 200
+                      }
+                    },
+                    {
+                      "orImportLabel": {
+                        "height": 110,
+                        "type": "label",
+                        "text": "OR",
+                        "style": "NewCaseLabelStyleSemiBold"
+                      }
+                    },
+                    {
+                      "importLocalCaseArea": {
+                        "type": "custom",
+                        "style": "NewCaseCustomAreasStyle",
+                        "height": 200
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "5_cbctCard": {
+            "type": "tableContainer",
+            "columns": 1,
+            "x": "28%",
+            "y": 334,
+            "width": "30%",
+            "cellPadding": {
+              "x": 24.0,
+              "y": 4.0
+            },
+            "controls": [
+              {
+                "cbctTitleRow": {
+                  "type": "tableContainer",
+                  "columns": 4,
+                  "columsWidths": [ 96, 74, null, 160 ],
+                  "cellPadding": {
+                    "x": 4.0,
+                    "y": 0.0
+                  },
+                  "controls": [
+                    {
+                      "uploadCBCTScansLabel": {
+                        "type": "label",
+                        "text": "CBCT scan",
+                        "style": "NewCaseLabelStyleHeadLine"
+                      }
+                    },
+                    {
+                      "cbctOptionalBadge": {
+                        "type": "label",
+                        "text": "Optional",
+                        "style": "NewCaseBadgeOptional",
+                        "width": 66,
+                        "height": 22
+                      }
+                    },
+                    {
+                      "cbctTitleFiller": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    },
+                    {
+                      "uploadCbctScanCheckBox": {
+                        "height": 26,
+                        "style": "NewCaseInitialCheckbox",
+                        "text": "Upload to server",
+                        "type": "checkbox",
+                        "checked": false,
+                        "verticalAlign": "center"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "6_attachCard": {
+            "type": "tableContainer",
+            "columns": 1,
+            "x": "59.5%",
+            "y": 334,
+            "width": "38%",
+            "cellPadding": {
+              "x": 24.0,
+              "y": 4.0
+            },
+            "controls": [
+              {
+                "attachTitleRow": {
+                  "type": "tableContainer",
+                  "columns": 3,
+                  "columsWidths": [ 156, 74, null ],
+                  "cellPadding": {
+                    "x": 4.0,
+                    "y": 0.0
+                  },
+                  "controls": [
+                    {
+                      "loadAttachmentsLabels": {
+                        "type": "label",
+                        "text": "Load attachments",
+                        "style": "NewCaseLabelStyleHeadLine"
+                      }
+                    },
+                    {
+                      "attachOptionalBadge": {
+                        "type": "label",
+                        "text": "Optional",
+                        "style": "NewCaseBadgeOptional",
+                        "width": 66,
+                        "height": 22
+                      }
+                    },
+                    {
+                      "attachTitleFiller": {
+                        "type": "label",
+                        "text": " "
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "loadAttachmentsLabelsSpacer": {
+                  "height": 10,
+                  "type": "label",
+                  "text": " "
+                }
+              }
+            ]
+          }
+        },
+        {
+          "cbctUploadField": {
+            "style": "NewCaseCustomAreasStyle",
+            "x": "29.4%",
+            "y": 392,
+            "width": "27.2%",
+            "height": "-32",
+            "type": "custom"
+          }
+        },
+        {
+          "supplementaryData": {
+            "type": "custom",
+            "style": "NewCaseCustomAreaSupplementaryStyle",
+            "x": "61%",
+            "y": 392,
+            "width": "34.2%",
+            "height": "-76"
+          }
+        },
+        {
+          "6z_attachButton": {
+            "type": "tableContainer",
+            "columns": 1,
+            "x": "61%",
+            "y": "-64",
+            "width": 130,
+            "cellPadding": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "controls": [
+              {
+                "loadSupplementaryFileButton": {
+                  "height": 36,
+                  "width": 120,
+                  "style": "NewCaseAttachButton",
+                  "text": "Attach file",
+                  "icon": "attach.svg",
+                  "iconSize": 16,
+                  "iconColor": [ 74, 127, 212 ],
+                  "type": "button"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "2e_footerBg": {
+      "type": "label",
+      "text": " ",
+      "x": 1,
+      "y": "-84",
+      "width": "100%",
+      "height": 84,
+      "style": "NewCaseBand"
+    },
+
+    "7_footer": {
+      "type": "tableContainer",
+      "columns": 3,
+      "columsWidths": [ null, 98, 124 ],
+      "cellPadding": { "x": 7.0 },
+      "width": 513,
+      "x": "-537",
+      "y": "-62",
+      "controls": [
+        {
+          "createCaseLocally": {
+            "height": 40,
+            "width": 180,
+            "style": "NewCaseInitialCheckbox",
+            "text": "Create case locally",
+            "type": "checkbox",
+            "checked": true,
+            "verticalAlign": "center"
+          }
+        },
+        {
+          "cancelButton": {
+            "height": 40,
+            "type": "button",
+            "text": "Cancel",
+            "style": "NewCaseCancelButton"
+          }
+        },
+        {
+          "createButton": {
+            "height": 40,
+            "type": "button",
+            "text": "Create Case",
+            "style": "NewCaseCreateButton"
+          }
+        }
+      ]
+    }
+  },
+  "CaseInfoDialog": {
+    "type": "frame",
+    "canvas": {
+      "type": "tableContainer",
+      "columns": 1,
+      "columsWidths": [ null ],
+      "width": "-12",
+      "x": 12,
+      "cellPadding": {
+        "x": 2.0,
+        "y": 0.0
+      },
+      "controls": [
+        {
+          "caseInfoTable": {
+            "type": "tableContainer",
+            "columns": 4,
+            "columsWidths": [ 56, null, 56, null ],
+            "width": "99%",
+            "y": 10,
+            "height": 40,
+            "cellPadding": {
+              "x": 2.0,
+              "y": 0.0
+            },
+            "controls": [
+              {
+                "ci_doctorLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Doctor",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_doctorDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_caseIDLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Case ID",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_caseIDDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_patientLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Patient",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_patientDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_createdLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Created",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_createdDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

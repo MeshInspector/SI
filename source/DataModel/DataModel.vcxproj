@@ -1,0 +1,285 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{3cd931f3-d4f6-4057-9696-27d860e6083e}</ProjectGuid>
+    <RootNamespace>DataModel</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>DataModel</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>DataModel</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;DATAMODEL_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;DATAMODEL_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="Attachment.h" />
+    <ClInclude Include="AttachmentShape.h" />
+    <ClInclude Include="AttachmentPresets.h" />
+    <ClInclude Include="AttachmentsLibrary.h" />
+    <ClInclude Include="Aligner.h" />
+    <ClInclude Include="Backup.h" />
+    <ClInclude Include="Case.h" />
+    <ClInclude Include="CaseObjects.h" />
+    <ClInclude Include="StageAndJaw.h" />
+    <ClInclude Include="TemplatePlaceholders.h" />
+    <ClInclude Include="CrowdingDetectionSettings.h" />
+    <ClInclude Include="CrowdingGingivaSettings.h" />
+    <ClInclude Include="CrowdingTrimlineSettings.h" />
+    <ClInclude Include="CBCTLoader.h" />
+    <ClInclude Include="CBCTSource.h" />
+    <ClInclude Include="Crown.h" />
+    <ClInclude Include="Crowns.h" />
+    <ClInclude Include="CTTeeth.h" />
+    <ClInclude Include="CTTooth.h" />
+    <ClInclude Include="DataModelUtils.h" />
+    <ClInclude Include="DentalBitsetThreadSafe.h" />
+    <ClInclude Include="DentalContainer.h" />
+    <ClInclude Include="DentalContainerThreadSafe.h" />
+    <ClInclude Include="FillerData.h" />
+    <ClInclude Include="GingivaBasis.h" />
+    <ClInclude Include="GingivaBaseSettings.h" />
+    <ClInclude Include="Nightguard.h" />
+    <ClInclude Include="Pontic.h" />
+    <ClInclude Include="Pontics.h" />
+    <ClInclude Include="PrintableMatrix.h" />
+    <ClInclude Include="ScallopedTrimlineParams.h" />
+    <ClInclude Include="SkullVoxels.h" />
+    <ClInclude Include="StageGingiva.h" />
+    <ClInclude Include="StaticGingiva.h" />
+    <ClInclude Include="TeethIPR.h" />
+    <ClInclude Include="ToothLandmarksModel.h" />
+    <ClInclude Include="ToothLandmarkTypes.h" />
+    <ClInclude Include="DentalMaterial.h" />
+    <ClInclude Include="DentalMeshObject.h" />
+    <ClInclude Include="DentalBitset.h" />
+    <ClInclude Include="DentalObject.h" />
+    <ClInclude Include="Event.h" />
+    <ClInclude Include="FakeGingiva.h" />
+    <ClInclude Include="IGingivaDeformer.h" />
+    <ClInclude Include="RealGingiva.h" />
+    <ClInclude Include="BaseRingLayout.h" />
+    <ClInclude Include="RealGingivaMarkup.h" />
+    <ClInclude Include="RealGingivaParams.h" />
+    <ClInclude Include="RealGingivaTrimline.h" />
+    <ClInclude Include="ZeroStageGingiva.h" />
+    <ClInclude Include="FakeGingivaHeuristicsSettings.h" />
+    <ClInclude Include="Filler.h" />
+    <ClInclude Include="Fillers.h" />
+    <ClInclude Include="FixtureBase.h" />
+    <ClInclude Include="Gingiva.h" />
+    <ClInclude Include="GingivaType.h" />
+    <ClInclude Include="GlobalCoordinateSystem.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="GingivaScan.h" />
+    <ClInclude Include="JawQuadrant.h" />
+    <ClInclude Include="Jaw.h" />
+    <ClInclude Include="JawPair.h" />
+    <ClInclude Include="JawScan.h" />
+    <ClInclude Include="JawType.h" />
+    <ClInclude Include="Library.h" />
+    <ClInclude Include="MlBasis.h" />
+    <ClInclude Include="OriginalScan.h" />
+    <ClInclude Include="PrintableModel.h" />
+    <ClInclude Include="RoundingPrecision.h" />
+    <ClInclude Include="Product.h" />
+    <ClInclude Include="SkullBone.h" />
+    <ClInclude Include="SkullBoneDecimation.h" />
+    <ClInclude Include="StageController.h" />
+    <ClInclude Include="Stage.h" />
+    <ClInclude Include="Stages.h" />
+    <ClInclude Include="SupplymentaryData.h" />
+    <ClInclude Include="Teeth.h" />
+    <ClInclude Include="Arch.h" />
+    <ClInclude Include="TeethContact.h" />
+    <ClInclude Include="TeethIPRUtils.h" />
+    <ClInclude Include="TeethTransforms.h" />
+    <ClInclude Include="Tooth.h" />
+    <ClInclude Include="ToothChart.h" />
+    <ClInclude Include="ToothId.h" />
+    <ClInclude Include="ToothOcclusion.h" />
+    <ClInclude Include="ToothPairId.h" />
+    <ClInclude Include="StagingStrategies.h" />
+    <ClInclude Include="ToothStages.h" />
+    <ClInclude Include="ToothStagesUtils.h" />
+    <ClInclude Include="ToothType.h" />
+    <ClInclude Include="TreatmentPlanStrategy.h" />
+    <ClInclude Include="Veneer.h" />
+    <ClInclude Include="VeneerMinimumThickness.h" />
+    <ClInclude Include="VeneerUnits.h" />
+    <ClInclude Include="Validating.h" />
+    <ClInclude Include="XfExtractor.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Attachment.cpp" />
+    <ClCompile Include="AttachmentShape.cpp" />
+    <ClCompile Include="AttachmentPresets.cpp" />
+    <ClCompile Include="AttachmentsLibrary.cpp" />
+    <ClCompile Include="Aligner.cpp" />
+    <ClCompile Include="Backup.cpp" />
+    <ClCompile Include="Case.cpp" />
+    <ClCompile Include="CaseObjects.cpp" />
+    <ClCompile Include="StageAndJaw.cpp" />
+    <ClCompile Include="TemplatePlaceholders.cpp" />
+    <ClCompile Include="CaseUtils.cpp" />
+    <ClCompile Include="CBCTLoader.cpp" />
+    <ClCompile Include="Crown.cpp" />
+    <ClCompile Include="Crowns.cpp" />
+    <ClCompile Include="CTTeeth.cpp" />
+    <ClCompile Include="CTTooth.cpp" />
+    <ClCompile Include="DataModelUtils.cpp" />
+    <ClCompile Include="DentalBitsetThreadSafe.cpp" />
+    <ClCompile Include="DentalMeshObject.cpp" />
+    <ClCompile Include="DentalBitset.cpp" />
+    <ClCompile Include="DentalObject.cpp" />
+    <ClCompile Include="Event.cpp" />
+    <ClCompile Include="FakeGingiva.cpp" />
+    <ClCompile Include="RealGingiva.cpp" />
+    <ClCompile Include="ZeroStageGingiva.cpp" />
+    <ClCompile Include="RealGingivaParams.cpp" />
+    <ClCompile Include="RealGingivaTrimline.cpp" />
+    <ClCompile Include="Filler.cpp" />
+    <ClCompile Include="FillerData.cpp" />
+    <ClCompile Include="Fillers.cpp" />
+    <ClCompile Include="Gingiva.cpp" />
+    <ClCompile Include="GingivaType.cpp" />
+    <ClCompile Include="GlobalCoordinateSystem.cpp" />
+    <ClCompile Include="GingivaScan.cpp" />
+    <ClCompile Include="Jaw.cpp" />
+    <ClCompile Include="JawPair.cpp" />
+    <ClCompile Include="JawScan.cpp" />
+    <ClCompile Include="Library.cpp" />
+    <ClCompile Include="MlBasis.cpp" />
+    <ClCompile Include="Nightguard.cpp" />
+    <ClCompile Include="OriginalScan.cpp" />
+    <ClCompile Include="Pontic.cpp" />
+    <ClCompile Include="Pontics.cpp" />
+    <ClCompile Include="PrintableMatrix.cpp" />
+    <ClCompile Include="PrintableModel.cpp" />
+    <ClCompile Include="Product.cpp" />
+    <ClCompile Include="RoundingPrecision.cpp" />
+    <ClCompile Include="SkullBone.cpp" />
+    <ClCompile Include="SkullBoneDecimation.cpp" />
+    <ClCompile Include="SkullVoxels.cpp" />
+    <ClCompile Include="StageController.cpp" />
+    <ClCompile Include="Stage.cpp" />
+    <ClCompile Include="Stages.cpp" />
+    <ClCompile Include="StageGingiva.cpp" />
+    <ClCompile Include="StaticGingiva.cpp" />
+    <ClCompile Include="SupplymentaryData.cpp" />
+    <ClCompile Include="Teeth.cpp" />
+    <ClCompile Include="Arch.cpp" />
+    <ClCompile Include="TeethContact.cpp" />
+    <ClCompile Include="TeethIPRUtils.cpp" />
+    <ClCompile Include="TeethTransforms.cpp" />
+    <ClCompile Include="Tooth.cpp" />
+    <ClCompile Include="ToothChart.cpp" />
+    <ClCompile Include="ToothId.cpp" />
+    <ClCompile Include="JawType.cpp" />
+    <ClCompile Include="ToothLandmarksModel.cpp" />
+    <ClCompile Include="StagingStrategies.cpp" />
+    <ClCompile Include="ToothStages.cpp" />
+    <ClCompile Include="ToothStagesUtils.cpp" />
+    <ClCompile Include="TreatmentPlanStrategy.cpp" />
+    <ClCompile Include="Veneer.cpp" />
+    <ClCompile Include="VeneerMinimumThickness.cpp" />
+    <ClCompile Include="VeneerUnits.cpp" />
+    <ClCompile Include="Validating.cpp" />
+    <ClCompile Include="XfExtractor.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
+      <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj">
+      <Project>{7cc4f0fe-ace6-4441-9dd7-296066b6d69f}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

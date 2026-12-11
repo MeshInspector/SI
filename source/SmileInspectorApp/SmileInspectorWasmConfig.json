@@ -1,0 +1,14 @@
+{
+  "clinical": {},
+  "technical": {
+    "TaskManager": {
+      "MaxCountThreads": 2
+    },
+    "UseDocking": false,
+    "Plugins": {
+      "Autosave": {
+        "savePrintableModels": false
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# Only dense macro and template machinery clang-format gets wrong, and code taken over as is,
+# belong here. Ordinary code follows the project style even when the result is not what its
+# author would have written.
+
+# Template-heavy serialization machinery where clang-format misreads `F & Flags::x` as a
+# reference declaration and rewrites it to `F& Flags::x` - valid, but actively misleading.
+Utils/JsonReflections.h
+
+# Multi-line macros whose backslash continuations clang-format reflows, pulling the lambda
+# up onto the argument line and making the scope-guard bodies harder to follow.
+Utils/GeneralMacros.h
+
+# Code taken over as is: its own layout and its own conventions stay until it is rewritten, so
+# the formatter leaves it alone.
+DataModelUtils/WebServices/SharedMemory.cpp
+DataModelUtils/WebServices/SharedMemory.h
+DentalGeometry/AlignerGeneration.cpp
+DentalGeometry/AlignerGeneration.h
+DentalGeometry/FillerGeneration.h
+SmileInspectorPlugins/SectionPlugin.cpp
+SmileInspectorPlugins/SectionPlugin.h
+SmileInspectorPlugins/CBCT/SceneBoxWidget.cpp
+SmileInspectorPlugins/CBCT/SceneBoxWidget.h
+SmileInspectorPlugins/CBCT/SetActiveVoxelsBoxPlugin.cpp
+SmileInspectorPlugins/CBCT/SetActiveVoxelsBoxPlugin.h
+SmileInspectorPlugins/ManualAlignViewportsHelper.cpp
+SmileInspectorPlugins/ManualAlignViewportsHelper.h
+SmileInspectorPlugins/CBCT/VoxelsSlicePlugin.cpp
+SmileInspectorPlugins/CBCT/VoxelsSlicePlugin.h
+SmileInspectorPlugins/CBCT/ChangeIsoPlugin.cpp
+SmileInspectorPlugins/CBCT/ChangeIsoPlugin.h

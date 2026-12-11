@@ -1,0 +1,20 @@
+{
+  "environments": {
+    "production": {
+      "suffix": "",
+      "upgrade_code": "5791F7A8-3980-459E-A6F7-69EE0E739A9F"
+    },
+    "qa": {
+      "suffix": "_qa",
+      "upgrade_code": "8FDCD7C3-4708-462D-805B-80DA0A777626"
+    },
+    "dev": {
+      "suffix": "_dev",
+      "upgrade_code": "DDE7E862-B012-4EEE-B9EE-BC5F9BDC0FA8"
+    },
+    "next": {
+      "suffix": "",
+      "upgrade_code": "5791F7A8-3980-459E-A6F7-69EE0E739A9F"
+    }
+  }
+}

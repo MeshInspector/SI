@@ -1,0 +1,232 @@
+name: Build and Test Wasm
+
+on:
+  # Triggers the workflow from primary build task
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+      app_version:
+        required: false
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        default: true
+      environment:
+        required: false
+        type: string
+        default: "dev"
+
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+    inputs:
+      app_version:
+        required: false
+        description: app_version to be set
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        description: whether need to upload artifacts
+        default: true
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+        default: "dev"
+
+permissions:
+  contents: write
+
+jobs:
+  wasm-build:
+    timeout-minutes: 180
+    runs-on: [self-hosted, X64, Linux, smileinspector, georgia]
+    container:
+      image: emscripten/emsdk:4.0.19
+      options: --user root
+    strategy:
+      fail-fast: false
+      # Each matrix entry builds wasm once and packages it into two archives:
+      # the plain viewer and the embedded viewer. They share the same .wasm/.js/.data
+      # and differ only by which index_*.html / bootstrap_*.html is shipped.
+      matrix:
+        config: [Multithreaded, Singlethreaded]
+        include:
+          - config: Multithreaded
+            plain-aws-dir: RSV
+            plain-archive-name: SmileInspectorViewerWasm
+            plain-release-postfix: ""
+            embed-aws-dir: RSV_Embed
+            embed-archive-name: SmileInspectorViewerWasmEmbed
+            embed-release-postfix: Embed_
+          - config: Singlethreaded
+            plain-aws-dir: SRSV
+            plain-archive-name: SmileInspectorViewerWasmSingle
+            plain-release-postfix: Single_
+            embed-aws-dir: SRSV_Embed
+            embed-archive-name: SmileInspectorViewerWasmEmbed
+            embed-release-postfix: Single_
+
+    steps:
+      - name: Echo env
+        id: echo-env
+        run: |
+          echo "UPLOAD_ARTIFACTS = ${{ inputs.UPLOAD_ARTIFACTS == true || inputs.UPLOAD_ARTIFACTS == 'true' }}"
+          echo "bool UPLOAD_ARTIFACTS = ${{ inputs.UPLOAD_ARTIFACTS == true }}"
+          echo "str UPLOAD_ARTIFACTS = ${{ inputs.UPLOAD_ARTIFACTS == 'true' }}"
+          echo "github.event.inputs UPLOAD_ARTIFACTS = ${{ github.event.inputs.UPLOAD_ARTIFACTS == true || github.event.inputs.UPLOAD_ARTIFACTS == 'true' }}"
+
+      - name: Get AWS instance type
+        run: curl -m 2 http://169.254.169.254/latest/meta-data/instance-type || true
+
+      # the container runs as root, the workspace and its submodules belong to the runner's user
+      - name: Set safe directory for Git
+        run: git config --global --add safe.directory '*'
+
+      # TODO: setup smileinspector-bot account and use its token
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: recursive
+          # no token in .git/config: the post step would rewrite it as root after the owner is given back
+          persist-credentials: false
+
+      # The emsdk of the official image, with the proxying fix MeshLib's own image carries; libc-mt is rebuilt with it on
+      # first use. ninja, gettext (msgfmt for the translations) and gh (the upload to a release) are not in that image.
+      - name: Prepare emsdk
+        run: |
+          for attempt in 1 2 3; do
+            if apt-get update && apt-get install -y --no-install-recommends ninja-build gettext pkg-config gh; then break; fi
+            if [ "${attempt}" = 3 ]; then exit 1; fi
+            rm -rf /var/lib/apt/lists/*
+            sleep 60
+          done
+          cd /emsdk/upstream/emscripten
+          git apply -p1 --include='system/lib/pthread/proxying.c' "${GITHUB_WORKSPACE}/thirdparty/MeshLib/docker/patches/emscripten-26582.patch"
+          find /emsdk/upstream/emscripten/cache/sysroot -name 'libc-mt*.a' -print -delete
+
+      # -c safe.directory: the checkout is the runner user's, not root's of the container; it writes nothing.
+      - name: Get the MeshLib commit
+        id: meshlib
+        shell: bash
+        run: |
+          commit="$(git -c safe.directory='*' -C thirdparty/MeshLib rev-parse HEAD)"
+          test -n "${commit}"
+          echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+      # The thirdparty is built here once per variant and taken from the cache after: the key is the MeshLib commit (its
+      # thirdparty sources and scripts), our scripts that build them, and the emsdk.
+      - name: Restore wasm thirdparty from cache
+        id: thirdparty-cache
+        if: ${{ !startsWith( github.ref, 'refs/heads/release/' ) && !startsWith( github.base_ref, 'release/' ) }}
+        uses: actions/cache@v6
+        with:
+          path: build/wasm-thirdparty-${{ matrix.config == 'Multithreaded-64Bit' && 'x64' || 'x32' }}-${{ contains(matrix.config, 'Singlethreaded') && 'st' || 'mt' }}
+          key: wasm-thirdparty-${{ matrix.config == 'Multithreaded-64Bit' && 'x64' || 'x32' }}-${{ contains(matrix.config, 'Singlethreaded') && 'st' || 'mt' }}-${{ steps.meshlib.outputs.commit }}-${{ hashFiles('scripts/build_thirdparty.sh', 'scripts/build_wasm_thirdparty.sh', 'scripts/_setup_emscripten_env.sh', 'scripts/emsdk_tools.sh') }}-emsdk-4.0.19
+
+      - name: Build wasm thirdparty
+        if: ${{ steps.thirdparty-cache.outputs.cache-hit != 'true' }}
+        shell: bash
+        env:
+          # MeshLib is built by the Build step below, not by build_thirdparty.sh after the thirdparty
+          USE_LEGACY_BUILD_PATH: "1"
+        run: |
+          ./scripts/build_wasm_thirdparty.sh ${{ matrix.config == 'Multithreaded-64Bit' && '-wasm64' || '-wasm32' }} ${{ contains(matrix.config, 'Singlethreaded') && '-singlethread' || '-multithread' }}
+          # only what is installed goes to the cache: the build trees and the boost sources are a multiple of it
+          cd "build/wasm-thirdparty-${{ matrix.config == 'Multithreaded-64Bit' && 'x64' || 'x32' }}-${{ contains(matrix.config, 'Singlethreaded') && 'st' || 'mt' }}"
+          rm -rf boost-libs *_build
+
+      # the zlib port the thirdparty links: built into the emsdk cache, which a new container does not have
+      - name: Link thirdparty for the build
+        shell: bash
+        run: |
+          source /emsdk/emsdk_env.sh > /dev/null
+          embuilder build zlib ${{ matrix.config == 'Multithreaded-64Bit' && '--wasm64' || '' }}
+          ln -sfn "${PWD}/build/wasm-thirdparty-${{ matrix.config == 'Multithreaded-64Bit' && 'x64' || 'x32' }}-${{ contains(matrix.config, 'Singlethreaded') && 'st' || 'mt' }}" ./build/lib
+
+      # build_source.sh builds MeshLib only when bin/libMRMesh.a is missing; bin is all SI takes from it.
+      # The viewer and the patient viewer build the same MeshLib and share the key: on a miss both build it, run in
+      # parallel, and the one saving second is refused; the next run takes it. A release branch builds anew.
+      - name: Restore MeshLib from cache
+        if: ${{ !startsWith( github.ref, 'refs/heads/release/' ) && !startsWith( github.base_ref, 'release/' ) }}
+        uses: actions/cache@v6
+        with:
+          path: build/wasm-meshlib-viewer-x32-${{ matrix.config == 'Singlethreaded' && 'st' || 'mt' }}/Release/bin
+          key: wasm-meshlib-viewer-x32-${{ matrix.config == 'Singlethreaded' && 'st' || 'mt' }}-bin-own-thirdparty-${{ steps.meshlib.outputs.commit }}-${{ hashFiles('scripts/build_thirdparty.sh', 'scripts/build_wasm_thirdparty.sh', 'scripts/_setup_emscripten_env.sh', 'scripts/emsdk_tools.sh') }}-emsdk-4.0.19
+
+      - name: Update application version
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: python3 ./scripts/update_application_version.py ${{inputs.app_version}}
+
+      - name: Update authorization environment
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        shell: bash
+        run: |
+          python3 -m pip install json5
+          python3 ./scripts/update_environment_config.py "${{inputs.environment}}"
+
+      - name: Build
+        env:
+          MR_EMSCRIPTEN: "ON"
+          EMSCRIPTEN_WASM64: "OFF"
+          EMSCRIPTEN_SINGLETHREAD: ${{ contains(matrix.config, 'Singlethreaded') && 'ON' || 'OFF' }}
+          MR_USE_CPP_23: "OFF"
+          USE_LEGACY_BUILD_PATH: "1"
+          # set to 1 by "Re-run jobs with debug logging"; prints full compiler commands
+          VERBOSE: ${{ runner.debug }}
+        run: |
+          #./scripts/build_thirdparty.sh
+          ./scripts/build_source_viewer.sh
+
+      - name: Package plain viewer
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        env:
+          BUILD_BIN_DIR: ./build/WebViewer/bin
+          SCRIPTS_DIR: ./scripts
+          INDEX_HTML: index_viewer.html
+          BOOTSTRAP_HTML: bootstrap_viewer.html
+          OUT_DIR: ${{ matrix.plain-aws-dir }}
+          ARCHIVE_NAME: ${{ matrix.plain-archive-name }}_${{ matrix.plain-release-postfix }}${{ inputs.app_version }}
+          APP_VERSION: ${{ inputs.app_version }}
+        run: ./scripts/devops/package_viewer.sh
+
+      - name: Package embedded viewer
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        env:
+          BUILD_BIN_DIR: ./build/WebViewer/bin
+          SCRIPTS_DIR: ./scripts
+          INDEX_HTML: index_embedded_viewer.html
+          BOOTSTRAP_HTML: bootstrap_embedded_viewer.html
+          OUT_DIR: ${{ matrix.embed-aws-dir }}
+          ARCHIVE_NAME: ${{ matrix.embed-archive-name }}_${{ matrix.embed-release-postfix }}${{ inputs.app_version }}
+          APP_VERSION: ${{ inputs.app_version }}
+        run: ./scripts/devops/package_viewer.sh
+
+      - name: Upload Distribution to Github Releases
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release upload \
+                  ${{inputs.tag}} \
+                  --clobber \
+                  ${{ matrix.plain-archive-name }}_${{ matrix.plain-release-postfix }}${{ inputs.app_version }}.zip \
+                  ${{ matrix.embed-archive-name }}_${{ matrix.embed-release-postfix }}${{ inputs.app_version }}.zip
+
+      # The container runs as root, the workspace and the temp folder (HOME is in it) of a self-hosted runner outlive the
+      # job: what the job made is given back to the runner's user, or a job of a branch still on the old image, which runs
+      # as that user, cannot clean it
+      - name: Give the workspace back to the runner's user
+        if: ${{ always() }}
+        run: |
+          owner="$(stat -c '%u:%g' "${GITHUB_WORKSPACE}/..")"
+          if [ "${owner%%:*}" = 0 ]; then echo "::error::the runner's folder is root's, no owner to give back"; exit 1; fi
+          chown -R "${owner}" "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}"

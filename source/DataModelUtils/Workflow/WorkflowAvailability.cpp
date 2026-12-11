@@ -1,0 +1,255 @@
+#include "WorkflowAvailability.h"
+
+#include "../ConfigServiceManager.h"
+#include "../DataModelCheckers.h"
+#include "../i18n.h"
+#include "../LibrariesAttachmentsManager.h"
+#include "../LibrariesTeethManager.h"
+#include "../PermissionsUtils.h"
+#include "../WebServices/ConfigurationService.h"
+
+// implementation in WorkflowVeneerAvailability.cpp
+extern MR::Expected<void> checkWorkflowVeneerTypeAvailableImpl(
+    const WorkflowType workFlowType, const std::shared_ptr<DataModel::JawPair>& jawPair );
+
+namespace
+{
+// The right the automatic part of a step needs, from technical.Workflow.FastForward.Steps
+struct FastForwardStep
+{
+    std::string permission;
+
+    MLHELPERS_REFLECTED( ( "Permission", permission ) )
+};
+
+// Null for a step with no automatic part: one of the user's, a run only ends in it
+const FastForwardStep* sFastForwardStep( const WorkflowType workFlowType )
+{
+    switch ( workFlowType )
+    {
+    case WorkflowType::OcclusalFacialSetup:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.OcclusalFacialSetup">();
+    case WorkflowType::Articulation:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.Articulation">();
+    case WorkflowType::Segmentation:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.Segmentation">();
+    case WorkflowType::MatchTeeth:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.MatchTeeth">();
+    case WorkflowType::RealGingiva:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.RealGingiva">();
+    case WorkflowType::FinalPos:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.FinalPos">();
+    case WorkflowType::Staging:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.Staging">();
+    case WorkflowType::Attachments:
+        return &MLHelpers::getConfig<FastForwardStep, "technical.Workflow.FastForward.Steps.Attachments">();
+    default:
+        return nullptr;
+    }
+}
+
+MR::Expected<void> checkOcclusalFacialSetup( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkJawScanExists( jawPair ); !check )
+        return check;
+    return {};
+}
+MR::Expected<void> checkArticulation( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkJawScanExists( jawPair ); !check )
+        return check;
+    if ( const auto check = DataModel::checkJawScanExists( jawPair, JawType::Upper ); !check )
+        return check;
+    if ( const auto check = DataModel::checkJawScanExists( jawPair, JawType::Lower ); !check )
+        return check;
+    return {};
+}
+MR::Expected<void> checkSegmentation( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkJawScanExists( jawPair ); !check )
+        return check;
+    return {};
+}
+MR::Expected<void> checkMatchTeeth( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkCrownsExists( jawPair ); !check )
+        return check;
+
+    const auto availableJaws = DataModel::getJawTypes( jawPair );
+    for ( const auto jawType : availableJaws )
+    {
+        if ( const auto check = DataModel::checkCrownsExists( jawPair, jawType ); !check )
+            return check;
+    }
+    return {};
+}
+MR::Expected<void> checkFinalPos( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkTeethExists( jawPair ); !check )
+        return check;
+
+    const auto availableJaws = DataModel::getJawTypes( jawPair );
+    for ( const auto jawType : availableJaws )
+    {
+        if ( const auto check = DataModel::checkTeethExists( jawPair, jawType ); !check )
+            return check;
+    }
+    return {};
+}
+// the gingiva is built around the teeth the matching made, as Final Position works on them
+MR::Expected<void> checkRealGingiva( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    return checkFinalPos( jawPair );
+}
+MR::Expected<void> checkStaging( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkTeethExists( jawPair ); !check )
+        return check;
+
+    const auto availableJaws = DataModel::getJawTypes( jawPair );
+    for ( const auto jawType : availableJaws )
+    {
+        if ( const auto check = DataModel::checkTeethExists( jawPair, jawType ); !check )
+            return check;
+    }
+    return {};
+}
+// a tooth on either jaw is enough: attachment goes on a tooth, not on a jaw
+MR::Expected<void> checkAttachments( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    return DataModel::checkTeethExists( jawPair, JawType::Unknown );
+}
+MR::Expected<void> checkExport( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( const auto check = DataModel::checkTeethExists( jawPair ); !check )
+        return check;
+
+    const auto availableJaws = DataModel::getJawTypes( jawPair );
+    for ( const auto jawType : availableJaws )
+    {
+        if ( const auto check = DataModel::checkTeethExists( jawPair, jawType ); !check )
+            return check;
+    }
+    return {};
+}
+
+MR::Expected<void> checkWorkflowTypeAvailableImpl(
+    const WorkflowType workFlowType, const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    switch ( workFlowType )
+    {
+    case WorkflowType::OcclusalFacialSetup:
+        return checkOcclusalFacialSetup( jawPair );
+    case WorkflowType::Articulation:
+        return checkArticulation( jawPair );
+    case WorkflowType::Segmentation:
+        return checkSegmentation( jawPair );
+    case WorkflowType::MatchTeeth:
+        return checkMatchTeeth( jawPair );
+    case WorkflowType::RealGingiva:
+        return checkRealGingiva( jawPair );
+    case WorkflowType::FinalPos:
+        return checkFinalPos( jawPair );
+    case WorkflowType::Staging:
+        return checkStaging( jawPair );
+    case WorkflowType::Export:
+        return checkExport( jawPair );
+    case WorkflowType::Attachments:
+        return checkAttachments( jawPair );
+    default:
+        return {};
+    };
+}
+
+} // namespace
+
+namespace Workflow
+{
+
+MR::Expected<void> checkWorkflowTypeAvailable(
+    const Utils::CaseType caseType, const WorkflowType workFlowType,
+    const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( caseType == Utils::CaseType::Veneer )
+        return checkWorkflowVeneerTypeAvailableImpl( workFlowType, jawPair );
+
+    return checkWorkflowTypeAvailableImpl( workFlowType, jawPair );
+}
+
+MR::Expected<void> checkStepPermission( const WorkflowType workFlowType )
+{
+    const auto* step = sFastForwardStep( workFlowType );
+    return step ? Permissions::checkPermission( step->permission ) : MR::Expected<void>{};
+}
+
+bool isAutomaticStep( const WorkflowType workFlowType )
+{
+    return sFastForwardStep( workFlowType ) != nullptr;
+}
+
+// The steps this product lets a run take on its own, from technical.Workflow.FastForward.Enabled
+const std::vector<WorkflowType>& getFastForwardSteps( const Utils::CaseType caseType )
+{
+    static const std::vector<WorkflowType> none;
+    switch ( caseType )
+    {
+    case Utils::CaseType::Orthodontical:
+        return MLHelpers::getConfig<
+            std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Orthodontical">();
+    case Utils::CaseType::Retainer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Retainer">();
+    case Utils::CaseType::Veneer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Veneer">();
+    case Utils::CaseType::Nightguards:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Nightguards">();
+    case Utils::CaseType::Braces:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Braces">();
+    default:
+        // Product nobody described automates nothing, safe way round for one that exports. ModelPreparation
+        // lands here and never comes up: matching service types CMS case only, jaw pair stays Orthodontical
+        return none;
+    }
+}
+
+MR::Expected<void> checkFastForwardEnabled( const Utils::CaseType caseType, const WorkflowType workFlowType )
+{
+    const auto& enabled = getFastForwardSteps( caseType );
+    if ( std::find( enabled.begin(), enabled.end(), workFlowType ) == enabled.end() )
+        return MR::unexpected( s_tr( STEP_IS_NOT_RUN_AUTOMATICALLY ) );
+
+    return checkStepPermission( workFlowType );
+}
+
+std::vector<std::string> librariesDownloadingForRun( const Utils::CaseType caseType, const WorkflowType stopAfter )
+{
+    bool teeth = false;
+    bool attachments = false;
+    for ( const auto step : getFastForwardSteps( caseType ) )
+    {
+        // auto-cleanup of segmentation fits default library to scan, matching takes it
+        teeth = teeth || step == WorkflowType::Segmentation || step == WorkflowType::MatchTeeth;
+        attachments = attachments || step == WorkflowType::Attachments;
+        if ( step == stopAfter )
+            break;
+    }
+
+    std::vector<std::string> names;
+    if ( ( teeth || attachments ) && ConfigServiceManager::isManifestPending() )
+        names.push_back( WebServices::ConfigService::getManifestFileName() );
+    if ( teeth )
+    {
+        const auto& manager = Libraries::LibrariesTeeth::instance();
+        const auto defaultName = manager.defaultLibraryName( caseType );
+        const auto fetched = manager.downloading( caseType );
+        if ( std::ranges::find( fetched, defaultName ) != fetched.end() )
+            names.push_back( defaultName );
+    }
+    if ( attachments )
+    {
+        const auto fetched = Libraries::LibrariesAttachments::instance().downloading( caseType );
+        names.insert( names.end(), fetched.begin(), fetched.end() );
+    }
+    return names;
+}
+
+} // namespace Workflow

@@ -1,0 +1,75 @@
+name: Format check
+
+on:
+  workflow_call:
+
+jobs:
+  format-check:
+    timeout-minutes: 15
+    # The same runner as the Windows build: its VS2026 ships the clang-format developers
+    # get locally, and the result depends on the version -- 17.x/18.x wrap lines differently.
+    runs-on:
+      [vs-2026, georgia, smileinspector]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          # full history: the check diffs the branch against its base
+          fetch-depth: 0
+
+      # A pull request is compared against its target branch, a push against whatever the branch
+      # pointed at beforehand. A brand-new branch reports all zeroes, a manual run reports nothing
+      # at all; either way there is no previous state to diff against.
+      - name: Work out what to compare against
+        shell: pwsh
+        run: |
+          $base = if ('${{ github.event_name }}' -eq 'pull_request')
+                  { 'origin/${{ github.base_ref }}' } else { '${{ github.event.before }}' }
+          if ($base -match '^0{40}$') { $base = '' }
+          "FORMAT_BASE=$base" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check the C++ of the touched files
+        shell: pwsh
+        run: |
+          if (-not $env:FORMAT_BASE) { Write-Host 'nothing to compare against'; exit 0 }
+          ./scripts/apply_clang_format.ps1 -Check -Base $env:FORMAT_BASE
+
+      # The touched files, not the whole tree: a self-hosted workspace created before .gitattributes
+      # landed keeps CRLF in files nobody has changed since, and git reports those clean, so nothing
+      # ever rewrites them -- a whole-tree run then passes or fails by which runner took the job.
+      # Runs even when the step above failed.
+      - name: Check the JSON and the YAML of the touched files
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          if (-not $env:FORMAT_BASE) { Write-Host 'nothing to compare against'; exit 0 }
+          # -d drops the deletions: a file this branch removed has nothing left to check.
+          $files = git diff --name-only --diff-filter=d $env:FORMAT_BASE HEAD
+          if (-not $files) { Write-Host 'no files touched'; exit 0 }
+          py -3.12 scripts/check_editorconfig.py @files
+
+      # The added lines only: hundreds of old calls stay until a change touches them, and C4996,
+      # which would name them all, is off until they are gone.
+      - name: Check that the added C++ calls nothing deprecated
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          if (-not $env:FORMAT_BASE) { Write-Host 'nothing to compare against'; exit 0 }
+          py -3.12 scripts/check_deprecated_calls.py $env:FORMAT_BASE
+
+      # The whole theme and the whole styles every time: a name stops resolving when the other file
+      # renames it, which is a change these two files need not have in common.
+      - name: Check the names the theme and the styles use
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: py -3.12 scripts/check_style_names.py
+
+      # Every chain every time: a field goes missing from GeneralConfig.json in a change that never
+      # touches the application file overriding it.
+      - name: Check that no config of an application adds a field the files before it lack
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: py -3.12 scripts/check_config_chains.py

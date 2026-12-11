@@ -1,0 +1,74 @@
+name: Codesign Windows
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release Tag'
+        required: true
+      app_version:
+        description: 'App Version'
+        required: true
+
+jobs:
+  codesign:
+    timeout-minutes: 10
+    runs-on: [windows-x64-codesign]
+    steps:
+      - name: Remove old local Windows Installer
+        run: Remove-Item "SmileInspectorInstaller_*.exe" -ErrorAction SilentlyContinue
+
+      - name: Download Windows Installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download ${{inputs.tag}} `
+                             --repo $env:GITHUB_REPOSITORY `
+                             --pattern "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+
+      - name: Sign Burn Engine
+        run: |
+          wix burn detach "SmileInspectorInstaller_${{inputs.app_version}}.exe" -engine burnengine.exe
+          signtool.exe sign /d "SmileInspector" `
+                            /f "${{ secrets.WINDOWS_SIGNTOOL_F_PARAM }}" `
+                            /csp "${{ secrets.WINDOWS_SIGNTOOL_CSP_PARAM }}" `
+                            /kc "[{{${{ secrets.WINDOWS_SIGNTOOL_KC_PARAM_TOKEN_PASSWORD }}}}]=${{ secrets.WINDOWS_SIGNTOOL_KC_PARAM_CONTAINER_NAME }}" `
+                            /fd SHA256 `
+                            /t http://timestamp.digicert.com `
+                            "burnengine.exe"
+
+      - name: Reattach Burn Engine
+        run: |
+          wix burn reattach "SmileInspectorInstaller_${{inputs.app_version}}.exe" -engine burnengine.exe -o "SmileInspectorInstaller_${{inputs.app_version}}_resembled.exe"
+          Remove-Item "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+          Rename-Item -Path "SmileInspectorInstaller_${{inputs.app_version}}_resembled.exe" -NewName "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+
+      - name: Sign Bandle Installer
+        run: |
+          signtool.exe sign /d "SmileInspector" `
+                            /f "${{ secrets.WINDOWS_SIGNTOOL_F_PARAM }}" `
+                            /csp "${{ secrets.WINDOWS_SIGNTOOL_CSP_PARAM }}" `
+                            /kc "[{{${{ secrets.WINDOWS_SIGNTOOL_KC_PARAM_TOKEN_PASSWORD }}}}]=${{ secrets.WINDOWS_SIGNTOOL_KC_PARAM_CONTAINER_NAME }}" `
+                            /fd SHA256 `
+                            /t http://timestamp.digicert.com `
+                            "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+
+      - name: Show Sign Info
+        run: signtool.exe verify /pa /v "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+
+      - name: Upload Distribution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload ${{inputs.tag}} `
+                            --repo $env:GITHUB_REPOSITORY `
+                            "SmileInspectorInstaller_${{inputs.app_version}}.exe" `
+                            --clobber

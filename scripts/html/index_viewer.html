@@ -1,0 +1,76 @@
+<!doctypehtml>
+<html lang=en-us>
+
+<head>
+    <meta charset=utf-8>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=0.8, minimum-scale=0.8, maximum-scale=0.8, user-scalable=no"/>
+    <title>SmileInspector</title>
+    <link id="app-favicon" rel="icon" type="image/x-icon" href="/favicon.ico">
+    <script src="favicon_loading.js"></script>
+    <!-- Eruda mobile console (local hosts or ?debug) -->
+    <script>
+      (() => {
+        const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'smileinspector.local']);
+        const isLocal    = LOCAL_HOSTS.has(location.hostname);
+        const forceDebug = new URLSearchParams(location.search).has('debug');
+        if (!isLocal && !forceDebug) return;
+
+        const script = document.createElement('script');
+        // Relative path — eruda.js is packaged next to this HTML (into
+        // /mt32/ and /st/ subdirs on the CDN), so an absolute '/eruda.js'
+        // would 404 on the deployed variant.
+        script.src = 'eruda.js';
+        script.onload  = () => { try { eruda.init(); } catch (e) { console.error('[eruda.init] failed:', e); } };
+        script.onerror = () => console.warn('[eruda] failed to load /eruda.js');
+        document.head.appendChild(script);
+
+        addEventListener('error',              (e) => console.error('[window.error]', e.message, 'at', e.filename + ':' + e.lineno));
+        addEventListener('unhandledrejection', (e) => console.error('[promise.reject]', e.reason));
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="wasm_loader.css">
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/js-cookie@3.0.5/dist/js.cookie.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/jwt-decode@4.0.0/build/cjs/index.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/oidc-client-ts@3.4.1/dist/browser/oidc-client-ts.min.js"></script>
+    <script src="auth_config.js"></script>
+    <script src="auth.js"></script>
+    <!-- Google Tag Manager --> <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start': new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0], j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src= 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f); })(window,document,'script','dataLayer','GTM-NKNS68TV');</script> <!-- End Google Tag Manager -->
+</head>
+
+<body class="dark-theme adaptive-theme">
+<div class="wasm-canvas-host wasm-canvas-host--fullscreen">
+    <div class="wasm-loader" id="wasm-loader" role="status" aria-live="polite">
+        <div class="wasm-loader__panel">
+            <div class="wasm-loader__spinner"></div>
+        </div>
+    </div>
+    <canvas class=emscripten id="canvas" oncontextmenu=event.preventDefault() tabindex=-1></canvas>
+</div>
+<script src="ios_detect.js"></script>
+<script src="popups.js"></script>
+<script src="wasm_loader.js"></script>
+<script src="io_files.js"></script>
+<script src="post_load_viewer.js"></script>
+<script src="io_files_extend.js"></script>
+<script src="open_link.js"></script>
+<script src="reset_events.js"></script>
+<script src="resize.js"></script>
+<script src="setter_cursor_type.js"></script>
+<script src="smileinspector_wasm_listeners.js"></script>
+<script src="smileinspector_caching.js"></script>
+<script src="web_request.js"></script>
+<script src="color_theme.js"></script>
+<script src="version.js"></script>
+<script src="config.js"></script>
+<script src="error.js"></script>
+<script src="module-init-shared.js"></script>
+<script src="module-init.js"></script>
+<script async src=SmileInspectorViewer.js></script>
+
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-NKNS68TV" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript> <!-- End Google Tag Manager (noscript) -->
+</body>
+
+</html>

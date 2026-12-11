@@ -1,0 +1,469 @@
+{
+  "Items": [
+    {
+      "Name": "Undo",
+      "Tooltip": "Undo the last action.",
+      "Icon": "\uF0E2"
+    },
+    {
+      "Name": "Redo",
+      "Tooltip": "Redo last undone action.",
+      "Icon": "\uF01E"
+    },
+    {
+      "Name": "Open Case",
+      "Tooltip": "Allows to open case.",
+      "Icon": "\uF83E"
+    },
+    {
+      "Name": "Occlusogram",
+      "Tooltip": "Color occlusions (close and negative values).",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "IP Contacts",
+      "Tooltip": "Show labels for IP Contacts.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "IPR Values",
+      "Tooltip": "Add and edit IPR values.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Hex Viewports",
+      "Tooltip": "Colors scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Teeth Numeration",
+      "Tooltip": "Show teeth numeration.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Grid",
+      "Tooltip": "Show/Hide grid.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Fit To Screen",
+      "Caption": "Fit To Screen",
+      "Tooltip": "Fit data to screen.",
+      "Icon": "\uF1B2"
+    },
+    {
+      "Name": "Front",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF102"
+    },
+    {
+      "Name": "Top",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF107"
+    },
+    {
+      "Name": "Bottom",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF106"
+    },
+    {
+      "Name": "Left",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF105"
+    },
+    {
+      "Name": "Back",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF103"
+    },
+    {
+      "Name": "Right",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF104"
+    },
+    {
+      "Name": "ChinUp",
+      "Caption": "Chin Up",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF1B2"
+    },
+    {
+      "Name": "View",
+      "Tooltip": "Open/Close predefined views.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Visibility",
+      "Tooltip": "Show/Hide objects.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Jaw",
+      "Tooltip": "Show/Hide upper jaw.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Jaw",
+      "Tooltip": "Show/Hide lower jaw.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Original Scan",
+      "Tooltip": "Show/Hide upper original scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Original Scan",
+      "Tooltip": "Show/Hide lower original scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Jaw Scan",
+      "Tooltip": "Show/Hide upper jaw scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Jaw Scan",
+      "Tooltip": "Show/Hide lower jaw scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Gingiva Scan",
+      "Tooltip": "Show/Hide upper gingiva scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Gingiva Scan",
+      "Tooltip": "Show/Hide lower gingiva scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Gingiva",
+      "Tooltip": "Show/Hide upper gingiva.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Gingiva",
+      "Tooltip": "Show/Hide lower gingiva.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Crowns",
+      "Tooltip": "Show/Hide upper crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Crowns",
+      "Tooltip": "Show/Hide lower crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Fillers",
+      "Tooltip": "Show/Hide upper fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Fillers",
+      "Tooltip": "Show/Hide lower fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Teeth",
+      "Tooltip": "Show/Hide upper teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Teeth",
+      "Tooltip": "Show/Hide lower teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Pontics",
+      "Tooltip": "Show/Hide upper pontics.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Pontics",
+      "Tooltip": "Show/Hide lower pontics.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper CT Teeth",
+      "Tooltip": "Show/Hide upper CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Lower CT Teeth",
+      "Tooltip": "Show/Hide lower CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Upper Veneer Units",
+      "Tooltip": "Show/Hide upper veneer units.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer Units",
+      "Tooltip": "Show/Hide lower veneer units.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Veneer Minimum Thickness",
+      "Tooltip": "Show/Hide upper veneer minimum thickness.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer Minimum Thickness",
+      "Tooltip": "Show/Hide lower veneer minimum thickness.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Veneer",
+      "Tooltip": "Show/Hide upper veneer.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer",
+      "Tooltip": "Show/Hide lower veneer.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Arch",
+      "Tooltip": "Show/Hide upper arch.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Arch",
+      "Tooltip": "Show/Hide lower arch.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Original Scans",
+      "Tooltip": "Show/Hide original scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Jaw Scans",
+      "Tooltip": "Show/Hide jaw scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Gingiva Scans",
+      "Tooltip": "Show/Hide gingiva scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Gingivae",
+      "Tooltip": "Show/Hide gingivas.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Crowns",
+      "Tooltip": "Show/Hide crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Fillers",
+      "Tooltip": "Show/Hide fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Teeth",
+      "Tooltip": "Show/Hide teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "CT Teeth",
+      "Tooltip": "Show/Hide CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Arches",
+      "Tooltip": "Show/Hide arches.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Individual Crowns",
+      "Tooltip": "Show/Hide individual crowns visibility.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Individual Teeth",
+      "Tooltip": "Show/Hide individual teeth visibility.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Bone (Maxilla)",
+      "Tooltip": "Show/Hide Upper Bone.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Lower Bone (Mandible)",
+      "Tooltip": "Show/Hide Lower Bone.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Show Attachments",
+      "Caption": "Attachments",
+      "Tooltip": "Show/Hide Attachments.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "CBCT Scan",
+      "Tooltip": "Show/Hide CBCT scan.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Tooth Chart",
+      "Tooltip": "Tooth chart.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Scene List",
+      "Tooltip": "Show/Hide scene list.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Ghost Teeth",
+      "Caption": "Initial Teeth Positions",
+      "Tooltip": "Show/Hide teeth on initial stage.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Bolton Analysis",
+      "Tooltip": "Analysis to determine quality of the interarch relationship.",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Measure Feature Distance",
+      "Tooltip": "Measure distances between points picked on the surfaces.",
+      "Icon": "\uf4c2"
+    },
+    {
+      "Name": "Alveolar Discrepancy",
+      "Tooltip": "Analysis to classify crowding or spacing for each jaw teeth.",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Bite Classification",
+      "Tooltip": "Determine Bite Class I/II/III.",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Root Protrusion Detection",
+      "Caption": "Root Protrusion",
+      "Tooltip": "Root Protrusion Detection",
+      "HelpLink": "https://smileinspector.io/inapphelp/root-protrusion",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Overbite Overjet",
+      "Tooltip": "Analysis to measure overlap of the opposite teeth at the horizontal and vertical dimensions.",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Toggle statistic",
+      "Tooltip": "Shows/hides window with additional scene information.",
+      "Icon": "\uF120"
+    },
+    {
+      "Name": "Diagnostics",
+      "Tooltip": "Open/Close Diagnostic tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Guidelines",
+      "Tooltip": "Show/Hide guidelines.",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Grid Tools",
+      "Caption": "Grid",
+      "Tooltip": "Open/Close grid tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Midplane Tools",
+      "Caption": "Midplane",
+      "Tooltip": "Open/Close midplane tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Show Midplane",
+      "Tooltip": "Show/Hide Midplane.",
+      "Icon": ""
+    },
+    {
+      "Name": "SmileInspector Viewer settings",
+      "Caption": "Settings",
+      "Tooltip": "Show application settings window.",
+      "Icon": "\uF013",
+      "HelpLink": "https://smileinspector.io/contact-us/"
+    },
+    {
+      "Name": "Setups",
+      "Caption": "Setups",
+      "Tooltip": "Manage treatment plans revisions.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Case info",
+      "Caption": "Show case info",
+      "Tooltip": "Show/Hide Case info panel.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Edit",
+      "Caption": "Edit",
+      "Tooltip": "Edit Setup.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Split View",
+      "Tooltip": "Split View.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Single View",
+      "Tooltip": "Single View.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Horizontal View",
+      "Tooltip": "Double Horizontal View.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Vertical View",
+      "Tooltip": "Double Vertical View.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Quad View",
+      "Tooltip": "Quad View.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Movement Colors",
+      "Tooltip": "Show teeth coloring according to their movement\nThe darkest teeth move the furthest.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Virtual Bite Jump",
+      "Caption": "Virtual Bite Jump",
+      "Tooltip": "Turn on virtual bite jump.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Attachments",
+      "Tooltip": "Add attachments to support specific tooth movements.",
+      "HelpLink": "https://smileinspector.io/inapphelp/attachments",
+      "Icon": "\uF4CE"
+    },
+    {
+      "Name": "Case Comments",
+      "Tooltip": "Show/Hide comments.",
+      "Icon": "\uF524"
+    }
+  ]
+}

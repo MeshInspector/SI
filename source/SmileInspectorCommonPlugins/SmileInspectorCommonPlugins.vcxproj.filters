@@ -1,0 +1,466 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="ActiveJaw.cpp" />
+    <ClCompile Include="ToothAxes.cpp" />
+    <ClCompile Include="AuthorizationNativeWindow.cpp" />
+    <ClCompile Include="AuthorizationPlugin.cpp" />
+    <ClCompile Include="AuthorizationUI.cpp" />
+    <ClCompile Include="AutosavePlugin.cpp" />
+    <ClCompile Include="CaseInfoPlugin.cpp" />
+    <ClCompile Include="CaseManagementWithProgress.cpp" />
+    <ClCompile Include="CommentsPlugin.cpp" />
+    <ClCompile Include="ConfigEditorPlugin.cpp" />
+    <ClCompile Include="DeveloperModePlugin.cpp" />
+    <ClCompile Include="FitToScreenWidget.cpp" />
+    <ClCompile Include="GhostTeethPlugin.cpp" />
+    <ClCompile Include="GridWidget.cpp" />
+    <ClCompile Include="GuidelinesPlugin.cpp" />
+    <ClCompile Include="IPContactsSettings.cpp" />
+    <ClCompile Include="IPLabelsPlugin.cpp" />
+    <ClCompile Include="IPRValuesPlugin.cpp" />
+    <ClCompile Include="MidPlaneAxesPlugin.cpp" />
+    <ClCompile Include="MidPlanePlugin.cpp" />
+    <ClCompile Include="OpenCasePlugin.cpp" />
+    <ClCompile Include="PluginCloseWithModalDialog.cpp" />
+    <ClCompile Include="PreloadPlugin.cpp" />
+    <ClCompile Include="ProductDescriptionLabel.cpp" />
+    <ClCompile Include="ProgressBarStages.cpp" />
+    <ClCompile Include="PreviewScreenshots.cpp" />
+    <ClCompile Include="RibbonExpander.cpp" />
+    <ClCompile Include="RevisionsPlugin.cpp" />
+    <ClCompile Include="SceneListWidget.cpp" />
+    <ClCompile Include="SharedTextures.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="ShortcutsPlugin.cpp" />
+    <ClCompile Include="ShortcutsUtils.cpp" />
+    <ClCompile Include="SmileBasePlugin.cpp" />
+    <ClCompile Include="SmileInspectorPluginsUtils.cpp" />
+    <ClCompile Include="StageNavigation.cpp" />
+    <ClCompile Include="StagePlayerPlugin.cpp" />
+    <ClCompile Include="TeethColorizerPlugin.cpp" />
+    <ClCompile Include="TeethNumerationLabelsPlugin.cpp" />
+    <ClCompile Include="ToothGuidesPlugin.cpp" />
+    <ClCompile Include="ViewerSettingsIPContactsTab.cpp" />
+    <ClCompile Include="ViewerSettingsPlugin.cpp" />
+    <ClCompile Include="ExperimentalMRS\ExperimentalCompassPlugin.cpp">
+      <Filter>ExperimentalMRS</Filter>
+    </ClCompile>
+    <ClCompile Include="ExperimentalMRS\SMObjectTransformWidget.cpp">
+      <Filter>ExperimentalMRS</Filter>
+    </ClCompile>
+    <ClCompile Include="PluginsManager.cpp" />
+    <ClCompile Include="HistoryActions.cpp" />
+    <ClCompile Include="ToothChartPlugin.cpp" />
+    <ClCompile Include="AppStatePlugin.cpp" />
+    <ClCompile Include="TeethMovementTableWidget.cpp">
+      <Filter>BottomPanel</Filter>
+    </ClCompile>
+    <ClCompile Include="BottomPanelController.cpp">
+      <Filter>BottomPanel</Filter>
+    </ClCompile>
+    <ClCompile Include="FaceRegionsView.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="FakeGingivaDeformPlugin.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="GingivaDeformPlugins.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="GingivaBaseEditor.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="GingivaModelSwitch.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingivaDeformPlugin.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingivaRegionsView.cpp">
+      <Filter>Gingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="GuiViewPortLimitation.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="Gui2D.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="RibbonUtils.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElements.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsButton.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsInput.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsSlider.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsPanelToggleTab.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsSwitcher.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="SIUIElementsMobileInput.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIStyle.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIControls.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIShowModal.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIStyleManager.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIUtils.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="UIUtilsImages.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="CirclePlaneGraphics.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="CollapsingButtonsInit.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="CommentsWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="OcclusalMidPlaneGraphics.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="PredefinedViewWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="ShortcutManager.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="VisibilityWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="RootProtrudeOutBoneWatcherPlugin.cpp" />
+    <ClCompile Include="ISegmentedButtonsWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="ChildSegmentedButtonsWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="ISpacedButtonsWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="PlaceAttachmentsPlugin.cpp" />
+    <ClCompile Include="IButtonsWidget.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="DevToolsPanelPlugin.cpp">
+      <Filter>Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp">
+      <Filter>VirtualBite</Filter>
+    </ClCompile>
+    <ClCompile Include="ShortcutsCommands.cpp" />
+    <ClCompile Include="AttachmentCollisionsPlugin.cpp" />
+    <ClCompile Include="StageRangeWidget.cpp" />
+    <ClCompile Include="BiteJumpSetupPlugin.cpp">
+      <Filter>VirtualBite</Filter>
+    </ClCompile>
+    <ClCompile Include="VirtualBitePlugin.cpp">
+      <Filter>VirtualBite</Filter>
+    </ClCompile>
+    <ClCompile Include="ToothBoneDistanceUtils.cpp" />
+    <ClCompile Include="AnimationPlugin.cpp" />
+    <ClCompile Include="TaskStatusPlugin.cpp" />
+    <ClCompile Include="MeasureFeatureDistancePlugin.cpp" />
+    <ClCompile Include="UpdateRibbonMenu.cpp">
+      <Filter>HelpersUI</Filter>
+    </ClCompile>
+    <ClCompile Include="LastActivityTime.cpp" />
+    <ClCompile Include="AlveolarDiscrepancyCalculator.cpp">
+      <Filter>Diagnosis</Filter>
+    </ClCompile>
+    <ClCompile Include="AlveolarDiscrepancyPlugin.cpp">
+      <Filter>Diagnosis</Filter>
+    </ClCompile>
+    <ClCompile Include="BiteClassificationPlugin.cpp">
+      <Filter>Diagnosis</Filter>
+    </ClCompile>
+    <ClCompile Include="BoltonAnalysisPlugin.cpp">
+      <Filter>Diagnosis</Filter>
+    </ClCompile>
+    <ClCompile Include="OverbiteOverjetPlugin.cpp">
+      <Filter>Diagnosis</Filter>
+    </ClCompile>
+    <ClCompile Include="TeethContactsTacker.cpp" />
+    <ClCompile Include="OcclusogramCommonPlugin.cpp">
+      <Filter>Occlusogram</Filter>
+    </ClCompile>
+    <ClCompile Include="OcclusogramJawScansPlugin.cpp">
+      <Filter>Occlusogram</Filter>
+    </ClCompile>
+    <ClCompile Include="OcclusogramTeethPlugin.cpp">
+      <Filter>Occlusogram</Filter>
+    </ClCompile>
+    <ClCompile Include="OcclusogramUtils.cpp">
+      <Filter>Occlusogram</Filter>
+    </ClCompile>
+    <ClCompile Include="TeethOcclusionTacker.cpp">
+      <Filter>Occlusogram</Filter>
+    </ClCompile>
+    <ClCompile Include="MobileTooltipTimeout.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AuthorizationNativeWindow.h" />
+    <ClInclude Include="AuthorizationPlugin.h" />
+    <ClInclude Include="AuthorizationUI.h" />
+    <ClInclude Include="AutosavePlugin.h" />
+    <ClInclude Include="CaseInfoPlugin.h" />
+    <ClInclude Include="CaseManagementWithProgress.h" />
+    <ClInclude Include="CommentsPlugin.h" />
+    <ClInclude Include="ConfigEditorPlugin.h" />
+    <ClInclude Include="DeveloperModePlugin.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="FitToScreenWidget.h" />
+    <ClInclude Include="GhostTeethPlugin.h" />
+    <ClInclude Include="GridWidget.h" />
+    <ClInclude Include="GuidelinesPlugin.h" />
+    <ClInclude Include="IPContactsSettings.h" />
+    <ClInclude Include="IPLabelsPlugin.h" />
+    <ClInclude Include="IPRValuesPlugin.h" />
+    <ClInclude Include="MidPlaneAxesPlugin.h" />
+    <ClInclude Include="MidPlanePlugin.h" />
+    <ClInclude Include="OpenCasePlugin.h" />
+    <ClInclude Include="PluginCloseWithModalDialog.h" />
+    <ClInclude Include="PreloadPlugin.h" />
+    <ClInclude Include="ProductDescriptionLabel.h" />
+    <ClInclude Include="ProgressBarStages.h" />
+    <ClInclude Include="PreviewScreenshots.h" />
+    <ClInclude Include="RibbonExpander.h" />
+    <ClInclude Include="ActiveJaw.h" />
+    <ClInclude Include="ToothAxes.h" />
+    <ClInclude Include="RevisionsPlugin.h" />
+    <ClInclude Include="SceneListWidget.h" />
+    <ClInclude Include="SharedTextures.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="ShortcutsPlugin.h" />
+    <ClInclude Include="ShortcutsUtils.h" />
+    <ClInclude Include="SmileBasePlugin.h" />
+    <ClInclude Include="SmileInspectorPluginsUtils.h" />
+    <ClInclude Include="StageNavigation.h" />
+    <ClInclude Include="StagePlayerPlugin.h" />
+    <ClInclude Include="TeethColorizerPlugin.h" />
+    <ClInclude Include="TeethNumerationLabelsPlugin.h" />
+    <ClInclude Include="ToothGuidesPlugin.h" />
+    <ClInclude Include="ViewerSettingsPlugin.h" />
+    <ClInclude Include="ExperimentalMRS\ExperimentalCompassPlugin.h">
+      <Filter>ExperimentalMRS</Filter>
+    </ClInclude>
+    <ClInclude Include="ExperimentalMRS\SMObjectTransformWidget.h">
+      <Filter>ExperimentalMRS</Filter>
+    </ClInclude>
+    <ClInclude Include="IPluginsManager.h" />
+    <ClInclude Include="PluginsManager.h" />
+    <ClInclude Include="HistoryActions.h" />
+    <ClInclude Include="ToothChartPlugin.h" />
+    <ClInclude Include="AppStatePlugin.h" />
+    <ClInclude Include="TeethMovementTableWidget.h">
+      <Filter>BottomPanel</Filter>
+    </ClInclude>
+    <ClInclude Include="BottomPanelController.h">
+      <Filter>BottomPanel</Filter>
+    </ClInclude>
+    <ClInclude Include="FaceRegionsView.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="FakeGingivaDeformPlugin.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="GingivaDeformPlugins.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="GingivaBaseEditor.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="GingivaModelSwitch.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingivaDeformPlugin.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingivaRegionsView.h">
+      <Filter>Gingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="AtlasButton.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="GuiViewPortLimitation.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="Gui2D.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="ImguiBoundingBox.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="RibbonUtils.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="SIUIElements.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIStyle.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIControls.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIShowModal.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIStyleGuards.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIStyleManager.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="UIUtils.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="CirclePlaneGraphics.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="CollapsingButtonsInit.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="CollapsingButtonsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="CommentsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="OcclusalMidPlaneGraphics.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="PredefinedViewWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="ShortcutManager.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="VisibilityWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="RootProtrudeOutBoneWatcherPlugin.h" />
+    <ClInclude Include="ISegmentedButtonsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="ChildSegmentedButtonsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="ISpacedButtonsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="IButtonsWidget.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="PlaceAttachmentsPlugin.h" />
+    <ClInclude Include="DevToolsPanelPlugin.h">
+      <Filter>Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="MechanicalArticulator\VirtualBiteController.h">
+      <Filter>VirtualBite</Filter>
+    </ClInclude>
+    <ClInclude Include="ShortcutsCommands.h" />
+    <ClInclude Include="AttachmentCollisionsPlugin.h" />
+    <ClInclude Include="StageRangeWidget.h" />
+    <ClInclude Include="BiteJumpSetupPlugin.h">
+      <Filter>VirtualBite</Filter>
+    </ClInclude>
+    <ClInclude Include="VirtualBitePlugin.h">
+      <Filter>VirtualBite</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothBoneDistanceUtils.h" />
+    <ClInclude Include="AnimationPlugin.h" />
+    <ClInclude Include="TaskStatusPlugin.h" />
+    <ClInclude Include="MeasureFeatureDistancePlugin.h" />
+    <ClInclude Include="UpdateRibbonMenu.h">
+      <Filter>HelpersUI</Filter>
+    </ClInclude>
+    <ClInclude Include="LastActivityTime.h" />
+    <ClInclude Include="AlveolarDiscrepancyCalculator.h">
+      <Filter>Diagnosis</Filter>
+    </ClInclude>
+    <ClInclude Include="AlveolarDiscrepancyPlugin.h">
+      <Filter>Diagnosis</Filter>
+    </ClInclude>
+    <ClInclude Include="BiteClassificationPlugin.h">
+      <Filter>Diagnosis</Filter>
+    </ClInclude>
+    <ClInclude Include="BoltonAnalysisPlugin.h">
+      <Filter>Diagnosis</Filter>
+    </ClInclude>
+    <ClInclude Include="OverbiteOverjetPlugin.h">
+      <Filter>Diagnosis</Filter>
+    </ClInclude>
+    <ClInclude Include="TeethContactsTacker.h" />
+    <ClInclude Include="OcclusogramCommonPlugin.h">
+      <Filter>Occlusogram</Filter>
+    </ClInclude>
+    <ClInclude Include="OcclusogramJawScansPlugin.h">
+      <Filter>Occlusogram</Filter>
+    </ClInclude>
+    <ClInclude Include="OcclusogramTeethPlugin.h">
+      <Filter>Occlusogram</Filter>
+    </ClInclude>
+    <ClInclude Include="OcclusogramUtils.h">
+      <Filter>Occlusogram</Filter>
+    </ClInclude>
+    <ClInclude Include="TeethOcclusionTacker.h">
+      <Filter>Occlusogram</Filter>
+    </ClInclude>
+    <ClInclude Include="MobileTooltipTimeout.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="ExperimentalMRS">
+      <UniqueIdentifier>{2509c8e0-0daf-424a-97fe-b2a74d2cd4bd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BottomPanel">
+      <UniqueIdentifier>{72682571-fe3e-4bef-a1c4-5c38a3ce445a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Gingiva">
+      <UniqueIdentifier>{33546290-cea2-4f36-89f8-220ae3d2f6d9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="HelpersUI">
+      <UniqueIdentifier>{f0740cd1-bc0f-4a5c-ab4d-a05147f1aea7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Widgets">
+      <UniqueIdentifier>{8d62fc78-761c-4630-905a-7395a1191ed9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="VirtualBite">
+      <UniqueIdentifier>{5fc7545a-0d8b-49ea-8290-e3d014199c9c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Diagnosis">
+      <UniqueIdentifier>{8af32881-2d72-499e-a136-076ea38481bd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Occlusogram">
+      <UniqueIdentifier>{cd51a514-95f1-419c-ad6c-e050f5c97194}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,118 @@
+name: Viewers only build and deploy
+
+on:
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: "dev"
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        description: Upload artifacts?
+        default: true
+      DEPLOY_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy viewer wasm to web
+        default: false
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy embedded viewer to web
+        default: false
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy patient viewer to web
+        default: false
+
+
+jobs:
+  setenv:
+    uses: ./.github/workflows/setenv.yml
+    with:
+      environment: ${{ github.event.inputs.environment }}
+      UPLOAD_ARTIFACTS: ${{ github.event.inputs.UPLOAD_ARTIFACTS }}
+      DEPLOY_WASM:  ${{ github.event.inputs.DEPLOY_VIEWER_WASM || github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+      FULL_BUILD: false
+      DEPLOY_VIEWER_WASM: ${{ github.event.inputs.DEPLOY_VIEWER_WASM }}
+      DEPLOY_EMBEDDED_VIEWER_WASM: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+      DEPLOY_PATIENT_VIEWER_WASM: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+      IMPLICIT_WASM_DEPLOY: true
+
+  versioning-and-release-url:
+    needs:
+      - setenv
+    permissions:
+      contents: write
+    uses: ./.github/workflows/versioning-release.yml
+    with:
+      version-namespace: ${{ needs.setenv.outputs.version_namespace }}
+      environment: ${{ needs.setenv.outputs.environment }}
+      UPLOAD_ARTIFACTS: ${{ needs.setenv.outputs.upload_artifacts == 'true' }}
+    secrets:
+      BUILD_MACHINE_TOKEN: inherit
+      MESHINSPECTOR_BOT_TOKEN: ${{ secrets.MESHINSPECTOR_BOT_TOKEN }}
+      CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
+
+  wasm-viewer-build-and-test:
+    needs:
+      - setenv
+      - versioning-and-release-url
+    uses: ./.github/workflows/build-test-emscripten-viewer.yml
+    with:
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+      app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
+      UPLOAD_ARTIFACTS: ${{ needs.setenv.outputs.upload_artifacts == 'true' }}
+      environment: ${{ needs.setenv.outputs.environment }}
+    secrets: inherit
+
+  wasm-patient-viewer-build-and-test:
+    needs:
+      - setenv
+      - versioning-and-release-url
+    uses: ./.github/workflows/build-test-emscripten-patient-viewer.yml
+    with:
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+      app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
+      UPLOAD_ARTIFACTS: ${{ needs.setenv.outputs.upload_artifacts == 'true' }}
+      environment: ${{ needs.setenv.outputs.environment }}
+    secrets: inherit
+
+  wasm-viewer-deployment:
+    if: ${{ needs.setenv.outputs.upload_artifacts == 'true' && (github.event.inputs.DEPLOY_VIEWER_WASM == 'true' || github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM == 'true') }}
+    needs:
+      - setenv
+      - versioning-and-release-url
+      - wasm-viewer-build-and-test
+    uses: ./.github/workflows/aws-viewer-deployment.yml
+    with:
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+      app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
+      environment: ${{ needs.setenv.outputs.environment }}
+      DEPLOY_VIEWER_WASM: ${{ needs.setenv.outputs.deploy_wasm_viewer == 'true' }}
+      DEPLOY_EMBEDDED_VIEWER_WASM: ${{ needs.setenv.outputs.deploy_wasm_viewer_embed == 'true' }}
+    secrets: inherit
+
+  wasm-patient-viewer-deployment:
+    if: ${{ needs.setenv.outputs.upload_artifacts == 'true' && github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM == 'true' }}
+    needs:
+      - setenv
+      - versioning-and-release-url
+      - wasm-patient-viewer-build-and-test
+    uses: ./.github/workflows/aws-patient-viewer-deployment.yml
+    with:
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+      app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
+      environment: ${{ needs.setenv.outputs.environment }}
+      DEPLOY_PATIENT_VIEWER_WASM: ${{ needs.setenv.outputs.deploy_patient_wasm_viewer == 'true' }}
+    secrets: inherit

@@ -1,0 +1,27 @@
+# SmileInspector overrides for the MeshLib gettext domain (domain id 0).
+# MeshLib core UI (e.g. ProgressBar) translates via the base "MeshLib" domain,
+# not via SmileInspector/SmileInspectorPlugins. SI ships this small catalog so
+# such strings get Russian translations. Add entries here as needed.
+msgid ""
+msgstr ""
+"Project-Id-Version: MeshLib\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-05-14 14:00+0000\n"
+"PO-Revision-Date: 2026-05-14 14:00+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Canceling..."
+msgstr "Отмена..."
+
+msgid "Operation is in progress, please wait..."
+msgstr "Операция выполняется, пожалуйста, подождите..."

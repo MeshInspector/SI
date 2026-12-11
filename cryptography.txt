@@ -1,0 +1,29 @@
+Cryptography notice
+
+SmileInspector includes cryptographic functions. The country in which you
+reside may restrict the import, possession, use or re-export of encryption
+software. Check the laws of your country before you use it.
+
+AMV Consulting LLC confirms that the software uses only standard
+cryptography, with no proprietary or unpublished algorithms or protocols,
+and keeps a written record of that review.
+
+Publicly available encryption source code (ECCN 5D002) is not subject to
+the U.S. Export Administration Regulations (EAR, section 742.15(b)).
+
+Cryptography in this repository, including the MeshLib modules it links:
+- TLS (HTTPS). The desktop app uses libcurl with the TLS library of the
+  platform (OpenSSL on Windows and Linux) and the root certificates of the
+  operating system. On Windows, one WinHTTP (Schannel) request lets the
+  system fetch a missing root certificate. The web viewers (WebAssembly)
+  use the TLS of the browser.
+- SHA-256 for file checksums and cache keys, through OpenSSL in the desktop
+  app and Mbed TLS in the web viewers.
+- Sign-in with OAuth 2.0 and OpenID Connect (AWS Cognito or Keycloak).
+  JSON Web Tokens are only decoded to read claims such as the expiry,
+  user ID and e-mail.
+- ZIP archives through MeshLib and libzip: archives protected with AES-256
+  (WinZip AES format) can be created, and protected archives, including the
+  traditional PKWARE ZIP encryption, can be opened.
+- Release builds are signed: Authenticode on Windows, Apple code signing and
+  notarization on macOS.

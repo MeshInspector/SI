@@ -1,0 +1,893 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{fc0d22b8-de32-4884-8cff-b47f174235d7}</ProjectGuid>
+    <RootNamespace>SmileInspectorPlugins</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>SmileInspectorPlugins</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>SmileInspectorPlugins</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;SMILEINSPECTORPLUGINS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>copy $(PythonDllPath) $(TargetDir)python$(PythonVersion).dll
+copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;SMILEINSPECTORPLUGINS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>copy $(PythonDllPath) $(TargetDir)python$(PythonVersion).dll
+copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MeshLibSolutionDir)source\MRCommonPlugins\MRCommonPlugins.vcxproj">
+      <Project>{05930596-6226-42ba-a449-bdf2123c0f3f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
+      <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRPython\MRPython.vcxproj">
+      <Project>{90bc6971-76ca-4ecd-92e0-585fe3bd6672}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRSymbolMesh\MRSymbolMesh.vcxproj">
+      <Project>{eaa47dfb-ecea-4d46-90be-718b190f06c4}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj">
+      <Project>{7cc4f0fe-ace6-4441-9dd7-296066b6d69f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModelUtils\DataModelUtils.vcxproj">
+      <Project>{6e1f58f0-6a5f-4781-9afc-ac0c08b0aa2d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\JiraAPI\JiraAPI.vcxproj">
+      <Project>{11263016-dacd-4bcf-a770-7b0e5de80568}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModel\DataModel.vcxproj">
+      <Project>{3cd931f3-d4f6-4057-9696-27d860e6083e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DentalGeometry\DentalGeometry.vcxproj">
+      <Project>{e0717340-47b8-486a-8d77-452cbaba04b7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
+      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorBasicUtils\SmileInspectorBasicUtils.vcxproj">
+      <Project>{6ad5a69d-1f8c-4ff9-bd74-d4813c1c5a18}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorCommonPlugins\SmileInspectorCommonPlugins.vcxproj">
+      <Project>{5d626114-6b61-46c2-be7a-ce81ee91a1e1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MREmbeddedPython\MREmbeddedPython.vcxproj">
+      <Project>{e0202297-edb2-4cdc-9cd0-8921eff08da0}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
+      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\imgui\imgui.vcxproj">
+      <Project>{766f017f-ba42-484a-abb7-b667e7fa924c}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AboutPlugin.cpp" />
+    <ClCompile Include="AddCustomTheme.cpp" />
+    <ClCompile Include="AlignIOScansToCBCTPlugin.cpp" />
+    <ClCompile Include="AnatomicalBasisShowerPlugin.cpp" />
+    <ClCompile Include="AntagonistSectionPlugin.cpp" />
+    <ClCompile Include="SectionPlugin.cpp" />
+    <ClCompile Include="ArchFormEditorWidget.cpp" />
+    <ClCompile Include="ArticulationPlugin.cpp" />
+    <ClCompile Include="AttachmentsLibraryEditorPlugin.cpp" />
+    <ClCompile Include="BillingWidget.cpp" />
+    <ClCompile Include="BrushWidget.cpp" />
+    <ClCompile Include="CaseExportBilling.cpp" />
+    <ClCompile Include="CBCTDataLoader.cpp" />
+    <ClCompile Include="CBCT\AttachCTRootsPlugin.cpp" />
+    <ClCompile Include="CBCT\AICBCTSegmentationManager.cpp" />
+    <ClCompile Include="CBCT\VoxelsHash.cpp" />
+    <ClCompile Include="CBCT\AICBCTSegmentationRibbonItems.cpp" />
+    <ClCompile Include="CBCT\DentalMeshAPI.cpp" />
+    <ClCompile Include="CBCT\SeedsBrushWidget.cpp" />
+    <ClCompile Include="CBCT\SceneBoxWidget.cpp" />
+    <ClCompile Include="CBCT\SetActiveVoxelsBoxPlugin.cpp" />
+    <ClCompile Include="CBCT\VoxelsSlicePlugin.cpp" />
+    <ClCompile Include="CBCT\CbctToolAccess.cpp" />
+    <ClCompile Include="CBCT\ChangeIsoPlugin.cpp" />
+    <ClCompile Include="CloseCasePlugin.cpp" />
+    <ClCompile Include="CompassPlugin.cpp" />
+    <ClCompile Include="CTBonesExtractionPlugin.cpp" />
+    <ClCompile Include="CTSegmentationPlugin.cpp" />
+    <ClCompile Include="CustomMRVolumeRenderingPlugin.cpp" />
+    <ClCompile Include="CutRootsByGingivaPlugin.cpp" />
+    <ClCompile Include="DrawLabelsByMeasrements.cpp" />
+    <ClCompile Include="EditableArchWidget.cpp" />
+    <ClCompile Include="ExportCheckers.cpp" />
+    <ClCompile Include="ExportDataStorage.cpp" />
+    <ClCompile Include="ExportDataSupplier.cpp" />
+    <ClCompile Include="ExportFilesNaming.cpp" />
+    <ClCompile Include="ExportLazyPlugin.cpp" />
+    <ClCompile Include="ExportLazyPluginSubmenu.cpp" />
+    <ClCompile Include="ExportToViewerPlugin.cpp" />
+    <ClCompile Include="FastForwardPlugin.cpp" />
+    <ClCompile Include="FinalPosAiModelsService.cpp" />
+    <ClCompile Include="FinalPosPlugin.cpp" />
+    <ClCompile Include="InactiveJawHighlight.cpp" />
+    <ClCompile Include="FinalPosTools.cpp" />
+    <ClCompile Include="FinalPosPredictionUtils.cpp" />
+    <ClCompile Include="LibraryEditorPlugin.cpp" />
+    <ClCompile Include="LibrarySelector.cpp" />
+    <ClCompile Include="LoadCBCTFolderPlugin.cpp" />
+    <ClCompile Include="ManualAlignViewportsHelper.cpp" />
+    <ClCompile Include="ManualFillersPlugin.cpp" />
+    <ClCompile Include="MarginLineEditorPlugin.cpp" />
+    <ClCompile Include="MatchTeethPlugin.cpp" />
+    <ClCompile Include="MLSegmentation\MLPrepareSegmentationPlugin.cpp" />
+    <ClCompile Include="MLSegmentation\MLRestoreSegmentationPlugin.cpp" />
+    <ClCompile Include="MoveObjectByCursorPlugin.cpp" />
+    <ClCompile Include="NewCasePlugin.cpp" />
+    <ClCompile Include="Nightguards\NightguardsExportPlugin.cpp" />
+    <ClCompile Include="Nightguards\NightguardsGeneratorPlugin.cpp" />
+    <ClCompile Include="OcclusalFacialSetupPlugin.cpp" />
+    <ClCompile Include="OcclusalFacialSetupWidget.cpp" />
+    <ClCompile Include="OpenCaseFolder.cpp" />
+    <ClCompile Include="OpenLCSPanel.cpp" />
+    <ClCompile Include="OpenPortal.cpp" />
+    <ClCompile Include="PluginsManager.cpp" />
+    <ClCompile Include="PointInterpolationWidgets.cpp" />
+    <ClCompile Include="PointsWidgetConfiguration.cpp" />
+    <ClCompile Include="Pontic\PonticPositioner.cpp" />
+    <ClCompile Include="Pontic\PonticSetupPlugin.cpp" />
+    <ClCompile Include="Pontic\PonticSetupPluginHistoryAction.cpp" />
+    <ClCompile Include="Pontic\PonticUpdatePlugin.cpp" />
+    <ClCompile Include="PresetupScansPlugin.cpp" />
+    <ClCompile Include="PrintingMeshHealer.cpp" />
+    <ClCompile Include="RealGingivaCreatePlugin.cpp" />
+    <ClCompile Include="RegisterShortcuts.cpp" />
+    <ClCompile Include="ResetDialogsPositionPlugin.cpp" />
+    <ClCompile Include="SaveCasePlugin.cpp" />
+    <ClCompile Include="ScreenSpaceSelector.cpp" />
+    <ClCompile Include="ScanDeviationPlugin.cpp" />
+    <ClCompile Include="SculptingPlugin.cpp" />
+    <ClCompile Include="SegmentationPlugin.cpp" />
+    <ClCompile Include="SelectPrimitivesPlugin.cpp" />
+    <ClCompile Include="QuickAccessToolbarPlugin.cpp" />
+    <ClCompile Include="SmileInspectorAnalysisPanelPlugin.cpp" />
+    <ClCompile Include="SmileSplashWindow.cpp" />
+    <ClCompile Include="StagingPlugin.cpp" />
+    <ClCompile Include="StagingWidget.cpp" />
+    <ClCompile Include="RenumberPlugin.cpp" />
+    <ClCompile Include="SummaryPlugin.cpp" />
+    <ClCompile Include="SubmitBug.cpp" />
+    <ClCompile Include="SubmitBugPlugin.cpp" />
+    <ClCompile Include="SurfaceManipulationWidget.cpp" />
+    <ClCompile Include="TeethArchShapeWidget.cpp" />
+    <ClCompile Include="TeethRangeSelector.cpp" />
+    <ClCompile Include="TeethBBoxPlugin.cpp" />
+    <ClCompile Include="PrintableModelRegionsView.cpp" />
+    <ClCompile Include="TeethPathWidget.cpp" />
+    <ClCompile Include="ToothDirectionsGraphics.cpp" />
+    <ClCompile Include="ToothLandmarksPositioningPlugin.cpp" />
+    <ClCompile Include="TrimlineKeyPointsEditor.cpp" />
+    <ClCompile Include="VelocityVectorsWidget.cpp" />
+    <ClCompile Include="WorkflowPlugin.cpp" />
+    <ClCompile Include="WrapperSurfaceManipulationWidget.cpp" />
+    <ClCompile Include="CaseSummary\CaseSummaryHtml.cpp" />
+    <ClCompile Include="CaseSummary\CaseSummaryPdf.cpp" />
+    <ClCompile Include="CaseSummary\CaseSummaryPlugin.cpp" />
+    <ClCompile Include="CaseSummary\SIPdf.cpp" />
+    <ClCompile Include="MechanicalArticulator\MechanicalArticulatorPlugin.cpp" />
+    <ClCompile Include="MechanicalArticulator\CollisionSimulatorTestPlugin.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AboutPlugin.h" />
+    <ClInclude Include="AddCustomTheme.h" />
+    <ClInclude Include="AlignIOScansToCBCTPlugin.h" />
+    <ClInclude Include="AnatomicalBasisShowerPlugin.h" />
+    <ClInclude Include="AntagonistSectionPlugin.h" />
+    <ClInclude Include="SectionPlugin.h" />
+    <ClInclude Include="ArchFormEditorWidget.h" />
+    <ClInclude Include="ArticulationPlugin.h" />
+    <ClInclude Include="AttachmentsLibraryEditorPlugin.h" />
+    <ClInclude Include="BillingWidget.h" />
+    <ClInclude Include="BrushWidget.h" />
+    <ClInclude Include="CaseExportBilling.h" />
+    <ClInclude Include="CBCTDataLoader.h" />
+    <ClInclude Include="CBCT\AttachCTRootsPlugin.h" />
+    <ClInclude Include="CBCT\AICBCTSegmentationManager.h" />
+    <ClInclude Include="CBCT\VoxelsHash.h" />
+    <ClInclude Include="CBCT\AICBCTSegmentationRibbonItems.h" />
+    <ClInclude Include="CBCT\DentalMeshAPI.h" />
+    <ClInclude Include="CBCT\SeedsBrushWidget.h" />
+    <ClInclude Include="CBCT\SceneBoxWidget.h" />
+    <ClInclude Include="CBCT\SetActiveVoxelsBoxPlugin.h" />
+    <ClInclude Include="CBCT\VoxelsSlicePlugin.h" />
+    <ClInclude Include="CBCT\CbctToolAccess.h" />
+    <ClInclude Include="CBCT\ChangeIsoPlugin.h" />
+    <ClInclude Include="CloseCasePlugin.h" />
+    <ClInclude Include="CompassPlugin.h" />
+    <ClInclude Include="CTBonesExtractionPlugin.h" />
+    <ClInclude Include="CTSegmentationPlugin.h" />
+    <ClInclude Include="CustomMRVolumeRenderingPlugin.h" />
+    <ClInclude Include="CutRootsByGingivaPlugin.h" />
+    <ClInclude Include="DebugImGuiReflection.h" />
+    <ClInclude Include="DrawLabelsByMeasrements.h" />
+    <ClInclude Include="EditableArchWidget.h" />
+    <ClInclude Include="ExportCheckers.h" />
+    <ClInclude Include="ExportDataStorage.h" />
+    <ClInclude Include="ExportDataSupplier.h" />
+    <ClInclude Include="ExportFilesNaming.h" />
+    <ClInclude Include="ExportLazyPlugin.h" />
+    <ClInclude Include="ExportLazyPluginSubmenu.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="ExportToViewerPlugin.h" />
+    <ClInclude Include="FastForwardPlugin.h" />
+    <ClInclude Include="FinalPosAiModelsService.h" />
+    <ClInclude Include="FinalPosPlugin.h" />
+    <ClInclude Include="InactiveJawHighlight.h" />
+    <ClInclude Include="FinalPosTools.h" />
+    <ClInclude Include="FinalPosPredictionUtils.h" />
+    <ClInclude Include="LibraryEditorPlugin.h" />
+    <ClInclude Include="LibrarySelector.h" />
+    <ClInclude Include="LoadCBCTFolderPlugin.h" />
+    <ClInclude Include="ManualAlignViewportsHelper.h" />
+    <ClInclude Include="ManualFillersPlugin.h" />
+    <ClInclude Include="MarginLineEditorPlugin.h" />
+    <ClInclude Include="MatchTeethPlugin.h" />
+    <ClInclude Include="MLSegmentation\MLPrepareSegmentationPlugin.h" />
+    <ClInclude Include="MLSegmentation\MLRestoreSegmentationPlugin.h" />
+    <ClInclude Include="MoveObjectByCursorPlugin.h" />
+    <ClInclude Include="NewCasePlugin.h" />
+    <ClInclude Include="Nightguards\NightguardsExportPlugin.h" />
+    <ClInclude Include="Nightguards\NightguardsGeneratorPlugin.h" />
+    <ClInclude Include="OcclusalFacialSetupPlugin.h" />
+    <ClInclude Include="OcclusalFacialSetupWidget.h" />
+    <ClInclude Include="PluginsManager.h" />
+    <ClInclude Include="PointInterpolationWidgets.h" />
+    <ClInclude Include="PointsWidgetConfiguration.h" />
+    <ClInclude Include="Pontic\PonticPositioner.h" />
+    <ClInclude Include="Pontic\PonticSetupPlugin.h" />
+    <ClInclude Include="Pontic\PonticSetupPluginHistoryAction.h" />
+    <ClInclude Include="Pontic\PonticUpdatePlugin.h" />
+    <ClInclude Include="PrintingMeshHealer.h" />
+    <ClInclude Include="PresetupScansPlugin.h" />
+    <ClInclude Include="RealGingivaCreatePlugin.h" />
+    <ClInclude Include="RegisterShortcuts.h" />
+    <ClInclude Include="ResetDialogsPositionPlugin.h" />
+    <ClInclude Include="SaveCasePlugin.h" />
+    <ClInclude Include="ScreenSpaceSelector.h" />
+    <ClInclude Include="ScanDeviationPlugin.h" />
+    <ClInclude Include="SculptingPlugin.h" />
+    <ClInclude Include="SegmentationPlugin.h" />
+    <ClInclude Include="SelectPrimitivesPlugin.h" />
+    <ClInclude Include="QuickAccessToolbarPlugin.h" />
+    <ClInclude Include="SmileInspectorAnalysisPanelPlugin.h" />
+    <ClInclude Include="SmileSplashWindow.h" />
+    <ClInclude Include="StagingPlugin.h" />
+    <ClInclude Include="StagingWidget.h" />
+    <ClInclude Include="RenumberPlugin.h" />
+    <ClInclude Include="SummaryPlugin.h" />
+    <ClInclude Include="SubmitBug.h" />
+    <ClInclude Include="SubmitBugPlugin.h" />
+    <ClInclude Include="SurfaceManipulationWidget.h" />
+    <ClInclude Include="TeethArchShapeWidget.h" />
+    <ClInclude Include="TeethRangeSelector.h" />
+    <ClInclude Include="TeethBBoxPlugin.h" />
+    <ClInclude Include="PrintableModelRegionsView.h" />
+    <ClInclude Include="TeethPathWidget.h" />
+    <ClInclude Include="ToothDirectionsGraphics.h" />
+    <ClInclude Include="ToothLandmarksPositioningPlugin.h" />
+    <ClInclude Include="TrimlineKeyPointsEditor.h" />
+    <ClInclude Include="VelocityVectorsWidget.h" />
+    <ClInclude Include="WorkflowPlugin.h" />
+    <ClInclude Include="WrapperSurfaceManipulationWidget.h" />
+    <ClInclude Include="CaseSummary\CaseSummaryHtml.h" />
+    <ClInclude Include="CaseSummary\CaseSummaryPdf.h" />
+    <ClInclude Include="CaseSummary\CaseSummaryPlugin.h" />
+    <ClInclude Include="CaseSummary\SIPdf.h" />
+    <ClInclude Include="MechanicalArticulator\MechanicalArticulatorPlugin.h" />
+    <ClInclude Include="MechanicalArticulator\CollisionSimulatorTestPlugin.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="CaseSummary\html_template\coords.json">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_18.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_17.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_16.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_15.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_14.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_13.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_12.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_11.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_21.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_22.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_23.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_24.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_25.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_26.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_27.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_28.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_48.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_47.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_46.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_45.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_44.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_43.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_42.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_41.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_31.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_32.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_33.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_34.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_35.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_36.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_37.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\fdi\tooth_38.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/fdi</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_18.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_17.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_16.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_15.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_14.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_13.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_12.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_11.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_21.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_22.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_23.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_24.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_25.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_26.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_27.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_28.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_48.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_47.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_46.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_45.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_44.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_43.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_42.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_41.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_31.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_32.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_33.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_34.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_35.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_36.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_37.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\universal\tooth_38.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/universal</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_18.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_17.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_16.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_15.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_14.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_13.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_12.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_11.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_21.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_22.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_23.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_24.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_25.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_26.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_27.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_28.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_48.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_47.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_46.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_45.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_44.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_43.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_42.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_41.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_31.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_32.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_33.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_34.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_35.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_36.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_37.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\teeth\palmer\tooth_38.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template/teeth/palmer</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\template.html">
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\IprPageLegend.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\AttachmentLegend.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\AlignerPageLegend.svg">
+      <FileType>Document</FileType>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="CaseSummary\html_template\_page_header.html">
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(OutDir)/resource/html_template</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

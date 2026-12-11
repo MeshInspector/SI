@@ -1,0 +1,1446 @@
+// we move on to assigning colors through in 3 or 4 uint8 components [0-255,0-255,0-255] or [0-255,0-255,0-255,0-255], float is deprecated !!!
+{
+  "Styles": {
+    "NewCaseWindow": {
+      "RibbonFrameBackground": "Surface",
+      "WindowBackgroundColor": "Surface",
+      "PopupBackgroundColor": "Surface",
+      "BackgroundColor": "Surface",
+      "FramePadding": [ 0.0, 0.0 ],
+      "WindowRounding": 1,
+      "FrameRounding": 3,
+      "ItemSpacing": [ 12, 6 ]
+    },
+    "ScrollWindow": {
+      //  "ItemSpacing": [ 0, 0 ]
+    },
+    "NoInternalSpaces": {
+      "ItemInnerSpacing": [ 0.0, 0.0 ]
+    },
+    "NewCaseRightCollumnStyle": {
+      "ItemSpacing": [ 12, 16 ]
+    },
+    "NewCaseTextEdit": {
+      "ItemInnerSpacing": [ 15.0, 6.0 ],
+      "FramePadding": [ 15.0, 10.5 ],
+      "FrameBorderSize": 2,
+      "FrameRounding": 6,
+      // a ground of its own: the screen around it sets FrameBackground to Surface, and a field is not grey
+      "BackgroundColor": "FrameBackground",
+      "TextCursorColor": "Text",
+      "Font": "Big"
+    },
+    // applied on top of NewCaseTextEdit while the input is disabled, by the "<editStyle>Disabled" convention
+    "NewCaseTextEditDisabled": {
+      "BackgroundColor": "Surface"
+    },
+    // the Cancel of the new case screen, which is a Tertiary button: white, and grey only when pressed
+    "NewCaseCancelButton": {
+      "FrameRounding": 24,
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "Surface",
+      "ButtonActiveColor": "ButtonDisabled",
+      "TextColor": "Text",
+      "BorderColor": "Tertiary",
+      "FrameBorderSize": 1.0,
+      "Font": "BigSemiBold"
+    },
+    "NewCaseCreateButton": {
+      "FrameRounding": 24,
+      "ButtonColor": "ButtonMain",
+      "ButtonActiveColor": "ButtonMainPressed",
+      "ButtonHoveredColor": "ButtonMainHovered",
+      "TextColor": "White",
+      "FrameBorderSize": 0.0,
+      "Font": "BigSemiBold"
+    },
+    "NewCaseActionButton": {
+      "RibbonSelectedObjectFrame": "ButtonMain",
+      "ButtonColor": "ButtonMain",
+      // without these two the hover and pressed states fall back to the theme colors, which are not green
+      "ButtonHoveredColor": "ButtonMainHovered",
+      "ButtonActiveColor": "ButtonMainPressed",
+      "TextColor": "White",
+      "FrameBorderSize": 0.0,
+      "FrameRounding": 8,
+      "Font": "Big"
+    },
+    // The sign in screens, both of them: the native form and the one button of browser authorization
+    // stand on the same card, so they are drawn of one family of styles
+    "SignInGround": { // the light ground under the whole screen
+      "WindowBackgroundColor": "Background"
+    },
+    "SignInCard": { // the white card in the middle of it
+      "PopupBackgroundColor": "FrameBackground",
+      "TextColor": "Text",
+      "BorderColor": [ "Text", 0 ],
+      "PopupBorderSize": 0.0,
+      "PopupRounding": 12,
+      "WindowPadding": [ 56, 36 ],
+      "ItemSpacing": [ 0, 0 ]
+    },
+    "SignInTitle": {
+      "Font": "Headline",
+      "FontSize": 24
+    },
+    "SignInNote": { // a muted line under the title, and what a form asks for
+      "TextColor": [ "Text", 204 ],
+      "Font": "Big",
+      "FontSize": 16
+    },
+    "SignInField": { // the hint stands inside the field, so it is the disabled text of it
+      "BackgroundColor": "FrameBackground",
+      "BorderColor": "Tertiary",
+      "TextColor": "Text",
+      "TextDisabledColor": [ "Text", 153 ],
+      "IconColor": [ "Text", 153 ], // the eye that shows a password
+      "HoveredIconColor": [ "Text", 230 ],
+      "FrameBorderSize": 1.0,
+      "FrameRounding": 4,
+      "FramePadding": [ 14, 0 ],
+      "Font": "Big",
+      "FontSize": 16
+    },
+    // applied over SignInField while it holds the keyboard, and while it has an error to show
+    "SignInFieldActive": {
+      "BackgroundColor": [ "Accent", 51 ],
+      "BorderColor": "Accent"
+    },
+    "SignInFieldError": {
+      "BackgroundColor": [ "ButtonDestructive", 46 ],
+      "BorderColor": "ButtonDestructive"
+    },
+    "SignInMainButton": { // Main button of the design, written larger and without frame
+      "FrameBorderSize": 0.0,
+      "Font": "BigSemiBold",
+      "FontSize": 18,
+      "extends": "MainButton"
+    },
+    "SignInFooter": { // the text of the footer, beside its link
+      "TextColor": "Text",
+      "Font": "BigSemiBold",
+      "FontSize": 16
+    },
+    "SignInLink": {
+      "TextColor": "Accent",
+      "Font": "BigSemiBold",
+      "FontSize": 16
+    },
+    "SignInPlaque": { // the dark plaque beside a field: what is wrong with it, or what a password needs
+      "PopupBackgroundColor": [ "Text", 204 ],
+      "TextColor": "White",
+      "FrameRounding": 6,
+      "FramePadding": [ 14, 9 ],
+      "ItemSpacing": [ 10, 8 ], // x: text from its mark, y: one line from the next
+      "Font": "Default"
+    },
+    // only what sets this one apart: the box itself comes from the Checkbox style, which SI::UI::checkbox
+    // applies to every checkbox of the application
+    "NewCaseInitialCheckbox": {
+      "ItemInnerSpacing": [ 12, 3 ],
+      "Font": "Big"
+    },
+    // the case type nobody chose: white and outlined, the way every unselected choice of the design is
+    "NewCaseCaseTypeButton": {
+      "FrameRounding": 6,
+      "FrameBorderSize": 1.5,
+      "FramePadding": [ 9.0, 8.0 ],
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "ButtonMainHovered",
+      "ButtonActiveColor": "ButtonMainPressed",
+      "TextColor": "Text",
+      "BorderColor": "Tertiary",
+      "DisabledAlpha": 0.33, // since it is transparent by default
+      "Font": "Big"
+    },
+    // and the one chosen, which the main button fills; no border, the fill says it all
+    "NewCaseCaseTypeButtonActive": {
+      "FrameRounding": 6,
+      "FrameBorderSize": 0.0,
+      "FramePadding": [ 9.0, 8.0 ],
+      "ButtonColor": "ButtonMain",
+      "ButtonHoveredColor": "ButtonMainHovered",
+      "ButtonActiveColor": "ButtonMainPressed",
+      "TextColor": "White",
+      "DisabledAlpha": 0.33,
+      "Font": "Big"
+    },
+    "NewCaseLabelStyle": {
+      "FramePadding": [ 0.0, 8.0 ],
+      "Font": "Big"
+    },
+    "NewCaseLabelStyleSemiBold": {
+      "FramePadding": [ 0.0, 8.0 ],
+      "Font": "SemiBold"
+    },
+    "NewCaseLabelStyleBigSemiBold": {
+      "FramePadding": [ 0.0, 8.0 ],
+      "Font": "BigSemiBold"
+    },
+    "NewCaseLabelStyleHeadLine": {
+      "FramePadding": [ 0.0, 8.0 ],
+      "Font": "Headline",
+      "FontSize": 16
+    },
+    "NewCaseScreenTitle": {
+      "FramePadding": [ 0.0, 8.0 ],
+      "Font": "Headline",
+      "FontSize": 24
+    },
+    // a Tertiary button as well, differing from the Cancel beside it only in rounding and font
+    "NewCaseAttachButton": {
+      "FrameRounding": 8,
+      "FrameBorderSize": 1.0,
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "Surface",
+      "ButtonActiveColor": "ButtonDisabled",
+      "BorderColor": "Tertiary",
+      "IconColor": "Accent", // the icon carries the brand, the caption beside it stays dark
+      "FolderIconColor": "AccentBlue", // except on a zone that takes a folder: there it means "a folder"
+      "TextColor": "Text",
+      "Font": "Big"
+    },
+    // the arrows that swap the two jaws: bare, with a soft plate under them only while hovered
+    "NewCaseSwapButton": {
+      "ButtonHoveredColor": "Surface"
+    },
+    // the plate a card of the new case screen sits on; the layout says only where it is
+    "NewCaseCard": {
+      "BackgroundColor": "FrameBackground",
+      "FrameRounding": 12
+    },
+    // the header and the footer of the same screen: the same plate, run edge to edge and square
+    "NewCaseBand": {
+      "BackgroundColor": "FrameBackground"
+    },
+    "NewCaseBadgeRequired": {
+      "TextColor": "ButtonMain", // the badge is the colour of the Create Case button it asks for
+      "BackgroundColor": [ "Accent", 51 ],
+      "FrameRounding": 12,
+      "Font": "Small"
+    },
+    "NewCaseBadgeOptional": {
+      "TextColor": "AccentBlue", // the blue that means "not the main thing", as the folder icon is
+      "BackgroundColor": [ "AccentBlue", 51 ],
+      "FrameRounding": 12,
+      "Font": "Small"
+    },
+    "NewCaseCustomAreasStyle": {
+      // a zone with a scan in it: the surface of the screen, outlined to show where it ends
+      "ButtonActiveColor": "Surface",
+      "BorderColor": [ "Text", 51 ],
+      "ButtonColor": [ 0, 0, 0, 0 ],
+      "ButtonHoveredColor": [ "Accent", 51 ],
+      "FrameBorderSize": 2.0,
+      "Font": "Big",
+      "FramePadding": [ 0.0, 0.0 ],
+      "IconColor": [ "Accent", 204 ], // the icon carries the brand, the caption beside it stays grey
+      "TextColor": [ "Text", 204 ]
+    },
+    "NewCaseCustomAreaSupplementaryStyle": {
+      // a zone with a scan in it: the surface of the screen, outlined to show where it ends
+      "ButtonActiveColor": "Surface",
+      "BorderColor": [ "Text", 51 ],
+      "ButtonColor": [ 0, 0, 0, 0 ],
+      "ButtonHoveredColor": [ "Accent", 51 ],
+      "FrameBorderSize": 2.0,
+      "Font": "Big",
+      "FramePadding": [ 10.0, 10.0 ],
+      "TextColor": [ "Text", 204 ]
+    },
+    "NewCaseExclamationStyle": {
+      "FramePadding": [ 4.0, 4.0 ],
+      "Font": "Default"
+    },
+    "NewCaseLoadScansLabelStyle": {
+      "FramePadding": [ 0.0, 30.0 ],
+      "Font": "BigSemiBold"
+    },
+    "NewCaseCaseSelectionButtonStyle": {
+      "FrameRounding": 6,
+      "RibbonSelectedObjectFrame": "Accent",
+      "Font": "SemiBold"
+    },
+    "QuickAccessToolbar": {
+      "WindowRounding": 7,
+      "WindowPadding": [ 12.0, 4.0 ],
+      "ItemSpacing": [ 12.0, 0.0 ],
+      "WindowBorderSize": 1,
+      "WindowBackgroundColor": "FrameBackground",
+      "Font": "Small"
+    },
+    "HeaderQuickAccessToolbar": {
+      "ButtonColor": [ 0, 0, 0, 0 ], // transparent
+      "ButtonActiveColor": [ 0, 0, 0, 0 ], // transparent
+      "ButtonHoveredColor": "Hover", // dead in fact: MRRibbonButtonDrawer pushes TabHovered over it
+      "TextColor": "White", // white
+      "FrameRounding": 3,
+      "FrameBorderSize": 0
+    },
+    "HeaderQuickAccessToolbarSearchButton": {
+      "TextColor": "White" // white
+    },
+    // The Active Jaw button of the quick access panel. At rest it stands on a ground of its own, since a
+    // jaw is always chosen and the button is never off; under the mouse and pressed it answers like every
+    // other button of the panel, whose colours come from the ribbon. The outline comes with the svg.
+    "ActiveJawButton": {
+      "ButtonColor": "Surface",
+      "FrameBorderSize": 0.0
+    },
+    // The arrow beside the compass button that opens its settings: a part of that button, with no outline
+    // of its own; under the mouse it answers as the buttons of the panel do
+    "QuickAccessCompassArrow": {
+      "FrameBorderSize": 0.0
+    },
+    "QuickAccessToolbarButtonDisabled": {
+      "ButtonColor": [ 0, 0, 0, 0 ],
+      "ButtonActiveColor": "Accent",
+      "ButtonHoveredColor": "Hover"
+    },
+    "QuickAccessCustomize": {
+      "FrameBorderSize": 0
+    },
+    "QuickAccessSettingsText": {
+      "TextColor": [ 33, 38, 41, 255 ]
+    },
+    "DebugRed": {
+      "RibbonFrameBackground": [ 0.74, 0.0, 0.0 ],
+      "WindowBackgroundColor": [ 189, 0, 0 ],
+      "PopupBackgroundColor": [ 189, 0, 0 ],
+      "BackgroundColor": [ 189, 0, 0 ],
+      "RibbonBackgroundColor": [ 232, 0, 0 ],
+      "FrameBorderSize": 2.0
+    },
+    // The labels of the interproximal distances: the shape is one, the colour says what the label is
+    // about, and the transparent half is the same over a model. The colours are the semantics of the
+    // scene, not the brand, so they stay numbers.
+    "IPLabel": {
+      "FrameRounding": 5,
+      "FrameBorderSize": 2.0,
+      "BackgroundColor": "FrameBackground",
+      "Font": "Big"
+    },
+    "IPLabel_Contact": {
+      "extends": "IPLabel",
+      "TextColor": [ 43, 130, 26 ]
+    },
+    "IPLabel_IPR": {
+      "extends": "IPLabel",
+      "TextColor": [ 166, 33, 33 ]
+    },
+    "IPLabel_Space": {
+      "extends": "IPLabel",
+      "TextColor": [ 54, 120, 199 ]
+    },
+    "IPLabel_Contact_Transparent": {
+      "extends": "IPLabel",
+      "TextColor": [ 0, 255, 0 ],
+      "BackgroundColor": [ 0, 0, 0, 0 ]
+    },
+    "IPLabel_IPR_Transparent": {
+      "extends": "IPLabel",
+      "TextColor": [ 255, 0, 0 ],
+      "BackgroundColor": [ 0, 0, 0, 0 ]
+    },
+    "IPLabel_Space_Transparent": {
+      "extends": "IPLabel",
+      "TextColor": [ 0, 0, 0 ],
+      "BackgroundColor": [ 0, 0, 0, 0 ]
+    },
+    //"ColorsFromFigma": {
+    //  "AccentGreen": "Accent",
+    //  "AccentGreen80%": [ "Accent", 204 ],
+    //  "AccentGreen20%": [ "Accent", 51 ],
+    //  "Tertiary": "Tertiary",
+    //  "BasicBlack": [ 24, 26, 29, 255 ],
+    //  "LightBlue": [ 166, 206, 231, 255 ],
+    //  "LightBlue80%": [ 166, 206, 231, 204 ],
+    //  "LightBlue20%": [ 166, 206, 231, 51 ],
+    //  "White": "White",
+    //  "Transparent": [ 0, 0, 0, 0 ],
+    //  "Gray": [121, 121, 121, 255]
+    //},
+    // TODO: support integer values for colors
+
+    // The shape every button of ours has; the roles below extend it and say only what they are painted
+    // with. A style that extends another starts from it and overrides what it declares itself.
+    "ButtonBaseStyle": {
+      "FrameRounding": 8.0,
+      "FrameBorderSize": 1.0,
+      "FramePadding": [ 12.0, 8.0 ], // the room a caption keeps from the side of the button, as the design has it
+      // the caption of every button of ours: the semibold face, written at the size the design measures
+      // it at - the font itself comes at 13, which is the size of the text of a dialog and not of a button
+      "Font": "SemiBold",
+      "FontSize": 12
+    },
+    // A role is written once, without a prefix, as a dialog on white draws it. A style of the same name
+    // under "Viewer" overrides it for a button over the scene, and only where the two differ - which is
+    // the disabled state, since the plate of the viewport is a colour of its own.
+    "MainButton": {
+      "ButtonColor": "ButtonMain",
+      "ButtonHoveredColor": "ButtonMainHovered",
+      "ButtonActiveColor": "ButtonMainPressed",
+      "TextColor": "White",
+      "IconColor": "White", // the design paints an icon with the colour of the caption beside it
+      "BorderColor": "ButtonMain",
+      "extends": "ButtonBaseStyle"
+    },
+    "MainHoveredButton": {
+      "extends": "MainButton",
+      "BorderColor": "ButtonMainHovered"
+    },
+    "MainPressedButton": {
+      "extends": "MainButton",
+      "ButtonHoveredColor": "ButtonMain",
+      "BorderColor": "ButtonMainPressed"
+    },
+    "MainDisabledButton": {
+      "extends": "MainButton",
+      "ButtonColor": "ButtonDisabled",
+      "ButtonHoveredColor": "ButtonDisabled",
+      "ButtonActiveColor": "ButtonDisabled",
+      "TextColor": "ButtonMuted",
+      "IconColor": "ButtonMuted", // the icon is repainted with it, apart from the caption
+      "BorderColor": "ButtonDisabled", // no border of its own: the fill hides it in its own colour
+      "DisabledAlpha": 1.0 // the colours above are final, not a base to dim
+    },
+    "ViewerMainDisabledButton": {
+      // Washed like the secondary one: over the viewport ButtonDisabled is the plate itself, three
+      // points away from it, so the button had nothing to be seen by. Worked out against the white and
+      // written opaque: left translucent, it lets the model through and turns the colour of a tooth.
+      "extends": "MainDisabledButton",
+      "ButtonColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "ButtonHoveredColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "ButtonActiveColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "TextColor": "Gray", // darker than the muted one a dialog gives a disabled button
+      "IconColor": "Gray",
+      "FrameBorderSize": 0.0 // no outline, unlike the base
+    },
+    "SecondaryButton": {
+      "ButtonColor": "ButtonSecondary",
+      "ButtonHoveredColor": "ButtonSecondaryHovered",
+      "ButtonActiveColor": "ButtonSecondaryPressed",
+      "TextColor": "White",
+      "IconColor": "White",
+      "BorderColor": "ButtonSecondary",
+      "extends": "ButtonBaseStyle"
+    },
+    "SecondaryHoveredButton": {
+      "extends": "SecondaryButton",
+      "BorderColor": "ButtonSecondaryHovered"
+    },
+    "SecondaryPressedButton": {
+      "extends": "SecondaryButton",
+      "ButtonHoveredColor": "ButtonSecondary",
+      "BorderColor": "ButtonSecondaryPressed"
+    },
+    "SecondaryDisabledButton": {
+      "extends": "SecondaryButton",
+      "ButtonColor": "ButtonDisabled",
+      "ButtonHoveredColor": "ButtonDisabled",
+      "ButtonActiveColor": "ButtonDisabled",
+      "TextColor": "ButtonMuted",
+      "IconColor": "ButtonMuted", // the icon is repainted with it, apart from the caption
+      "BorderColor": "ButtonDisabled", // same as the fill: the border only keeps the metrics
+      "DisabledAlpha": 1.0 // the colours above are final, not a base to dim
+    },
+    "ViewerSecondaryDisabledButton": {
+      // As the design draws it over the viewport: the text colour at a fifth of its strength, and no
+      // outline at all. Worked out against the white and written opaque, so that it reads on the plate
+      // and on a model alike - translucent, it took the pink of a tooth behind it.
+      "extends": "SecondaryDisabledButton",
+      "ButtonColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "ButtonHoveredColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "ButtonActiveColor": { "ref": "Text", "a": 51, "over": "FrameBackground" },
+      "TextColor": "Gray", // darker than the muted one a dialog gives a disabled button
+      "IconColor": "Gray",
+      "FrameBorderSize": 0.0 // no outline, unlike the base
+    },
+    "DestructiveButton": {
+      "ButtonColor": "White",
+      "ButtonHoveredColor": "White",
+      "ButtonActiveColor": "ButtonDestructivePressed",
+      "TextColor": "ButtonDestructiveText",
+      "IconColor": "ButtonDestructiveText",
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    "DestructiveHoveredButton": {
+      "extends": "DestructiveButton",
+      "TextColor": "ButtonDestructive",
+      "IconColor": "ButtonDestructive",
+      "BorderColor": "ButtonDestructiveHovered"
+    },
+    "DestructivePressedButton": {
+      "extends": "DestructiveHoveredButton"
+    },
+    // white like the Tertiary it is shaped after: what says it is off is the outline and the faded caption
+    "DestructiveDisabledButton": {
+      "extends": "DestructiveButton",
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "FrameBackground",
+      "ButtonActiveColor": "FrameBackground",
+      "TextColor": "ButtonDestructiveDisabled",
+      "IconColor": "ButtonDestructiveDisabled",
+      "BorderColor": "ButtonDisabled",
+      "DisabledAlpha": 1.0 // the colours above are final, not a base to dim
+    },
+    "OptionButton": {
+      "ButtonColor": "White",
+      "ButtonHoveredColor": "ButtonOptionHovered",
+      // opaque, as with the wash of a disabled button: over the scene a translucent one takes the
+      // colour of whatever model is behind the panel
+      "ButtonActiveColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "TextColor": "ButtonMain",
+      "IconColor": "ButtonMain", // the caption changes colour by state and the icon goes with it
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    "OptionHoveredButton": {
+      "extends": "OptionButton",
+      "TextColor": "ButtonMainHovered",
+      "IconColor": "ButtonMainHovered",
+      "BorderColor": "ButtonMuted"
+    },
+    "OptionPressedButton": {
+      "extends": "OptionButton",
+      "ButtonColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "ButtonHoveredColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "TextColor": "ButtonMainPressed",
+      "IconColor": "ButtonMainPressed",
+      "BorderColor": "ButtonMainPressed"
+    },
+    // white like the rest of the outlined roles, told apart by a paler outline and a grey caption
+    "OptionDisabledButton": {
+      "extends": "OptionButton",
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "FrameBackground",
+      "ButtonActiveColor": "FrameBackground",
+      "TextColor": "ButtonMuted",
+      "IconColor": "ButtonMuted",
+      "BorderColor": "ButtonDisabled",
+      "DisabledAlpha": 1.0 // the colours above are final, not a base to dim
+    },
+    "TertiaryButton": {
+      "ButtonColor": "White",
+      "ButtonHoveredColor": "White",
+      "ButtonActiveColor": "ButtonDisabled",
+      "TextColor": "Text",
+      "IconColor": "Text",
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    "TertiaryHoveredButton": {
+      "extends": "TertiaryButton",
+      "TextColor": "ButtonTertiaryTextActive",
+      "IconColor": "ButtonTertiaryTextActive",
+      "BorderColor": "ButtonMuted"
+    },
+    // Held under the mouse and switched on are one look: a tool that is running keeps the fill ImGui
+    // paints while a button is held, which it drops the moment the button is released
+    "TertiaryPressedButton": {
+      "extends": "TertiaryHoveredButton",
+      "ButtonColor": "ButtonDisabled",
+      "ButtonHoveredColor": "ButtonDisabled"
+    },
+    "TertiaryDisabledButton": {
+      // white still, unlike the other roles: what says it is off is the outline and the caption
+      "extends": "TertiaryButton",
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "FrameBackground",
+      "ButtonActiveColor": "FrameBackground",
+      "TextColor": "ButtonMuted",
+      "IconColor": "ButtonMuted", // the icon is repainted with it, apart from the caption
+      "BorderColor": "ButtonDisabled",
+      "DisabledAlpha": 1.0 // the colours above are final, not a base to dim
+    },
+    // A button that looks like an item of the ribbon takes its fill, its caption and its icon from
+    // MR::ColorTheme, as the ribbon does, so all this style says is what the theme has no word for.
+    "RibbonButton": {
+      "BorderColor": "Tertiary",
+      "FrameBorderSize": 1.0,
+      "FrameRounding": 8.0
+    },
+    // The same button switched off. It says nothing of its own, and that is the point: a style named
+    // for the disabled state is taken as final, so ImGui stops fading the plate along with the caption.
+    // Over the scene the faded plate let the ground through and the button went dark on a dark brand.
+    "RibbonDisabledButton": {
+      "extends": "RibbonButton"
+    },
+    // What a dialog button is drawn with until it takes a role of the design: the application is moving
+    // to the roles above, and these go when the last SI::UI::ButtonType does - see getStyleButton in
+    // SIUIElements.cpp, the one place that decides which style a button asks for.
+    "StandardButton": {
+      "ButtonColor": [ "Accent", 0 ], // transparent
+      "ButtonHoveredColor": [ "Accent", 51 ],
+      "ButtonActiveColor": "Accent",
+      "TextColor": "Accent",
+      "IconColor": "Accent", // an svg is painted as the caption is, as a png was by MeshLib
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    "FlatIconButton": { // icon-only button living inside a widget: StandardButton without the frame
+      "ButtonColor": [ "Accent", 0 ], // transparent
+      "ButtonHoveredColor": [ "Accent", 51 ],
+      "ButtonActiveColor": "Accent",
+      "TextColor": "Accent",
+      "FrameRounding": 8.0,
+      "FrameBorderSize": 0.0
+    },
+    "StandardActiveButton": {
+      "ButtonColor": "Accent",
+      "ButtonHoveredColor": [ "Accent", 204 ],
+      "ButtonActiveColor": [ "Accent", 233 ],
+      "TextColor": "White",
+      "IconColor": "White", // on the filled ground, with the caption
+      "BorderColor": "Accent",
+      "FrameBorderSize": 0.0, // the filled button carries no outline
+      "extends": "ButtonBaseStyle"
+    },
+    //"StandardDisabledButton": { // will be needed in the future
+    //  "ButtonColor": [ 121, 121, 121, 0 ], // transparent
+    //  "ButtonHoveredColor": [ 121, 121, 121, 0 ], // transparent
+    //  "ButtonActiveColor": [ 121, 121, 121, 0 ], // transparent
+    //  "TextColor": [ 121, 121, 121, 255 ], // gray
+    //  "BorderColor": [ 121, 121, 121, 255 ], // gray
+    //  "FrameRounding": 4.0,
+    //  "FrameBorderSize": 1.0,
+    //  "Font": "SemiBold"
+    //},
+    // The main button of a dialog is the role above, MainButton; what is left here is the look a
+    // "unique" or a "push" button wears once it is the chosen one.
+    "MainActiveButton": {
+      "ButtonColor": "Accent",
+      "ButtonHoveredColor": [ "Accent", 204 ],
+      "ButtonActiveColor": [ "Accent", 128 ],
+      "TextColor": "White",
+      "BorderColor": "Accent",
+      "FrameBorderSize": 0.0, // the filled button carries no outline
+      "extends": "ButtonBaseStyle"
+    },
+    "CancelButton": {
+      "ButtonColor": [ 166, 207, 230, 0 ],
+      "ButtonHoveredColor": [ 166, 207, 230, 204 ],
+      "ButtonActiveColor": [ 166, 207, 230, 128 ],
+      "TextColor": "ButtonDestructiveText",
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    "AcceptGoNextButton": {
+      "ButtonColor": "ButtonSecondary",
+      "ButtonHoveredColor": [ 60, 134, 250, 255 ],
+      "ButtonActiveColor": [ 38, 11, 235, 255 ],
+      "TextColor": "White",
+      "BorderColor": [ 41, 121, 200, 120 ],
+      "extends": "ButtonBaseStyle"
+    },
+    "PreviousButton": {
+      "ButtonColor": "White",
+      "ButtonHoveredColor": [ 240, 240, 240, 255 ],
+      "ButtonActiveColor": [ 230, 230, 230, 255 ],
+      "TextColor": "Text",
+      "BorderColor": [ 228, 230, 236, 255 ],
+      "extends": "ButtonBaseStyle"
+    },
+    "CancelActiveButton": {
+      "ButtonColor": [ 166, 207, 230, 255 ],
+      "ButtonHoveredColor": [ 166, 207, 230, 204 ],
+      "ButtonActiveColor": [ 166, 207, 230, 128 ],
+      "TextColor": "ButtonDestructiveText",
+      "BorderColor": "Tertiary",
+      "extends": "ButtonBaseStyle"
+    },
+    // Every checkbox of the application: SI::UI::checkbox applies this one itself, and a caller names a
+    // style of its own only for what differs, such as the spacing to the caption.
+    "Checkbox": {
+      "FrameBorderSize": 1.5,
+      "FrameRounding": 4,
+      "FramePadding": [ 2.0, 2.0 ], // the box is the font plus this, as it was under MeshLib's checkbox
+      "BackgroundColor": "FrameBackground",
+      "BackgroundHoveredColor": "Surface", // the box greys a little under the mouse
+      "BackgroundActiveColor": [ "Accent", 51 ],
+      "BorderColor": "Tertiary", // the outline is the same in every state, ticked or not
+      "CheckMarkColor": "White", // the tick on the filled box
+      "TextColor": "BasicBlack", // the caption beside the box, which ImGui draws itself
+      "Font": "Default",
+      "FontSize": 12
+    },
+    // a field of text: what is typed stays as ImGui draws it, the caption beside it is ours
+    "InputText": {
+      "TextColor": "BasicBlack", // what is typed
+      "LabelColor": [ "BasicBlack", 204 ], // 80% opaque, the caption beside it
+      "Font": "Default",
+      "FontSize": 12
+    },
+    "InputTextReadOnly": { // a field showing a value it does not take: Host and Port of an LCS preset
+      "extends": "InputText",
+      "BackgroundColor": "Surface", // the ground of a disabled input
+      "TextColor": "Gray"
+    },
+    // every slider of the application, applied by SI::UI::slider itself
+    "Slider": {
+      "FrameBorderSize": 1.0,
+      "BorderColor": "Tertiary",
+      "SliderColor": "Hover", // the grab at rest
+      "SliderActiveColor": "Accent", // and while it is dragged
+      "TextColor": "BasicBlack", // the value written on the track
+      "LabelColor": [ "BasicBlack", 204 ], // 80% opaque, the caption beside it
+      "Font": "Default",
+      "FontSize": 12, // the value; the caption beside it is drawn smaller, by slider() itself
+      // the track stays white through all three: only the grab answers the mouse
+      "BackgroundColor": "FrameBackground",
+      "BackgroundHoveredColor": "FrameBackground",
+      "BackgroundActiveColor": "FrameBackground",
+      "GrabMinSize": 16, // the grab is 16 by 24, the full height of the track
+      "GrabRounding": 8,
+      "FrameRounding": 8, // the track, as round as the grab that runs along it
+      "RangeColor": [ "Accent", 77 ] // the span between the two grabs of SI::UI::rangeSlider, 30% opaque
+    },
+    // the same slider with the mouse on it: ImGui has no state of its own for that, so slider() picks
+    // this style instead and only the resting colour of the grab differs
+    "SliderHovered": {
+      "SliderColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "extends": "Slider"
+    },
+    // SI::UI::drag under the mouse, dragged or typed into: a plain field has no grab to answer the mouse, so its frame
+    // does, in the brand
+    "DragHovered": {
+      "BorderColor": "Accent",
+      "extends": "Slider"
+    },
+    // and one that cannot be dragged: the grab loses the brand, the track goes a shade darker
+    "SliderDisabled": {
+      "SliderColor": "SecondaryGray",
+      "SliderActiveColor": "SecondaryGray",
+      "BackgroundColor": "Surface",
+      "BackgroundHoveredColor": "Surface",
+      "BackgroundActiveColor": "Surface",
+      "TextColor": "Gray", // the value written on the track, since nothing dims it any more
+      "RangeColor": [ "SecondaryGray", 77 ], // the span of a range slider loses the brand with its grabs
+      "DisabledAlpha": 1.0, // the colours here are final, not a base to dim
+      "extends": "Slider"
+    },
+    // A radio button is filled the other way round: ImGui paints the whole circle with the background
+    // and the dot with the mark, so the circle stays white and the dot carries the colour.
+    "RadioButtonChecked": {
+      "BackgroundColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "BackgroundHoveredColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "BackgroundActiveColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      // the dot takes the colour of the circle, leaving one green disc with no ring around it
+      "CheckMarkColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "extends": "Checkbox"
+    },
+    "RadioButtonCheckedDisabled": {
+      "BackgroundColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "BackgroundHoveredColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "BackgroundActiveColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "CheckMarkColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "TextColor": "Gray",
+      "DisabledAlpha": 1.0,
+      "extends": "Checkbox"
+    },
+    // What every widget of the application stands on: the plate over the scene and the line that bounds
+    // it. A widget extends this and says only what is its own; one that carries no plate says so by
+    // taking the same two at nought opacity.
+    // The window keys are for a widget drawn as one window - the segmented one - and the frame keys for
+    // one that puts a plate under every button. Both pairs say what the design gives them alike.
+    "WidgetBaseStyle": {
+      "WindowBackgroundColor": "FrameBackground",
+      "BackgroundColor": "FrameBackground",
+      "BorderColor": "Tertiary",
+      "WindowRounding": 8.0,
+      "WindowBorderSize": 1.0,
+      "FrameRounding": 8.0,
+      "FrameBorderSize": 1.0
+    },
+    // The tab that opens and closes a panel beside it, SI::UI::panelToggleTab: a plate of its own, outlined;
+    // the chevron keeps the colour of its file
+    "PanelToggleTab": {
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": "Hover",
+      "ButtonActiveColor": "Hover",
+      "BorderColor": "Tertiary",
+      "FrameRounding": 6.0,
+      "FrameBorderSize": 1.0
+    },
+    // the plate an explanatory block of a dialog stands on, and the outline of the pseudo-button in it
+    // The panel of hints at the foot of a dialog: its ground and outline are read off it, and the text of
+    // it is drawn under it, so the captions of the hints are the quieter ones of the design.
+    "InfoFrame": {
+      "BackgroundColor": [ 239, 239, 239 ],
+      "BorderColor": [ 204, 209, 240 ],
+      "FrameRounding": 8.0, // the corner of the plate, and the room its content keeps from the edge
+      "TextColor": "SectionTitle",
+      "IconColor": [ "BasicBlack", 153 ], // 60% opaque, the icons of the hints
+      "ItemInnerSpacing": [ 4.0, 4.0 ], // what stands between an icon of a hint and what is beside it
+      "Font": "Default",
+      "FontSize": 10
+    },
+    // what a hint says of the control beside it, quieter than the caption of the hint itself
+    "InfoFrameHint": {
+      "extends": "InfoFrame",
+      "FontSize": 9
+    },
+    // a value the panel shows in a field of its own - a counter of the points placed so far - which stands
+    // on white rather than on the ground of the panel
+    "InfoFrameValue": {
+      "extends": "InfoFrameHint",
+      "BackgroundColor": "FrameBackground",
+      "BorderColor": "Tertiary",
+      "FrameBorderSize": 1.0,
+      "FrameRounding": 4.0, // the little plates of the panel are rounded less than the panel itself
+      "FramePadding": [ 4.0, 3.5 ] // with the font of a hint this makes the field 16 px tall
+    },
+    // the same panel shown as a tooltip: its ground and outline on the popup window, font of the panel
+    "InfoFrameTooltip": {
+      "extends": "InfoFrame",
+      "PopupBackgroundColor": [ 239, 239, 239 ],
+      "PopupBorderSize": 1.0,
+      "WindowRounding": 8.0,
+      "WindowPadding": [ 8.0, 8.0 ]
+    },
+    // the key of a hint - A, Alt, Next - in a frame of its own. Only the corner and the outline: the font
+    // stays whatever the hint around it is written in.
+    "InfoFrameKey": {
+      "FrameRounding": 4.0,
+      "FrameBorderSize": 1.0
+    },
+    // the tabs of the bottom panel, read rather than pushed: they are rounded plates on the draw list
+    "BottomPanel": {
+      "ButtonColor": [ 234, 234, 239 ], // a tab at rest
+      "ButtonActiveColor": "Tertiary", // the one being looked at
+      "BackgroundColor": [ 230, 231, 235 ], // one that cannot be opened
+      "TextColor": "Text", // the caption of a tab, open or closed alike, and the arrow beside it
+      "TextDisabledColor": "Gray" // and of one that cannot be opened, as every other control says off
+    },
+    // the same widget with nothing under it: the scene shows through, and the buttons carry themselves
+    // The analysis panels. They stand on the same plate as every other widget and say so by extending
+    // the base, adding only what differs: the segmented panel of the doctor viewer is rounder. The
+    // names exist so that an account can repaint one panel without touching the rest.
+    "DoctorViewerAnalysisPanelSpaced": {
+      "extends": "WidgetBaseStyle"
+    },
+    "DoctorViewerAnalysisPanelSegmented": {
+      "extends": "WidgetBaseStyle",
+      "WindowRounding": 12.0,
+      "FrameRounding": 12.0
+    },
+    "OraCADAnalysisPanel": {
+      "extends": "WidgetBaseStyle"
+    },
+    // The widget of comments, whose colours are read rather than pushed - three of them go straight to
+    // the draw list and one into the markup of a tag. Its own greys stay numbers: the design has not
+    // named them, and they are the same in every account.
+    "CommentsWidget": {
+      "extends": "WidgetBaseStyle",
+      "BackgroundColor": [ 242, 242, 242 ], // the bubble of a message
+      // the bubble of one's own, the brand washed over the ground the flow stands on
+      "BackgroundActiveColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "PopupBackgroundColor": [ 239, 239, 239 ], // the panel under the flow
+      "TextColor": "Accent", // what answers a click: send, edit, the name of a tag
+      "TextDisabledColor": [ 143, 150, 141 ] // the time a message was sent
+    },
+    // the frame around the field a comment is typed in, which is pushed rather than read
+    "CommentsWidgetInput": {
+      "BorderColor": "ButtonMuted"
+    },
+    // the lines above the flow: own font, so the dialog around the widget does not lend its bold one
+    "CommentsWidgetStatus": {
+      "Font": "Default"
+    },
+    "CommentsWidgetError": { // why the comments or the message did not go
+      "extends": "CommentsWidgetStatus",
+      "TextColor": "ButtonDestructiveText"
+    },
+    // the tabs of a dialog: no plate under a tab, a grey line under the whole bar and a green one under
+    // the selected tab alone. ImGui draws neither line where it belongs, so SI::UI::endTabBar draws both
+    "DialogTabs": {
+      "TabColor": [ 0, 0, 0, 0 ], // no plate at rest
+      "TabSelectedColor": [ 0, 0, 0, 0 ], // and none when selected: the line below says which tab it is
+      "TabDimmedColor": [ 0, 0, 0, 0 ], // the same two with the tab bar unfocused, so a dialog that lost
+      "TabDimmedSelectedColor": [ 0, 0, 0, 0 ], // the focus does not start drawing plates
+      // the design shows no hover state; this is the lightest plate the palette has, so that a tab still
+      // answers the cursor
+      "TabHoveredColor": "ButtonOptionHovered",
+      "TextColor": "Text", // one colour for the selected caption and the rest alike, as the design has it
+      "TabBarLineColor": "Tertiary", // the line under the whole bar
+      // and the green one under the selected tab: the #5AB648 of the design is Accent at this alpha over
+      // white, the same expression a ticked checkbox takes - full strength green is an action, this is "chosen"
+      "TabAccentColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "TabBarBorderSize": 1, // the thickness of both of those lines
+      // 10 beside a caption and not the 12 of the design: at 12 the four Russian captions do not fit the
+      // bar, and a tab bar clips every caption rather than the longest. beginTabBar gives this up
+      // further, down to cDialogTabsMinPaddingX, where even this does not fit. The vertical half is
+      // worked out from cDialogTabsHeightUnscaled, so that a tab keeps its height whatever the font
+      // measures
+      "FramePadding": [ 10.0, 0.0 ],
+      "ItemInnerSpacing": [ 0.0, 4.0 ], // tabs stand side by side with no gap
+      // The caption of a tab at the size the design measures it at; the font of a dialog comes at 13.
+      // A size is kept only beside a font, so the face is named here even though it is the usual one
+      "Font": "Default",
+      "FontSize": 12
+    },
+    // the plate a table of a dialog is drawn on, under its buttons and headers - the cases of Open Case,
+    // the setups of the menu. A grey of the design with no name of its own; a row stands on that plate
+    // as a white cell, and the rules the table draws between the cells are the outline of a dialog.
+    "DialogTable": {
+      "BackgroundColor": [ 239, 239, 239 ],
+      "TableRowColor": "FrameBackground",
+      "TableHeaderColor": "Tertiary", // the ground of the header row
+      "TableBorderStrongColor": "Tertiary",
+      "TableBorderLightColor": "Tertiary",
+      "TextColor": "BasicBlack", // the header
+      "LabelColor": [ "BasicBlack", 204 ], // 80% opaque, what a cell writes
+      "FrameRounding": 4, // the corners of the plate, drawn by SI::UI::beginDialogTable
+      "CellPadding": [ 8.0, 4.0 ], // 10px of text and 4 above and below it make the 18px row of the design
+      "Font": "Default",
+      "FontSize": 10 // header and cells alike
+    },
+    // the selected row of a dialog table and the row under the mouse: a wash rather than a fill, since
+    // the row spans every column and would otherwise hide the rules between the cells
+    "DialogTableRow": {
+      "HeaderColor": [ "Accent", 51 ], // the selected row
+      "HeaderHoveredColor": [ "Accent", 77 ],
+      "HeaderActiveColor": [ "Accent", 77 ]
+    },
+    // the lock in the table of Open Case: a box with no padding, so that a row stays as tall as its text
+    "OpenCaseLockedCheckbox": {
+      "FramePadding": [ 0.0, 0.0 ],
+      "FrameRounding": 2.4
+    },
+    // an empty box that cannot be ticked
+    "CheckboxDisabled": {
+      "BackgroundColor": "SecondaryGray",
+      "BackgroundHoveredColor": "SecondaryGray",
+      "BackgroundActiveColor": "SecondaryGray",
+      "TextColor": "Gray", // the caption goes with it, since nothing dims it any more
+      "DisabledAlpha": 1.0, // the colours here are final, not a base to dim
+      "extends": "Checkbox"
+    },
+    // and the same box once it is ticked: filled with Bright selected green, the outline unchanged
+    "CheckboxChecked": {
+      "BackgroundColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "BackgroundHoveredColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "BackgroundActiveColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "FrameBorderSize": 0.0, // the fill says it all, as on a filled button
+      "extends": "Checkbox"
+    },
+    // ticked and switched off. The design does not draw this one, so it is the accent at the step of its
+    // own ramp that reads as off - 20% - which pairs in weight with the grey of an empty box beside it.
+    "CheckboxCheckedDisabled": {
+      "BackgroundColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "BackgroundHoveredColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "BackgroundActiveColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "CheckMarkColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" }, // white would vanish on it
+      "TextColor": "Gray",
+      "FrameBorderSize": 0.0,
+      "DisabledAlpha": 1.0,
+      "extends": "Checkbox"
+    },
+    // The jaws switcher: a track with a pill over the jaw it stands on, drawn by segmentedSwitcher.
+    "SegmentedSwitcher": {
+      "BackgroundColor": [ 234, 234, 239 ], // the track, a grey of the switcher's own
+      "ButtonColor": "White",
+      "ButtonHoveredColor": "Surface",
+      "BorderColor": "Tertiary", // it was [ 220, 221, 226 ], a point and a half from the palette's own
+      "TextColor": "Text", // the jaw the switcher stands on
+      "TextDisabledColor": [ "Text", 204 ], // and the one it does not
+      "FrameRounding": 16.0,
+      "FrameBorderSize": 2.0
+    },
+    // the menus the staging table drops down: of a cell and of a stage number
+    "StagingPopupMenu": {
+      "PopupRounding": 4.0
+    },
+    // A table of stages and the stage numbers left of it - the staging table and the export table: the active
+    // stage filled with the brand at 10%, and the number of the active stage and of the one under the mouse in a
+    // rounded outline, as the design has them. The staging table paints all of it itself; the paths of the teeth and
+    // their key points stay in the config
+    "StageTable": {
+      "BackgroundColor": "White", // the plate of the table; on the export table, its cells
+      "WindowBackgroundColor": "Surface", // the grey plate the export table stands on, its buttons and captions with it
+      "WindowRounding": 8.0, // and the corners of that plate
+      "TextColor": "BasicBlack", // the tooth numbers over the table and the stage numbers left of it
+      "TableBorderLightColor": "Tertiary", // the grid lines between the cells
+      "TableBorderStrongColor": "Accent", // the outline of the cell under the mouse
+      "TableRowColor": [ "Accent", 25 ], // the active stage: its number and its row
+      "HeaderHoveredColor": "Hover", // the cell and the stage number under the mouse, where a right click opens a menu
+      "BorderColor": "Tertiary", // the outline of the active number and of the one under the mouse
+      "FrameBorderSize": 1.5,
+      "FrameRounding": 5.0, // the corners of the outline and of the fill of a stage number
+      // the tooth and the stage numbers, at the size the design measures them at; a size is kept only beside a font
+      "Font": "Default",
+      "FontSize": 8,
+      // the gap under the tooth numbers and under the split toggles; across, the spacing of the dialog
+      "ItemSpacing": [ 12.0, 3.0 ]
+    },
+    // the captions of the columns of the export table, over the grid: the size of the numbers, bold
+    "StageTableHeader": {
+      "Font": "SemiBold",
+      "FontSize": 8,
+      "extends": "StageTable"
+    },
+    "DialogInnerCollapsingHeader": {
+      // the arrow background, for some reason; opaque, so the accent is worked out against the plate
+      "WindowBackgroundColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "HeaderColor": "Tertiary",
+      "HeaderHoveredColor": [ "Accent", 51 ],
+      "HeaderActiveColor": [ "Accent", 128 ],
+      "BorderColor": "Tertiary", // tertiary
+      "TextColor": "Text",
+      "FrameRounding": 8.0,
+      "FramePadding": [ 6.0, 6.0 ],
+      "FrameBorderSize": 1.0,
+      "ItemInnerSpacing": [ 12.0, 12.0 ],
+      "Font": "SemiBold"
+    },
+    "InfoTooltip": {
+      "ItemInnerSpacing": [ 2.0, 2.0 ],
+      "WindowPadding": [ 8.0, 4.0 ],
+      "WindowRounding": 8,
+      "PopupBorderSize": 0.0,
+      "PopupBackgroundColor": [ "BasicBlack", 204 ],
+      "TextColor": "White",
+      //"TitleFont": "SemiBold", // TODO: make nested styles for one widget
+      "Font": "Default"
+    },
+    "DisabledTooltip": { // for buttons and other disabled UI-elements
+      "ItemInnerSpacing": [ 2.0, 2.0 ],
+      "WindowPadding": [ 8.0, 8.0 ],
+      "WindowRounding": 8,
+      "PopupBorderSize": 0.0,
+      "PopupBackgroundColor": [ "BasicBlack", 204 ],
+      "TextColor": [ 255, 143, 134, 255 ], // #FF8F86
+      "Font": "Default"
+    },
+    "EnabledTooltip": { // for buttons and other not disabled UI-elements
+      "ItemInnerSpacing": [ 2.0, 2.0 ],
+      "WindowPadding": [ 8.0, 8.0 ],
+      "WindowRounding": 8,
+      "PopupBorderSize": 0.0,
+      "PopupBackgroundColor": [ "BasicBlack", 204 ],
+      "TextColor": "White",
+      "Font": "Default"
+    },
+    "ComboBox": {
+      "HeaderColor": [ "Accent", 51 ], // selected line color in the open combo
+      "HeaderHoveredColor": "Surface", // and the line under the mouse, chosen or not
+      "BackgroundColor": "FrameBackground",
+      // the mouse alone changes nothing: said out loud, since the ImGui preset underneath does tint it
+      "BackgroundHoveredColor": "FrameBackground",
+      "BackgroundActiveColor": "Hover", // it takes a colour only while it is held open
+      "FrameRounding": 8, // the closed combo
+      "PopupRounding": 8, // and the list it drops down
+      //"PopupBackgroundColor": [ 0, 0, 0, 0 ] // open combo window, except selected line
+      "TextColor": "BasicBlack", // the value inside and the lines of the list
+      "LabelColor": [ "BasicBlack", 204 ], // 80% opaque, the caption beside it
+      "Font": "Default",
+      "FontSize": 10 // the design's size, for the closed combo and for the list it drops down
+    },
+    "CaseInfoTableLabel": {
+      "FramePadding": [ 0.0, 0.0 ],
+      "Font": "SemiBold"
+    },
+    "CaseInfoTableDataLabel": {
+      "FramePadding": [ 0.0, 0.0 ],
+      "Font": "Default"
+    },
+    "CTSectionProgressTable": {
+      // actually it is color for AddRectFilled(), so the accent comes out opaque here
+      "ButtonColor": { "ref": "Accent", "a": 51, "over": "FrameBackground" },
+      "Font": "SemiBold"
+    },
+    "CaseInfoAttachedFilesList": {
+      "PopupBorderSize": 0.0,
+      "PopupBackgroundColor": [ 0, 0, 0, 0 ],
+      "WindowBackgroundColor": [ 0, 0, 0, 0 ],
+      "RibbonFrameBackground": [ 189, 204, 194, 0 ],
+      "BackgroundColor": [ 189, 204, 194, 0 ],
+      "FrameBorderSize": 0.0,
+      // read rather than pushed: the frame around the list, and the icon of the row being looked at,
+      // a mask repainted by hand and so outside any ImGui slot
+      "BorderColor": "Tertiary",
+      "SelectedIconColor": "Accent"
+    },
+    "CommentsWidgetSendButton": {
+      "FrameBorderSize": 0.0,
+      "ButtonColor": [ 0, 0, 0, 0 ],
+      "ButtonHoveredColor": [ "Accent", 60 ],
+      "ButtonActiveColor": [ "Accent", 128 ],
+      "TextColor": "Accent",
+      "BorderColor": [ 0, 0, 0, 0 ],
+      "DisabledAlpha": 0.33 // since it is transparent by default
+    },
+    "CommentsWidgetTextEdit": {
+      "FramePadding": [ 6.0, 10.0 ],
+      "FrameBorderSize": 1,
+      "FrameRounding": 4,
+      "BorderColor": "Tertiary",
+      "Font": "Small"
+    },
+    "CaseInfoDialog": {
+      "WindowBorderSize": 1
+    },
+    // Read rather than pushed, see cSetupsMenuStyle: the plate of the setup being looked at marks its
+    // own row of the menu.
+    "SetupsMenu": {
+      "ButtonColor": { "ref": "Accent", "a": 51 },
+      "TextDisabledColor": "SecondaryGray" // a row that cannot be chosen, box and caption alike
+    },
+    // The caption of the main setup, in the setups menu and in the share dialog alike. A checkbox and a
+    // radio button name their own font and text colour, so this goes over theirs rather than around them.
+    "MainSetupRow": {
+      "TextColor": "Accent",
+      "Font": "SemiBold"
+    },
+    // A menu rather than a form: it stands closer to its rows than a dialog does, and the popup of the
+    // right mouse button is rounded as the window around it. RevisionsDialogStyle names it, so Begin
+    // takes the padding and the rounding from here and not from the base dialog.
+    "RevisionsDialog": {
+      "WindowPadding": [ 4.0, 4.0 ],
+      "WindowRounding": 8.0,
+      "FrameRounding": 8.0,
+      "PopupRounding": 8.0,
+      "ButtonHoveredColor": "Surface",
+      "ButtonActiveColor": [ "Accent", 128 ],
+      "CheckMarkColor": "Accent",
+      // A row of the menu is written in the size of the design, the one a checkbox carries of its own
+      "Font": "Default",
+      "FontSize": 12,
+      "extends": "DialogBaseStyle"
+    },
+    // Share Setups is the same table dressed as a form - a header, a switcher and a comment above it -
+    // so it keeps a little more room around its rows than the menu of setups does.
+    "ExportToViewerDialog": {
+      "WindowPadding": [ 8.0, 8.0 ],
+      "extends": "RevisionsDialog"
+    },
+    // The player under the viewport: the plate it sits on, the navigation buttons and the play button.
+    // Its sizes and timings stay in technical.StagePlayer, which is where a customer sets them.
+    "StagePlayer": {
+      "WindowBackgroundColor": "Tertiary", // the plate behind the whole player
+      "ButtonColor": "FrameBackground",
+      "ButtonHoveredColor": [ "Accent", 51 ],
+      "IconColor": "Accent", // the arrow on a button, and the fill of the play button
+      "BackgroundColor": "Tertiary", // a button that cannot be pressed: the first stage has no previous
+      "TextColor": [ 64, 69, 69 ],
+      "TextDisabledColor": [ 161, 161, 165 ] // the grey the slider beside it is disabled with
+    },
+    // The number of the stage the player stands on, in a plate of its own beside the slider.
+    "StagePlayerActiveStage": {
+      "BackgroundColor": "FrameBackground",
+      "TextColor": "Accent",
+      "BorderColor": "Accent"
+    },
+    // The stage slider: the marks of the stages and the track the continuous player runs along.
+    // Its sizes stay in technical.StageSliderStyle.
+    "StageSlider": {
+      "SliderColor": "FrameBackground", // the track of the continuous player
+      "ButtonColor": "FrameBackground", // a stage ahead of the one the player stands on
+      "ButtonHoveredColor": [ "Accent", 51 ], // the stage under the mouse
+      "ButtonActiveColor": "Accent", // the stages already passed: the brand, where the one standing on is it washed
+      "BackgroundColor": [ 175, 175, 175 ], // a stage out of reach: past the final one, or the player off
+      "TextColor": "Text", // Initial, Final and the numbers of the stages
+      "TextDisabledColor": [ 161, 161, 165 ]
+    },
+    // The stage the player stands on: its two bars and the plate they sit on.
+    "StageSliderActiveStage": {
+      "ButtonColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "BackgroundColor": [ 161, 161, 165 ], // the same bars with the player off
+      "WindowBackgroundColor": "FrameBackground", // the plate under the active stage
+      "BackgroundHoveredColor": [ "FrameBackground", 179 ] // the plate under the stage the mouse is over
+    },
+    "TopPanel": {
+      "WindowBackgroundColor": [ 0, 0, 0, 0 ], // transparent
+      "WindowPadding": [ 0.0, 0.0 ],
+      "WindowBorderSize": 0.0,
+      "FramePadding": [ 0.0, 0.0 ],
+      "FrameBorderSize": 0,
+      "FrameRounding": 8,
+      "BackgroundColor": "FrameBackground",
+      "BorderColor": "Tertiary",
+      "Font": "Small"
+    },
+    "ActiveSetupButton": {
+      "ButtonHoveredColor": [ "Accent", 77 ],
+      "ButtonActiveColor": "Accent"
+    },
+    // the caption of a modal dialog, drawn over its title bar area
+    // The plate behind the caption of a dialog - of a plugin dialog, of a modal, of Viewer settings -
+    // and the menu bar of the staging widget. ModalDialogHeader below is the caption text on it.
+    // The outline of a dialog that draws its own window and tables - New Case, Open Case, the setups
+    // menu, Submit Bug. A plugin dialog gets the same grey from ImGui itself, this is where the four
+    // that paint it by hand read it from. Read rather than pushed, see cDialogBaseStyle.
+    // What every dialog of a plugin stands on: its outline, the padding between it and its contents, the
+    // rounding of its corners and the spacing of it: 8 between two controls of a row, as the design puts it,
+    // and 12 between the rows. SmileBasePlugin::drawDialog applies it.
+    "DialogBaseStyle": {
+      "BorderColor": "Tertiary",
+      "WindowPadding": [ 12.0, 12.0 ],
+      "WindowRounding": 12.0,
+      "WindowBorderSize": 1.0,
+      "ItemSpacing": [ 8.0, 12.0 ]
+    },
+    // A scrollbar of a dialog, which ImGui paints far darker than the design does: the grab is the grey
+    // of the palette at the 60% the design names, and it darkens under the cursor and under the press as
+    // every other control does. The groove stays empty - the bar runs in the margin of what it scrolls,
+    // and a ground of its own would be a stripe down the side of it.
+    "DialogScrollbar": {
+      "ScrollbarBackgroundColor": [ "Gray", 0 ],
+      "ScrollbarColor": [ "Gray", 153 ],
+      "ScrollbarHoveredColor": [ "Gray", 204 ],
+      "ScrollbarActiveColor": "Gray"
+    },
+    // the grid of the jaw movement and rotation buttons of Articulation: the cell padding is half of what
+    // stands between two buttons, and the icons fill their buttons without a frame padding of their own
+    // the row of actions under the line of Articulation. 6 is half of the 12 the design puts between the
+    // two buttons: a table with no inner border lays the padding out from either side of that gap. The
+    // vertical half is nothing - what stands above and below the row is spaced by the dialog itself
+    // the chart while the segmentation is drawn on it: the same chart, and a place for it to differ
+    "ToothChartSegmentation": {
+      "extends": "ToothChart"
+    },
+    // the tooth chart Final Position picks its teeth on: everything of the chart, outline of an unpicked
+    // tooth under the cursor in grey - green there would read as a pick. Numbers keep size of design:
+    // chart is drawn narrow here, and size by width would shrink them
+    "FinalPosToolsRegionChart": {
+      "extends": "ToothChart",
+      "HoveredBorderColor": "Gray",
+      "FontSize": 10
+    },
+    // the tooth chart that shows and hides teeth or crowns one by one: chart of a dialog, numbers keep
+    // size of design as in Final Position
+    "IndividualVisibilityChart": {
+      "extends": "ToothChart",
+      "FontSize": 10
+    },
+    // the table a dialog stands its actions in: the padding is what stands between the buttons, and it
+    // doubles between the columns, the way ImGui spaces the cells of a table - so 4 is the 8 of the design
+    "DialogActionsGrid": {
+      "CellPadding": [ 4.0, 4.0 ]
+    },
+    // and the same grid of a single row, which has nothing above or below it to be spaced from: it
+    // follows its header as closely as any other block of a dialog does
+    "DialogActionsRow": {
+      "extends": "DialogActionsGrid",
+      "CellPadding": [ 4.0, 0.0 ]
+    },
+    "ArticulationJawButtonsGrid": {
+      "CellPadding": [ 3.0, 4.0 ],
+      "FramePadding": [ 0.0, 0.0 ]
+    },
+    // a dialog that stands without an outline - Case Info, and the chromeless popups of the viewer;
+    // a dialog names the style it is drawn under through BaseDialogStyle::styleName
+    "DialogWindowNoOutline": {
+      "extends": "DialogBaseStyle",
+      "WindowBorderSize": 0.0
+    },
+    // The zone a scan is dropped into, on the New Case and the Open Case screens alike. Every part of it
+    // is drawn by hand onto the draw list, so the style names the colours and the drawing reads them.
+    // A zone under a file being dragged over it takes the outline colour instead, where it is drawn.
+    "DropArea": {
+      "BackgroundColor": [ "FrameBackground", 51 ], // while nothing has been dropped there
+      "BackgroundActiveColor": "Surface", // once a scan is in it
+      "DiscColor": "Surface", // the disc the icon sits on, while the zone is empty
+      "DiscActiveColor": [ "Accent", 26 ], // and the brand behind it once a scan is in
+      "IconColor": [ "Gray", 153 ], // the icon is baked twice: grey for the plain zone,
+      "ActiveIconColor": "White", // and white for the one drawn over a tint
+      "SelectedIconColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" }, // a scan is in it
+      "TextColor": "Text", // the name of the zone
+      "TextDisabledColor": [ "Text", 204 ] // and the quieter line under it, saying what may be dropped
+    },
+    // the "i" beside the name of a dialog: grey at rest, dark once the cursor is on it
+    "DialogInfoIcon": {
+      "IconColor": "Gray",
+      "HoveredIconColor": "Text"
+    },
+    // the outline the brand draws around a text field while it is being typed in
+    "TextInputFocusOutline": {
+      "BorderColor": "Hover"
+    },
+    // the star beside the caption of a required field
+    "RequiredMark": {
+      "IconColor": [ 226, 67, 68 ]
+    },
+    // the divider between two groups of the quick access bar, a line drawn by hand
+    "QuickAccessToolbarSeparator": {
+      "BorderColor": "Tertiary"
+    },
+    // the header of a block of a dialog, SI::UI::sectionHeader: the line, the title under it in the
+    // spacing of the dialog
+    // what a dialog says rather than asks: the line beside the picture at its head, and the hints below
+    // it that name a key and a mouse button
+    "DialogInstruction": {
+      "TextColor": "BasicBlack",
+      "Font": "Default",
+      "FontSize": 10,
+      "ItemSpacing": [ 8.0, 4.0 ] // the line under a line of it stands this far, not as close as the font puts it
+    },
+    // every separator of ours, whatever draws it: the line and, where there is one, the text on it
+    "Separator": {
+      "SeparatorColor": "Tertiary",
+      "TextColor": "SectionTitle",
+      "Font": "SemiBold",
+      "FontSize": 12
+    },
+    // What a dialog remarks rather than asks - a line of explanation under a control, a word on what
+    // has gone stale - and the title of a block, which SI::UI::sectionHeader writes in the same hand
+    // under the line of the Separator style
+    "HintText": {
+      "TextColor": [ "SectionTitle", 204 ], // 80% opaque
+      "Font": "Default",
+      "FontSize": 10
+    },
+    // the search field of the Open Case screen, a white field on the plate of the dialog
+    "OpenCaseSearchInput": {
+      "BackgroundColor": "FrameBackground"
+    },
+    // the marker of a guideline: it stands on the scene, so it carries the ground of the interface
+    "GuidelineMarker": {
+      "BackgroundColor": "FrameBackground",
+      "BorderColor": [ "Gray", 153 ]
+    },
+    // an IPR value: the wash it takes under the cursor, and the brand while the button is held
+    "IPRValueWidget": {
+      "BackgroundHoveredColor": "Hover",
+      "BackgroundActiveColor": "Accent"
+    },
+    // the plate a group of the ribbon stands on once the ribbon is expanded
+    "RibbonExpanderGroup": {
+      "BackgroundColor": "Surface"
+    },
+    // the table of tooth movements, and the tooth chart: a plate of the interface under a darker header
+    "MovementTable": {
+      "BackgroundColor": "FrameBackground",
+      "TitleBackgroundColor": "Tertiary",
+      "TextColor": "Text"
+    },
+    "ToothChart": {
+      "BackgroundColor": "FrameBackground",
+      "TitleBackgroundColor": "Tertiary",
+      "BorderColor": "Tertiary", // the outline a tooth is drawn with, stamped around its icon
+      // the number of a tooth: one colour in every state, states show on outline
+      "TextColor": "Text",
+      // outline under the cursor and the press
+      "HoveredBorderColor": "ButtonMainHovered",
+      "PressedBorderColor": "ButtonMainPressed",
+      // outline of a tooth the caller marked, and of it under the cursor and the press
+      "SelectedBorderColor": "ButtonMain",
+      "SelectedHoveredBorderColor": "ButtonMainHovered",
+      "SelectedPressedBorderColor": "ButtonMainPressed",
+      // and the number of a tooth whose status has coloured the ground under it: read against that
+      "StatusTextColor": "White",
+      // ground of a tooth the caller faded - hidden, say: darker than plain, lighter than a missing one
+      "FadedToothColor": "ButtonMuted",
+      // the ground under a run of teeth marked out by a caller: the accent thinned to a tint, and the
+      // corners it is rounded by
+      "RangeHighlightColor": { "ref": "Accent", "a": 51 },
+      "FrameRounding": 9
+    },
+    // A note under a control of a dialog: what the choice above it comes to, said where a tooltip would
+    // not be looked for. The ground is the blue of the design at a tenth of its strength
+    "DialogNote": {
+      "BackgroundColor": [ 0, 93, 233, 26 ], // the rgba of the design; no palette names this blue
+      "TextColor": "AccentBlue",
+      "FrameRounding": 8.0,
+      "FramePadding": [ 8.0, 4.0 ], // the room the text keeps from the edge of the plate
+      // A size is kept only beside a font, so the face is named even though it is the usual one
+      "Font": "Default",
+      "FontSize": 10
+    },
+    // A note of a panel: a mark and a line of text on a plate of its own, for what a tool has to say
+    // about the state of the case beside the button that mends it
+    "PanelNote": {
+      "BackgroundColor": [ 241, 243, 247, 255 ], // the grey of the design; no palette names this one
+      "IconColor": "AccentBlue", // the mark of a note that only tells the state, where it has no colour of its own
+      "FrameRounding": 8.0,
+      "FramePadding": [ 8.0, 4.0 ] // the room the text keeps from the edge of the plate
+    },
+    // and the part of that line the design writes in bold - the count the note is about
+    "PanelNoteAccent": {
+      "extends": "PanelNote",
+      "Font": "SemiBold"
+    },
+    // the name of the plan in the billing row, a pill of text on the header
+    "BillingPlanName": {
+      "TextColor": "ButtonTertiaryTextActive"
+    },
+    // the About dialog: two greys and a green the design has never named
+    "AboutDialog": {
+      "TextColor": "Text",
+      "TextDisabledColor": [ 102, 102, 102 ],
+      "LinkColor": [ 23, 108, 6 ]
+    },
+    // the HELP pill in the header of a dialog: the blue swatch, darkened by hand for the two states the
+    // design gives it and nothing else names
+    "DialogHelpButton": {
+      "ButtonColor": "AccentBlue",
+      "ButtonHoveredColor": [ 25, 95, 179 ],
+      "ButtonActiveColor": [ 16, 67, 128 ],
+      "TextColor": "White"
+    },
+    "DialogHeaderBaseStyle": {
+      "TitleBackgroundColor": "Tertiary",
+      "TitleBackgroundActiveColor": "Tertiary", // ImGui paints the title bar of a modal with this one
+      "Font": "SemiBold"
+    },
+    // The short-form button of a dialog's title bar while the dialog is shown in full: the bright selected green of
+    // the design, which is the accent washed over the ground and so the brand's own, and a white icon on it
+    "DialogHeaderToggleOn": {
+      "ButtonColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "ButtonHoveredColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "ButtonActiveColor": { "ref": "Accent", "a": 185, "over": "FrameBackground" },
+      "IconColor": "White"
+    },
+    "ModalDialogHeader": {
+      "Font": "SemiBold"
+    },
+    // on top of ModalDialog, for the popup with a link to the viewer
+    "LinkDialog": {
+      "WindowPadding": [ 8.0, 12.0 ],
+      "ItemSpacing": [ 6.0, 0.0 ]
+    },
+    "ConfigEditorError": { // the status lines of the Config Editor, a developer tool
+      "TextColor": "ButtonDestructiveText"
+    },
+    "ConfigEditorOk": {
+      "TextColor": "Accent"
+    },
+    "ConfigEditorMatch": {
+      "TextColor": [ 191, 128, 0 ]
+    },
+    "ConfigEditorUnapplied": {
+      "TextColor": [ 204, 102, 0 ]
+    },
+    "LCSStatusError": { // connection line of Local Cache Server in Settings
+      "TextColor": "ButtonDestructiveText"
+    },
+    "LCSStatusOk": {
+      "TextColor": "Accent"
+    },
+    "StatusCommentsDialog": {
+      "WindowPadding": [ 12.0, 12.0 ],
+      "WindowRounding": 8.0,
+      "FramePadding": [ 12.0, 9.5 ],
+      "Font": "SemiBold"
+    },
+    "ProductDescription": {
+      "WindowPadding": [ 10.0, 5.0 ],
+      "WindowRounding": 8.0,
+      "WindowBorderSize": 0.0,
+      "Font": "Big"
+    },
+    "MobileTextForm": {
+      // HTML modal shown on mobile browsers in place of ImGui InputText.
+      // Rendered outside ImGui — colors here are read by openMobileTextForm
+      // via Style::tryGetImGuiColor and passed to the JS overlay as CSS.
+      "PopupBackgroundColor": [ 0, 0, 0, 140 ], // dim behind the card
+      "WindowBackgroundColor": [ 35, 38, 44, 255 ], // card background
+      "TextColor": [ 238, 238, 238, 255 ], // title / label text
+      "BackgroundColor": [ 26, 28, 32, 255 ], // input/textarea background
+      "BorderColor": [ 74, 79, 87, 255 ], // input/textarea border
+      "ButtonColor": [ 58, 63, 71, 255 ], // Cancel button
+      "ButtonActiveColor": [ 59, 130, 246, 255 ] // OK button (main action)
+    }
+  }
+}

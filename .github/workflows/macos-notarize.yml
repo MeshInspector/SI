@@ -1,0 +1,74 @@
+name: Notarize SmileInspector MacOS pkg
+
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release Tag'
+        required: true
+      app_version:
+        description: 'App Version'
+        required: true
+        type: string
+
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+      app_version:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  notarize:
+    timeout-minutes: 20
+    runs-on: macos-arm-codesign
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [arm]
+    steps:
+      - name: Download macos pkg from latest release
+        run: |
+          rm SmileInspector*.pkg || true
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download ${{inputs.tag}} --repo ${{ github.repository }} --pattern "SmileInspector_mac_${{inputs.app_version}}.pkg"
+
+      - name: Notarize
+        run: |
+          # For debug signature - use --check-signature options (note: it can take a lot of time)
+          # For debug notarization process - uncomment notarytool output redirection to obtain SUBMISSION_ID
+          # then use "notarytool log" to get detailed error message (note: this will hide notarization progress due to redirection)
+          # pkgutil --check-signature OraCAD_mac_${{inputs.app_version}}.pkg
+
+          # pkgutil --check-signature SmileInspector_mac_${{inputs.app_version}}.pkg
+          # OUTPUTPATH="notary_id_log.txt"
+          xcrun notarytool submit SmileInspector_mac_${{inputs.app_version}}.pkg \
+                                --team-id 3KYM6LJYCG \
+                                --apple-id max.raiskii@meshinspector.com \
+                                --password ${{ secrets.MACOS_NOTARYTOOL_PASS }} \
+                                --wait
+          #                      > "$OUTPUTPATH" 2>&1
+          # SUBMISSIONID=`awk '/id: / { print $2;exit; }' $OUTPUTPATH`
+          # echo "id: ${SUBMISSIONID}"
+          # xcrun notarytool log  --team-id 3KYM6LJYCG --apple-id max.raiskii@meshinspector.com --password ${{ secrets.MACOS_NOTARYTOOL_PASS }} "$SUBMISSIONID"
+
+      - name: Staple
+        run: |
+          xcrun stapler staple SmileInspector_mac_${{inputs.app_version}}.pkg
+
+      - name: Show Sign Info
+        run: spctl -a -t install -vvv --context context:primary-signature SmileInspector_mac_${{inputs.app_version}}.pkg
+
+      - name: Upload Distribution
+        run: |
+          gh release upload ${{inputs.tag}} \
+                            --repo ${{ github.repository }} \
+                            SmileInspector_mac_${{inputs.app_version}}.pkg \
+                            --clobber

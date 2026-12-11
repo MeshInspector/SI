@@ -1,0 +1,180 @@
+{
+  "technical": {
+    "VirtualBiteJump": {
+      "onCaseOpen": "ShowIfComputed"
+    },
+    "ToothColors": {
+      "Exist": [ 208, 208, 208 ],
+      "Extracted": [ 208, 208, 208 ],
+      "Locked": [ 208, 208, 208 ],
+      "LockedFinPos": [ 208, 208, 208 ]
+    },
+    "VisualProperties": {
+      "DentalMaterials": {
+        "Gingiva": {
+          "AmbientStrength": 0.07,
+          "Diffuse": 1,
+          "SpecularStrength": 0.5,
+          "Shininess": 41.54,
+          "EnvironmentCoeff": 0,
+          "Gamma": 1,
+          "UseEnvironmentMap": false
+        },
+        "GingivaColorized": {
+          "AmbientStrength": 0.5,
+          "Diffuse": 0.5,
+          "SpecularStrength": 0.2,
+          "Shininess": 100,
+          "EnvironmentCoeff": 0.02,
+          "Gamma": 0.85,
+          "UseEnvironmentMap": false
+        },
+        "Tooth": {
+          "AmbientStrength": 0.65,
+          "Diffuse": 0.45,
+          "SpecularStrength": 0.5,
+          "Shininess": 50,
+          "EnvironmentCoeff": 0,
+          "Gamma": 1,
+          "UseEnvironmentMap": false
+        },
+        "DentalMeshObjectDefault": {
+          "AmbientStrength": 0.07,
+          "Diffuse": 1,
+          "SpecularStrength": 0.5,
+          "Shininess": 41.54,
+          "EnvironmentCoeff": 0,
+          "Gamma": 1,
+          "UseEnvironmentMap": false
+        }
+      },
+      "ColorizeGumParams": {
+        "DistanceLimit": 5.0,
+        "BorderLimit": 1.2,
+        "BeerLambertDiffuseCoef": 0.25,
+        "UseBeerLambertJaw": false
+      },
+      "DentalMeshObjectProperties": {
+        "PointSize": 5.0
+      },
+      "ObjectsColors": {
+        "GingivaScan": [ 200, 110, 120, 255 ],
+        "Gingiva": [ 200, 110, 120, 255 ],
+        "AttachmentAdditive": [ 147, 187, 235, 255 ],
+        "AttachmentSubtractive": [ 241, 161, 161, 255 ],
+        "AttachmentOther": [ 255, 25, 25, 255 ],
+        "GhostTooth": [ 162, 147, 255, 255 ],
+        "CTTooth": [ 189, 190, 196, 255 ],
+        "Crown": [ 239, 240, 242, 255 ],
+        "Bone": [ 192, 197, 175, 255 ],
+        "SkullVoxels": [ 245, 188, 173, 255 ],
+        "SkullVoxelsOneColorVolumetricRendering": [ 101, 101, 101, 255 ],
+        "Nightguard": [ 70, 50, 255, 225 ],
+        "Pontic": [ 208, 208, 208 ] // neutral in the viewer: pontics stay undistinguished
+      }
+    },
+    "ViewsWidgetParams": {
+      "positionOffset": [ 12.0, 100.0 ], // negative x means offset from the right side of a window
+      "buttonSize": [ 40.0, 40.0 ],
+      "padding": [ 6.0, 12.0 ],
+      "spacing": [ 2.0, 2.0 ]
+    },
+    //"ViewsWidgetParams": { // for a client layout
+    //  "positionOffset": [ 12.0, 100.0 ],
+    //  "buttonSize": [ 40.0, 40.0 ],
+    //  "padding": [ 12.0, 4.0 ],
+    //  "spacing": [ 0.0, 2.0 ],
+    //  "rounding": 12.0,
+    //  "border": 0.0,
+    //  "borderColor": [ 0, 0, 0, 0 ],
+    //  "backgroundColor": [ 255, 255, 255, 255 ]
+    //},
+    "VisibilityWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 6.0, 6.0 ]
+    },
+    "GridToolsWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 10.0, 10.0 ]
+    },
+    "MidPlaneWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 10.0, 10.0 ]
+    },
+    "Animation": {
+      "SleepMsec": 33, // 33ms = ~30 fps, interval between run recalculate data
+      "FullPlayingTime": 2.0 // 2 sec, full time on animation via all sstages
+    },
+    "WebServices": { // only what differs from GeneralConfig.json: the rest of each environment comes from there
+      "dev": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///" // additional slash added as escape symbol for boost::url formatting view
+        },
+        "WebLogger": {
+          "enabled": false
+        },
+        "WebConfigurationServiceEnabled": false
+      },
+      "qa": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///" // additional slash added as escape symbol for boost::url formatting view
+        },
+        "WebLogger": {
+          "enabled": false
+        },
+        "WebConfigurationServiceEnabled": false
+      },
+      "production": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///"
+        },
+        "WebLogger": {
+          "enabled": false
+        },
+        "WebConfigurationServiceEnabled": false
+      }
+    },
+    "Libraries": {
+      "LoadFromServer": false,
+      "LoadFromServerOnlyForCaseTypes": [ "Orthodontical" ] // if null - allow all cases types
+    },
+    "Attachments": {
+      "LoadFromServer": false,
+      "LoadFromServerOnlyForCaseTypes": [ "Orthodontical" ] // if null - allow all cases types
+    },
+    "FixtureBase": {
+      "LoadFromServer": false // no export with a fixture base here
+    },
+    "RibbonConfigs": {
+      "defaultConfig": "SmileInspectorPatientViewerAppUI.json",
+      "defaultItems": "SmileInspectorPatientViewerAppItems.json"
+    },
+    "Plugins": {
+      "VisibilityWidget": {
+        "manageVisibilityOnlyInCurrentViewport": true, // false if for all viewports
+        "manageVisibilityPerJawSeparately": true,
+        "showOriginalScans": false
+      },
+      "Autosave": {
+        "active": false // disable autosave for viewer
+      },
+      "StagingPlugin": {
+        "readOnly": true
+      }
+    },
+    "SplashWindow": {
+      "Enabled": false,
+      "BackgroundPicture": "resource/png/splash.png"
+    },
+    "MouseController": {
+      "defaultRotation": "Right",
+      "defaultTranslation": "Middle"
+    }
+  }
+}

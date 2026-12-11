@@ -1,0 +1,1117 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"Language: \n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "New Case"
+msgstr ""
+
+msgid "Create a new case from scratch."
+msgstr ""
+
+msgid "Case Summary"
+msgstr ""
+
+msgid "Print Case Summary to pdf file"
+msgstr ""
+
+msgid "TeethBBoxPlugin"
+msgstr ""
+
+msgid "DEV / TeethBBoxPlugin."
+msgstr ""
+
+msgid "Open Case"
+msgstr ""
+
+msgid "Load an existing case."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Allows to save case."
+msgstr ""
+
+msgid "Save As"
+msgstr ""
+
+msgid "Allows to save case by the different name or path."
+msgstr ""
+
+msgid "Close Case"
+msgstr ""
+
+msgid "Close the current case."
+msgstr ""
+
+msgid "Sign out"
+msgstr ""
+
+msgid "Shortcuts"
+msgstr ""
+
+msgid "Show application shortcuts (F1)."
+msgstr ""
+
+msgid "Occlusal Facial"
+msgstr ""
+
+msgid "Set occlusal and facial views for model orientation."
+msgstr ""
+
+msgid "Segmentation"
+msgstr ""
+
+msgid "Separate individual tooth crowns from the scan."
+msgstr ""
+
+msgid "Matching"
+msgstr ""
+
+msgid "Match segmented crowns with library teeth."
+msgstr ""
+
+msgid "Margin Line Editor"
+msgstr ""
+
+msgid "Edit the crown/root margin line on teeth."
+msgstr ""
+
+msgid "Final Position"
+msgstr ""
+
+msgid "Set the final position of teeth by moving and rotating them."
+msgstr ""
+
+msgid "Sculpting Tools"
+msgstr ""
+
+msgid "Allows to edit dental objects."
+msgstr ""
+
+msgid "Occlusogram"
+msgstr ""
+
+msgid "Color occlusions (close and negative values)."
+msgstr ""
+
+msgid "Movement Colors"
+msgstr ""
+
+msgid "Show teeth coloring according to their movement\nThe darkest teeth move the furthest."
+msgstr ""
+
+msgid "Show Midplane"
+msgstr ""
+
+msgid "Toggle show midplane graphics."
+msgstr ""
+
+msgid "Show Axes"
+msgstr ""
+
+msgid "Toggle show midplane axes."
+msgstr ""
+
+msgid "Articulation"
+msgstr ""
+
+msgid "Set up articulation manually or with AI."
+msgstr ""
+
+msgid "Attachments"
+msgstr ""
+
+msgid "Add attachments to support specific tooth movements."
+msgstr ""
+
+msgid "Library Editor Plugin"
+msgstr ""
+
+msgid "Create/edit teeth library."
+msgstr ""
+
+msgid "Tooth Landmarks Positioning"
+msgstr ""
+
+msgid "Place tooth landmarks manually."
+msgstr ""
+
+msgid "Attachments Library Editor Plugin"
+msgstr ""
+
+msgid "Edit attachments."
+msgstr ""
+
+msgid "Mesh Info"
+msgstr ""
+
+msgid "Show detailed information about mesh and it's primitives."
+msgstr ""
+
+msgid "Fill Holes"
+msgstr ""
+
+msgid "Find holes and fill them with extra faces."
+msgstr ""
+
+msgid "Re-mesh"
+msgstr ""
+
+msgid "Change mesh of the surface to have nearly uniform edge length everywhere."
+msgstr ""
+
+msgid "Subdivide"
+msgstr ""
+
+msgid "Split large triangles on smaller ones."
+msgstr ""
+
+msgid "Decimate Mesh"
+msgstr ""
+
+msgid "Reduce the number of structure elements in the object while keeping the general shape close to the original."
+msgstr ""
+
+msgid "Reduce Noise"
+msgstr ""
+
+msgid "Smooth mesh, point cloud or line."
+msgstr ""
+
+msgid "Pack"
+msgstr ""
+
+msgid "Updates geometry indexing to have no spaces."
+msgstr ""
+
+msgid "IP Contacts"
+msgstr ""
+
+msgid "Show labels for IP Contacts."
+msgstr ""
+
+msgid "IPR Values"
+msgstr ""
+
+msgid "Add and edit IPR values."
+msgstr ""
+
+msgid "Flip Normals"
+msgstr ""
+
+msgid "Flips orientation of selected meshes."
+msgstr ""
+
+msgid "Fix Tunnels"
+msgstr ""
+
+msgid "Make mesh topologically equivalent to sphere."
+msgstr ""
+
+msgid "Fix Spikes"
+msgstr ""
+
+msgid "Smooth the bulge out vertices (that have sum of adjacent angles less then given value)."
+msgstr ""
+
+msgid "Brush"
+msgstr ""
+
+msgid "Add, remove or relax material (mesh surface)."
+msgstr ""
+
+msgid "Selfie Healer"
+msgstr ""
+
+msgid "Resolve surface self-intersections and remove hidden surfaces by converting closed mesh into a volume and then back into the volume boundary."
+msgstr ""
+
+msgid "Smooth Boundary"
+msgstr ""
+
+msgid "Add triangles to mesh boundary to make it more straighten."
+msgstr ""
+
+msgid "Re-position"
+msgstr ""
+
+msgid "Position mesh vertices smoothly in the selected region including its boundary with the rest of the mesh."
+msgstr ""
+
+msgid "Unite Close Vertices"
+msgstr ""
+
+msgid "Find close groups of mesh vertices and replace each group with one vertex."
+msgstr ""
+
+msgid "Hex Viewports"
+msgstr ""
+
+msgid "Colors scans."
+msgstr ""
+
+msgid "Gingiva"
+msgstr ""
+
+msgid "Create and modify trimline."
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Undo the last action."
+msgstr ""
+
+msgid "Redo"
+msgstr ""
+
+msgid "Redo the last undone action."
+msgstr ""
+
+msgid "Teeth Numeration"
+msgstr ""
+
+msgid "Show teeth numeration."
+msgstr ""
+
+msgid "Antagonist Section"
+msgstr ""
+
+msgid "Show antagonist tooth section, during tooth movement."
+msgstr ""
+
+msgid "Compass plugin"
+msgstr ""
+
+msgid "Transform object."
+msgstr ""
+
+msgid "Transform Object"
+msgstr ""
+
+msgid "Dental Object Control"
+msgstr ""
+
+msgid "Move and rotate teeth in 3D using standard orthodontic reference planes for accurate setup."
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Proceed to the next step in the workflow."
+msgstr ""
+
+msgid "Auto Prep"
+msgstr ""
+
+msgid "Run workflow automatically."
+msgstr ""
+
+msgid "Grid"
+msgstr ""
+
+msgid "Show/Hide grid."
+msgstr ""
+
+msgid "Case Comments"
+msgstr ""
+
+msgid "Show/Hide comments."
+msgstr ""
+
+msgid "Show case info"
+msgstr ""
+
+msgid "Show/Hide Case info panel."
+msgstr ""
+
+msgid "Fit To Screen"
+msgstr ""
+
+msgid "Fit data to screen."
+msgstr ""
+
+msgid "Front"
+msgstr ""
+
+msgid "Set active viewport view."
+msgstr ""
+
+msgid "Lower"
+msgstr ""
+
+msgid "Upper"
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "Chin Up"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Open/Close predefined views."
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "Show/Hide objects."
+msgstr ""
+
+msgid "Upper Jaw"
+msgstr ""
+
+msgid "Show/Hide upper jaw."
+msgstr ""
+
+msgid "Lower Jaw"
+msgstr ""
+
+msgid "Show/Hide lower jaw."
+msgstr ""
+
+msgid "Upper Original Scan"
+msgstr ""
+
+msgid "Show/Hide upper original scan."
+msgstr ""
+
+msgid "Lower Original Scan"
+msgstr ""
+
+msgid "Show/Hide lower original scan."
+msgstr ""
+
+msgid "Upper Jaw Scan"
+msgstr ""
+
+msgid "Show/Hide upper jaw scan."
+msgstr ""
+
+msgid "Lower Jaw Scan"
+msgstr ""
+
+msgid "Show/Hide lower jaw scan."
+msgstr ""
+
+msgid "Upper Gingiva Scan"
+msgstr ""
+
+msgid "Show/Hide upper gingiva scan."
+msgstr ""
+
+msgid "Lower Gingiva Scan"
+msgstr ""
+
+msgid "Show/Hide lower gingiva scan."
+msgstr ""
+
+msgid "Upper Gingiva"
+msgstr ""
+
+msgid "Show/Hide upper gingiva."
+msgstr ""
+
+msgid "Lower Gingiva"
+msgstr ""
+
+msgid "Show/Hide lower gingiva."
+msgstr ""
+
+msgid "Upper Crowns"
+msgstr ""
+
+msgid "Show/Hide upper crowns."
+msgstr ""
+
+msgid "Lower Crowns"
+msgstr ""
+
+msgid "Show/Hide lower crowns."
+msgstr ""
+
+msgid "Upper Fillers"
+msgstr ""
+
+msgid "Show/Hide upper fillers."
+msgstr ""
+
+msgid "Lower Fillers"
+msgstr ""
+
+msgid "Show/Hide lower fillers."
+msgstr ""
+
+msgid "Upper Printable Models"
+msgstr ""
+
+msgid "Show/Hide upper printable models."
+msgstr ""
+
+msgid "Lower Printable Models"
+msgstr ""
+
+msgid "Show/Hide lower printable models."
+msgstr ""
+
+msgid "Upper Printable Matrices"
+msgstr ""
+
+msgid "Show/Hide upper printable matrices."
+msgstr ""
+
+msgid "Lower Printable Matrices"
+msgstr ""
+
+msgid "Show/Hide lower printable matrices."
+msgstr ""
+
+msgid "Upper Aligners"
+msgstr ""
+
+msgid "Show/Hide upper aligners."
+msgstr ""
+
+msgid "Lower Aligners"
+msgstr ""
+
+msgid "Show/Hide lower aligners."
+msgstr ""
+
+msgid "Upper Teeth"
+msgstr ""
+
+msgid "Show/Hide upper teeth."
+msgstr ""
+
+msgid "Lower Teeth"
+msgstr ""
+
+msgid "Show/Hide lower teeth."
+msgstr ""
+
+msgid "Upper Pontics"
+msgstr ""
+
+msgid "Show/Hide upper pontics."
+msgstr ""
+
+msgid "Lower Pontics"
+msgstr ""
+
+msgid "Show/Hide lower pontics."
+msgstr ""
+
+msgid "Upper CT Teeth"
+msgstr ""
+
+msgid "Show/Hide upper CT teeth."
+msgstr ""
+
+msgid "Lower CT Teeth"
+msgstr ""
+
+msgid "Show/Hide lower CT teeth."
+msgstr ""
+
+msgid "Upper Veneer Units"
+msgstr ""
+
+msgid "Show/Hide upper veneer units."
+msgstr ""
+
+msgid "Lower Veneer Units"
+msgstr ""
+
+msgid "Show/Hide lower veneer units."
+msgstr ""
+
+msgid "Upper Veneer Minimum Thickness"
+msgstr ""
+
+msgid "Show/Hide upper veneer minimum thickness."
+msgstr ""
+
+msgid "Lower Veneer Minimum Thickness"
+msgstr ""
+
+msgid "Show/Hide lower veneer minimum thickness."
+msgstr ""
+
+msgid "Upper Veneer"
+msgstr ""
+
+msgid "Show/Hide upper veneer."
+msgstr ""
+
+msgid "Lower Veneer"
+msgstr ""
+
+msgid "Show/Hide lower veneer."
+msgstr ""
+
+msgid "Upper Nightguard"
+msgstr ""
+
+msgid "Show/Hide upper nightguard."
+msgstr ""
+
+msgid "Lower Nightguard"
+msgstr ""
+
+msgid "Show/Hide lower nightguard."
+msgstr ""
+
+msgid "Upper Arch"
+msgstr ""
+
+msgid "Show/Hide upper arch."
+msgstr ""
+
+msgid "Lower Arch"
+msgstr ""
+
+msgid "Show/Hide lower arch."
+msgstr ""
+
+msgid "Original Scans"
+msgstr ""
+
+msgid "Show/Hide original scans."
+msgstr ""
+
+msgid "Jaw Scans"
+msgstr ""
+
+msgid "Show/Hide jaw scans."
+msgstr ""
+
+msgid "Gingiva Scans"
+msgstr ""
+
+msgid "Show/Hide gingiva scans."
+msgstr ""
+
+msgid "Gingivae"
+msgstr ""
+
+msgid "Show/Hide gingivas."
+msgstr ""
+
+msgid "Crowns"
+msgstr ""
+
+msgid "Show/Hide crowns."
+msgstr ""
+
+msgid "Fillers"
+msgstr ""
+
+msgid "Show/Hide fillers."
+msgstr ""
+
+msgid "Teeth"
+msgstr ""
+
+msgid "Show/Hide teeth."
+msgstr ""
+
+msgid "Pontics"
+msgstr ""
+
+msgid "Show/Hide pontics."
+msgstr ""
+
+msgid "CT Teeth"
+msgstr ""
+
+msgid "Show/Hide CT teeth."
+msgstr ""
+
+msgid "Arches"
+msgstr ""
+
+msgid "Show/Hide arches."
+msgstr ""
+
+msgid "Individual Crowns"
+msgstr ""
+
+msgid "Show/Hide individual crowns visibility."
+msgstr ""
+
+msgid "Individual Teeth"
+msgstr ""
+
+msgid "Show/Hide individual teeth visibility."
+msgstr ""
+
+msgid "Upper Bone (Maxilla)"
+msgstr ""
+
+msgid "Show/Hide Upper Bone."
+msgstr ""
+
+msgid "Lower Bone (Mandible)"
+msgstr ""
+
+msgid "Show/Hide Lower Bone."
+msgstr ""
+
+msgid "Show/Hide Attachments."
+msgstr ""
+
+msgid "CBCT Scan"
+msgstr ""
+
+msgid "Show/Hide CBCT scan."
+msgstr ""
+
+msgid "Tooth Chart"
+msgstr ""
+
+msgid "Tooth chart."
+msgstr ""
+
+msgid "Scene List"
+msgstr ""
+
+msgid "Show/Hide scene list."
+msgstr ""
+
+msgid "Staging"
+msgstr ""
+
+msgid "Distribute tooth movements across steps to build the treatment plan."
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "Export the case data for production or review."
+msgstr ""
+
+msgid "Section"
+msgstr ""
+
+msgid "Show cross-section of objects by user selected plane. Create object lines from that cross-section."
+msgstr ""
+
+msgid "Initial Teeth Positions"
+msgstr ""
+
+msgid "Show/Hide teeth on initial stage."
+msgstr ""
+
+msgid "Virtual Bite Jump"
+msgstr ""
+
+msgid "Turn on virtual bite jump."
+msgstr ""
+
+msgid "Select Primitives"
+msgstr ""
+
+msgid "Select and deselect mesh triangles and points of point clouds."
+msgstr ""
+
+msgid "Cleanup"
+msgstr ""
+
+msgid "Triangles Selector"
+msgstr ""
+
+msgid "Edge Selector"
+msgstr ""
+
+msgid "Distance Compare"
+msgstr ""
+
+msgid "Show colorized distance map from origin object on the surface of target object."
+msgstr ""
+
+msgid "Expand Selection"
+msgstr ""
+
+msgid "Add one layer of triangles to the selection."
+msgstr ""
+
+msgid "Bolton Analysis"
+msgstr ""
+
+msgid "Analysis to determine quality of the interarch relationship."
+msgstr ""
+
+msgid "Measure Feature Distance"
+msgstr ""
+
+msgid "Measure distances between points picked on the surfaces."
+msgstr ""
+
+msgid "Alveolar Discrepancy"
+msgstr ""
+
+msgid "Analysis to classify crowding or spacing for each jaw teeth."
+msgstr ""
+
+msgid "Bite Classification"
+msgstr ""
+
+msgid "Determine Bite Class I/II/III."
+msgstr ""
+
+msgid "Root Protrusion"
+msgstr ""
+
+msgid "Root Protrusion Detection"
+msgstr ""
+
+msgid "Overbite Overjet"
+msgstr ""
+
+msgid "Analysis to measure overlap of the opposite teeth at the horizontal and vertical dimensions."
+msgstr ""
+
+msgid "Anatomical Basis"
+msgstr ""
+
+msgid "Show/Hide Anatomical Basis."
+msgstr ""
+
+msgid "Open DICOMs"
+msgstr ""
+
+msgid "Load all DICOM volumes from a given directory and its subdirectories."
+msgstr ""
+
+msgid "Align IO Scans To CBCT"
+msgstr ""
+
+msgid "Align intraoral scans to the CBCT scan with predefined iso level."
+msgstr ""
+
+msgid "Bones Extraction"
+msgstr ""
+
+msgid "Extract skull bones from CBCT-scan."
+msgstr ""
+
+msgid "CBCT Segmentation"
+msgstr ""
+
+msgid "Extract teeth roots from CBCT-scan."
+msgstr ""
+
+msgid "Create AI CBCT Segmentation Task"
+msgstr ""
+
+msgid "Submit the CBCT scan to the AI segmentation service. Progress is shown in the task-status panel."
+msgstr ""
+
+msgid "Get AI CBCT Segmentation Results"
+msgstr ""
+
+msgid "Download the finished AI CBCT segmentation results and add them to the scene."
+msgstr ""
+
+msgid "Attach CT Roots"
+msgstr ""
+
+msgid "Attach CT Roots to IO crowns"
+msgstr ""
+
+msgid "Change ISO"
+msgstr ""
+
+msgid "Select what iso-surface will represent the voxel object on the screen, and choose the method to construct the iso-surface."
+msgstr ""
+
+msgid "Volume Render"
+msgstr ""
+
+msgid "Voxels Slice"
+msgstr ""
+
+msgid "Show volume slice as image."
+msgstr ""
+
+msgid "Set Active Voxel Box"
+msgstr ""
+
+msgid "Set area (box) for work on voxels."
+msgstr ""
+
+msgid "Measure Thickness"
+msgstr ""
+
+msgid "Visualize with colors the thickness of the object at every point."
+msgstr ""
+
+msgid "Open CBCT Directory"
+msgstr ""
+
+msgid "Open CBCT data."
+msgstr ""
+
+msgid "Gingiva Generation"
+msgstr ""
+
+msgid "Test generating gigiva."
+msgstr ""
+
+msgid "Fake Gingiva Deform Plugin"
+msgstr ""
+
+msgid "Gingiva Deform Plugin."
+msgstr ""
+
+msgid "Offset"
+msgstr ""
+
+msgid "Constucts a mesh shifted relative to input one on given offset"
+msgstr ""
+
+msgid "Rotator"
+msgstr ""
+
+msgid "Permanently rotates the scene around vertical axis."
+msgstr ""
+
+msgid "Python"
+msgstr ""
+
+msgid "Run embedded python-interpreter terminal."
+msgstr ""
+
+msgid "Toggle statistic"
+msgstr ""
+
+msgid "Shows/hides window with additional scene information."
+msgstr ""
+
+msgid "Diagnostics"
+msgstr ""
+
+msgid "Open/Close Diagnostic tools."
+msgstr ""
+
+msgid "Crash Me"
+msgstr ""
+
+msgid "Crash this application for test reason."
+msgstr ""
+
+msgid "Open Case Portal"
+msgstr ""
+
+msgid "Open Case Management Service Portal."
+msgstr ""
+
+msgid "Open LCS Panel"
+msgstr ""
+
+msgid "Open Local Cache Server control panel."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Show application settings window."
+msgstr ""
+
+msgid "Guidelines"
+msgstr ""
+
+msgid "Show/Hide guidelines."
+msgstr ""
+
+msgid "Open/Close grid tools."
+msgstr ""
+
+msgid "Midplane"
+msgstr ""
+
+msgid "Open/Close midplane tools."
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "About Smile Inspector."
+msgstr ""
+
+msgid "Collect Dialogs"
+msgstr ""
+
+msgid "Collect all flying dialog windows at main viewport."
+msgstr ""
+
+msgid "Add Custom Theme"
+msgstr ""
+
+msgid "Customize and save the color theme."
+msgstr ""
+
+msgid "Nightguards Generator"
+msgstr ""
+
+msgid "Generates Nightguards"
+msgstr ""
+
+msgid "Nightguards Export"
+msgstr ""
+
+msgid "Export Nightguards and upload it to the cloud"
+msgstr ""
+
+msgid "Setups"
+msgstr ""
+
+msgid "Manage treatment plans revisions."
+msgstr ""
+
+msgid "Mechanical Articulator Plugin"
+msgstr ""
+
+msgid "Mechanical Articulator Plugin."
+msgstr ""
+
+msgid "Prepare Segmentation"
+msgstr ""
+
+msgid "Prepare Segmentation Data for ML Training"
+msgstr ""
+
+msgid "Restore Segmentation"
+msgstr ""
+
+msgid "Restore Segmentation from an image onto the original scans"
+msgstr ""
+
+msgid "Collision Simulator Test Plugin"
+msgstr ""
+
+msgid "Collision Simulator Test Plugin."
+msgstr ""
+
+msgid "Submit Bug"
+msgstr ""
+
+msgid "Submit Bug to Jira"
+msgstr ""
+
+msgid "Share Setups"
+msgstr ""
+
+msgid "Exports Setups To Doctor Viewer."
+msgstr ""
+
+msgid "Pontic Setup"
+msgstr ""
+
+msgid "Adding and configuring pontics"
+msgstr ""
+
+msgid "Redo last undone action."
+msgstr ""
+
+msgid "Allows to open case."
+msgstr ""
+
+msgid "Top"
+msgstr ""
+
+msgid "Bottom"
+msgstr ""
+
+msgid "Show/Hide Midplane."
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Edit Setup."
+msgstr ""
+
+msgid "Split View"
+msgstr ""
+
+msgid "Split View."
+msgstr ""
+
+msgid "Single View"
+msgstr ""
+
+msgid "Single View."
+msgstr ""
+
+msgid "Horizontal View"
+msgstr ""
+
+msgid "Double Horizontal View."
+msgstr ""
+
+msgid "Vertical View"
+msgstr ""
+
+msgid "Double Vertical View."
+msgstr ""
+
+msgid "Quad View"
+msgstr ""
+
+msgid "Quad View."
+msgstr ""
+
+msgid "Veneer Trim Line"
+msgstr ""
+
+msgid "Define Veneer Trim Line on Jaw Scan."
+msgstr ""
+
+msgid "Veneer Generator"
+msgstr ""
+
+msgid "Generate Veneer."
+msgstr ""
+
+msgid "Veneer Extension"
+msgstr ""
+
+msgid "Add additiional units to the Veneer."
+msgstr ""
+
+msgid "Local Veneer Export"
+msgstr ""
+
+msgid "Export veneer design to local STL file"
+msgstr ""
+
+msgid "Generate Nightguards."
+msgstr ""
+
+msgid "Local Nightguards Export"
+msgstr ""
+
+msgid "Export Nightguards to local STL file."
+msgstr ""
+
+msgid "About OraCAD"
+msgstr ""
+
+msgid "Submit Bug."
+msgstr ""
+

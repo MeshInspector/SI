@@ -1,0 +1,457 @@
+{
+  "Order": 0,
+  "Tabs": [
+    {
+      "Name": "Smile Inspector",
+      "Groups": [
+        {
+          "Name": "History",
+          "List": [
+            {
+              "Name": "Undo"
+            },
+            {
+              "Name": "Redo"
+            }
+          ]
+        },
+        {
+          "Name": "NewCase",
+          "List": [
+            {
+              "Name": "New Case"
+            }
+          ]
+        },
+        {
+          "Name": "Revisions",
+          "List": [
+            {
+              "Name": "Setups"
+            }
+          ]
+        },
+        {
+          "Name": "Prep",
+          "List": [
+            {
+              "Name": "Prep"
+            },
+            {
+              "Name": "Fast Forward"
+            },
+            {
+              "Name": "Occlusal Facial"
+            },
+            {
+              "Name": "Articulation"
+            },
+            {
+              "Name": "Segmentation"
+            },
+            {
+              "Name": "Matching"
+            },
+            {
+              "Name": "Real Gingiva Create"
+            }
+          ]
+        },
+        {
+          "Name": "Move",
+          "List": [
+            {
+              "Name": "Move"
+            },
+            {
+              "Name": "Final Position"
+            },
+            {
+              "Name": "Attachments"
+            },
+            {
+              "Name": "Pontic Setup"
+            }
+          ]
+        },
+        {
+          "Name": "Stage",
+          "List": [
+            {
+              "Name": "Stage"
+            },
+            {
+              "Name": "Staging"
+            },
+            {
+              "Name": "Attachments"
+            },
+            {
+              "Name": "Pontic Setup"
+            }
+          ]
+        },
+        {
+          "Name": "Finish",
+          "List": [
+            {
+              "Name": "Finish"
+            },
+            {
+              "Name": "Export To Viewer"
+            },
+            {
+              "Name": "Export"
+            },
+            {
+              "Name": "Case Summary"
+            }
+          ]
+        },
+        {
+          "Name": "Workflow",
+          "List": [
+            {
+              "Name": "Next"
+            }
+          ]
+        },
+        {
+          "Name": "Service",
+          "List": [
+            {
+              "Name": "Submit Bug"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Name": "CBCT",
+      "Groups": [
+        {
+          "Name": "History",
+          "List": [
+            {
+              "Name": "Undo"
+            },
+            {
+              "Name": "Redo"
+            }
+          ]
+        },
+        {
+
+          "Name": "Common",
+          "List": [
+            {
+              "Name": "SI Change ISO"
+            },
+            {
+              "Name": "Volume Render"
+            },
+            {
+              "Name": "SI Voxels Slice"
+            },
+            {
+              "Name": "SI Set Active Voxel Box"
+            }
+          ]
+        },
+        {
+          "Name": "CT Workflow",
+          "List": [
+            {
+              "Name": "Align IO Scans To CBCT"
+            },
+            {
+              "Name": "CBCT Segmentation"
+            },
+            {
+              "Name": "Create AI CBCT Segmentation Task"
+            },
+            {
+              "Name": "Get AI CBCT Segmentation Results"
+            },
+            {
+              "Name": "Attach CT Roots"
+            },
+            {
+              "Name": "Bones Extraction"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Name": "View",
+      "Experimental": true,
+      "Priority": 1,
+      "Groups": [
+        {
+          "Name": "Basic",
+          "List": [
+            {
+              "Name": "Fit data"
+            },
+            {
+              "Name": "Capture screenshot"
+            },
+            {
+              "Name": "Rotator"
+            },
+            {
+              "Name": "Show_Hide Global Basis"
+            }
+          ]
+        },
+        {
+          "Name": "Camera",
+          "List": [
+            {
+              "Name": "Front View"
+            },
+            {
+              "Name": "Back View"
+            },
+            {
+              "Name": "Top View"
+            },
+            {
+              "Name": "Bottom View"
+            },
+            {
+              "Name": "Left View"
+            },
+            {
+              "Name": "Right View"
+            },
+            {
+              "Name": "Isometric View"
+            }
+          ]
+        },
+        {
+          "Name": "Viewport",
+          "List": [
+            {
+              "Name": "Single Viewport"
+            },
+            {
+              "Name": "Horizontal Viewports"
+            },
+            {
+              "Name": "Vertical Viewports"
+            },
+            {
+              "Name": "Quad Viewports"
+            },
+            {
+              "Name": "Hex Viewports"
+            }
+          ]
+        },
+        {
+          "Name": "Basic",
+          "List": [
+            {
+              "Name": "SmileInspector Viewer settings"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Name": "Debug Tools",
+      "Experimental": true,
+      "Priority": 10,
+      "Groups": [
+        {
+          "Name": "Tests",
+          "List": [
+            {
+              "Name": "TeethBBoxPlugin"
+            },
+            {
+              "Name": "Cut Roots By Gingiva"
+            },
+            {
+              "Name": "Antagonist Section"
+            }
+          ]
+        },
+        {
+          "Name": "Margin Line",
+          "List": [
+            {
+              "Name": "Margin Line Editor"
+            }
+          ]
+        },
+        {
+          "Name": "Library",
+          "List": [
+            {
+              "Name": "Library Editor Plugin"
+            },
+            {
+              "Name": "Tooth Landmarks Positioning"
+            }
+          ]
+        },
+        {
+          "Name": "Library Attachments",
+          "List": [
+            {
+              "Name": "Attachments Library Editor Plugin"
+            }
+          ]
+        },
+        {
+          "Name": "Processing",
+          "List": [
+            {
+              "Name": "Fast Forward"
+            }
+          ]
+        },
+        {
+          "Name": "Info",
+          "List": [
+            {
+              "Name": "Toggle statistic"
+            }
+          ]
+        },
+        {
+          "Name": "CMS",
+          "List": [
+            {
+              "Name": "Open Case Portal"
+            }
+          ]
+        },
+        {
+          "Name": "Developer Tools",
+          "List": [
+            {
+              "Name": "Developer Menu"
+            }
+          ]
+        },
+        {
+          "Name": "Custom UI",
+          "List": [
+            {
+              "Name": "Add user theme"
+            }
+          ]
+        },
+        {
+          "Name": "Articulation",
+          "List": [
+            {
+              "Name": "Mechanical Articulator Plugin"
+            },
+            {
+              "Name": "Collision Simulator Test Plugin"
+            }
+          ]
+        },
+        {
+          "Name": "ML Prepare",
+          "List": [
+            {
+              "Name": "ML Prepare Segmentation"
+            },
+            {
+              "Name": "ML Restore Segmentation"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "Quick Access": [
+    {
+      "Name": "Fit To Screen"
+    },
+    {
+      "Name": "Upper Jaw"
+    },
+    {
+      "Name": "Lower Jaw"
+    },
+    {
+      "Name": "Front"
+    },
+    {
+      "Name": "Back"
+    },
+    {
+      "Name": "Right"
+    },
+    {
+      "Name": "Left"
+    },
+    {
+      "Name": "Bottom"
+    },
+    {
+      "Name": "Top"
+    },
+    {
+      "Name": "ChinUp"
+    },
+    {
+      "Name": "Experimental Compass plugin"
+    },
+    {
+      "Name": "Active Jaw"
+    },
+    {
+      "Name": "Sculpting Tools"
+    },
+    {
+      "Name": "Select Area"
+    },
+    {
+      "Name": "SI Object Section"
+    },
+    {
+      "Name": "Single Viewport"
+    },
+    {
+      "Name": "Vertical Viewports"
+    },
+    {
+      "Name": "Quad Viewports"
+    },
+    {
+      "Name": "SmileInspector Viewer settings"
+    }
+  ],
+  "Header Quick Access": [
+    {
+      "Name": "Open Case"
+    },
+    {
+      "Name": "Open CBCT Directory"
+    },
+    {
+      "Name": "Save"
+    },
+    {
+      "Name": "Save As"
+    },
+    {
+      "Name": "Open Case Folder"
+    },
+    {
+      "Name": "Open Case Portal"
+    },
+    {
+      "Name": "Close Case"
+    }
+  ]
+}

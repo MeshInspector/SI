@@ -1,0 +1,99 @@
+{
+  "CaseInfoDialog": {
+    "type": "frame",
+    "canvas": {
+      "type": "tableContainer",
+      "columns": 1,
+      "columsWidths": [ null ],
+      "width": "-12",
+      "x": 12,
+      "cellPadding": {
+        "x": 2.0,
+        "y": 0.0
+      },
+      "controls": [
+        {
+          "caseInfoTable": {
+            "type": "tableContainer",
+            "columns": 4,
+            "columsWidths": [ 56, null, 56, null ],
+            "width": "99%",
+            "y": 10,
+            "height": 40,
+            "cellPadding": {
+              "x": 2.0,
+              "y": 0.0
+            },
+            "controls": [
+              {
+                "ci_doctorLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Doctor",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_doctorDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_caseIDLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Case ID",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_caseIDDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_patientLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Patient",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_patientDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              },
+              {
+                "ci_createdLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "Created",
+                  "style": "CaseInfoTableLabel"
+                }
+              },
+              {
+                "ci_createdDataLabel": {
+                  "height": 18,
+                  "type": "label",
+                  "text": "-",
+                  "style": "CaseInfoTableDataLabel"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+
+  }
+}

@@ -1,0 +1,372 @@
+name: Build Ubuntu x64 and Docker image
+
+# Builds the Linux (Ubuntu 24.04) SmileInspector by the scripts in linux/ (see linux/README.md)
+# and bakes the result into the two runtime images of linux/docker/Dockerfile: `full` (the application
+# under xvfb) and `console` (SmileInspectorConsole alone).
+#
+# Two jobs, because the build runs inside an ubuntu:24.04 container, which has no docker daemon:
+#   ubuntu-build  - in the container: apt toolchain, MeshLib thirdparties, MeshLib + SI (clang-17);
+#                   the bin/ directory goes out as a tarball, so the executable bits survive.
+#   ubuntu-docker - on the runner host: docker build of both targets from that bin/, the smoke test of
+#                   each image (its default CMD), docker save of each into an artifact, and with PUSH_TO_ECR a push
+#                   of both to the ECR of the environment, tagged as the app version (or the commit).
+#
+# PUSH_TO_ECR pushes with the role in AWS_ECR_PUSH_ARN; the repositories and the role are in terraform/.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+      app_version:
+        required: false
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        default: true
+      PUSH_TO_ECR:
+        required: false
+        type: boolean
+        default: false
+      environment:
+        required: false
+        type: string
+        default: "dev"
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+    inputs:
+      app_version:
+        required: false
+        description: app_version to be set
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        description: whether need to upload artifacts
+        default: true
+      PUSH_TO_ECR:
+        required: false
+        type: boolean
+        description: push the images to the ECR of the environment
+        default: false
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: "dev"
+
+permissions:
+  contents: read
+
+env:
+  SI_BIN_DIR: build/linux-si-x64/Release/bin
+  SI_BIN_TARBALL: SmileInspector_ubuntu24_x64_bin.tar.gz
+
+jobs:
+  ubuntu-build:
+    timeout-minutes: 240
+    runs-on: [ self-hosted, X64, Linux, smileinspector, georgia ]
+    container:
+      image: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # install_apt_requirements.sh of MeshLib answers apt with -y only in this state
+      MR_STATE: DOCKER_BUILD
+      # The sources and the build live in the container, not in the workspace: see "Clone into the container".
+      SI_SRC_DIR: /src
+    steps:
+      - name: Get AWS instance type
+        run: curl -m 2 http://169.254.169.254/latest/meta-data/instance-type || true
+
+      # the image has neither git nor sudo, which the linux/ scripts call (the container runs as root)
+      - name: Bootstrap the container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends sudo git ca-certificates curl
+
+      # Not actions/checkout: it checks out into the workspace only, and the workspace of a self-hosted runner is
+      # shared by the jobs of every workflow. This job is root in its container, so a job cancelled or a runner
+      # lost half-way left root's files there, and git refused them to the jobs after it ("dubious ownership" -
+      # gha-runner-linux2 failed every checkout from 26.11). The container's own disk goes away with the container,
+      # whatever happens to the job. What actions/checkout did is done by hand: the commit of the run, one commit
+      # deep, with the submodules; LFS files stay pointers (no git-lfs here), as they did.
+      # The token goes to git through its environment: the gits of the submodules get it too, and it is written
+      # nowhere. It is sent to github.com only.
+      - name: Clone into the container
+        env:
+          CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "${CHECKOUT_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${auth}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+          git init -q "${SI_SRC_DIR}"
+          cd "${SI_SRC_DIR}"
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          git fetch --depth 1 origin "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD
+          git submodule update --init --recursive --depth 1 --jobs 4
+          git log -1 --format='Checked out %H %s'
+
+      # security.ubuntu.com at times lists a package its pool does not serve yet (404 on fetch, the index itself unchanged):
+      # the next try takes a fresh index a minute later
+      - name: Install build-time packages
+        working-directory: ${{ env.SI_SRC_DIR }}/linux
+        run: |
+          for attempt in 1 2 3; do
+            if sudo apt-get update && ./install_buildtime.sh; then break; fi
+            if [ "${attempt}" = 3 ]; then exit 1; fi
+            echo "::warning::apt install failed (attempt ${attempt} of 3), retrying with a fresh index"
+            sudo rm -rf /var/lib/apt/lists/*
+            sleep 60
+          done
+
+      # pip of the system python refuses to install anything on Ubuntu 24.04 (PEP 668),
+      # and MeshLib's install_apt_requirements.sh calls pip, so everything below runs in a venv.
+      - name: Create virtualenv
+        working-directory: ${{ env.SI_SRC_DIR }}
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          echo "VIRTUAL_ENV=$VIRTUAL_ENV" >> $GITHUB_ENV
+          echo "$VIRTUAL_ENV/bin" >> $GITHUB_PATH
+
+      - name: Update application version
+        if: ${{ inputs.UPLOAD_ARTIFACTS && inputs.app_version != '' }}
+        working-directory: ${{ env.SI_SRC_DIR }}
+        run: python3 ./scripts/update_application_version.py ${{ inputs.app_version }}
+
+      - name: Update authorization environment
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        working-directory: ${{ env.SI_SRC_DIR }}
+        run: |
+          python3 -m pip install json5
+          python3 ./scripts/update_environment_config.py "${{ inputs.environment }}"
+
+      # scripts: hashFiles() sees only the workspace, so the scripts that build the thirdparties are hashed here.
+      # Each value is taken on a line of its own, where a git that fails fails the step: inside the echo it gave an
+      # empty hash, and the key did not follow MeshLib at all ("ubuntu24-meshlib-thirdparty--5aaf…").
+      # bash: it is run with pipefail, so a script that is not there fails the step instead of leaving the hash short.
+      - name: Get the key of the MeshLib thirdparties
+        id: thirdparty-key
+        working-directory: ${{ env.SI_SRC_DIR }}
+        shell: bash
+        run: |
+          meshlib="$(git -C thirdparty/MeshLib rev-parse HEAD)"
+          scripts="$(sha256sum linux/install_buildtime.sh linux/install_prerequisites.sh | sha256sum | cut -d' ' -f1)"
+          meshlibScript="$(sha256sum linux/build_source_ubuntu.sh | cut -d' ' -f1)"
+          # one test a line: bash -e stops at a failed command, but not at one before the last of an && list
+          test -n "${meshlib}"
+          test -n "${scripts}"
+          test -n "${meshlibScript}"
+          echo "meshlib=${meshlib}" >> "$GITHUB_OUTPUT"
+          echo "scripts=${scripts}" >> "$GITHUB_OUTPUT"
+          echo "meshlib-script=${meshlibScript}" >> "$GITHUB_OUTPUT"
+
+      # The thirdparties depend only on MeshLib's sources and on the scripts that build them,
+      # and building them is the longest step of all. "src" in the key: a cache made in the workspace holds its paths.
+      - name: Restore MeshLib thirdparties from cache
+        id: thirdparty-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SI_SRC_DIR }}/build/linux-meshlib-thirdparty
+          key: ubuntu24-src-meshlib-thirdparty-${{ steps.thirdparty-key.outputs.meshlib }}-${{ steps.thirdparty-key.outputs.scripts }}
+
+      - name: Build MeshLib thirdparties
+        if: ${{ steps.thirdparty-cache.outputs.cache-hit != 'true' }}
+        working-directory: ${{ env.SI_SRC_DIR }}/linux
+        run: ./install_prerequisites.sh
+
+      # build_source_ubuntu.sh builds MeshLib only when bin/libMRViewer.so is missing; bin is all SI takes from it.
+      # The key is the MeshLib commit, the thirdparties it links and the script with its
+      # flags; a release branch builds MeshLib anew.
+      - name: Restore MeshLib from cache
+        if: ${{ !startsWith( github.ref, 'refs/heads/release/' ) && !startsWith( github.base_ref, 'release/' ) }}
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SI_SRC_DIR }}/build/linux-meshlib-x64/Release/bin
+          key: ubuntu24-src-meshlib-bin-${{ steps.thirdparty-key.outputs.meshlib }}-${{ steps.thirdparty-key.outputs.scripts }}-${{ steps.thirdparty-key.outputs.meshlib-script }}
+
+      - name: Build MeshLib and SmileInspector
+        working-directory: ${{ env.SI_SRC_DIR }}/linux
+        run: ./build_source_ubuntu.sh
+
+      - name: Check the dynamic-link graph
+        working-directory: ${{ env.SI_SRC_DIR }}/${{ env.SI_BIN_DIR }}
+        run: |
+          test -x ./SmileInspector
+          test -x ./SmileInspectorConsole
+          if ldd SmileInspector SmileInspectorConsole *.so 2>/dev/null | grep "not found"; then
+            echo "ERROR: missing shared libraries (see above)" >&2
+            exit 1
+          fi
+
+      - name: Upload build logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmileInspector-ubuntu24-build-logs
+          path: ${{ env.SI_SRC_DIR }}/build/build_logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Pack bin
+        run: tar -czf "${SI_SRC_DIR}/${SI_BIN_TARBALL}" -C "${SI_SRC_DIR}/${SI_BIN_DIR}" .
+
+      - name: Upload bin
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmileInspector-ubuntu24-x64-bin
+          path: ${{ env.SI_SRC_DIR }}/${{ env.SI_BIN_TARBALL }}
+          retention-days: 1
+
+      # A second line of defence: no step above writes into the workspace any more, but the container is still root
+      # there and in RUNNER_TEMP (/__w/_temp here: the home of the job, pip's cache in it). The owner goes back to the
+      # runner user, whose /__w is. always() covers a cancel and timeout-minutes, not a runner that dies.
+      - name: Give the workspace back to the runner user
+        if: ${{ always() }}
+        run: chown -R --reference=/__w "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}" || true
+
+  ubuntu-docker:
+    needs: [ ubuntu-build ]
+    timeout-minutes: 60
+    runs-on: [ self-hosted, X64, Linux, smileinspector, georgia ]
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE_NAME: smileinspector
+      CONSOLE_IMAGE_NAME: smileinspector-console
+      IMAGE_TAG: ${{ inputs.app_version != '' && inputs.app_version || github.sha }}
+    # The workspace on the host is shared with the jobs of the other workflows: a sparse, blobless clone left in it
+    # made their full checkouts come out without most files. This job works in a folder of its own instead, which
+    # also keeps it clear of the LFS hooks they leave (the host has no git-lfs).
+    defaults:
+      run:
+        working-directory: docker-src
+    steps:
+      # Only what the Dockerfile reads; the image is built from the prebuilt bin/.
+      - name: Checkout the docker files
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          path: docker-src
+          submodules: false
+          fetch-depth: 1
+          sparse-checkout: |
+            linux/docker
+            linux/install_runtime_core.sh
+            linux/install_runtime_viewer.sh
+            linux/install_runtime_gui.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Download bin
+        uses: actions/download-artifact@v8
+        with:
+          name: SmileInspector-ubuntu24-x64-bin
+          path: docker-src
+
+      # the folder outlives the run: the bin of the run before goes first
+      - name: Unpack bin
+        run: |
+          rm -rf "${SI_BIN_DIR}"
+          mkdir -p "${SI_BIN_DIR}"
+          tar -xzf "${SI_BIN_TARBALL}" -C "${SI_BIN_DIR}"
+          rm -f "${SI_BIN_TARBALL}"
+
+      - name: Build the image
+        run: |
+          docker build \
+            -f linux/docker/Dockerfile \
+            --target full \
+            --build-arg BIN_DIR="${SI_BIN_DIR}" \
+            -t "${IMAGE_NAME}:${IMAGE_TAG}" \
+            .
+
+      # The base stage is shared and comes from the build cache of the full image.
+      - name: Build the console image
+        run: |
+          docker build \
+            -f linux/docker/Dockerfile \
+            --target console \
+            --build-arg BIN_DIR="${SI_BIN_DIR}" \
+            -t "${CONSOLE_IMAGE_NAME}:${IMAGE_TAG}" \
+            .
+
+      # The default CMD of the image: initialize under xvfb and exit without the event loop.
+      - name: Run Start-and-Exit Test
+        timeout-minutes: 5
+        run: docker run --rm "${IMAGE_NAME}:${IMAGE_TAG}"
+
+      # The default CMD of the console image: print the usage without a display.
+      - name: Run Start-and-Exit Test of the console image
+        timeout-minutes: 5
+        run: docker run --rm "${CONSOLE_IMAGE_NAME}:${IMAGE_TAG}"
+
+      - name: Save the image
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: docker save "${IMAGE_NAME}:${IMAGE_TAG}" | gzip > "SmileInspector_ubuntu24_docker_${IMAGE_TAG}.tar.gz"
+
+      - name: Save the console image
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: docker save "${CONSOLE_IMAGE_NAME}:${IMAGE_TAG}" | gzip > "SmileInspectorConsole_ubuntu24_docker_${IMAGE_TAG}.tar.gz"
+
+      - name: Upload the image
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmileInspector-ubuntu24-docker-image
+          path: docker-src/SmileInspector_ubuntu24_docker_${{ env.IMAGE_TAG }}.tar.gz
+          retention-days: 7
+
+      - name: Upload the console image
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmileInspectorConsole-ubuntu24-docker-image
+          path: docker-src/SmileInspectorConsole_ubuntu24_docker_${{ env.IMAGE_TAG }}.tar.gz
+          retention-days: 7
+
+      - name: Configure AWS credentials
+        if: ${{ inputs.PUSH_TO_ECR }}
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ARN }}
+
+      # the runner has no aws CLI
+      - name: Log in to ECR
+        if: ${{ inputs.PUSH_TO_ECR }}
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push the images to ECR
+        if: ${{ inputs.PUSH_TO_ECR }}
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for name in "${IMAGE_NAME}" "${CONSOLE_IMAGE_NAME}"; do
+            docker tag "${name}:${IMAGE_TAG}" "${REGISTRY}/${name}:${IMAGE_TAG}"
+            docker push "${REGISTRY}/${name}:${IMAGE_TAG}"
+            docker rmi "${REGISTRY}/${name}:${IMAGE_TAG}"
+            echo "Pushed ${REGISTRY}/${name}:${IMAGE_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # from the workspace: docker-src is not there when its checkout failed
+      - name: Remove the images from the runner
+        if: ${{ always() }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          docker rmi -f "${IMAGE_NAME}:${IMAGE_TAG}" "${CONSOLE_IMAGE_NAME}:${IMAGE_TAG}" || true
+          rm -f docker-src/SmileInspector*_ubuntu24_docker_*.tar.gz
+          rm -rf "docker-src/${SI_BIN_DIR}"

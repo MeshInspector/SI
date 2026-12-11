@@ -1,0 +1,47 @@
+{
+  // Reads a preset table written in English, the way the plugin writes one out of the config for a
+  // customer to edit.
+  "decimal": ".",
+  "any": "any",
+
+  // Column titles as the table spells them. Matching ignores case, repeated spaces and trailing
+  // asterisks of a footnote mark, and looks at the second header row first, then the first one.
+  "columns": {
+    "tooth": "Tooth number",
+    "activator": "Activator",
+    "match": "AND / OR",
+    "rotation": "Rotation (deg)",
+    "buccal": "Vestibular/Lingual (mm)",
+    "occlusal": "Extrusion/Intrusion (mm)",
+    "mesial": "Mesial/Distal (mm)",
+    "angulation": "Angulation (deg)",
+    "inclination": "Inclination (deg)"
+  },
+
+  // The activator cell opens with one of these when the tooth has more than one rule. Words only reach
+  // as far as somebody wrote them down, so a table numbering its rules is read by the pattern below,
+  // whose first group is the number. Words are tried first.
+  "priorities": {
+    "first priority": 1,
+    "second priority": 2,
+    "third priority": 3
+  },
+  "priorityPattern": "priority (\\d+)",
+
+  // Activator name in the table -> the id the preset and the app use. The ids are the ones every
+  // profile shares; which shape each id takes is decided by the "activators" section of the preset,
+  // so a customer with their own library keeps this column and changes that section.
+  "activators": {
+    "root tip (horizontal)": "rootCorrectionHorizontal",
+    "root tip (vertical)": "rootCorrectionVertical",
+    "retention latch": "retentionLatch",
+    "rotation": "rotational",
+    "extrusion": "extrusion"
+  },
+
+  // How the conditions of one row combine.
+  "match": {
+    "and": "all",
+    "or": "any"
+  }
+}

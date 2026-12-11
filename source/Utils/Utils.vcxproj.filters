@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="Logs.h" />
+    <ClInclude Include="ReflectedStructuresCompositeTraits.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="FatalErrors.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="JsonReflections.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="GeneralMacros.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="MetaprogrammingHelpers.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="TypeNamesConstexprString.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="Reflection.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="StringHelpers.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="EncryptionBase64.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="StatefulMetaprogrammingHelpers.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="Compression.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="ConstexprString.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="StringUtils.h" />
+    <ClInclude Include="ContainerUtils.h" />
+    <ClInclude Include="CaseType.h" />
+    <ClInclude Include="PlatformDepended.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="TaskLoopTimer.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="execute.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="SystemUtils.h" />
+    <ClInclude Include="RandomUtils.h" />
+    <ClInclude Include="ColorUtils.h" />
+    <ClInclude Include="FloatUtils.h" />
+    <ClInclude Include="DebugUtils.h" />
+    <ClInclude Include="Dictionary.h" />
+    <ClInclude Include="RealFileSystem.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="IndexedDB.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="InstanceLock.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="PersistentFolder.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="MainLoopKeepAwake.h">
+      <Filter>PlatformDepended</Filter>
+    </ClInclude>
+    <ClInclude Include="i18n.h" />
+    <ClInclude Include="FileIO.h" />
+    <ClInclude Include="JsonUtils.h" />
+    <ClInclude Include="MultithreadUtils.h" />
+    <ClInclude Include="LoadDll.h" />
+    <ClInclude Include="WebLogger.h" />
+    <ClInclude Include="PathUtils.h" />
+    <ClInclude Include="sha256utils.h" />
+    <ClInclude Include="SensitiveLogger.h" />
+    <ClInclude Include="LastFolderHelper.h" />
+    <ClInclude Include="Utf8Stuff.h" />
+    <ClInclude Include="LzmaCodec.h">
+      <Filter>ML_Helpers</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Logs.cpp" />
+    <ClCompile Include="EncryptionBase64.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="FatalErrors.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="TypeNamesConstexprString.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="StringHelpers.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="JsonReflections.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="Compression.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="StringUtils.cpp" />
+    <ClCompile Include="PlatformDepended.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="TaskLoopTimer.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="execute.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="SystemUtils.cpp" />
+    <ClCompile Include="RandomUtils.cpp" />
+    <ClCompile Include="ColorUtils.cpp" />
+    <ClCompile Include="DebugUtils.cpp" />
+    <ClCompile Include="RealFileSystem.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="IndexedDB.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="InstanceLock.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="PersistentFolder.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="MainLoopKeepAwake.cpp">
+      <Filter>PlatformDepended</Filter>
+    </ClCompile>
+    <ClCompile Include="i18n.cpp" />
+    <ClCompile Include="FileIO.cpp" />
+    <ClCompile Include="JsonUtils.cpp" />
+    <ClCompile Include="LoadDll.cpp" />
+    <ClCompile Include="WebLogger.cpp" />
+    <ClCompile Include="PathUtils.cpp" />
+    <ClCompile Include="sha256utils.cpp" />
+    <ClCompile Include="SensitiveLogger.cpp" />
+    <ClCompile Include="LastFolderHelper.cpp" />
+    <ClCompile Include="LzmaCodec.cpp">
+      <Filter>ML_Helpers</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="ML_Helpers">
+      <UniqueIdentifier>{7f9bba5f-970b-4290-a028-49f50ef0cb4b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PlatformDepended">
+      <UniqueIdentifier>{95a481c0-8cdc-45df-8fe2-2fdf4c2fba8b}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

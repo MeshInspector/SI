@@ -1,0 +1,177 @@
+name: Deploy Patient Viewer Wasm to aws cloud
+
+# Controls when the action will run.
+on:
+  release:
+    types: [ created ]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: false
+        type: string
+        default: "dev"
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to deploy
+        required: true
+        type: string
+      app_version:
+        description: Version of the app to deploy
+        required: true
+        type: string
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: "dev"
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy embedded viewer to web
+        default: false
+jobs:
+  aws-deployment:
+    timeout-minutes: 20
+    # to enhance security, please use an aws instance with the "EC2Github" role attached instead of logging in with credentials
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Multithreaded, Singlethreaded]
+        include:
+          - config: Multithreaded
+            aws-dir: RSPV
+            release-postfix: ""
+            archive-name: SmileInspectorPatientViewerWasm
+            s3-prefix: mt32
+            need_deploy:  ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+          - config: Singlethreaded
+            aws-dir: SRSPV
+            release-postfix: Single_
+            archive-name: SmileInspectorPatientViewerWasmSingle
+            s3-prefix: st
+            need_deploy:  ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+
+    steps:
+      - name: Print matrix state
+        run: |
+          echo "bool need_deploy = ${{ matrix.need_deploy == true }}"
+          echo "str need_deploy = ${{ matrix.need_deploy == 'true' }}"
+          echo "str github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM = ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM }}"
+          echo "str inputs.DEPLOY_PATIENT_VIEWER_WASM = ${{ inputs.DEPLOY_PATIENT_VIEWER_WASM }}"
+
+      - name: Download Emscripten artifacts from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar archives
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{matrix.aws-dir}} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip Emscripten${{matrix.config}}.tar
+          tar -xvmf Emscripten${{matrix.config}}.tar
+
+      - name: Create AWS Credentials File
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: AWS Upload Runtime
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          # Upload all files except .gz files
+          aws s3 sync ${{matrix.aws-dir}} s3://${{ vars.AWS_S3_PATIENT_VIEWER_BUCKET }}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "root-index.html" --exclude "*.py" --exclude "*.gz"
+          # Upload .gz files with gzip content-encoding
+          aws s3 sync ${{matrix.aws-dir}} s3://${{ vars.AWS_S3_PATIENT_VIEWER_BUCKET }}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "*" --include "*.gz" --content-encoding gzip
+
+      - name: Sync Runtime to Mirror Server
+        if: ${{ ( matrix.need_deploy == 'true' || matrix.need_deploy == true ) && ( github.event.inputs.environment == 'production' || inputs.environment == 'production' ) }}
+        env:
+          MIRROR_ROOT: /var/www/cdn-patient
+        run: |
+          echo "${{ secrets.VIEWER_MIRROR_SSH_PRIVATE_KEY }}" > /tmp/mirror_key
+          chmod 600 /tmp/mirror_key
+          rsync -avz --delete --exclude "root-index.html" -e "ssh -i /tmp/mirror_key -o StrictHostKeyChecking=no" ${{matrix.aws-dir}}/ viewer-deploy-user@${{ vars.VIEWER_MIRROR_HOST }}:${MIRROR_ROOT}/${{matrix.s3-prefix}}/
+          rm -f /tmp/mirror_key
+
+  aws-upload-root-bootstrap:
+    timeout-minutes: 20
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    needs: aws-deployment
+    if: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM == 'true' || github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM == true || inputs.DEPLOY_PATIENT_VIEWER_WASM == true || inputs.DEPLOY_PATIENT_VIEWER_WASM == 'true' }}
+
+    steps:
+      - name: Download bootstrap artifact from release
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "SmileInspectorPatientViewerWasmSingle_Single_${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar bootstrap archive
+        run: |
+          rm -rf SRSPV || true
+          rm *.tar || true
+          mv SmileInspectorPatientViewerWasmSingle_Single_${{ inputs.app_version }}.zip EmscriptenBootstrap.tar
+          tar -xvf EmscriptenBootstrap.tar
+
+      - name: Create AWS Credentials File
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: AWS Upload Root Bootstrap
+        run: |
+          aws s3 cp SRSPV/root-index.html s3://${{ vars.AWS_S3_PATIENT_VIEWER_BUCKET }}/index.html --content-type text/html --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+          aws s3 cp SRSPV/wasm_runtime_redirect.js s3://${{ vars.AWS_S3_PATIENT_VIEWER_BUCKET }}/wasm_runtime_redirect.js --content-type text/javascript --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+          aws s3 cp SRSPV/favicon.ico s3://${{ vars.AWS_S3_PATIENT_VIEWER_BUCKET }}/favicon.ico --content-type image/x-icon --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+
+      - name: Sync Root Bootstrap to Mirror Server
+        if: ${{ github.event.inputs.environment == 'production' || inputs.environment == 'production' }}
+        env:
+          MIRROR_ROOT: /var/www/cdn-patient
+        run: |
+          echo "${{ secrets.VIEWER_MIRROR_SSH_PRIVATE_KEY }}" > /tmp/mirror_key
+          chmod 600 /tmp/mirror_key
+          ssh -i /tmp/mirror_key -o StrictHostKeyChecking=no viewer-deploy-user@${{ vars.VIEWER_MIRROR_HOST }} "mkdir -p ${MIRROR_ROOT}"
+          scp -i /tmp/mirror_key -o StrictHostKeyChecking=no SRSPV/root-index.html viewer-deploy-user@${{ vars.VIEWER_MIRROR_HOST }}:${MIRROR_ROOT}/index.html
+          scp -i /tmp/mirror_key -o StrictHostKeyChecking=no SRSPV/wasm_runtime_redirect.js viewer-deploy-user@${{ vars.VIEWER_MIRROR_HOST }}:${MIRROR_ROOT}/wasm_runtime_redirect.js
+          scp -i /tmp/mirror_key -o StrictHostKeyChecking=no SRSPV/favicon.ico viewer-deploy-user@${{ vars.VIEWER_MIRROR_HOST }}:${MIRROR_ROOT}/favicon.ico
+          rm -f /tmp/mirror_key
+
+      - name: AWS Create Invalidation
+        env:
+          AWS_MAX_ATTEMPTS: 8
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.AWS_CLOUDFRONT_PATIENT_VIEWER_DISTR_ID }} --paths "/*" --profile ${{ vars.AWS_DEPLOY_PROFILE }}

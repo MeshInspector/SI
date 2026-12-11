@@ -1,0 +1,8 @@
+{
+  "clinical": {},
+  "technical": {
+    "TaskManager": {
+      "MaxCountThreads": 2
+    }
+  }
+}

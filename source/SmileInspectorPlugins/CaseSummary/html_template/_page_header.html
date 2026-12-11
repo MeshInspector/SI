@@ -1,0 +1,24 @@
+<div class="header">
+  <div class="brand">
+    <img src="horizontal_logo_white.svg" class="logo" onerror="this.style.display='none'"/>
+  </div>
+  <table class="info-table">
+    <tr><td>Case ID</td><td>{{ case_id }}</td></tr>
+    <tr><td>Patient</td><td>{{ patient_name }}</td></tr>
+    <tr><td>Doctor</td><td>{{ doctor_name }}</td></tr>
+    <tr>
+      <td>Number of aligners (Upper)</td>
+      <td>
+        <span class="step-text">Active steps &ndash; {{ max_aligners }}</span>
+        <span class="step-text">Passive steps &ndash; {{ max_passive }}</span>
+      </td>
+    </tr>
+    <tr>
+      <td>Number of aligners (Lower)</td>
+      <td>
+        <span class="step-text">Active steps &ndash; {{ mand_aligners }}</span>
+        <span class="step-text">Passive steps &ndash; {{ mand_passive }}</span>
+      </td>
+    </tr>
+  </table>
+</div>

@@ -1,0 +1,1237 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: SmileInspector\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-05-14 14:00+0000\n"
+"PO-Revision-Date: 2026-05-14 14:00+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "New Case"
+msgstr "Новый заказ"
+
+msgid "Create a new case from scratch."
+msgstr "Создайте новый заказ с нуля."
+
+msgid "Case Summary"
+msgstr "Отчёт по заказу"
+
+msgid "Print Case Summary to pdf file"
+msgstr "Напечатать отчёт по заказу в pdf-файл"
+
+msgid "TeethBBoxPlugin"
+msgstr "TeethBBoxPlugin"
+
+msgid "DEV / TeethBBoxPlugin."
+msgstr "DEV / TeethBBoxPlugin."
+
+msgid "Open Case"
+msgstr "Открыть заказ"
+
+msgid "Load an existing case."
+msgstr "Загрузить существующий заказ."
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Allows to save case."
+msgstr "Позволяет сохранить заказ."
+
+msgid "Save As"
+msgstr "Сохранить как"
+
+msgid "Allows to save case by the different name or path."
+msgstr "Позволяет сохранить заказ под другим именем или по другому пути."
+
+msgid "Close Case"
+msgstr "Закрыть заказ"
+
+msgid "Close the current case."
+msgstr "Закрыть текущий заказ."
+
+msgid "Sign out"
+msgstr "Выйти"
+
+msgid "Shortcuts"
+msgstr "Горячие клавиши"
+
+msgid "Show application shortcuts (F1)."
+msgstr "Показать горячие клавиши приложения (F1)."
+
+msgid "Occlusal Facial"
+msgstr "Окклюзионная и лицевая плоскости"
+
+msgid "Set occlusal and facial views for model orientation."
+msgstr "Задать окклюзионный и лицевой виды для ориентации модели."
+
+msgid "Segmentation"
+msgstr "Сегментация"
+
+msgid "Separate individual tooth crowns from the scan."
+msgstr "Выделить коронки отдельных зубов из скана."
+
+msgid "Matching"
+msgstr "Сопоставление"
+
+msgid "Match segmented crowns with library teeth."
+msgstr "Сопоставить сегментированные коронки с зубами из библиотеки."
+
+msgid "Margin Line Editor"
+msgstr "Редактор границы препарирования"
+
+msgid "Edit the crown/root margin line on teeth."
+msgstr "Редактирование границы препарирования коронки и корня на зубах."
+
+msgid "Final Position"
+msgstr "Финальная позиция"
+
+msgid "Set the final position of teeth by moving and rotating them."
+msgstr "Задать финальную позицию зубов перемещением и поворотом."
+
+msgid "Sculpting Tools"
+msgstr "Инструменты скульптинга"
+
+msgid "Allows to edit dental objects."
+msgstr "Позволяет редактировать стоматологические объекты."
+
+msgid "Occlusogram"
+msgstr "Окклюзиограмма"
+
+msgid "Color occlusions (close and negative values)."
+msgstr "Показать/скрыть"
+
+msgid "Movement Colors"
+msgstr "Индикатор перемещений"
+
+msgid ""
+"Show teeth coloring according to their movement\n"
+"The darkest teeth move the furthest."
+msgstr "Показать/скрыть"
+
+msgid "Show Midplane"
+msgstr "Центральная линия лица"
+
+msgid "Toggle show midplane graphics."
+msgstr "Переключить отображение срединной плоскости."
+
+msgid "Show Axes"
+msgstr "Показать оси"
+
+msgid "Toggle show midplane axes."
+msgstr "Переключить отображение осей срединной плоскости."
+
+msgid "Articulation"
+msgstr "Артикуляция"
+
+msgid "Set up articulation manually or with AI."
+msgstr "Настройка артикуляции вручную или с помощью ИИ."
+
+msgid "Attachments"
+msgstr "Аттачменты"
+
+msgid "Add attachments to support specific tooth movements."
+msgstr "Добавить аттачменты для поддержки определённых перемещений зубов."
+
+msgid "Library Editor Plugin"
+msgstr "Редактор библиотеки"
+
+msgid "Create/edit teeth library."
+msgstr "Создать или изменить библиотеку зубов."
+
+msgid "Tooth Landmarks Positioning"
+msgstr "Расстановка ориентиров зубов"
+
+msgid "Place tooth landmarks manually."
+msgstr "Расставить ориентиры зубов вручную."
+
+msgid "Attachments Library Editor Plugin"
+msgstr "Редактор библиотеки аттачментов"
+
+msgid "Edit attachments."
+msgstr "Изменить аттачменты."
+
+msgid "Mesh Info"
+msgstr "Информация о меше"
+
+msgid "Show detailed information about mesh and it's primitives."
+msgstr "Показать подробную информацию о меше и его примитивах."
+
+msgid "Fill Holes"
+msgstr "Заполнить отверстия"
+
+msgid "Find holes and fill them with extra faces."
+msgstr "Найти отверстия и заполнить их дополнительными гранями."
+
+msgid "Re-mesh"
+msgstr "Перестроить меш"
+
+msgid ""
+"Change mesh of the surface to have nearly uniform edge length everywhere."
+msgstr ""
+"Изменить меш поверхности, чтобы длина рёбер была приблизительно одинакова."
+
+msgid "Subdivide"
+msgstr "Разбить"
+
+msgid "Split large triangles on smaller ones."
+msgstr "Разбить большие треугольники на меньшие."
+
+msgid "Decimate Mesh"
+msgstr "Прорядить меш"
+
+msgid ""
+"Reduce the number of structure elements in the object while keeping the "
+"general shape close to the original."
+msgstr ""
+"Уменьшить количество структурных элементов объекта, сохраняя общую форму "
+"близкой к исходной."
+
+msgid "Reduce Noise"
+msgstr "Уменьшить шум"
+
+msgid "Smooth mesh, point cloud or line."
+msgstr "Сгладить меш, облако точек или линию."
+
+msgid "Pack"
+msgstr "Упаковать"
+
+msgid "Updates geometry indexing to have no spaces."
+msgstr "Обновляет индексацию геометрии, убирая пропуски."
+
+msgid "IP Contacts"
+msgstr "IP-контакты"
+
+msgid "Show labels for IP Contacts."
+msgstr "Показать подписи для IP-контактов."
+
+msgid "IPR Values"
+msgstr "Сепарация"
+
+msgid "Add and edit IPR values."
+msgstr "Показать/скрыть"
+
+msgid "Flip Normals"
+msgstr "Развернуть нормали"
+
+msgid "Flips orientation of selected meshes."
+msgstr "Разворачивает ориентацию выбранных мешей."
+
+msgid "Fix Tunnels"
+msgstr "Исправить туннели"
+
+msgid "Make mesh topologically equivalent to sphere."
+msgstr "Сделать меш топологически эквивалентным сфере."
+
+msgid "Fix Spikes"
+msgstr "Исправить пики"
+
+msgid ""
+"Smooth the bulge out vertices (that have sum of adjacent angles less then "
+"given value)."
+msgstr ""
+"Сгладить выступающие вершины (у которых сумма смежных углов меньше заданного "
+"значения)."
+
+msgid "Brush"
+msgstr "Кисть"
+
+msgid "Add, remove or relax material (mesh surface)."
+msgstr "Добавить, удалить или разгладить материал (поверхность меша)."
+
+msgid "Selfie Healer"
+msgstr "Самовосстановление"
+
+msgid ""
+"Resolve surface self-intersections and remove hidden surfaces by converting "
+"closed mesh into a volume and then back into the volume boundary."
+msgstr ""
+"Устранить самопересечения поверхности и удалить скрытые поверхности путём "
+"преобразования замкнутого меша в объём и обратно в границу объёма."
+
+msgid "Smooth Boundary"
+msgstr "Сгладить границу"
+
+msgid "Add triangles to mesh boundary to make it more straighten."
+msgstr "Добавить треугольники к границе меша, чтобы выровнять её."
+
+msgid "Re-position"
+msgstr "Перепозиционировать"
+
+msgid ""
+"Position mesh vertices smoothly in the selected region including its "
+"boundary with the rest of the mesh."
+msgstr ""
+"Плавно перепозиционировать вершины меша в выбранной области, включая её "
+"границу с остальной частью меша."
+
+msgid "Unite Close Vertices"
+msgstr "Объединить близкие вершины"
+
+msgid ""
+"Find close groups of mesh vertices and replace each group with one vertex."
+msgstr ""
+"Найти близкие группы вершин меша и заменить каждую группу одной вершиной."
+
+msgid "Hex Viewports"
+msgstr "Шесть видовых окон"
+
+msgid "Colors scans."
+msgstr "Раскрашивает сканы."
+
+msgid "Gingiva"
+msgstr "Десна"
+
+msgid "Create and modify trimline."
+msgstr "Создать и изменить линию отреза."
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Undo the last action."
+msgstr "Отменить последнее действие"
+
+msgid "Redo"
+msgstr "Повторить"
+
+msgid "Redo the last undone action."
+msgstr "Повторить последнее отменённое действие"
+
+msgid "Teeth Numeration"
+msgstr "Нумерация зубов"
+
+msgid "Show teeth numeration."
+msgstr "Показать/скрыть"
+
+msgid "Antagonist Section"
+msgstr "Сечение антагониста"
+
+msgid "Show sections of the antagonist teeth across the selected tooth."
+msgstr "Показать сечения зубов-антагонистов для выбранного зуба"
+
+msgid "Compass plugin"
+msgstr "Плагин «Компас»"
+
+msgid "Transform object."
+msgstr "Трансформировать объект."
+
+msgid "Transform Object"
+msgstr "Трансформировать объект"
+
+msgid "Dental Object Control"
+msgstr "Управление стоматологическим объектом"
+
+msgid ""
+"Move and rotate teeth in 3D using standard orthodontic reference planes for "
+"accurate setup."
+msgstr ""
+"Перемещение и поворот зубов в 3D с использованием стандартных "
+"ортодонтических опорных плоскостей для точной настройки."
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Proceed to the next step in the workflow."
+msgstr "Перейти к следующему шагу сценария."
+
+msgid "Auto Prep"
+msgstr "Авто-подготовка"
+
+msgid "Run workflow automatically."
+msgstr "Запустить сценарий автоматически."
+
+msgid "Grid"
+msgstr "Сетка"
+
+msgid "Show/Hide grid."
+msgstr "Показать/скрыть"
+
+msgid "Case Comments"
+msgstr "Комментарии к заказу"
+
+msgid "Show/Hide comments."
+msgstr "Показать/скрыть комментарии"
+
+msgid "Show case info"
+msgstr "Информация о заказе"
+
+msgid "Show/Hide Case info panel."
+msgstr "Показать/скрыть панель информации"
+
+msgid "Fit To Screen"
+msgstr "По размеру экрана"
+
+msgid "Fit data to screen."
+msgstr "Уместить данные по размеру экрана."
+
+msgid "Front"
+msgstr "Спереди"
+
+msgid "Set active viewport view."
+msgstr "Задать вид активного видового окна."
+
+msgid "Lower"
+msgstr "Снизу"
+
+msgid "Upper"
+msgstr "Сверху"
+
+msgid "Left"
+msgstr "Слева"
+
+msgid "Back"
+msgstr "Сзади"
+
+msgid "Right"
+msgstr "Справа"
+
+msgid "Chin Up"
+msgstr "Вид фронтальный 45°"
+
+msgid "View"
+msgstr "Вид"
+
+msgid "Open/Close predefined views."
+msgstr "Открыть или закрыть предустановленные виды."
+
+msgid "Visibility"
+msgstr "Видимость"
+
+msgid "Show/Hide objects."
+msgstr "Показать/скрыть объекты"
+
+msgid "Upper Jaw"
+msgstr "Верхняя челюсть"
+
+msgid "Show/Hide upper jaw."
+msgstr "Показать/скрыть"
+
+msgid "Lower Jaw"
+msgstr "Нижняя челюсть"
+
+msgid "Show/Hide lower jaw."
+msgstr "Показать/скрыть"
+
+msgid "Active Jaw"
+msgstr "Активная челюсть"
+
+msgid "Switches the jaw the tools work on: upper, lower or both."
+msgstr "Переключает челюсть, с которой работают инструменты: верхнюю, нижнюю или обе."
+
+msgid "Upper Original Scan"
+msgstr "Исходный скан верхней челюсти"
+
+msgid "Show/Hide upper original scan."
+msgstr "Показать/скрыть исходный скан верхней челюсти."
+
+msgid "Lower Original Scan"
+msgstr "Исходный скан нижней челюсти"
+
+msgid "Show/Hide lower original scan."
+msgstr "Показать/скрыть исходный скан нижней челюсти."
+
+msgid "Upper Jaw Scan"
+msgstr "Скан верхней челюсти"
+
+msgid "Show/Hide upper jaw scan."
+msgstr "Показать/скрыть скан верхней челюсти."
+
+msgid "Lower Jaw Scan"
+msgstr "Скан нижней челюсти"
+
+msgid "Show/Hide lower jaw scan."
+msgstr "Показать/скрыть скан нижней челюсти."
+
+msgid "Upper Gingiva Scan"
+msgstr "Скан десны верхней челюсти"
+
+msgid "Show/Hide upper gingiva scan."
+msgstr "Показать/скрыть скан десны верхней челюсти."
+
+msgid "Lower Gingiva Scan"
+msgstr "Скан десны нижней челюсти"
+
+msgid "Show/Hide lower gingiva scan."
+msgstr "Показать/скрыть скан десны нижней челюсти."
+
+msgid "Upper Gingiva"
+msgstr "Десна верхней челюсти"
+
+msgid "Show/Hide upper gingiva."
+msgstr "Показать/скрыть"
+
+msgid "Lower Gingiva"
+msgstr "Десна нижней челюсти"
+
+msgid "Show/Hide lower gingiva."
+msgstr "Показать/скрыть"
+
+msgid "Upper Crowns"
+msgstr "Коронки верхней челюсти"
+
+msgid "Show/Hide upper crowns."
+msgstr "Показать/скрыть коронки верхней челюсти."
+
+msgid "Lower Crowns"
+msgstr "Коронки нижней челюсти"
+
+msgid "Show/Hide lower crowns."
+msgstr "Показать/скрыть коронки нижней челюсти."
+
+msgid "Upper Fillers"
+msgstr "Филлеры верхней челюсти"
+
+msgid "Show/Hide upper fillers."
+msgstr "Показать/скрыть филлеры верхней челюсти."
+
+msgid "Lower Fillers"
+msgstr "Филлеры нижней челюсти"
+
+msgid "Show/Hide lower fillers."
+msgstr "Показать/скрыть филлеры нижней челюсти."
+
+msgid "Upper Printable Models"
+msgstr "Печатаемые модели верхней челюсти"
+
+msgid "Show/Hide upper printable models."
+msgstr "Показать/скрыть печатаемые модели верхней челюсти."
+
+msgid "Lower Printable Models"
+msgstr "Печатаемые модели нижней челюсти"
+
+msgid "Show/Hide lower printable models."
+msgstr "Показать/скрыть печатаемые модели нижней челюсти."
+
+msgid "Upper Printable Matrices"
+msgstr "Печатаемые матрицы верхней челюсти"
+
+msgid "Show/Hide upper printable matrices."
+msgstr "Показать/скрыть печатаемые матрицы верхней челюсти."
+
+msgid "Lower Printable Matrices"
+msgstr "Печатаемые матрицы нижней челюсти"
+
+msgid "Show/Hide lower printable matrices."
+msgstr "Показать/скрыть печатаемые матрицы нижней челюсти."
+
+msgid "Upper Aligners"
+msgstr "Элайнеры верхней челюсти"
+
+msgid "Show/Hide upper aligners."
+msgstr "Показать/скрыть элайнеры верхней челюсти."
+
+msgid "Lower Aligners"
+msgstr "Элайнеры нижней челюсти"
+
+msgid "Show/Hide lower aligners."
+msgstr "Показать/скрыть элайнеры нижней челюсти."
+
+msgid "Upper Teeth"
+msgstr "Зубы верхней челюсти"
+
+msgid "Show/Hide upper teeth."
+msgstr "Показать/скрыть"
+
+msgid "Lower Teeth"
+msgstr "Зубы нижней челюсти"
+
+msgid "Show/Hide lower teeth."
+msgstr "Показать/скрыть"
+
+msgid "Upper Pontics"
+msgstr "Виртуальные зубы ВЧ"
+
+msgid "Show/Hide upper pontics."
+msgstr "Показать/скрыть"
+
+msgid "Lower Pontics"
+msgstr "Виртуальные зубы НЧ"
+
+msgid "Show/Hide lower pontics."
+msgstr "Показать/скрыть"
+
+msgid "Upper CT Teeth"
+msgstr "КТ-зубы верхней челюсти"
+
+msgid "Show/Hide upper CT teeth."
+msgstr "Показать/скрыть КТ-зубы верхней челюсти."
+
+msgid "Lower CT Teeth"
+msgstr "КТ-зубы нижней челюсти"
+
+msgid "Show/Hide lower CT teeth."
+msgstr "Показать/скрыть КТ-зубы нижней челюсти."
+
+msgid "Upper Veneer Units"
+msgstr "Единицы виниров верхней челюсти"
+
+msgid "Show/Hide upper veneer units."
+msgstr "Показать/скрыть единицы виниров верхней челюсти."
+
+msgid "Lower Veneer Units"
+msgstr "Единицы виниров нижней челюсти"
+
+msgid "Show/Hide lower veneer units."
+msgstr "Показать/скрыть единицы виниров нижней челюсти."
+
+msgid "Upper Veneer Minimum Thickness"
+msgstr "Минимальная толщина виниров верхней челюсти"
+
+msgid "Show/Hide upper veneer minimum thickness."
+msgstr "Показать/скрыть минимальную толщину виниров верхней челюсти."
+
+msgid "Lower Veneer Minimum Thickness"
+msgstr "Минимальная толщина виниров нижней челюсти"
+
+msgid "Show/Hide lower veneer minimum thickness."
+msgstr "Показать/скрыть минимальную толщину виниров нижней челюсти."
+
+msgid "Upper Veneer"
+msgstr "Виниры верхней челюсти"
+
+msgid "Show/Hide upper veneer."
+msgstr "Показать/скрыть виниры верхней челюсти."
+
+msgid "Lower Veneer"
+msgstr "Виниры нижней челюсти"
+
+msgid "Show/Hide lower veneer."
+msgstr "Показать/скрыть виниры нижней челюсти."
+
+msgid "Upper Nightguard"
+msgstr "Ночная капа верхней челюсти"
+
+msgid "Show/Hide upper nightguard."
+msgstr "Показать/скрыть ночную капу верхней челюсти."
+
+msgid "Lower Nightguard"
+msgstr "Ночная капа нижней челюсти"
+
+msgid "Show/Hide lower nightguard."
+msgstr "Показать/скрыть ночную капу нижней челюсти."
+
+msgid "Upper Arch"
+msgstr "Верхняя зубная дуга"
+
+msgid "Show/Hide upper arch."
+msgstr "Показать/скрыть верхнюю зубную дугу."
+
+msgid "Lower Arch"
+msgstr "Нижняя зубная дуга"
+
+msgid "Show/Hide lower arch."
+msgstr "Показать/скрыть нижнюю зубную дугу."
+
+msgid "Original Scans"
+msgstr "Исходные сканы"
+
+msgid "Show/Hide original scans."
+msgstr "Показать/скрыть исходные сканы."
+
+msgid "Jaw Scans"
+msgstr "Сканы челюстей"
+
+msgid "Show/Hide jaw scans."
+msgstr "Показать/скрыть сканы челюстей."
+
+msgid "Gingiva Scans"
+msgstr "Сканы десны"
+
+msgid "Show/Hide gingiva scans."
+msgstr "Показать/скрыть сканы десны."
+
+msgid "Gingivae"
+msgstr "Дёсны"
+
+msgid "Show/Hide gingivas."
+msgstr "Показать/скрыть дёсны."
+
+msgid "Crowns"
+msgstr "Коронки"
+
+msgid "Show/Hide crowns."
+msgstr "Показать/скрыть коронки."
+
+msgid "Fillers"
+msgstr "Филлеры"
+
+msgid "Show/Hide fillers."
+msgstr "Показать/скрыть филлеры."
+
+msgid "Teeth"
+msgstr "Зубы"
+
+msgid "Show/Hide teeth."
+msgstr "Показать/скрыть зубы."
+
+msgid "Pontics"
+msgstr "Виртуальные зубы"
+
+msgid "Show/Hide pontics."
+msgstr "Показать/скрыть"
+
+msgid "CT Teeth"
+msgstr "КТ-зубы"
+
+msgid "Show/Hide CT teeth."
+msgstr "Показать/скрыть КТ-зубы."
+
+msgid "Arches"
+msgstr "Зубные дуги"
+
+msgid "Show/Hide arches."
+msgstr "Показать/скрыть зубные дуги."
+
+msgid "Individual Crowns"
+msgstr "Отдельные коронки"
+
+msgid "Show/Hide individual crowns visibility."
+msgstr "Показать/скрыть видимость отдельных коронок."
+
+msgid "Individual Teeth"
+msgstr "Отдельные зубы"
+
+msgid "Show/Hide individual teeth visibility."
+msgstr "Показать/скрыть видимость отдельных зубов."
+
+msgid "Upper Bone (Maxilla)"
+msgstr "Кость ВЧ"
+
+msgid "Show/Hide Upper Bone."
+msgstr "Показать/скрыть"
+
+msgid "Lower Bone (Mandible)"
+msgstr "Кость НЧ"
+
+msgid "Show/Hide Lower Bone."
+msgstr "Показать/скрыть"
+
+msgid "Show/Hide Attachments."
+msgstr "Показать/скрыть"
+
+msgid "CBCT Scan"
+msgstr "КЛКТ-скан"
+
+msgid "Show/Hide CBCT scan."
+msgstr "Показать/скрыть КЛКТ-скан."
+
+msgid "Tooth Chart"
+msgstr "Зубная формула"
+
+msgid "Tooth chart."
+msgstr "Зубная формула."
+
+msgid "Scene List"
+msgstr "Список объектов сцены"
+
+msgid "Show/Hide scene list."
+msgstr "Показать/скрыть список объектов сцены."
+
+msgid "Staging"
+msgstr "Биомеханика"
+
+msgid "Distribute tooth movements across steps to build the treatment plan."
+msgstr "Распределить перемещения зубов по этапам для построения плана лечения."
+
+msgid "Export"
+msgstr "Экспорт"
+
+msgid "Export the case data for production or review."
+msgstr "Экспортировать данные заказа для производства или просмотра."
+
+msgid "Section"
+msgstr "Сечение"
+
+msgid ""
+"Show cross-section of objects by user selected plane. Create object lines "
+"from that cross-section."
+msgstr ""
+"Показать сечение объектов выбранной пользователем плоскостью. Создать "
+"линейные объекты по этому сечению."
+
+msgid "Initial Teeth Positions"
+msgstr "Суперимпозиция"
+
+msgid "Show/Hide teeth on initial stage."
+msgstr "Показать/скрыть"
+
+msgid "Virtual Bite Jump"
+msgstr "Bite Jump"
+
+msgid "Turn on virtual bite jump."
+msgstr "Показать/скрыть"
+
+msgid "Setup"
+msgstr "Настроить"
+
+msgid "Compute and tune the virtual bite jump."
+msgstr "Рассчитать и настроить Bite Jump"
+
+msgid "Select Primitives"
+msgstr "Выделить примитивы"
+
+msgid "Select and deselect mesh triangles and points of point clouds."
+msgstr ""
+"Выделить или снять выделение с треугольников меша и точек облаков точек."
+
+msgid "Cleanup"
+msgstr "Очистка"
+
+msgid "Triangles Selector"
+msgstr "Выделение треугольников"
+
+msgid "Edge Selector"
+msgstr "Выделение рёбер"
+
+msgid "Distance Compare"
+msgstr "Сравнение по расстоянию"
+
+msgid ""
+"Show colorized distance map from origin object on the surface of target "
+"object."
+msgstr ""
+"Показать цветную карту расстояний от исходного объекта на поверхности "
+"целевого объекта."
+
+msgid "Expand Selection"
+msgstr "Расширить выделение"
+
+msgid "Add one layer of triangles to the selection."
+msgstr "Добавить один слой треугольников к выделению."
+
+msgid "Bolton Analysis"
+msgstr "Анализ Болтона"
+
+msgid "Analysis to determine quality of the interarch relationship."
+msgstr "Соотношение размеров зубных рядов"
+
+msgid "Measure Feature Distance"
+msgstr "Линейка"
+
+msgid "Measure distances between points picked on the surfaces."
+msgstr "Измерить расстояния между точками, поставленными на поверхностях."
+
+msgid "Alveolar Discrepancy"
+msgstr "Дефицит места"
+
+msgid "Analysis to classify crowding or spacing for each jaw teeth."
+msgstr "Анализ для оценки скученности или трем"
+
+msgid "Bite Classification"
+msgstr "Класс смыкания"
+
+msgid "Determine Bite Class I/II/III."
+msgstr "Определить класс смыкания"
+
+msgid "Root Protrusion"
+msgstr "Тепловая карта"
+
+msgid "Root Protrusion Detection"
+msgstr "Расчёт тепловой карты"
+
+msgid "Overbite Overjet"
+msgstr "Вертикальное и горизонтальное перекрытие"
+
+msgid ""
+"Analysis to measure overlap of the opposite teeth at the horizontal and "
+"vertical dimensions."
+msgstr ""
+"Анализ для измерения перекрытия зубов-антагонистов по горизонтали и вертикали"
+
+msgid "Anatomical Basis"
+msgstr "Анатомический базис"
+
+msgid "Show/Hide Anatomical Basis."
+msgstr "Показать/скрыть анатомический базис."
+
+msgid "Open DICOMs"
+msgstr "Открыть DICOM"
+
+msgid "Load all DICOM volumes from a given directory and its subdirectories."
+msgstr "Загрузить все DICOM-объёмы из указанной директории и её поддиректорий."
+
+msgid "Align IO Scans To CBCT"
+msgstr "Выровнять внутриротовые сканы по КЛКТ"
+
+msgid "Align intraoral scans to the CBCT scan with predefined iso level."
+msgstr ""
+"Выровнять внутриротовые сканы по КЛКТ-скану с заданным уровнем "
+"изоповерхности."
+
+msgid "Bones Extraction"
+msgstr "Извлечение костей"
+
+msgid "Extract skull bones from CBCT-scan."
+msgstr "Извлечь кости черепа из КЛКТ-скана."
+
+msgid "CBCT Segmentation"
+msgstr "Сегментация КЛКТ"
+
+msgid "Extract teeth roots from CBCT-scan."
+msgstr "Извлечь корни зубов из КЛКТ-скана."
+
+msgid "Create AI CBCT Segmentation Task"
+msgstr "Создать задачу AI-сегментации КЛКТ"
+
+msgid ""
+"Submit the CBCT scan to the AI segmentation service. Progress is shown in "
+"the task-status panel."
+msgstr "Отправить КЛКТ-скан в сервис AI-сегментации. Прогресс показывается в панели статуса задачи."
+
+msgid "Get AI CBCT Segmentation Results"
+msgstr "Получить результаты AI-сегментации КЛКТ"
+
+msgid ""
+"Download the finished AI CBCT segmentation results and add them to the scene."
+msgstr "Скачать готовые результаты AI-сегментации КЛКТ и добавить их в сцену."
+
+msgid "Attach CT Roots"
+msgstr "Прикрепить КТ-корни"
+
+msgid "Attach CT Roots to IO crowns"
+msgstr "Прикрепить КТ-корни к внутриротовым коронкам"
+
+msgid "Change ISO"
+msgstr "Изменить изоповерхность"
+
+msgid ""
+"Select what iso-surface will represent the voxel object on the screen, and "
+"choose the method to construct the iso-surface."
+msgstr ""
+"Выбрать, какая изоповерхность будет представлять воксельный объект на "
+"экране, и выбрать метод построения изоповерхности."
+
+msgid "Volume Render"
+msgstr "Объёмный рендеринг"
+
+msgid "Voxels Slice"
+msgstr "Срез вокселей"
+
+msgid "Show volume slice as image."
+msgstr "Показать срез объёма как изображение."
+
+msgid "Set Active Voxel Box"
+msgstr "Задать активную область вокселей"
+
+msgid "Set area (box) for work on voxels."
+msgstr "Задать область (бокс) для работы с вокселями."
+
+msgid "Measure Thickness"
+msgstr "Измерить толщину"
+
+msgid "Visualize with colors the thickness of the object at every point."
+msgstr "Визуализировать цветом толщину объекта в каждой точке."
+
+msgid "Open CBCT Directory"
+msgstr "Открыть директорию КЛКТ"
+
+msgid "Open CBCT data."
+msgstr "Открыть данные КЛКТ."
+
+msgid "Gingiva Generation"
+msgstr "Генерация десны"
+
+msgid "Test generating gigiva."
+msgstr "Тестовая генерация десны."
+
+msgid "Fake Gingiva Deform Plugin"
+msgstr "Тестовый плагин деформации десны"
+
+msgid "Gingiva Deform Plugin."
+msgstr "Плагин деформации десны."
+
+msgid "Offset"
+msgstr "Смещение"
+
+msgid "Constucts a mesh shifted relative to input one on given offset"
+msgstr "Строит меш, сдвинутый относительно исходного на заданное смещение"
+
+msgid "Rotator"
+msgstr "Вращатель"
+
+msgid "Permanently rotates the scene around vertical axis."
+msgstr "Постоянно вращает сцену вокруг вертикальной оси."
+
+msgid "Python"
+msgstr "Python"
+
+msgid "Run embedded python-interpreter terminal."
+msgstr "Запустить встроенный терминал интерпретатора Python."
+
+msgid "Toggle statistic"
+msgstr "Переключить статистику"
+
+msgid "Shows/hides window with additional scene information."
+msgstr "Показывает или скрывает окно с дополнительной информацией о сцене."
+
+msgid "Diagnostics"
+msgstr "Диагностика"
+
+msgid "Open/Close Diagnostic tools."
+msgstr "Показать/сrрыть инструменты"
+
+msgid "Crash Me"
+msgstr "Уронить приложение"
+
+msgid "Crash this application for test reason."
+msgstr "Аварийно завершить приложение в тестовых целях."
+
+msgid "Open Case Portal"
+msgstr "Открыть заказ на портале"
+
+msgid "Open Case Folder"
+msgstr "Открыть папку заказа"
+
+msgid "Open the case folder on this computer."
+msgstr "Открыть папку заказа на этом компьютере"
+
+msgid "Open Case Management Service Portal."
+msgstr "Открыть портал управления заказами."
+
+msgid "Open LCS Panel"
+msgstr "Открыть панель LCS"
+
+msgid "Open Local Cache Server control panel."
+msgstr "Открыть панель управления локальным кеш-сервером."
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Show application settings window."
+msgstr "Показать окно настроек приложения."
+
+msgid "Guidelines"
+msgstr "Направляющие"
+
+msgid "Show/Hide guidelines."
+msgstr "Показать/скрыть"
+
+msgid "Open/Close grid tools."
+msgstr "Показать/скрыть инструменты"
+
+msgid "Midplane"
+msgstr "Центральная линия лица"
+
+msgid "Open/Close midplane tools."
+msgstr "Показать/скрыть инструменты"
+
+msgid "About"
+msgstr "О программе"
+
+msgid "About Smile Inspector."
+msgstr "О программе Smile Inspector."
+
+msgid "Collect Dialogs"
+msgstr "Собрать диалоги"
+
+msgid "Collect all flying dialog windows at main viewport."
+msgstr "Собрать все плавающие диалоговые окна в главном видовом окне."
+
+msgid "Add Custom Theme"
+msgstr "Добавить пользовательскую тему"
+
+msgid "Customize and save the color theme."
+msgstr "Настроить и сохранить цветовую тему."
+
+msgid "Nightguards Generator"
+msgstr "Генератор ночных кап"
+
+msgid "Generates Nightguards"
+msgstr "Генерирует ночные капы"
+
+msgid "Nightguards Export"
+msgstr "Экспорт ночных кап"
+
+msgid "Export Nightguards and upload it to the cloud"
+msgstr "Экспортировать ночные капы и загрузить их в облако"
+
+msgid "Setups"
+msgstr "Сетапы"
+
+msgid "Manage treatment plans revisions."
+msgstr "Управление ревизиями планов лечения."
+
+msgid "Mechanical Articulator Plugin"
+msgstr "Плагин механического артикулятора"
+
+msgid "Mechanical Articulator Plugin."
+msgstr "Плагин механического артикулятора."
+
+msgid "Prepare Segmentation"
+msgstr "Подготовить сегментацию"
+
+msgid "Prepare Segmentation Data for ML Training"
+msgstr "Подготовить данные сегментации для обучения ML"
+
+msgid "Restore Segmentation"
+msgstr "Восстановить сегментацию"
+
+msgid "Restore Segmentation from an image onto the original scans"
+msgstr "Восстановить сегментацию из изображения на исходные сканы"
+
+msgid "Collision Simulator Test Plugin"
+msgstr "Тестовый плагин симулятора столкновений"
+
+msgid "Collision Simulator Test Plugin."
+msgstr "Тестовый плагин симулятора столкновений."
+
+msgid "Submit Bug"
+msgstr "Создать баг"
+
+msgid "Submit Bug to Jira"
+msgstr "Создать баг в Jira"
+
+msgid "Share Setups"
+msgstr "Поделиться сетапами"
+
+msgid "Exports Setups To Doctor Viewer."
+msgstr "Экспортирует сетапы в Doctor Viewer."
+
+msgid "Pontic Setup"
+msgstr "Установка виртуальных зубов"
+
+msgid "Adding and configuring pontics"
+msgstr "Добавление и редактирование виртуальных зубов"
+
+msgid "Redo last undone action."
+msgstr "Повторить последнее отменённое действие"
+
+msgid "Allows to open case."
+msgstr "Позволяет открыть заказ."
+
+msgid "Top"
+msgstr "Окклюзионный вид НЧ"
+
+msgid "Bottom"
+msgstr "Окклюзионный вид ВЧ"
+
+msgid "Show/Hide Midplane."
+msgstr "Показать/скрыть"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Edit Setup."
+msgstr "Изменить сетап"
+
+msgid "Split View"
+msgstr "Комбинированный вид"
+
+msgid "Split View."
+msgstr "Комбинированный вид."
+
+msgid "Single View"
+msgstr "Одиночный вид"
+
+msgid "Single View."
+msgstr "Одиночный вид."
+
+msgid "Horizontal View"
+msgstr "Горизонтальный вид"
+
+msgid "Double Horizontal View."
+msgstr "Двойной горизонтальный вид."
+
+msgid "Vertical View"
+msgstr "Вертикальный вид"
+
+msgid "Double Vertical View."
+msgstr "Двойной вертикальный вид."
+
+msgid "Quad View"
+msgstr "Четыре вида"
+
+msgid "Quad View."
+msgstr "Четыре вида."
+
+msgid "Veneer Trim Line"
+msgstr "Линия отреза винира"
+
+msgid "Define Veneer Trim Line on Jaw Scan."
+msgstr "Задать линию отреза винира на скане челюсти."
+
+msgid "Veneer Generator"
+msgstr "Генератор виниров"
+
+msgid "Generate Veneer."
+msgstr "Генерирует винир."
+
+msgid "Veneer Extension"
+msgstr "Расширение винира"
+
+msgid "Add additiional units to the Veneer."
+msgstr "Добавить дополнительные единицы к виниру."
+
+msgid "Local Veneer Export"
+msgstr "Локальный экспорт виниров"
+
+msgid "Export veneer design to local STL file"
+msgstr "Экспортировать дизайн винира в локальный STL-файл"
+
+msgid "Generate Nightguards."
+msgstr "Генерирует ночные капы."
+
+msgid "Local Nightguards Export"
+msgstr "Локальный экспорт ночных кап"
+
+msgid "Export Nightguards to local STL file."
+msgstr "Экспортировать ночные капы в локальный STL-файл."
+
+msgid "About OraCAD"
+msgstr "О программе OraCAD"
+
+msgid "Submit Bug."
+msgstr "Создать баг."
+
+#~ msgid "Measure Distance"
+#~ msgstr "Измерить расстояние"
+
+#~ msgid "Show distance between selected points on selected objects."
+#~ msgstr "Показать расстояние между выбранными точками на выбранных объектах."
+
+msgid "Cut Roots By Gingiva"
+msgstr "Подрезать корни по десне"
+
+msgid "Reshape teeth roots protruding the gingiva on any stage so that they stay under it."
+msgstr "Изменить форму корней зубов, выступающих из десны на любой стадии, чтобы они остались под ней."
+
+msgid "Prep"
+msgstr "Подготовка"
+
+msgid "Show or hide the preparation tools."
+msgstr "Показать/скрыть инструменты подготовки"
+
+msgid "Move"
+msgstr "Перемещение"
+
+msgid "Show or hide the tooth movement tools."
+msgstr "Показать/скрыть инструменты перемещения зубов"
+
+msgid "Stage"
+msgstr "Стадии"
+
+msgid "Show or hide the staging tools."
+msgstr "Показать/скрыть инструменты стадий"
+
+msgid "Finish"
+msgstr "Финиш"
+
+msgid "Show or hide the tools that finish the case."
+msgstr "Показать/скрыть инструменты завершения заказа"
+
+msgid "Keeps the real gingiva in step with the active stage."
+msgstr "Поддерживает реальную десну в соответствии с активной стадией."
+
+msgid "Real Gingiva Deform Plugin"
+msgstr "Плагин деформации реальной десны"
+
+msgid "Real Gingiva"
+msgstr "Реальная десна"
+
+msgid "Lay the cutting line of the real gingiva out on the scan."
+msgstr "Построить линию отреза реальной десны на скане."

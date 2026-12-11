@@ -1,0 +1,36 @@
+<table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Release</th>
+      <th>Dev</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center">Windows x64</td>
+      <td align="center">
+        <a href="RELEASE_PATH/SmileInspector_APP_VERSION.msi">msi</a>
+      </td>
+      <td align="center">
+        <a href="RELEASE_PATH/SmileInspectorDist_APP_VERSION.zip">zip</a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" rowspan="3">Web versions:</td>
+      <td align="center" colspan="2">
+        <a href="https://smileinspector.meshinspector.com/">Production</a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="2">
+        <a href="https://dev.smileinspector.meshinspector.com/">Dev station</a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="2">
+        <a href="https://qa.smileinspector.meshinspector.com/">QA station</a>
+      </td>
+    </tr>
+  </tbody>
+</table>

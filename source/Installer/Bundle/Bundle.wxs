@@ -1,0 +1,91 @@
+﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" >
+  <?include Version.wxi?>
+  <?include LcsPayload.wxi?>
+  <Bundle Name="$(var.SmileInspectorWix.TargetName)"
+          Manufacturer="SmileInspector"
+          Version="$(var.ProductVersion)"
+          UpgradeCode="335a02e3-df03-40ea-94b2-d22b780ad1e3"
+          IconSourceFile="..\..\SmileInspectorApp\smile_ins.ico">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+        LicenseFile="License.rtf"
+        Theme="rtfLicense"
+        ThemeFile="SmileInspectorInstallerTheme.xml"
+        LogoFile="..\..\..\scripts\installer_2_logo.png"
+        LogoSideFile="..\..\..\scripts\installer_2_side.png"
+        LocalizationFile="SmileInspectorInstallerLoc.wxl"
+        ShowVersion="yes"/>
+      <Payload Name="installer_2_logo.png" Compressed="yes" SourceFile="installer_2_logo.png" />
+      <Payload Name="bundle_install_top.png" Compressed="yes" SourceFile="bundle_install_top.png" />
+      <Payload Name="bundle_welcome_left.png" Compressed="yes" SourceFile="bundle_welcome_left.png" />
+    </BootstrapperApplication>
+    <!-- processor architecture -->
+    <util:RegistrySearch
+      Id="REG_ARCH"
+      Root="HKLM"
+      Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+      Value="PROCESSOR_ARCHITECTURE"
+      Result="value"
+      Variable="ARCH_NAME" />
+
+    <!-- Visual C++ 2015-2026 Redistributable (x64) runtime minimum msi package version -->
+    <util:ProductSearch
+      Id="VCRUNTIME_X64"
+      Result="version"
+      Variable="VCRUNTIME_X64_VER"
+      UpgradeCode="36F68A90-239C-34DF-B58C-64B30153CE35"
+      Condition="VersionNT64 AND (ARCH_NAME = &quot;AMD64&quot;)"
+      After="REG_ARCH" />
+
+    <!-- LCS minimum msi package version -->
+    <util:ProductSearch
+      Id="LCS_INSTALLED"
+      Result="version"
+      Variable="LCS_INSTALLED_VER"
+      UpgradeCode="$(var.LcsUpgradeCode)" />
+
+    <!-- Visual C++ 2015-2026 Redistributable runtime msi package version -->
+    <Variable Name="VCRUNTIME_VER" Type="version" Value="14.51.36247.0" />
+    <Variable Name="InstallFolder" Type="formatted" bal:Overridable="yes" Value="[ProgramFiles64Folder][WixBundleManufacturer]\[WixBundleName]" />
+    <Variable Name="LaunchTarget" Value="[InstallFolder]\SmileInspectorApp.exe"/>
+    <Variable Name="InstallLCSOption" Value="1" Type="numeric" />
+    <Variable Name="LCS_VER" Type="version" Value="$(var.LcsVersion)" />
+
+    <Chain>
+      <ExePackage
+        Id="VC_REDIST_X64"
+        DisplayName="Microsoft Visual C++ 2015-2026 Redistributable (x64)"
+        Cache="force"
+        PerMachine="yes"
+        Permanent="yes"
+        Vital="no"
+        InstallCondition="VersionNT64 AND (ARCH_NAME = &quot;AMD64&quot;)"
+        DetectCondition="(VCRUNTIME_X64_VER &gt;= VCRUNTIME_VER) AND VersionNT64 AND (ARCH_NAME = &quot;AMD64&quot;)"
+        InstallArguments="/install /quiet /norestart"
+        RepairArguments="/repair /quiet /norestart"
+        UninstallArguments="/uninstall /quiet /norestart"
+        SourceFile="..\..\..\redist\VC_redist.x64.exe"
+      />
+      <MsiPackage
+        Id="LCS_SERVICE_PACKAGE"
+        DisplayName="LocalCacheService (powered by SmileInspector)"
+        Cache="force"
+        Permanent="no"
+        Vital="no"
+        InstallCondition="(InstallLCSOption = 1) OR (LCS_INSTALLED_VER &gt; v0.0.0.0)"
+        SourceFile="$(var.LcsInstallerFile)"
+      />
+
+      <MsiPackage SourceFile="$(var.SmileInspectorWix.TargetPath)">
+        <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]"/>
+        <!-- Lets the package ask for a restart when it is uninstalled: removing LCS can leave a zombie
+             process behind that only a restart clears. -->
+        <MsiProperty Name="SI_LCS_INSTALLED" Value="1" Condition="LCS_INSTALLED_VER &gt; v0.0.0.0"/>
+      </MsiPackage>
+    </Chain>
+
+  </Bundle>
+</Wix>

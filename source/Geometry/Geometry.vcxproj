@@ -1,0 +1,198 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{3526b47c-9607-42f5-88af-afe43277fd19}</ProjectGuid>
+    <RootNamespace>Geometry</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>Geometry</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>Geometry</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;GEOMETRY_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;GEOMETRY_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="AngleUtils.h" />
+    <ClInclude Include="ArchFormApproximation.h" />
+    <ClInclude Include="ArchPointOrdering.h" />
+    <ClInclude Include="ArchFormBSpline.h" />
+    <ClInclude Include="ArchFormPolynomial4.h" />
+    <ClInclude Include="HuberLeastSquares.h" />
+    <ClInclude Include="ArchFormOffset.h" />
+    <ClInclude Include="ArchLengthMap.h" />
+    <ClInclude Include="ArrowMeshUtils.h" />
+    <ClInclude Include="BitSetUtils.h" />
+    <ClInclude Include="BoundaryConcaveFaces.h" />
+    <ClInclude Include="ContourUtils.h" />
+    <ClInclude Include="CubicCurve.h" />
+    <ClInclude Include="DividedTrimLine.h" />
+    <ClInclude Include="DecimateBone.h" />
+    <ClInclude Include="DentalMeshGeometryUtils.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="FixSelfIntersections.h" />
+    <ClInclude Include="GeometryDataUpdater.h" />
+    <ClInclude Include="GeometryDumper.h" />
+    <ClInclude Include="DisplacementSmoother.h" />
+    <ClInclude Include="GingivaWallBuilder.h" />
+    <ClInclude Include="Interpolation.h" />
+    <ClInclude Include="LayerRingsSmoothing.h" />
+    <ClInclude Include="LengthUtils.h" />
+    <ClInclude Include="MechanicalArticulator\CollisionSimulator.h" />
+    <ClInclude Include="MechanicalArticulator\MechanicalArticulator.h" />
+    <ClInclude Include="MeshGeometryUtils.h" />
+    <ClInclude Include="MeshFixingUtils.h" />
+    <ClInclude Include="MeshRepair.h" />
+    <ClInclude Include="MLSegmentation\MLAutoSegmentation.h" />
+    <ClInclude Include="MLSegmentation\MLSegmentationLearningUtils.h" />
+    <ClInclude Include="MLSegmentation\MLSegmentationPalette.h" />
+    <ClInclude Include="Nightguard\NightguardGenerator.h" />
+    <ClInclude Include="ObjectsNonSolidTransformation.h" />
+    <ClInclude Include="OcclusalDirectionDetector.h" />
+    <ClInclude Include="PartialOffsetHealing.h" />
+    <ClInclude Include="PlanarContours.h" />
+    <ClInclude Include="PointCloudUtils.h" />
+    <ClInclude Include="PoissonSolver.h" />
+    <ClInclude Include="PolylineUtils.h" />
+    <ClInclude Include="QuatUtils.h" />
+    <ClInclude Include="RegistrationParams.h" />
+    <ClInclude Include="ReplaceRoot.h" />
+    <ClInclude Include="TrimlineUtils.h" />
+    <ClInclude Include="VectorUtils.h" />
+    <ClInclude Include="XfUtils.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ArchFormApproximation.cpp" />
+    <ClCompile Include="ArchPointOrdering.cpp" />
+    <ClCompile Include="ArchFormBSpline.cpp" />
+    <ClCompile Include="ArchFormPolynomial4.cpp" />
+    <ClCompile Include="HuberLeastSquares.cpp" />
+    <ClCompile Include="ArchFormOffset.cpp" />
+    <ClCompile Include="ArrowMeshUtils.cpp" />
+    <ClCompile Include="BitSetUtils.cpp" />
+    <ClCompile Include="BoundaryConcaveFaces.cpp" />
+    <ClCompile Include="ContourUtils.cpp" />
+    <ClCompile Include="CubicCurve.cpp" />
+    <ClCompile Include="DividedTrimLine.cpp" />
+    <ClCompile Include="DecimateBone.cpp" />
+    <ClCompile Include="DentalMeshGeometryUtils.cpp" />
+    <ClCompile Include="FixSelfIntersections.cpp" />
+    <ClCompile Include="GeometryDataUpdater.cpp" />
+    <ClCompile Include="GeometryDumper.cpp" />
+    <ClCompile Include="DisplacementSmoother.cpp" />
+    <ClCompile Include="GingivaWallBuilder.cpp" />
+    <ClCompile Include="Interpolation.cpp" />
+    <ClCompile Include="LayerRingsSmoothing.cpp" />
+    <ClCompile Include="MechanicalArticulator\CollisionSimulator.cpp" />
+    <ClCompile Include="MechanicalArticulator\MechanicalArticulator.cpp" />
+    <ClCompile Include="MeshGeometryUtils.cpp" />
+    <ClCompile Include="MeshFixingUtils.cpp" />
+    <ClCompile Include="MeshRepair.cpp" />
+    <ClCompile Include="MLSegmentation\MLAutoSegmentation.cpp" />
+    <ClCompile Include="MLSegmentation\MLSegmentationLearningUtils.cpp" />
+    <ClCompile Include="MLSegmentation\MLSegmentationPalette.cpp" />
+    <ClCompile Include="Nightguard\EstimatePlane.cpp" />
+    <ClCompile Include="Nightguard\NightguardGenerator.cpp" />
+    <ClCompile Include="ObjectsNonSolidTransformation.cpp" />
+    <ClCompile Include="OcclusalDirectionDetector.cpp" />
+    <ClCompile Include="PartialOffsetHealing.cpp" />
+    <ClCompile Include="PlanarContours.cpp" />
+    <ClCompile Include="PointCloudUtils.cpp" />
+    <ClCompile Include="PoissonSolver.cpp" />
+    <ClCompile Include="PolylineUtils.cpp" />
+    <ClCompile Include="ReplaceRoot.cpp" />
+    <ClCompile Include="TrimlineUtils.cpp" />
+    <ClCompile Include="VectorUtils.cpp" />
+    <ClCompile Include="XfUtils.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj">
+      <Project>{7cc4f0fe-ace6-4441-9dd7-296066b6d69f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

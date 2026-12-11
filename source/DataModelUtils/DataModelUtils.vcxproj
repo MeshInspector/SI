@@ -1,0 +1,292 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{6e1f58f0-6a5f-4781-9afc-ac0c08b0aa2d}</ProjectGuid>
+    <RootNamespace>DataModelUtils</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>DataModelUtils</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>DataModelUtils</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Label="Vcpkg" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <VcpkgTriplet>x64-windows-meshlib</VcpkgTriplet>
+  </PropertyGroup>
+  <PropertyGroup Label="Vcpkg" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <VcpkgTriplet>x64-windows-meshlib</VcpkgTriplet>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;DATAMODELUTILS_EXPORTS;BOOST_INTERPROCESS_FORCE_NATIVE_EMULATION;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;DATAMODELUTILS_EXPORTS;BOOST_INTERPROCESS_FORCE_NATIVE_EMULATION;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="CaseManagement.h" />
+    <ClInclude Include="CaseManagementCreateCase.h" />
+    <ClInclude Include="CaseManagementFiles.h" />
+    <ClInclude Include="CaseManagementInternal.h" />
+    <ClInclude Include="CaseManagementOpenCase.h" />
+    <ClInclude Include="CaseManagementOpenRequest.h" />
+    <ClInclude Include="CaseManagementRevisions.h" />
+    <ClInclude Include="CaseManagementSaveCase.h" />
+    <ClInclude Include="CaseManagementScans.h" />
+    <ClInclude Include="CaseManagementStatus.h" />
+    <ClInclude Include="CaseSummaryJson.h" />
+    <ClInclude Include="CaseValidation.h" />
+    <ClInclude Include="Workflow\WorkflowStepArticulation.h" />
+    <ClInclude Include="Workflow\WorkflowStepAttachments.h" />
+    <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h" />
+    <ClInclude Include="ml\FinalPosMlExport.h" />
+    <ClInclude Include="Workflow\WorkflowStepSegmentation.h" />
+    <ClInclude Include="Workflow\WorkflowStepStaging.h" />
+    <ClInclude Include="DataModelCheckers.h" />
+    <ClInclude Include="DentalMeshObjectUtils.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="CopyMotionToAnotherTooth.h" />
+    <ClInclude Include="ExportApproval.h" />
+    <ClInclude Include="ExternalStorage.h" />
+    <ClInclude Include="i18n.h" />
+    <ClInclude Include="L10nDictionary.h" />
+    <ClInclude Include="LoadDLL.h" />
+    <ClInclude Include="LocalStorage.h" />
+    <ClInclude Include="MetadataExtractor.h" />
+    <ClInclude Include="MainThread.h" />
+    <ClInclude Include="PermissionsUtils.h" />
+    <ClInclude Include="ProgressStages.h" />
+    <ClInclude Include="RecognizeFiles.h" />
+    <ClInclude Include="RevisionsUtils.h" />
+    <ClInclude Include="SegmentationCache.h" />
+    <ClInclude Include="Threading.h" />
+    <ClInclude Include="ToothChartUtils.h" />
+    <ClInclude Include="ToothLandmarkUtils.h" />
+    <ClInclude Include="WebServices\ArticulationProcessor.h" />
+    <ClInclude Include="WebServices\ArticulationApiClient.h" />
+    <ClInclude Include="WebServices\ArticulationApiLegacy.h" />
+    <ClInclude Include="WebServices\ArticulationApiWorkflow.h" />
+    <ClInclude Include="WebServices\CbctSegmentationApiWorkflow.h" />
+    <ClInclude Include="WebServices\CMSCommunication.h" />
+    <ClInclude Include="WebServices\CommentsApi.h" />
+    <ClInclude Include="WebServices\ConfigurationService.h" />
+    <ClInclude Include="WebServices\ServiceKeys.h" />
+    <ClInclude Include="WebServices\LCSCommunication.h" />
+    <ClInclude Include="WebServices\PatientServiceCommunication.h" />
+    <ClInclude Include="WebServices\ProcessDeepLinkMac.h" />
+    <ClInclude Include="WebServices\ProcessDeepLinkWin.h" />
+    <ClInclude Include="WebServices\RequestedFilesOrder.h" />
+    <ClInclude Include="WebServices\SignInLink.h" />
+    <ClInclude Include="WebServices\WebApi.h" />
+    <ClInclude Include="WebServices\AuthTokenFile.h" />
+    <ClInclude Include="WebServices\SharedMemory.h" />
+    <ClInclude Include="WebServices\WebAuthorization.h" />
+    <ClInclude Include="WebServices\WebLogService.h" />
+    <ClInclude Include="WebServices\WebRequestFuture.h" />
+    <ClInclude Include="WebServices\WebSettings.h" />
+    <ClInclude Include="WebServices\WindowsRootCertificates.h" />
+    <ClInclude Include="WebServices\SegmentationApiClient.h" />
+    <ClInclude Include="WebServices\SegmentationApiLegacy.h" />
+    <ClInclude Include="WebServices\SegmentationApiWorkflow.h" />
+    <ClInclude Include="WebServices\SegmentationProcessor.h" />
+    <ClInclude Include="Application.h" />
+    <ClInclude Include="AttachmentPresetsText.h" />
+    <ClInclude Include="AttachmentsCorrectness.h" />
+    <ClInclude Include="CommentsService.h" />
+    <ClInclude Include="ConfigServiceManager.h" />
+    <ClInclude Include="ConfigServiceSync.h" />
+    <ClInclude Include="LibrariesAttachmentsManager.h" />
+    <ClInclude Include="LibrariesFixtureBaseManager.h" />
+    <ClInclude Include="LibrariesManager.h" />
+    <ClInclude Include="LibrariesTeethManager.h" />
+    <ClInclude Include="TaskDownload.h" />
+    <ClInclude Include="CasePrefetch.h" />
+    <ClInclude Include="TaskWithOutcome.h" />
+    <ClInclude Include="TaskManager.h" />
+    <ClInclude Include="VirtualBiteUtils.h" />
+    <ClInclude Include="Workflow\WorkflowAvailability.h" />
+    <ClInclude Include="Workflow\WorkflowState.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="CaseManagement.cpp" />
+    <ClCompile Include="CaseManagementCreateCase.cpp" />
+    <ClCompile Include="CaseManagementFiles.cpp" />
+    <ClCompile Include="CaseManagementOpenCase.cpp" />
+    <ClCompile Include="CaseManagementOpenRequest.cpp" />
+    <ClCompile Include="CaseManagementRevisions.cpp" />
+    <ClCompile Include="CaseManagementSaveCase.cpp" />
+    <ClCompile Include="CaseManagementScans.cpp" />
+    <ClCompile Include="CaseManagementStatus.cpp" />
+    <ClCompile Include="CaseSummaryJson.cpp" />
+    <ClCompile Include="CaseValidation.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepArticulation.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepAttachments.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp" />
+    <ClCompile Include="ml\FinalPosMlExport.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepSegmentation.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepStaging.cpp" />
+    <ClCompile Include="DataModelCheckers.cpp" />
+    <ClCompile Include="DentalMeshObjectUtils.cpp" />
+    <ClCompile Include="ExportApproval.cpp" />
+    <ClCompile Include="ExternalStorage.cpp" />
+    <ClCompile Include="L10nDictionary.cpp" />
+    <ClCompile Include="LoadDLL.cpp" />
+    <ClCompile Include="LocalStorage.cpp" />
+    <ClCompile Include="MetadataExtractor.cpp" />
+    <ClCompile Include="MainThread.cpp" />
+    <ClCompile Include="PermissionsUtils.cpp" />
+    <ClCompile Include="RecognizeFiles.cpp" />
+    <ClCompile Include="RevisionsUtils.cpp" />
+    <ClCompile Include="SegmentationCache.cpp" />
+    <ClCompile Include="CopyMotionToAnotherTooth.cpp" />
+    <ClCompile Include="Threading.cpp" />
+    <ClCompile Include="ToothChartUtils.cpp" />
+    <ClCompile Include="ToothLandmarkUtils.cpp" />
+    <ClCompile Include="WebServices\ArticulationProcessor.cpp" />
+    <ClCompile Include="WebServices\ArticulationApiClient.cpp" />
+    <ClCompile Include="WebServices\ArticulationApiLegacy.cpp" />
+    <ClCompile Include="WebServices\ArticulationApiWorkflow.cpp" />
+    <ClCompile Include="WebServices\CbctSegmentationApiWorkflow.cpp" />
+    <ClCompile Include="WebServices\CMSCommunication.cpp" />
+    <ClCompile Include="WebServices\CommentsApi.cpp" />
+    <ClCompile Include="WebServices\ConfigurationService.cpp" />
+    <ClCompile Include="WebServices\ServiceKeys.cpp" />
+    <ClCompile Include="WebServices\LCSCommunication.cpp" />
+    <ClCompile Include="WebServices\PatientServiceCommunication.cpp" />
+    <ClCompile Include="WebServices\ProcessDeepLinkMac.cpp" />
+    <ClCompile Include="WebServices\ProcessDeepLinkWin.cpp" />
+    <ClCompile Include="WebServices\SignInLink.cpp" />
+    <ClCompile Include="WebServices\WebApi.cpp" />
+    <ClCompile Include="WebServices\AuthTokenFile.cpp" />
+    <ClCompile Include="WebServices\SharedMemory.cpp" />
+    <ClCompile Include="WebServices\WebAuthorization.cpp" />
+    <ClCompile Include="WebServices\WebLogService.cpp" />
+    <ClCompile Include="WebServices\WebRequestFuture.cpp" />
+    <ClCompile Include="WebServices\WebSettings.cpp" />
+    <ClCompile Include="WebServices\WindowsRootCertificates.cpp" />
+    <ClCompile Include="WebServices\SegmentationApiClient.cpp" />
+    <ClCompile Include="WebServices\SegmentationApiLegacy.cpp" />
+    <ClCompile Include="WebServices\SegmentationApiWorkflow.cpp" />
+    <ClCompile Include="WebServices\SegmentationProcessor.cpp" />
+    <ClCompile Include="Application.cpp" />
+    <ClCompile Include="AttachmentPresetsText.cpp" />
+    <ClCompile Include="AttachmentsCorrectness.cpp" />
+    <ClCompile Include="CommentsService.cpp" />
+    <ClCompile Include="ConfigServiceManager.cpp" />
+    <ClCompile Include="ConfigServiceSync.cpp" />
+    <ClCompile Include="LibrariesAttachmentsManager.cpp" />
+    <ClCompile Include="LibrariesFixtureBaseManager.cpp" />
+    <ClCompile Include="LibrariesManager.cpp" />
+    <ClCompile Include="LibrariesTeethManager.cpp" />
+    <ClCompile Include="TaskDownload.cpp" />
+    <ClCompile Include="CasePrefetch.cpp" />
+    <ClCompile Include="TaskManager.cpp" />
+    <ClCompile Include="VirtualBiteUtils.cpp" />
+    <ClCompile Include="Workflow\WorkflowAvailability.cpp" />
+    <ClCompile Include="Workflow\WorkflowState.cpp" />
+    <ClCompile Include="Workflow\WorkflowVeneerAvailability.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
+      <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DentalGeometry\DentalGeometry.vcxproj">
+      <Project>{e0717340-47b8-486a-8d77-452cbaba04b7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModel\DataModel.vcxproj">
+      <Project>{3cd931f3-d4f6-4057-9696-27d860e6083e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
+      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
+      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

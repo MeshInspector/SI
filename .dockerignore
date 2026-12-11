@@ -1,0 +1,13 @@
+# Docker build context for the base runtime image (linux/docker/Dockerfile) is the repo ROOT.
+# Only the prebuilt bin/ and the linux/ scripts are actually COPYed, so whitelist just those and
+# exclude everything else (thirdparty/, the MeshLib build dirs, .git, source/, ...) — otherwise the
+# whole repo (gigabytes) is sent to the Docker daemon as build context.
+*
+!linux
+!build
+build/*
+!build/linux-si-x64
+build/linux-si-x64/*
+!build/linux-si-x64/Release
+build/linux-si-x64/Release/*
+!build/linux-si-x64/Release/bin

@@ -1,0 +1,20 @@
+#!/bin/sh
+
+# installing the Python modules to the user site packages is not required anymore
+
+# The links of the application (smileinspector://, CFBundleURLTypes) reach it only once LaunchServices has read its
+# Info.plist, and an install over an earlier copy may leave the old record in place. Read again, for the user at the
+# screen, whose database Safari asks, and for the system. Only the installed copy: the package is not relocatable, and
+# a stray copy elsewhere - an old build folder - must not be made the handler of the links
+APP="/Applications/SmileInspector.app"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+USER_AT_SCREEN=$(stat -f%Su /dev/console)
+
+if [ -d "${APP}" ]; then
+    if [ -n "${USER_AT_SCREEN}" ] && [ "${USER_AT_SCREEN}" != "root" ]; then
+        sudo -u "${USER_AT_SCREEN}" "${LSREGISTER}" -f "${APP}" || true
+    fi
+    "${LSREGISTER}" -f "${APP}" || true
+fi
+
+exit 0

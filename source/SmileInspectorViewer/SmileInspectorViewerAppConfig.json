@@ -1,0 +1,190 @@
+{
+  "technical": {
+    "DepthPeelPassesForWholeScene": 3, // fewer passes than the 5 of GeneralConfig.json: each one redraws every translucent mesh
+    "VirtualBiteJump": {
+      "onCaseOpen": "ShowIfComputed"
+    },
+    "ViewsWidgetParams": {
+      "positionOffset": [ 12.0, 100.0 ], // negative x means offset from the right side of a window
+      "buttonSize": [ 40.0, 40.0 ],
+      "padding": [ 6.0, 12.0 ],
+      "spacing": [ 2.0, 2.0 ]
+    },
+    //"ViewsWidgetParams": { // for a client layout
+    //  "positionOffset": [ 12.0, 100.0 ],
+    //  "buttonSize": [ 40.0, 40.0 ],
+    //  "padding": [ 12.0, 4.0 ],
+    //  "spacing": [ 0.0, 2.0 ],
+    //  "rounding": 12.0,
+    //  "border": 0.0,
+    //  "borderColor": [ 0, 0, 0, 0 ],
+    //  "backgroundColor": [ 255, 255, 255, 255 ]
+    //},
+    "VisibilityWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 6.0, 6.0 ]
+    },
+    "DiagnosticToolsWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 10.0, 10.0 ]
+    },
+    "GridToolsWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 10.0, 10.0 ]
+    },
+    "MidPlaneWidgetParams": {
+      "positionOffset": [ 8.0, 0.0 ],
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 8.0, 8.0 ],
+      "spacing": [ 10.0, 10.0 ]
+    },
+    "DoctorViewerAnalysisPanelWidgetType": "spaced", // "spaced" or "segmented"
+    "DoctorViewerAnalysisPanelPluginsNames": [ "Visibility", "Grid Tools", "Midplane Tools", "Movement Colors", "Occlusogram", "IPR Values", "Virtual Bite Jump", "Attachments", "Teeth Numeration", "Ghost Teeth", "Diagnostics" ],
+    "DoctorViewerAnalysisPanelSpacedWidgetParams": {
+      "positionOffset": [ -12.0, 72.0 ], // negative x means offset from the right side of a window
+      "buttonSize": [ 32.0, 32.0 ],
+      "padding": [ 6.0, 6.0 ],
+      "spacing": [ 6.0, 6.0 ]
+    },
+    "DoctorViewerAnalysisPanelSegmentedWidgetParams": { // for a client layout
+      "positionOffset": [ -12.0, 72.0 ],
+      "buttonSize": [ 40.0, 40.0 ],
+      "padding": [ 6.0, 12.0 ],
+      "spacing": [ 0.0, 6.0 ]
+    },
+    "WebServices": { // only what differs from GeneralConfig.json: the rest of each environment comes from there
+      "dev": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///" // additional slash added as escape symbol for boost::url formatting view
+        }
+      },
+      "qa": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///" // additional slash added as escape symbol for boost::url formatting view
+        }
+      },
+      "production": {
+        "WebAuthorizationParams": {
+          "DeepLinkUrl": "smileviewer:///"
+        }
+      }
+    },
+    "Libraries": {
+      "LoadFromServer": false,
+      "LoadFromServerOnlyForCaseTypes": [ "Orthodontical" ] // if null - allow all cases types
+    },
+    "Attachments": {
+      "LoadFromServer": true,
+      "LoadFromServerOnlyForCaseTypes": [ "Orthodontical" ], // if null - allow all cases types
+      "highlightProblemsInScene": true
+    },
+    "FixtureBase": {
+      "LoadFromServer": false // no export with a fixture base here
+    },
+    "RibbonConfigs": {
+      "defaultConfig": "SmileInspectorViewerAppUI.json",
+      "defaultItems": "SmileInspectorViewerAppItems.json",
+      "panelToggleTabs": true // views on the left and analysis on the right get a tab that hides and shows them
+    },
+    "PluginsActiveOnCaseOpen": [ "IPR Values" ], // ribbon items activated once on case open, each must stay switchable off in the UI
+    "WorkflowModes": {
+      "FinalPosition": { // the edit mode; Attachments close as the revision is locked, whatever is said here
+        "onEnter": [ "Teeth Movement Table" ],
+        // IPR Values would otherwise reopen read-only on the lock; it takes its labels off with it
+        "offOnLeave": [ "Movement Colors", "Show Midplane", "Teeth Movement Table", "IPR Values" ]
+      }
+    },
+    "Plugins": {
+      "VisibilityWidget": {
+        "manageVisibilityOnlyInCurrentViewport": true, // false if for all viewports
+        "manageVisibilityPerJawSeparately": true,
+        "showOriginalScans": false,
+        "buttonsPerCaseType": { // the same few buttons whatever the case; every case type is restated, or it would keep the main application's list
+          "Orthodontical": [ "Upper Jaw", "Lower Jaw", "Upper Gingiva", "Lower Gingiva", "Upper Teeth", "Lower Teeth", "Upper Pontics", "Lower Pontics", "Upper Bone (Maxilla)", "Lower Bone (Mandible)", "Show Attachments" ],
+          "Retainer": [ "Upper Jaw", "Lower Jaw", "Upper Gingiva", "Lower Gingiva", "Upper Teeth", "Lower Teeth", "Upper Pontics", "Lower Pontics", "Upper Bone (Maxilla)", "Lower Bone (Mandible)", "Show Attachments" ],
+          "Veneer": [ "Upper Jaw", "Lower Jaw", "Upper Gingiva", "Lower Gingiva", "Upper Teeth", "Lower Teeth", "Upper Pontics", "Lower Pontics", "Upper Bone (Maxilla)", "Lower Bone (Mandible)", "Show Attachments" ],
+          "Nightguards": [ "Upper Jaw", "Lower Jaw", "Upper Gingiva", "Lower Gingiva", "Upper Teeth", "Lower Teeth", "Upper Pontics", "Lower Pontics", "Upper Bone (Maxilla)", "Lower Bone (Mandible)", "Show Attachments" ]
+        }
+      },
+      "TaskStatusPlugin": {
+        "Enable": false
+      },
+      "TopPanel": {
+        "pos": [ 12.0, 20.0 ],
+        "spacing": 9.0,
+        "height": 32.0,
+        "buttonWidthWithoutText": 40.0,
+        "revisionButtonWidth": 185.0,
+        "approveButtonWidth": 95.0,
+        "rejectButtonWidth": 81.0,
+        "editButtonWidth": 68.0,
+        "undoChangesButtonWidth": 127.0,
+        "indentBetweenGroupButtons": 24.0,
+        "drawEditPanelRight": true
+      },
+      "CloseCasePlugin": {
+        "ForceClose": {
+          "forceCloseAfterInactivity": false
+        }
+      },
+      "Autosave": {
+        "active": false // disable autosave for viewer
+      },
+      "StagingPlugin": {
+        "readOnly": true
+      },
+      "IPRValuesPlugin": {
+        "IPRValuesPluginParams": {
+          "editSingleIPR": true
+        }
+      },
+      "PlaceAttachmentsPlugin": {
+        "ShowLoadLibraryButton": false
+      }
+    },
+    "CommentWidget": {
+      "Style": {
+        "editMessageFieldHeightMultiline": 180,
+        "editMessageFieldHeight": 80,
+        "flowPadding": 12,
+        "timeLabelFontSize": 10
+      }
+    },
+    "SplashWindow": {
+      "Enabled": false,
+      "BackgroundPicture": "resource/png/splash.png"
+    },
+    "MouseController": {
+      "defaultRotation": "Right",
+      "defaultTranslation": "Middle"
+    },
+    "VisualProperties": {
+      "DentalMaterials": {
+        "Tooth": {
+          "AmbientStrength": 0.65,
+          "Diffuse": 0.45,
+          "SpecularStrength": 0.5,
+          "Shininess": 50,
+          "EnvironmentCoeff": 0,
+          "Gamma": 1,
+          "UseEnvironmentMap": false
+        },
+        "CTTooth": {
+          "AmbientStrength": 0.65,
+          "Diffuse": 0.45,
+          "SpecularStrength": 0.5,
+          "Shininess": 50,
+          "EnvironmentCoeff": 0,
+          "Gamma": 1,
+          "UseEnvironmentMap": false
+        }
+      }
+    }
+  }
+}
