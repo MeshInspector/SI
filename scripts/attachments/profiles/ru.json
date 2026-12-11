@@ -1,0 +1,46 @@
+{
+  // Reads a preset table written in Russian. A table in another language needs its own profile, not
+  // another converter: the JSON the converter writes carries no words of either language.
+  "decimal": ",",
+  "any": "любое",
+
+  // Column titles as the table spells them. Matching ignores case, repeated spaces and trailing
+  // asterisks of a footnote mark, and looks at the second header row first, then the first one.
+  "columns": {
+    "tooth": "Номер зуба",
+    "activator": "Активатор",
+    "match": "и / ИЛИ",
+    "rotation": "Ротация (град)",
+    "buccal": "Вестибулярно/ Лингвально (мм)",
+    "occlusal": "Экструзия/ Интрузия(мм)",
+    "mesial": "Мезиально/ Дистально (мм)",
+    "angulation": "Ангуляция (град)",
+    "inclination": "Инклинация (град)"
+  },
+
+  // The activator cell opens with one of these when the tooth has more than one rule. Words only
+  // reach as far as somebody wrote them down, so a table numbering its rules is read by the pattern
+  // below, whose first group is the number. Words are tried first.
+  "priorities": {
+    "первый приоритет": 1,
+    "второй приоритет": 2,
+    "третий приоритет": 3
+  },
+  "priorityPattern": "приоритет (\\d+)",
+
+  // Activator name in the table -> the id the preset and the app use. A renamed activator stops
+  // matching here and the conversion fails, which is the point: silence would lose the rule.
+  "activators": {
+    "коррекция корня (горизонтальный)": "rootCorrectionHorizontal",
+    "коррекция корня (вертикальный)": "rootCorrectionVertical",
+    "защелка": "retentionLatch",
+    "ротационный": "rotational",
+    "экструзия": "extrusion"
+  },
+
+  // How the conditions of one row combine.
+  "match": {
+    "и": "all",
+    "или": "any"
+  }
+}

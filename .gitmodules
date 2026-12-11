@@ -1,0 +1,18 @@
+[submodule "thirdparty/magic_enum"]
+	path = thirdparty/magic_enum
+	url = https://github.com/Neargye/magic_enum
+[submodule "thirdparty/MeshLib"]
+	path = thirdparty/MeshLib
+	url = https://github.com/MeshInspector/MeshLib.git
+[submodule "thirdparty/xz"]
+	path = thirdparty/xz
+	url = https://github.com/tukaani-project/xz.git
+[submodule "thirdparty/lunasvg"]
+	path = thirdparty/lunasvg
+        url = https://github.com/sammycage/lunasvg.git
+[submodule "thirdparty/inja"]
+	path = thirdparty/inja
+	url = https://github.com/pantor/inja.git
+[submodule "thirdparty/nlohmann"]
+	path = thirdparty/nlohmann
+	url = https://github.com/nlohmann/json

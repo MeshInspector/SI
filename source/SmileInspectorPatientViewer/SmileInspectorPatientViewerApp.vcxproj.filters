@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="resource">
+      <UniqueIdentifier>{E1D8A5B7-251C-4C8E-A7E2-AFBE27AEFEFB}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="..\SmileInspectorApp\SmileInspectorVersion.h" />
+    <ClInclude Include="SmileInspectorPatientViewer.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="SmileInspectorPatientViewerApp.cpp" />
+    <ClCompile Include="SmileInspectorPatientViewer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="SmileInspectorPatientViewerAppUI.json" />
+    <CopyFileToFolders Include="SmileInspectorPatientViewerAppItems.json" />
+    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorTheme.json" />
+    <CopyFileToFolders Include="SmileInspectorPatientViewerAppConfig.json" />
+    <CopyFileToFolders Include="SmileInspectorPatientViewerAppLayout.json" />
+    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorStyles.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="SmileInspectorPatientViewerApp.rc">
+      <Filter>resource</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="smile_ins.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Settings\GeneralConfig.json" />
+    <None Include="SmileInspectorPatientViewerWasmConfig.json" />
+  </ItemGroup>
+</Project>

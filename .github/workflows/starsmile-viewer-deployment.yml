@@ -1,0 +1,199 @@
+name: Deploy Viewer Wasm to starsmile on-premise server
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: false
+        type: string
+        default: "starsmile"
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to deploy
+        required: true
+        type: string
+      app_version:
+        description: Version of the app to deploy
+        required: true
+        type: string
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - starsmile
+        default: "starsmile"
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy embedded viewer to web
+        default: false
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy patient viewer to web
+        default: false
+
+env:
+  DEPLOY_USER: viewer-deploy-user
+  DEPLOY_ROOT: /var/www
+
+jobs:
+  starsmile-deployment:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [EmbeddedMultithreaded, EmbeddedSinglethreaded, PatientMultithreaded, PatientSinglethreaded]
+        include:
+          - config: EmbeddedMultithreaded
+            target: embedded-viewer
+            build-dir: RSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Embed_
+            prefix: mt32
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - config: EmbeddedSinglethreaded
+            target: embedded-viewer
+            build-dir: SRSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Single_
+            prefix: st
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - config: PatientMultithreaded
+            target: patient-viewer
+            build-dir: RSPV
+            archive-name: SmileInspectorPatientViewerWasm
+            release-postfix: ""
+            prefix: mt32
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+          - config: PatientSinglethreaded
+            target: patient-viewer
+            build-dir: SRSPV
+            archive-name: SmileInspectorPatientViewerWasmSingle
+            release-postfix: Single_
+            prefix: st
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+
+    steps:
+      - name: Download Emscripten artifacts from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar archives
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{ matrix.build-dir }} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip Emscripten${{ matrix.config }}.tar
+          tar -xvf Emscripten${{ matrix.config }}.tar
+
+      - name: Set up SSH
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STARSMILE_VIEWER_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.STARSMILE_VIEWER_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+
+      - name: Sync the runtime
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          HOST: ${{ vars.STARSMILE_VIEWER_HOST }}
+        run: |
+          rsync -rlptz --delete --chmod=D755,F644 --exclude "root-index.html" --exclude "*.py" \
+            ${{ matrix.build-dir }}/ \
+            "${DEPLOY_USER}@${HOST}:${DEPLOY_ROOT}/${{ matrix.target }}/${{ matrix.prefix }}/"
+
+  starsmile-upload-root-bootstrap:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    needs: starsmile-deployment
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [embedded-viewer, patient-viewer]
+        include:
+          - target: embedded-viewer
+            build-dir: SRSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - target: patient-viewer
+            build-dir: SRSPV
+            archive-name: SmileInspectorPatientViewerWasmSingle
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+
+    steps:
+      - name: Download bootstrap artifact from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar bootstrap archive
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{ matrix.build-dir }} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip EmscriptenBootstrap${{ matrix.target }}.tar
+          tar -xvf EmscriptenBootstrap${{ matrix.target }}.tar
+
+      - name: Set up SSH
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STARSMILE_VIEWER_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.STARSMILE_VIEWER_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+
+      - name: Upload the root bootstrap
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          HOST: ${{ vars.STARSMILE_VIEWER_HOST }}
+          SOURCE_DIR: ${{ matrix.build-dir }}
+        run: |
+          mkdir -p root
+          cp "${SOURCE_DIR}/root-index.html" root/index.html
+          cp "${SOURCE_DIR}/wasm_runtime_redirect.js" root/
+          if [ -f "${SOURCE_DIR}/favicon.ico" ]; then
+            cp "${SOURCE_DIR}/favicon.ico" root/
+          fi
+          rsync -rlptz --chmod=D755,F644 root/ "${DEPLOY_USER}@${HOST}:${DEPLOY_ROOT}/${{ matrix.target }}/"

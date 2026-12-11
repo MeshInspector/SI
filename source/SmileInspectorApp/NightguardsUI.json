@@ -1,0 +1,134 @@
+{
+  "Order": 0,
+  "Tabs": [
+    {
+      "Name": "Smile Inspector",
+      "Groups": [
+        {
+          "Name": "History",
+          "List": [
+            {
+              "Name": "Undo"
+            },
+            {
+              "Name": "Redo"
+            }
+          ]
+        },
+        {
+          "Name": "Tools",
+          "List": [
+            {
+              "Name": "New Case"
+            },
+            {
+              "Name": "Occlusal Facial"
+            },
+            {
+              "Name": "Articulation"
+            },
+            {
+              "Name": "Segmentation"
+            },
+            {
+              "Name": "SI Nightguards Generator"
+            },
+            {
+              "Name": "Nightguards Export"
+            }
+          ]
+        },
+        {
+          "Name": "Workflow",
+          "List": [
+            {
+              "Name": "Next"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "Quick Access": [
+    {
+      "Name": "Fit To Screen"
+    },
+    {
+      "Name": "Upper Jaw"
+    },
+    {
+      "Name": "Lower Jaw"
+    },
+    {
+      "Name": "Front"
+    },
+    {
+      "Name": "Back"
+    },
+    {
+      "Name": "Right"
+    },
+    {
+      "Name": "Left"
+    },
+    {
+      "Name": "Bottom"
+    },
+    {
+      "Name": "Top"
+    },
+    {
+      "Name": "ChinUp"
+    },
+    {
+      "Name": "Experimental Compass plugin"
+    },
+    {
+      "Name": "Active Jaw"
+    },
+    {
+      "Name": "Sculpting Tools"
+    },
+    {
+      "Name": "Select Area"
+    },
+    {
+      "Name": "SI Object Section"
+    },
+    {
+      "Name": "Single Viewport"
+    },
+    {
+      "Name": "Vertical Viewports"
+    },
+    {
+      "Name": "Quad Viewports"
+    },
+    {
+      "Name": "SmileInspector Viewer settings"
+    }
+  ],
+  "Header Quick Access": [
+    {
+      "Name": "Open Case"
+    },
+    {
+      "Name": "Open CBCT Directory"
+    },
+    {
+      "Name": "Save"
+    },
+    {
+      "Name": "Save As"
+    },
+    {
+      "Name": "Open Case Folder"
+    },
+    {
+      "Name": "Open Case Portal"
+    },
+    {
+      "Name": "Close Case"
+    }
+  ]
+}

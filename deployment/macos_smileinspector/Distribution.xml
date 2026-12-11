@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="1">
+    <title>SmileInspector</title>
+    <background alignment="bottomleft" file="./background.png" mime-type="image/png" scaling="proportional"/>
+    <background-darkAqua alignment="bottomleft" file="./background.png" mime-type="image/png" scaling="proportional"/>
+    <license file="../../source/Installer/Bundle/License.rtf" mime-type="text/richtext"/>
+    <pkg-ref id="com.SmileInspector.App"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+    <choices-outline>
+        <line choice="default">
+            <line choice="com.SmileInspector.App"/>
+        </line>
+    </choices-outline>
+    <choice id="default"/>
+    <choice id="com.SmileInspector.App" visible="false">
+        <pkg-ref id="com.SmileInspector.App"/>
+    </choice>
+    <pkg-ref id="com.SmileInspector.App" version="0" onConclusion="none">SmileInspector.pkg</pkg-ref>
+</installer-gui-script>

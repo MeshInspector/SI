@@ -1,0 +1,343 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="SegmentationCache.h" />
+    <ClInclude Include="WebServices\ArticulationProcessor.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ArticulationApiClient.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ArticulationApiLegacy.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ArticulationApiWorkflow.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\CbctSegmentationApiWorkflow.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WebApi.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WebSettings.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WindowsRootCertificates.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\SegmentationApiClient.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\SegmentationApiLegacy.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\SegmentationApiWorkflow.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\SegmentationProcessor.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="AttachmentPresetsText.h" />
+    <ClInclude Include="AttachmentsCorrectness.h" />
+    <ClInclude Include="CopyMotionToAnotherTooth.h" />
+    <ClInclude Include="DentalMeshObjectUtils.h" />
+    <ClInclude Include="WebServices\SharedMemory.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\AuthTokenFile.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WebAuthorization.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ProcessDeepLinkMac.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ProcessDeepLinkWin.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\SignInLink.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\RequestedFilesOrder.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothChartUtils.h" />
+    <ClInclude Include="ToothLandmarkUtils.h" />
+    <ClInclude Include="CaseValidation.h" />
+    <ClInclude Include="Workflow\WorkflowStepArticulation.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepAttachments.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepSegmentation.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepStaging.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
+    <ClInclude Include="ml\FinalPosMlExport.h">
+      <Filter>ml</Filter>
+    </ClInclude>
+    <ClInclude Include="DataModelCheckers.h" />
+    <ClInclude Include="Workflow\WorkflowAvailability.h">
+      <Filter>Workflow</Filter>
+    </ClInclude>
+    <ClInclude Include="Workflow\WorkflowState.h">
+      <Filter>Workflow</Filter>
+    </ClInclude>
+    <ClInclude Include="PermissionsUtils.h" />
+    <ClInclude Include="WebServices\CMSCommunication.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagement.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="ExternalStorage.h">
+      <Filter>Storage</Filter>
+    </ClInclude>
+    <ClInclude Include="LocalStorage.h">
+      <Filter>Storage</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\CommentsApi.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementCreateCase.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementFiles.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementInternal.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementOpenCase.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementOpenRequest.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementRevisions.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementSaveCase.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementScans.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="CaseManagementStatus.h">
+      <Filter>CaseManagement</Filter>
+    </ClInclude>
+    <ClInclude Include="RecognizeFiles.h" />
+    <ClInclude Include="MainThread.h" />
+    <ClInclude Include="ProgressStages.h" />
+    <ClInclude Include="CaseSummaryJson.h" />
+    <ClInclude Include="WebServices\LCSCommunication.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="MetadataExtractor.h" />
+    <ClInclude Include="RevisionsUtils.h" />
+    <ClInclude Include="LoadDLL.h" />
+    <ClInclude Include="i18n.h" />
+    <ClInclude Include="L10nDictionary.h" />
+    <ClInclude Include="WebServices\ConfigurationService.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\ServiceKeys.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WebLogService.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\WebRequestFuture.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+    <ClInclude Include="WebServices\PatientServiceCommunication.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="SegmentationCache.cpp" />
+    <ClCompile Include="WebServices\ArticulationProcessor.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ArticulationApiClient.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ArticulationApiLegacy.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ArticulationApiWorkflow.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\CbctSegmentationApiWorkflow.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WebApi.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WebSettings.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WindowsRootCertificates.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\SegmentationApiClient.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\SegmentationApiLegacy.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\SegmentationApiWorkflow.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\SegmentationProcessor.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="AttachmentPresetsText.cpp" />
+    <ClCompile Include="AttachmentsCorrectness.cpp" />
+    <ClCompile Include="CopyMotionToAnotherTooth.cpp" />
+    <ClCompile Include="DentalMeshObjectUtils.cpp" />
+    <ClCompile Include="WebServices\SharedMemory.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\AuthTokenFile.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WebAuthorization.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ProcessDeepLinkMac.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ProcessDeepLinkWin.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\SignInLink.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="ToothChartUtils.cpp" />
+    <ClCompile Include="L10nDictionary.cpp" />
+    <ClCompile Include="ToothLandmarkUtils.cpp" />
+    <ClCompile Include="CaseValidation.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepArticulation.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepAttachments.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepSegmentation.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepStaging.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="ml\FinalPosMlExport.cpp">
+      <Filter>ml</Filter>
+    </ClCompile>
+    <ClCompile Include="DataModelCheckers.cpp" />
+    <ClCompile Include="Workflow\WorkflowAvailability.cpp">
+      <Filter>Workflow</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowState.cpp">
+      <Filter>Workflow</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowVeneerAvailability.cpp">
+      <Filter>Workflow</Filter>
+    </ClCompile>
+    <ClCompile Include="PermissionsUtils.cpp" />
+    <ClCompile Include="WebServices\CMSCommunication.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagement.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="ExternalStorage.cpp">
+      <Filter>Storage</Filter>
+    </ClCompile>
+    <ClCompile Include="LocalStorage.cpp">
+      <Filter>Storage</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\CommentsApi.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementCreateCase.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementFiles.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementOpenCase.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementSaveCase.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementOpenRequest.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementRevisions.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementScans.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="CaseManagementStatus.cpp">
+      <Filter>CaseManagement</Filter>
+    </ClCompile>
+    <ClCompile Include="RecognizeFiles.cpp" />
+    <ClCompile Include="MainThread.cpp" />
+    <ClCompile Include="CaseSummaryJson.cpp" />
+    <ClCompile Include="WebServices\LCSCommunication.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="MetadataExtractor.cpp" />
+    <ClCompile Include="RevisionsUtils.cpp" />
+    <ClCompile Include="LoadDLL.cpp" />
+    <ClCompile Include="WebServices\ConfigurationService.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\ServiceKeys.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WebLogService.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WebRequestFuture.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\PatientServiceCommunication.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="WebServices">
+      <UniqueIdentifier>{341a4015-1799-422c-87e9-4dcc34fd753b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Workflow">
+      <UniqueIdentifier>{64fdf9fb-3038-42e3-98e6-b70dde6e7a21}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Storage">
+      <UniqueIdentifier>{e8c512cd-4246-4f76-8d5c-efeaf9beef05}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Workflow\Steps">
+      <UniqueIdentifier>{0c1f6f0a-3a4e-4b2c-9c5f-7e6d8a1b4c20}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ml">
+      <UniqueIdentifier>{0760cfa4-408a-402f-874e-5d57c3d52127}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CaseManagement">
+      <UniqueIdentifier>{14a42033-9cb0-4203-ba9d-141d2c36245a}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{6fb04fd5-f059-4ab8-92ff-25ec7c238a0c}</ProjectGuid>
+    <RootNamespace>SmileInspectorUiTests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <!-- the application's own viewer setup, compiled in as OraCAD does, so the tests start the very same application -->
+    <ClCompile Include="..\SmileInspectorApp\SmileInspectorViewerSetup.cpp" />
+    <ClCompile Include="AnalysisPanelTest.cpp" />
+    <ClCompile Include="BackwardCompatibilityTest.cpp" />
+    <ClCompile Include="CaseChecks.cpp" />
+    <ClCompile Include="ExportTest.cpp" />
+    <ClCompile Include="FinalPositionTest.cpp" />
+    <ClCompile Include="GuiThread.cpp" />
+    <ClCompile Include="NewCaseTest.cpp" />
+    <ClCompile Include="OpenCaseTest.cpp" />
+    <ClCompile Include="SetupsTest.cpp" />
+    <ClCompile Include="SiUiTest.cpp" />
+    <ClCompile Include="SmileInspectorUiTests.cpp" />
+    <ClCompile Include="StagingStrategiesTest.cpp" />
+    <ClCompile Include="ToolbarTest.cpp" />
+    <ClCompile Include="WorkflowTest.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\SmileInspectorApp\SmileInspectorViewerSetup.h" />
+    <ClInclude Include="CaseChecks.h" />
+    <ClInclude Include="GuiThread.h" />
+    <ClInclude Include="SiUiTest.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- built first so its configs, layouts and resources are in the output folder the tests run from -->
+    <ProjectReference Include="..\SmileInspectorApp\SmileInspectorApp.vcxproj">
+      <Project>{17afa9f3-6a7c-4b44-ab9c-0d07ce202723}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRCommonPlugins\MRCommonPlugins.vcxproj">
+      <Project>{05930596-6226-42ba-a449-bdf2123c0f3f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\imgui\imgui.vcxproj">
+      <Project>{766f017f-ba42-484a-abb7-b667e7fa924c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
+      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModelUtils\DataModelUtils.vcxproj">
+      <Project>{6e1f58f0-6a5f-4781-9afc-ac0c08b0aa2d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModel\DataModel.vcxproj">
+      <Project>{3cd931f3-d4f6-4057-9696-27d860e6083e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DentalGeometry\DentalGeometry.vcxproj">
+      <Project>{e0717340-47b8-486a-8d77-452cbaba04b7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
+      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorBasicUtils\SmileInspectorBasicUtils.vcxproj">
+      <Project>{6ad5a69d-1f8c-4ff9-bd74-d4813c1c5a18}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorCommonPlugins\SmileInspectorCommonPlugins.vcxproj">
+      <Project>{5d626114-6b61-46c2-be7a-ce81ee91a1e1}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorPlugins\SmileInspectorPlugins.vcxproj">
+      <Project>{fc0d22b8-de32-4884-8cff-b47f174235d7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <PropertyGroup>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

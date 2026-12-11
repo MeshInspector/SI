@@ -1,0 +1,893 @@
+{
+  "Items": [
+    {
+      "Name": "New Case",
+      "Tooltip": "Create a new case from scratch.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Case Summary",
+      "Tooltip": "Print Case Summary to pdf file",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "TeethBBoxPlugin",
+      "Tooltip": "DEV / TeethBBoxPlugin.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Open Case",
+      "Tooltip": "Load an existing case.",
+      "Icon": "\uF83E"
+    },
+    {
+      "Name": "Save",
+      "Tooltip": "Allows to save case.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Save As",
+      "Tooltip": "Allows to save case by the different name or path.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Close Case",
+      "Tooltip": "Close the current case.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "SignOut",
+      "Caption": "Sign out",
+      "Tooltip": "",
+      "Icon": "\uF023"
+    },
+    {
+      "Name": "Shortcuts",
+      "Tooltip": "Show application shortcuts (F1).",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Occlusal Facial",
+      "HelpLink": "https://smileinspector.io/inapphelp/occlusal-facial",
+      "Tooltip": "Set occlusal and facial views for model orientation.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Segmentation",
+      "Tooltip": "Separate individual tooth crowns from the scan.",
+      "HelpLink": "https://smileinspector.io/inapphelp/segmentation",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Matching",
+      "Tooltip": "Match segmented crowns with library teeth.",
+      "HelpLink": "https://smileinspector.io/inapphelp/matching",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Margin Line Editor",
+      "Tooltip": "Edit the crown/root margin line on teeth.",
+      "Icon": ""
+    },
+    {
+      "Name": "Final Position",
+      "Tooltip": "Set the final position of teeth by moving and rotating them.",
+      "HelpLink": "https://smileinspector.io/inapphelp/final-position",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Sculpting Tools",
+      "Tooltip": "Allows to edit dental objects.",
+      "HelpLink": "https://smileinspector.io/inapphelp/sculpting-tools",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Occlusogram",
+      "Tooltip": "Color occlusions (close and negative values).",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Scan Deviation",
+      "Tooltip": "Color a scan of the jaw by how far the prepared model has gone from it.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Movement Colors",
+      "Tooltip": "Show teeth coloring according to their movement\nThe darkest teeth move the furthest.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Show Midplane",
+      "Tooltip": "Toggle show midplane graphics.",
+      "Icon": ""
+    },
+    {
+      "Name": "Show Midplane Axes",
+      "Caption": "Show Axes",
+      "Tooltip": "Toggle show midplane axes.",
+      "Icon": ""
+    },
+    {
+      "Name": "Articulation",
+      "HelpLink": "https://smileinspector.io/inapphelp/articulation",
+      "Tooltip": "Set up articulation manually or with AI.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Attachments",
+      "Tooltip": "Add attachments to support specific tooth movements.",
+      "HelpLink": "https://smileinspector.io/inapphelp/attachments",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Library Editor Plugin",
+      "Tooltip": "Create/edit teeth library.",
+      "HelpLink": "https://smileinspector.io/inapphelp/library-editor",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Tooth Landmarks Positioning",
+      "Tooltip": "Place tooth landmarks manually.",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Attachments Library Editor Plugin",
+      "Tooltip": "Edit attachments.",
+      "HelpLink": "https://smileinspector.io/inapphelp/attachments-library-editor",
+      "Icon": "\uf4ce"
+    },
+
+    {
+      "Name": "IP Contacts",
+      "Tooltip": "Show labels for IP Contacts.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "IPR Values",
+      "Tooltip": "Add and edit IPR values.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Mesh Healer",
+      "Caption": "Selfie Healer",
+      "Tooltip": "Resolve surface self-intersections and remove hidden surfaces by converting closed mesh into a volume and then back into the volume boundary.",
+      "Icon": "\uF2A3"
+    },
+    {
+      "Name": "Hex Viewports",
+      "Tooltip": "Colors scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Real Gingiva Create",
+      "Caption": "Real Gingiva",
+      "Tooltip": "Build the gingiva from the scan along a cutting line.",
+      "Icon": "\uF62E"
+    },
+    {
+      "Name": "Prep",
+      "Tooltip": "Show or hide the preparation tools.",
+      "Icon": "\uF054"
+    },
+    {
+      "Name": "Move",
+      "Tooltip": "Show or hide the tooth movement tools.",
+      "Icon": "\uF054"
+    },
+    {
+      "Name": "Stage",
+      "Tooltip": "Show or hide the staging tools.",
+      "Icon": "\uF054"
+    },
+    {
+      "Name": "Finish",
+      "Tooltip": "Show or hide the tools that finish the case.",
+      "Icon": "\uF054"
+    },
+    {
+      "Name": "Undo",
+      "Tooltip": "Undo the last action.",
+      "Icon": "\uF0E2"
+    },
+    {
+      "Name": "Redo",
+      "Tooltip": "Redo the last undone action.",
+      "Icon": "\uF01E"
+    },
+    {
+      "Name": "Teeth Numeration",
+      "Tooltip": "Show teeth numeration.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Antagonist Section",
+      "Tooltip": "Show sections of the antagonist teeth across the selected tooth.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Tooth Guides",
+      "Tooltip": "Show the teeth a treatment plan needs the most stages for.",
+      "Icon": "\uF466"
+    },
+    {
+      "Name": "Renumber",
+      "Tooltip": "Renumber teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Compass plugin",
+      "Tooltip": "Transform object.",
+      "Icon": "\uf0b2"
+    },
+    {
+      "Name": "Transform Object",
+      "Tooltip": "Transform object.",
+      "Icon": "\uf0b2"
+    },
+    {
+      "Name": "Experimental Compass plugin",
+      "HelpLink": "https://smileinspector.io/inapphelp/mrs",
+      "Tooltip": "Move and rotate teeth in 3D using standard orthodontic reference planes for accurate setup.",
+      "Caption": "Dental Object Control",
+      "Icon": ""
+    },
+    {
+      "Name": "Next",
+      "Tooltip": "Proceed to the next step in the workflow.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Fast Forward",
+      "Caption": "Auto Prep",
+      "Tooltip": "Run workflow automatically.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Grid",
+      "Tooltip": "Show/Hide grid.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Case Comments",
+      "Tooltip": "Show/Hide comments.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Case info",
+      "Caption": "Show case info",
+      "Tooltip": "Show/Hide Case info panel.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Fit To Screen",
+      "Caption": "Fit To Screen",
+      "Tooltip": "Fit data to screen.",
+      "Icon": "\uF1B2"
+    },
+    {
+      "Name": "Front",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF102"
+    },
+    {
+      "Name": "Top",
+      "Caption": "Lower",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF107"
+    },
+    {
+      "Name": "Bottom",
+      "Caption": "Upper",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF106"
+    },
+    {
+      "Name": "Left",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF105"
+    },
+    {
+      "Name": "Back",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF103"
+    },
+    {
+      "Name": "Right",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF104"
+    },
+    {
+      "Name": "ChinUp",
+      "Caption": "Chin Up",
+      "Tooltip": "Set active viewport view.",
+      "Icon": "\uF1B2"
+    },
+    {
+      "Name": "View",
+      "Tooltip": "Open/Close predefined views.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Visibility",
+      "Tooltip": "Show/Hide objects.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Jaw",
+      "Tooltip": "Show/Hide upper jaw.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Jaw",
+      "Tooltip": "Show/Hide lower jaw.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Active Jaw",
+      "Tooltip": "Switches the jaw the tools work on: upper, lower or both.",
+      "Caption": "Active Jaw",
+      "Icon": ""
+    },
+    {
+      "Name": "Upper Original Scan",
+      "Tooltip": "Show/Hide upper original scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Original Scan",
+      "Tooltip": "Show/Hide lower original scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Jaw Scan",
+      "Tooltip": "Show/Hide upper jaw scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Jaw Scan",
+      "Tooltip": "Show/Hide lower jaw scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Gingiva Scan",
+      "Tooltip": "Show/Hide upper gingiva scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Gingiva Scan",
+      "Tooltip": "Show/Hide lower gingiva scan.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Gingiva",
+      "Tooltip": "Show/Hide upper gingiva.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Gingiva",
+      "Tooltip": "Show/Hide lower gingiva.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Crowns",
+      "Tooltip": "Show/Hide upper crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Crowns",
+      "Tooltip": "Show/Hide lower crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Fillers",
+      "Tooltip": "Show/Hide upper fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Fillers",
+      "Tooltip": "Show/Hide lower fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Printable Models",
+      "Tooltip": "Show/Hide upper printable models.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Printable Models",
+      "Tooltip": "Show/Hide lower printable models.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Printable Matrices",
+      "Tooltip": "Show/Hide upper printable matrices.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Printable Matrices",
+      "Tooltip": "Show/Hide lower printable matrices.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Aligners",
+      "Tooltip": "Show/Hide upper aligners.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Aligners",
+      "Tooltip": "Show/Hide lower aligners.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Teeth",
+      "Tooltip": "Show/Hide upper teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Teeth",
+      "Tooltip": "Show/Hide lower teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Pontics",
+      "Tooltip": "Show/Hide upper pontics.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Pontics",
+      "Tooltip": "Show/Hide lower pontics.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper CT Teeth",
+      "Tooltip": "Show/Hide upper CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Lower CT Teeth",
+      "Tooltip": "Show/Hide lower CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Upper Veneer Units",
+      "Tooltip": "Show/Hide upper veneer units.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer Units",
+      "Tooltip": "Show/Hide lower veneer units.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Veneer Minimum Thickness",
+      "Tooltip": "Show/Hide upper veneer minimum thickness.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer Minimum Thickness",
+      "Tooltip": "Show/Hide lower veneer minimum thickness.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Veneer",
+      "Tooltip": "Show/Hide upper veneer.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Veneer",
+      "Tooltip": "Show/Hide lower veneer.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Nightguard",
+      "Tooltip": "Show/Hide upper nightguard.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Nightguard",
+      "Tooltip": "Show/Hide lower nightguard.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Arch",
+      "Tooltip": "Show/Hide upper arch.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Lower Arch",
+      "Tooltip": "Show/Hide lower arch.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Original Scans",
+      "Tooltip": "Show/Hide original scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Jaw Scans",
+      "Tooltip": "Show/Hide jaw scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Gingiva Scans",
+      "Tooltip": "Show/Hide gingiva scans.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Gingivae",
+      "Tooltip": "Show/Hide gingivas.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Crowns",
+      "Tooltip": "Show/Hide crowns.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Fillers",
+      "Tooltip": "Show/Hide fillers.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Teeth",
+      "Tooltip": "Show/Hide teeth.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Pontics",
+      "Tooltip": "Show/Hide pontics.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "CT Teeth",
+      "Tooltip": "Show/Hide CT teeth.",
+      "Icon": "\u1FA7B"
+    },
+    {
+      "Name": "Arches",
+      "Tooltip": "Show/Hide arches.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Individual Crowns",
+      "Tooltip": "Show/Hide individual crowns visibility.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Individual Teeth",
+      "Tooltip": "Show/Hide individual teeth visibility.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Upper Bone (Maxilla)",
+      "Tooltip": "Show/Hide Upper Bone.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Lower Bone (Mandible)",
+      "Tooltip": "Show/Hide Lower Bone.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Show Attachments",
+      "Caption": "Attachments",
+      "Tooltip": "Show/Hide Attachments.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "CBCT Scan",
+      "Tooltip": "Show/Hide CBCT scan.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Tooth Chart",
+      "Tooltip": "Tooth chart.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Scene List",
+      "Tooltip": "Show/Hide scene list.",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Staging",
+      "Tooltip": "Distribute tooth movements across steps to build the treatment plan.",
+      "HelpLink": "https://smileinspector.io/inapphelp/staging",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Export",
+      "Tooltip": "Export the case data for production or review.",
+      "HelpLink": "https://smileinspector.io/inapphelp/export",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "SI Object Section",
+      "Caption": "Section",
+      "Tooltip": "Show cross-section of objects by user selected plane. Create object lines from that cross-section.",
+      "HelpLink": "https://smileinspector.io/inapphelp/section",
+      "Icon": "\uF140"
+    },
+    {
+      "Name": "Ghost Teeth",
+      "Caption": "Initial Teeth Positions",
+      "Tooltip": "Show/Hide teeth on initial stage.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Virtual Bite Jump",
+      "Caption": "Virtual Bite Jump",
+      "Tooltip": "Turn on virtual bite jump.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Bite Jump Setup",
+      "Caption": "Setup",
+      "Tooltip": "Compute and tune the virtual bite jump.",
+      "Icon": "\uF013"
+    },
+    {
+      "Name": "Select Area",
+      "Caption": "Cleanup",
+      "Tooltip": "Select and deselect mesh triangles and points of point clouds.",
+      "Icon": "\uF630",
+      "HelpLink": "https://smileinspector.io/inapphelp/cleanup"
+    },
+    {
+      "Name": "Bolton Analysis",
+      "Tooltip": "Analysis to determine quality of the interarch relationship.",
+      "HelpLink": "https://smileinspector.io/inapphelp/bolton-analysis",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Measure Feature Distance",
+      "Tooltip": "Measure distances between points picked on the surfaces.",
+      "Icon": "\uf4c2"
+    },
+    {
+      "Name": "Alveolar Discrepancy",
+      "Tooltip": "Analysis to classify crowding or spacing for each jaw teeth.",
+      "HelpLink": "https://smileinspector.io/inapphelp/alveolar-discrepancy",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Bite Classification",
+      "Tooltip": "Determine Bite Class I/II/III.",
+      "HelpLink": "https://smileinspector.io/inapphelp/bite-classification",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Root Protrusion Detection",
+      "Caption": "Root Protrusion",
+      "Tooltip": "Root Protrusion Detection",
+      "HelpLink": "https://smileinspector.io/inapphelp/root-protrusion",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "Overbite Overjet",
+      "Tooltip": "Analysis to measure overlap of the opposite teeth at the horizontal and vertical dimensions.",
+      "HelpLink": "https://smileinspector.io/inapphelp/overbite-overjet",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Anatomical Basis",
+      "Tooltip": "Show/Hide Anatomical Basis.",
+      "HelpLink": "https://smileinspector.io/inapphelp/teeth-anatomical-basis",
+      "Icon": ""
+    },
+    {
+      "Name": "Open DICOMs",
+      "Tooltip": "Load all DICOM volumes from a given directory and its subdirectories.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Align IO Scans To CBCT",
+      "Tooltip": "Align intraoral scans to the CBCT scan with predefined iso level.",
+      "Icon": "\uf4ce",
+      "HelpLink": "https://smileinspector.io/inapphelp/align-io-scans-to-cbct"
+    },
+    {
+      "Name": "Bones Extraction",
+      "Tooltip": "Extract skull bones from CBCT-scan.",
+      "HelpLink": "https://smileinspector.io/inapphelp/bones-extraction",
+      "Icon": "\uf4ce"
+    },
+    {
+      "Name": "CBCT Segmentation",
+      "Tooltip": "Extract teeth roots from CBCT-scan.",
+      "HelpLink": "https://smileinspector.io/inapphelp/cbct-segmentation",
+      "Icon": "\uF1DE"
+    },
+    {
+      "Name": "Create AI CBCT Segmentation Task",
+      "Tooltip": "Submit the CBCT scan to the AI segmentation service. Progress is shown in the task-status panel.",
+      "HelpLink": "https://smileinspector.io/inapphelp/cbct-segmentation",
+      "Icon": "\uF1DE"
+    },
+    {
+      "Name": "Get AI CBCT Segmentation Results",
+      "Tooltip": "Download the finished AI CBCT segmentation results and add them to the scene.",
+      "HelpLink": "https://smileinspector.io/inapphelp/cbct-segmentation",
+      "Icon": "\uF1DE"
+    },
+    {
+      "Name": "Attach CT Roots",
+      "Tooltip": "Attach CT Roots to IO crowns",
+      "HelpLink": "https://smileinspector.io/inapphelp/cbct-segmentation",
+      "Icon": "\uF1DE"
+    },
+    {
+      "Name": "SI Change ISO",
+      "Tooltip": "Select what iso-surface will represent the voxel object on the screen, and choose the method to construct the iso-surface.",
+      "Icon": "\uF1DE",
+      "HelpLink": "https://smileinspector.io/inapphelp/change-iso"
+    },
+    {
+      "Name": "Volume Render",
+      "Tooltip": "",
+      "Icon": "\uF5FD",
+      "HelpLink": "https://smileinspector.io/inapphelp/volume-render"
+    },
+    {
+      "Name": "SI Voxels Slice",
+      "Tooltip": "Show volume slice as image.",
+      "Icon": "\uF1C0",
+      "HelpLink": "https://smileinspector.io/inapphelp/voxel-slice"
+    },
+    {
+      "Name": "SI Set Active Voxel Box",
+      "Tooltip": "Set area (box) for work on voxels.",
+      "Icon": "\uF565",
+      "HelpLink": "https://smileinspector.io/inapphelp/set-active-voxel-box"
+    },
+    {
+      "Name": "Open CBCT Directory",
+      "Tooltip": "Open CBCT data.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Cut Roots By Gingiva",
+      "Tooltip": "Reshape teeth roots protruding the gingiva on any stage so that they stay under it.",
+      "Icon": "\uF62E"
+    },
+    {
+      "Name": "Fake Gingiva Deform Plugin",
+      "Tooltip": "Gingiva Deform Plugin.",
+      "Icon": "\uF62E"
+    },
+    {
+      "Name": "Real Gingiva Deform Plugin",
+      "Tooltip": "Keeps the real gingiva in step with the active stage.",
+      "Icon": "\uF62E"
+    },
+    {
+      "Name": "Rotator",
+      "Tooltip": "Permanently rotates the scene around vertical axis.",
+      "Icon": "\uF2F1"
+    },
+    {
+      "Name": "Toggle statistic",
+      "Tooltip": "Shows/hides window with additional scene information.",
+      "Icon": "\uF120"
+    },
+    {
+      "Name": "Diagnostics",
+      "Tooltip": "Open/Close Diagnostic tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Open Case Folder",
+      "Tooltip": "Open the case folder on this computer.",
+      "Icon": "\uF07C"
+    },
+    {
+      "Name": "Open Case Portal",
+      "Tooltip": "Open Case Management Service Portal.",
+      "Icon": "\uF120"
+    },
+    {
+      "Name": "Open LCS Panel",
+      "Tooltip": "Open Local Cache Server control panel.",
+      "Icon": "\uF233"
+    },
+    {
+      "Name": "SmileInspector Viewer settings",
+      "Caption": "Settings",
+      "Tooltip": "Show application settings window.",
+      "Icon": "\uF013",
+      "HelpLink": "https://smileinspector.io/contact-us/"
+    },
+    {
+      "Name": "Guidelines",
+      "Tooltip": "Show/Hide guidelines.",
+      "Icon": "\uf547"
+    },
+    {
+      "Name": "Grid Tools",
+      "Caption": "Grid Tools",
+      "Tooltip": "Open/Close grid tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "Midplane Tools",
+      "Caption": "Midplane",
+      "Tooltip": "Open/Close midplane tools.",
+      "Icon": "\uF0C7"
+    },
+    {
+      "Name": "About Smile Inspector",
+      "Caption": "About",
+      "Tooltip": "About Smile Inspector.",
+      "Icon": "\uF610"
+    },
+    {
+      "Name": "Reset Dialogs Position",
+      "Caption": "Collect Dialogs",
+      "Tooltip": "Collect all flying dialog windows at main viewport.",
+      "Icon": "\uF610"
+    },
+    {
+      "Name": "Add user theme",
+      "Caption": "Add Custom Theme",
+      "Tooltip": "Customize and save the color theme.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "SI Nightguards Generator",
+      "Caption": "Nightguards Generator",
+      "Tooltip": "Generates Nightguards",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Nightguards Export",
+      "Caption": "Nightguards Export",
+      "Tooltip": "Export Nightguards and upload it to the cloud",
+      "Icon": "\uF524"
+    },
+    {
+      "Name": "Setups",
+      "Caption": "Setups",
+      "Tooltip": "Manage treatment plans revisions.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Mechanical Articulator Plugin",
+      "Tooltip": "Mechanical Articulator Plugin.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "ML Prepare Segmentation",
+      "Tooltip": "Prepare Segmentation Data for ML Training",
+      "Caption": "Prepare Segmentation",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "ML Restore Segmentation",
+      "Tooltip": "Restore Segmentation from an image onto the original scans",
+      "Caption": "Restore Segmentation",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Collision Simulator Test Plugin",
+      "Tooltip": "Collision Simulator Test Plugin.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Submit Bug",
+      "Caption": "Submit Bug",
+      "Tooltip": "Submit Bug to Jira",
+      "Icon": "\uF610"
+    },
+    {
+      "Name": "Export To Viewer",
+      "Caption": "Share Setups",
+      "Tooltip": "Exports Setups To Doctor Viewer.",
+      "Icon": "\uF0D0"
+    },
+    {
+      "Name": "Pontic Setup",
+      "Tooltip": "Adding and configuring pontics",
+      "Icon": "\uF610"
+    }
+  ]
+}

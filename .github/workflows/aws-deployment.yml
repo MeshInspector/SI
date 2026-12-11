@@ -1,0 +1,177 @@
+name: Deploy Wasm to aws cloud
+
+# Controls when the action will run.
+on:
+  release:
+    types: [ created ]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: false
+        type: string
+        default: "dev"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to deploy
+        required: true
+        type: string
+      app_version:
+        description: Version of the app to deploy
+        required: true
+        type: string
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: "dev"
+
+jobs:
+  aws-deployment:
+    timeout-minutes: 20
+    # to enhance security, please use an aws instance with the "EC2Github" role attached instead of logging in with credentials
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Multithreaded, Multithreaded-64Bit]
+        include:
+          - config: Multithreaded
+            aws-dir: RSI
+            release-postfix:
+            s3-prefix: mt32
+          - config: Multithreaded-64Bit
+            aws-dir: RSI64
+            release-postfix: x64_
+            s3-prefix: mt64
+
+    steps:
+      - name: Download Emscripten artifacts from release
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "SmileInspectorWasm_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar archives
+        run: |
+          rm -rf ${{matrix.aws-dir}} || true
+          rm *.tar || true
+          mv SmileInspectorWasm_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip Emscripten${{matrix.config}}.tar
+          tar -xvmf Emscripten${{matrix.config}}.tar
+
+      - name: Create AWS Credentials File
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: Configure auth_config.js
+        env:
+          AUTH_PROVIDER: ${{ vars.AUTH_PROVIDER }}
+          AWS_COGNITO_CLIENT_ID: ${{ vars.AWS_COGNITO_CLIENT_ID }}
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
+          KEYCLOAK_REALM: ${{ vars.KEYCLOAK_REALM }}
+          KEYCLOAK_WASM_CLIENT_ID: ${{ vars.KEYCLOAK_WASM_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          f="${{matrix.aws-dir}}/auth_config.js"
+          case "${AUTH_PROVIDER:-cognito}" in
+            cognito)
+              : "${AWS_COGNITO_CLIENT_ID:?not set for this environment}"
+              sed -i "s|cognitoClientId: ''|cognitoClientId: '${AWS_COGNITO_CLIENT_ID}'|" "$f"
+              grep -q "cognitoClientId: '${AWS_COGNITO_CLIENT_ID}'" "$f"
+              ;;
+            keycloak)
+              : "${KEYCLOAK_URL:?not set for this environment}"
+              : "${KEYCLOAK_REALM:?not set for this environment}"
+              : "${KEYCLOAK_WASM_CLIENT_ID:?not set for this environment}"
+              sed -i "s|authProvider: 'cognito'|authProvider: 'keycloak'|" "$f"
+              sed -i "s|keycloakUrl: ''|keycloakUrl: '${KEYCLOAK_URL}'|" "$f"
+              sed -i "s|keycloakRealm: ''|keycloakRealm: '${KEYCLOAK_REALM}'|" "$f"
+              sed -i "s|keycloakClientId: ''|keycloakClientId: '${KEYCLOAK_WASM_CLIENT_ID}'|" "$f"
+              grep -q "authProvider: 'keycloak'" "$f"
+              grep -q "keycloakUrl: '${KEYCLOAK_URL}'" "$f"
+              grep -q "keycloakRealm: '${KEYCLOAK_REALM}'" "$f"
+              grep -q "keycloakClientId: '${KEYCLOAK_WASM_CLIENT_ID}'" "$f"
+              ;;
+            *)
+              echo "AUTH_PROVIDER='${AUTH_PROVIDER}' is neither cognito nor keycloak" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: AWS Upload Runtime
+        run: |
+          # Upload all files except .gz files
+          aws s3 sync ${{matrix.aws-dir}} s3://${{ vars.AWS_S3_BUCKET }}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "root-index.html" --exclude "*.py" --exclude "*.gz"
+          # Upload .gz files with gzip content-encoding
+          aws s3 sync ${{matrix.aws-dir}} s3://${{ vars.AWS_S3_BUCKET }}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "*" --include "*.gz" --content-encoding gzip
+
+  aws-upload-root-bootstrap:
+    timeout-minutes: 20
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    needs: aws-deployment
+
+    steps:
+      - name: Download bootstrap artifact from release
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "SmileInspectorWasm_${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar bootstrap archive
+        run: |
+          rm -rf RSI || true
+          rm *.tar || true
+          mv SmileInspectorWasm_${{ inputs.app_version }}.zip EmscriptenBootstrap.tar
+          tar -xvf EmscriptenBootstrap.tar
+
+      - name: Create AWS Credentials File
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: AWS Upload Root Bootstrap
+        run: |
+          aws s3 cp RSI/root-index.html s3://${{ vars.AWS_S3_BUCKET }}/index.html --content-type text/html --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+          aws s3 cp RSI/wasm_runtime_redirect.js s3://${{ vars.AWS_S3_BUCKET }}/wasm_runtime_redirect.js --content-type text/javascript --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+
+      - name: AWS Create Invalidation
+        env:
+          AWS_MAX_ATTEMPTS: 8
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.AWS_DISTRIBUTION_ID }} --paths "/*" --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+
+      - name: Report the deployed version
+        if: ${{ vars.APP_VERSIONS_TABLE != '' }}
+        env:
+          APP_VERSION: ${{ inputs.app_version }}
+        run: |
+          version="${APP_VERSION#v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then
+            echo "::warning::skipping version report, unexpected app_version '$APP_VERSION'"
+            exit 0
+          fi
+          item="{\"appName\":{\"S\":\"SmileInspector\"},\"latestVersion\":{\"S\":\"${version}\"},\"updatedAt\":{\"S\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}"
+          aws dynamodb put-item --table-name ${{ vars.APP_VERSIONS_TABLE }} --item "$item" --profile ${{ vars.AWS_DEPLOY_PROFILE }}

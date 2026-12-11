@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    Replaces MeshLib's PackIcons.targets for apps built on SmileInspectorApp's resources: project's own icons
+    are copied over app's ones in $(IntDir), so same-named own icon wins, then that folder is packed into
+    resource\icons-$(ProjectName).zip
+  -->
+
+  <PropertyGroup>
+    <_SIPackIconsPython Condition="Exists('$(VcpkgCurrentInstalledDir)\tools\python3\python.exe')">$(VcpkgCurrentInstalledDir)\tools\python3\python.exe</_SIPackIconsPython>
+    <_SIPackIconsPython Condition="'$(_SIPackIconsPython)' == ''">python</_SIPackIconsPython>
+    <_SIPackIconsScript>$(MeshLibDir)scripts\pack_icons.py</_SIPackIconsScript>
+    <_SIPackIconsZip>$(OutDir)resource\icons-$(ProjectName).zip</_SIPackIconsZip>
+    <_SIAppResourceDir>$(MSBuildThisFileDirectory)SmileInspectorApp\resource\</_SIAppResourceDir>
+    <_SIIconStageDir>$(IntDir)icons_with_app\</_SIIconStageDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_SIAppIcon Include="$(_SIAppResourceDir)icons\**\*.png" Folder="icons" />
+    <_SIAppIcon Include="$(_SIAppResourceDir)object_icons\**\*.png" Folder="object_icons" />
+    <_SIOwnIcon Include="$(ProjectDir)resource\icons\**\*.png" Folder="icons" />
+    <_SIOwnIcon Include="$(ProjectDir)resource\object_icons\**\*.png" Folder="object_icons" />
+  </ItemGroup>
+
+  <Target
+    Name="SIPackIcons"
+    BeforeTargets="Build"
+    Inputs="@(_SIAppIcon);@(_SIOwnIcon);$(_SIPackIconsScript)"
+    Outputs="$(_SIPackIconsZip)">
+    <RemoveDir Directories="$(_SIIconStageDir)" />
+    <!-- two Copy calls: one call may copy in parallel, so order inside it is not kept -->
+    <Copy SourceFiles="@(_SIAppIcon)" DestinationFiles="@(_SIAppIcon->'$(_SIIconStageDir)%(Folder)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(_SIOwnIcon)" DestinationFiles="@(_SIOwnIcon->'$(_SIIconStageDir)%(Folder)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="&quot;$(_SIPackIconsPython)&quot; &quot;$(_SIPackIconsScript)&quot; &quot;$(_SIPackIconsZip)&quot; &quot;$(_SIIconStageDir.TrimEnd('\'))&quot;" />
+  </Target>
+</Project>

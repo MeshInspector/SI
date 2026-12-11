@@ -1,0 +1,28 @@
+17 NotNeeded
+16 Place activator=retentionLatch shape=0_active/RetentionLatch b=(-25.784 4.446 3.429) A=(-0.220 0.937 0.273; 0.968 0.243 -0.055; -0.118 0.252 -0.960)
+15 NotNeeded
+14 NotNeeded
+13 NotNeeded
+12 NotNeeded
+11 NotNeeded
+21 NotNeeded
+22 NotNeeded
+23 NotNeeded
+24 NotNeeded
+25 NotNeeded
+26 Place activator=retentionLatch shape=0_active/RetentionLatch b=(26.063 6.406 3.905) A=(-0.116 -0.969 -0.216; -0.989 0.132 -0.062; 0.089 0.207 -0.974)
+27 NotNeeded
+37 Place activator=rootCorrectionHorizontal shape=0_active/Root tip (6-8) b=(26.677 18.929 -0.611) A=(0.198 -0.904 -0.378; 0.969 0.238 -0.062; 0.146 -0.354 0.924)
+36 Place activator=rootCorrectionHorizontal shape=0_active/Root tip (6-8) b=(24.031 8.080 -2.106) A=(0.434 -0.800 -0.414; 0.901 0.389 0.193; 0.007 -0.457 0.890)
+35 Place activator=rotational shape=0_active/Rotation CW b=(20.352 0.281 -1.669) A=(0.172 -0.951 -0.255; 0.985 0.157 0.076; -0.032 -0.264 0.964)
+34 Place activator=rootCorrectionVertical shape=0_active/Root tip (1-5) b=(17.378 -8.211 -1.832) A=(0.657 -0.734 -0.170; 0.753 0.629 0.194; -0.036 -0.256 0.966)
+33 Place activator=rotational shape=0_active/Rotation CW b=(13.443 -13.447 -1.811) A=(0.519 -0.844 -0.136; 0.854 0.519 0.043; 0.034 -0.138 0.990)
+32 Place activator=extrusion shape=0_active/Extrusion b=(7.898 -17.347 -1.158) A=(0.826 -0.561 -0.042; 0.562 0.827 -0.008; 0.040 -0.017 0.999)
+31 Place activator=extrusion shape=0_active/Extrusion b=(2.619 -19.921 -1.962) A=(0.988 -0.147 -0.042; 0.134 0.963 -0.234; 0.075 0.226 0.971)
+41 Place activator=extrusion shape=0_active/Extrusion b=(-3.188 -19.242 -1.952) A=(0.941 0.337 0.021; -0.327 0.926 -0.191; -0.083 0.173 0.981)
+42 Place activator=extrusion shape=0_active/Extrusion b=(-8.632 -17.234 -1.975) A=(0.800 0.599 -0.019; -0.599 0.798 -0.056; -0.018 0.057 0.998)
+43 NotNeeded
+44 NotNeeded
+45 Place activator=rotational shape=0_active/Rotation CCW b=(-20.599 -0.340 -2.036) A=(0.262 0.955 0.141; -0.963 0.248 0.107; 0.067 -0.163 0.984)
+46 Place activator=rootCorrectionHorizontal shape=0_active/Root tip (6-8) b=(-24.138 7.151 -1.956) A=(0.461 0.808 0.366; -0.887 0.414 0.202; 0.012 -0.418 0.908)
+47 Place activator=rootCorrectionHorizontal shape=0_active/Root tip (6-8) b=(-27.321 18.751 -0.293) A=(-0.117 0.916 0.384; -0.977 -0.036 -0.212; -0.181 -0.400 0.899)

@@ -1,0 +1,21 @@
+﻿<Project Sdk="WixToolset.Sdk/4.0.2">
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="bundle_install_top.png" />
+    <Content Include="bundle_welcome_left.png" />
+    <Content Include="installer_2_logo.png" />
+    <Content Include="SmileInspectorInstallerTheme.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="License.rtf" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="4.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SmileInspectorInstaller\SmileInspectorWix.wixproj" />
+  </ItemGroup>
+</Project>

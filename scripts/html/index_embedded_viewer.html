@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-us">
+    <head>
+        <meta charset="utf-8" />
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
+        <meta
+            name="viewport"
+            content="width=device-width, height=device-height, initial-scale=0.8, minimum-scale=0.8, maximum-scale=0.8, user-scalable=no"
+        />
+        <title>SmileInspector</title>
+        <script src="wasm_runtime_redirect.js"></script>
+        <script type="application/javascript">
+          redirect_to_wasm_runtime({
+            variants: [
+              { path: '/mt32/', requiresThreads: true },
+              { path: '/st/' }
+            ]
+          })
+        </script>
+        <link rel="stylesheet" href="styles.css" />
+        <link rel="stylesheet" href="wasm_loader.css" />
+    </head>
+
+    <body class="dark-theme adaptive-theme">
+        <div class="wasm-canvas-host wasm-canvas-host--fullscreen">
+            <div class="wasm-loader" id="wasm-loader" role="status" aria-live="polite">
+                <div class="wasm-loader__panel">
+                    <div class="wasm-loader__spinner"></div>
+                </div>
+            </div>
+            <canvas
+                class="emscripten"
+                id="canvas"
+                oncontextmenu="event.preventDefault()"
+                tabindex="-1"
+            ></canvas>
+        </div>
+        <script src="ios_detect.js"></script>
+        <script src="popups.js"></script>
+        <script src="io_files.js"></script>
+        <script src="post_load_viewer.js"></script>
+        <script src="io_files_extend.js"></script>
+        <script src="open_link.js"></script>
+        <script src="reset_events.js"></script>
+        <script src="resize.js"></script>
+        <script src="setter_cursor_type.js"></script>
+        <script src="smileinspector_wasm_listeners.js"></script>
+        <script src="smileinspector_caching.js"></script>
+        <script src="web_request.js"></script>
+        <script src="color_theme.js"></script>
+        <script src="version.js"></script>
+        <script src="config.js"></script>
+        <script src="error.js"></script>
+        <script src="auth_config.js"></script>
+        <script src="embedded_viewer.js"></script>
+        <script src="wasm_loader.js"></script>
+        <script src="module-init-shared.js"></script>
+        <script src="module-init-embedded.js"></script>
+        <script async src="SmileInspectorViewer.js"></script>
+
+        <script>
+            const c = document.getElementById("canvas");
+            c.addEventListener("pointerdown", () =>
+                c.focus({ preventScroll: true }),
+            );
+        </script>
+    </body>
+</html>

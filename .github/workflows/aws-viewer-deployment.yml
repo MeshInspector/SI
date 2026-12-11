@@ -1,0 +1,254 @@
+name: Deploy Viewer Wasm to aws cloud
+
+# Controls when the action will run.
+on:
+  release:
+    types: [ created ]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: false
+        type: string
+        default: "dev"
+      DEPLOY_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to deploy
+        required: true
+        type: string
+      app_version:
+        description: Version of the app to deploy
+        required: true
+        type: string
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: "dev"
+      DEPLOY_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy viewer wasm to web
+        default: false
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy embedded viewer to web
+        default: false
+jobs:
+  aws-deployment:
+    timeout-minutes: 20
+    # to enhance security, please use an aws instance with the "EC2Github" role attached instead of logging in with credentials
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Multithreaded, Singlethreaded, MultithreadedEmbed, SinglethreadedEmbed]
+        include:
+          - config: Multithreaded
+            target: viewer
+            aws-dir: RSV
+            release-postfix: ""
+            archive-name: SmileInspectorViewerWasm
+            s3-prefix: mt32
+            need_deploy:  ${{ github.event.inputs.DEPLOY_VIEWER_WASM || inputs.DEPLOY_VIEWER_WASM }}
+          - config: Singlethreaded
+            target: viewer
+            aws-dir: SRSV
+            release-postfix: Single_
+            archive-name: SmileInspectorViewerWasmSingle
+            s3-prefix: st
+            need_deploy:  ${{ github.event.inputs.DEPLOY_VIEWER_WASM || inputs.DEPLOY_VIEWER_WASM }}
+          - config: MultithreadedEmbed
+            target: embedded
+            aws-dir: RSV_Embed
+            release-postfix: Embed_
+            archive-name: SmileInspectorViewerWasmEmbed
+            s3-prefix: mt32
+            need_deploy:  ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - config: SinglethreadedEmbed
+            target: embedded
+            aws-dir: SRSV_Embed
+            release-postfix: Single_
+            archive-name: SmileInspectorViewerWasmEmbed
+            s3-prefix: st
+            need_deploy:  ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+
+    steps:
+      - name: Print matrix state
+        run: |
+          echo "bool need_deploy = ${{ matrix.need_deploy == true }}"
+          echo "str need_deploy = ${{ matrix.need_deploy == 'true' }}"
+          echo "str github.event.inputs.DEPLOY_VIEWER_WASM = ${{ github.event.inputs.DEPLOY_VIEWER_WASM }}"
+          echo "str inputs.DEPLOY_VIEWER_WASM = ${{ inputs.DEPLOY_VIEWER_WASM }}"
+
+      - name: Download Emscripten artifacts from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar archives
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{matrix.aws-dir}} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip Emscripten${{matrix.config}}.tar
+          tar -xvmf Emscripten${{matrix.config}}.tar
+
+      - name: Create AWS Credentials File
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: Configure auth_config.js
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          AUTH_PROVIDER: ${{ vars.AUTH_PROVIDER }}
+          AWS_COGNITO_CLIENT_ID: ${{ vars.AWS_COGNITO_CLIENT_ID }}
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
+          KEYCLOAK_REALM: ${{ vars.KEYCLOAK_REALM }}
+          KEYCLOAK_WASM_CLIENT_ID: ${{ vars.KEYCLOAK_WASM_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          f="${{matrix.aws-dir}}/auth_config.js"
+          case "${AUTH_PROVIDER:-cognito}" in
+            cognito)
+              : "${AWS_COGNITO_CLIENT_ID:?not set for this environment}"
+              sed -i "s|cognitoClientId: ''|cognitoClientId: '${AWS_COGNITO_CLIENT_ID}'|" "$f"
+              grep -q "cognitoClientId: '${AWS_COGNITO_CLIENT_ID}'" "$f"
+              ;;
+            keycloak)
+              : "${KEYCLOAK_URL:?not set for this environment}"
+              : "${KEYCLOAK_REALM:?not set for this environment}"
+              : "${KEYCLOAK_WASM_CLIENT_ID:?not set for this environment}"
+              sed -i "s|authProvider: 'cognito'|authProvider: 'keycloak'|" "$f"
+              sed -i "s|keycloakUrl: ''|keycloakUrl: '${KEYCLOAK_URL}'|" "$f"
+              sed -i "s|keycloakRealm: ''|keycloakRealm: '${KEYCLOAK_REALM}'|" "$f"
+              sed -i "s|keycloakClientId: ''|keycloakClientId: '${KEYCLOAK_WASM_CLIENT_ID}'|" "$f"
+              grep -q "authProvider: 'keycloak'" "$f"
+              grep -q "keycloakUrl: '${KEYCLOAK_URL}'" "$f"
+              grep -q "keycloakRealm: '${KEYCLOAK_REALM}'" "$f"
+              grep -q "keycloakClientId: '${KEYCLOAK_WASM_CLIENT_ID}'" "$f"
+              ;;
+            *)
+              echo "AUTH_PROVIDER='${AUTH_PROVIDER}' is neither cognito nor keycloak" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: AWS Upload Runtime
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          TARGET_BUCKET: ${{ matrix.target == 'embedded' && vars.AWS_S3_EMBEDDED_VIEWER_BUCKET || vars.AWS_S3_VIEWER_BUCKET }}
+        run: |
+          # Upload all files except .gz files
+          aws s3 sync ${{matrix.aws-dir}} s3://${TARGET_BUCKET}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "root-index.html" --exclude "*.py" --exclude "*.gz"
+          # Upload .gz files with gzip content-encoding
+          aws s3 sync ${{matrix.aws-dir}} s3://${TARGET_BUCKET}/${{matrix.s3-prefix}}/ --delete --profile ${{ vars.AWS_DEPLOY_PROFILE }} --exclude "*" --include "*.gz" --content-encoding gzip
+
+
+  aws-upload-root-bootstrap:
+    timeout-minutes: 20
+    runs-on: [ aws-cli, ec2github-role ]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    needs: aws-deployment
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [viewer, embedded]
+        include:
+          - target: viewer
+            aws-dir: SRSV
+            archive-name: SmileInspectorViewerWasmSingle
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_VIEWER_WASM || inputs.DEPLOY_VIEWER_WASM }}
+          - target: embedded
+            aws-dir: SRSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+
+    steps:
+      - name: Download bootstrap artifact from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar bootstrap archive
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{ matrix.aws-dir }} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip EmscriptenBootstrap${{ matrix.target }}.tar
+          tar -xvf EmscriptenBootstrap${{ matrix.target }}.tar
+
+      - name: Create AWS Credentials File
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          mkdir ~/.aws || true
+          echo "[profile ${{ vars.AWS_DEPLOY_PROFILE }}]" > ~/.aws/config
+          echo "role_arn = ${{ vars.AWS_DEPLOY_ARN }}"    >> ~/.aws/config
+          echo "credential_source = Ec2InstanceMetadata"     >> ~/.aws/config
+
+      - name: AWS Upload Root Bootstrap
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          TARGET_BUCKET: ${{ matrix.target == 'embedded' && vars.AWS_S3_EMBEDDED_VIEWER_BUCKET || vars.AWS_S3_VIEWER_BUCKET }}
+        run: |
+          aws s3 cp ${{ matrix.aws-dir }}/root-index.html s3://${TARGET_BUCKET}/index.html --content-type text/html --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+          aws s3 cp ${{ matrix.aws-dir }}/wasm_runtime_redirect.js s3://${TARGET_BUCKET}/wasm_runtime_redirect.js --content-type text/javascript --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+          aws s3 cp ${{ matrix.aws-dir }}/favicon.ico s3://${TARGET_BUCKET}/favicon.ico --content-type image/x-icon --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+
+
+      - name: AWS Create Invalidation
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          AWS_MAX_ATTEMPTS: 8
+          DISTRIBUTION_ID: ${{ matrix.target == 'embedded' && vars.AWS_CLOUDFRONT_EMBEDDED_VIEWER_DISTR_ID || vars.AWS_CLOUDFRONT_VIEWER_DISTR_ID }}
+        run: aws cloudfront create-invalidation --distribution-id ${DISTRIBUTION_ID} --paths "/*" --profile ${{ vars.AWS_DEPLOY_PROFILE }}
+
+      - name: Report the deployed version
+        if: ${{ matrix.target == 'viewer' && (matrix.need_deploy == 'true' || matrix.need_deploy == true) && vars.APP_VERSIONS_TABLE != '' }}
+        env:
+          APP_VERSION: ${{ inputs.app_version }}
+        run: |
+          version="${APP_VERSION#v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then
+            echo "::warning::skipping version report, unexpected app_version '$APP_VERSION'"
+            exit 0
+          fi
+          item="{\"appName\":{\"S\":\"SmileInspectorViewer\"},\"latestVersion\":{\"S\":\"${version}\"},\"updatedAt\":{\"S\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}"
+          aws dynamodb put-item --table-name ${{ vars.APP_VERSIONS_TABLE }} --item "$item" --profile ${{ vars.AWS_DEPLOY_PROFILE }}

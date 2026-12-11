@@ -1,0 +1,270 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="DentalUtils.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="TeethCreationHelpers.h" />
+    <ClInclude Include="CreateArch.h" />
+    <ClInclude Include="CrowdingDetection.h" />
+    <ClInclude Include="LoadDll.h" />
+    <ClInclude Include="IPContactsRedistribution.h" />
+    <ClInclude Include="ToothBasisTransformation.h" />
+    <ClInclude Include="ToothBasisTransformation.h" />
+    <ClInclude Include="TrimlineDentalUtils.h" />
+    <ClInclude Include="ColorizeGum.h" />
+    <ClInclude Include="CutRootsByGingiva.h" />
+    <ClInclude Include="RootMovementVolume.h" />
+    <ClInclude Include="AttachmentFitCorrection.h" />
+    <ClInclude Include="AttachmentPlacement.h" />
+    <ClInclude Include="AttachmentPositioning.h" />
+    <ClInclude Include="GingivaGeneration.h" />
+    <ClInclude Include="GingivaBase.h" />
+    <ClInclude Include="MirrorTooth.h" />
+    <ClInclude Include="VirtualBiteJump.h" />
+    <ClInclude Include="CBCT\AttachCTRoots.h">
+      <Filter>CBCT</Filter>
+    </ClInclude>
+    <ClInclude Include="GenerateGingiva.h" />
+    <ClInclude Include="FakeGingivaAdditionalProcessing.h" />
+    <ClInclude Include="DentalBoolean.h" />
+    <ClInclude Include="AlignerUtils.h" />
+    <ClInclude Include="AlignerGeneration.h" />
+    <ClInclude Include="FillerGeneration.h" />
+    <ClInclude Include="ManualFillerGeom.h" />
+    <ClInclude Include="PrintingMeshHealer.h" />
+    <ClInclude Include="PrintableModelUtils.h" />
+    <ClInclude Include="FillerUtils.h" />
+    <ClInclude Include="CaseExport.h" />
+    <ClInclude Include="StagingCollisionResolve.h" />
+    <ClInclude Include="StagingCollisions.h" />
+    <ClInclude Include="StagingConstructivePlanner.h" />
+    <ClInclude Include="StagingPlanState.h" />
+    <ClInclude Include="StagingResolveRun.h" />
+    <ClInclude Include="TeethContacts.h" />
+    <ClInclude Include="TeethPositioning.h" />
+    <ClInclude Include="MLSegmentation\MLPrepareRestoreSegmentation.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\GingivaDeformers.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\BlackTriangleSaddle.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\InitialTrimline.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\TerminalToothCap.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ToothSockets.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ZeroStageRepair.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ZeroStageTopology.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ZeroStageBuilder.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\StaticGingivaDeformer.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\CrownPatches.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ZeroStageWall.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\GingivaDeformerBase.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\LaplacianGingivaDeformer.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\ArapGingivaDeformer.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\RingMotionBlending.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\NearestTeethGingivaDeformer.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\SurfaceSolve.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\MarginCorrection.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\MarginRings.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\MarginShift.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\BaseClearance.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\BaseRing.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\RootClearance.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\CollarCleanup.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\CrossingCleanup.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\StageSetCache.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+    <ClInclude Include="RealGingiva\WallFollower.h">
+      <Filter>RealGingiva</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DentalUtils.cpp" />
+    <ClCompile Include="TeethCreationHelpers.cpp" />
+    <ClCompile Include="CreateArch.cpp" />
+    <ClCompile Include="CrowdingDetection.cpp" />
+    <ClCompile Include="IPContactsRedistribution.cpp" />
+    <ClCompile Include="LoadDll.cpp" />
+    <ClCompile Include="ToothBasisTransformation.cpp" />
+    <ClCompile Include="RedesignArchForm.cpp" />
+    <ClCompile Include="ToothBasisTransformation.cpp" />
+    <ClCompile Include="ColorizeGum.cpp" />
+    <ClCompile Include="CutRootsByGingiva.cpp" />
+    <ClCompile Include="RootMovementVolume.cpp" />
+    <ClCompile Include="AttachmentFitCorrection.cpp" />
+    <ClCompile Include="AttachmentPlacement.cpp" />
+    <ClCompile Include="AttachmentPositioning.cpp" />
+    <ClCompile Include="GingivaGeneration.cpp" />
+    <ClCompile Include="GingivaBase.cpp" />
+    <ClCompile Include="MirrorTooth.cpp" />
+    <ClCompile Include="VirtualBiteJump.cpp" />
+    <ClCompile Include="CBCT\AttachCTRoots.cpp">
+      <Filter>CBCT</Filter>
+    </ClCompile>
+    <ClCompile Include="GenerateGingiva.cpp" />
+    <ClCompile Include="FakeGingivaAdditionalProcessing.cpp" />
+    <ClCompile Include="DentalBoolean.cpp" />
+    <ClCompile Include="AlignerUtils.cpp" />
+    <ClCompile Include="AlignerGeneration.cpp" />
+    <ClCompile Include="ManualFillerGeom.cpp" />
+    <ClCompile Include="PrintingMeshHealer.cpp" />
+    <ClCompile Include="PrintableModelUtils.cpp" />
+    <ClCompile Include="FillerUtils.cpp" />
+    <ClCompile Include="CaseExport.cpp" />
+    <ClCompile Include="StagingCollisionResolve.cpp" />
+    <ClCompile Include="StagingCollisions.cpp" />
+    <ClCompile Include="StagingConstructivePlanner.cpp" />
+    <ClCompile Include="StagingIPRRelief.cpp" />
+    <ClCompile Include="StagingPlanState.cpp" />
+    <ClCompile Include="StagingResolveCandidates.cpp" />
+    <ClCompile Include="StagingResolveRun.cpp" />
+    <ClCompile Include="TeethContacts.cpp" />
+    <ClCompile Include="TeethPositioning.cpp" />
+    <ClCompile Include="MLSegmentation\MLPrepareRestoreSegmentation.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\GingivaDeformers.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\BlackTriangleSaddle.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\InitialTrimline.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\TerminalToothCap.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ToothSockets.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ZeroStageRepair.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ZeroStageTopology.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ZeroStageBuilder.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\CrownPatches.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ZeroStageWall.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\GingivaDeformerBase.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\LaplacianGingivaDeformer.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\ArapGingivaDeformer.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\RingMotionBlending.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\NearestTeethGingivaDeformer.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\SurfaceSolve.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\MarginCorrection.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\MarginRings.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\MarginShift.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\BaseClearance.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\BaseRing.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\RootClearance.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\CollarCleanup.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\CrossingCleanup.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+    <ClCompile Include="RealGingiva\WallFollower.cpp">
+      <Filter>RealGingiva</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="RedesignArchForm.h" />
+    <ClCompile Include="TrimlineDentalUtils.cpp" />
+    <ClCompile Include="RedesignArchForm.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="RedesignArchForm.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CBCT">
+      <UniqueIdentifier>{131c73ba-fc2a-49dd-bc93-a854b391690c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MLSegmentation">
+      <UniqueIdentifier>{da2abf57-e4e3-4980-a7df-8833dc841b0a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RealGingiva">
+      <UniqueIdentifier>{6f7c2a41-3d18-4c9b-b1e6-2f0d5a9c7e31}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

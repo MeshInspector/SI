@@ -1,0 +1,100 @@
+name: Collect runner toolset info
+description: |
+  Print a slim snapshot of the Windows self-hosted runner state — commit
+  charge and page file size, local and public IP addresses, vcpkg revision,
+  per-triplet installed-port count, and every Visual Studio install on the
+  AMI. Intended to make AMI drift visible in every CI log so post-mortems
+  don't require a one-off diagnostic PR (see #7266 for the original
+  deeper diagnostic that traced the s3-cache issue).
+
+  Caller should pin `continue-on-error: true` on the step that uses this
+  action — the script itself ends in `exit 0`, but `continue-on-error`
+  is the belt against future regressions in the script invocation.
+
+  Also exposes the resolved vcpkg root as the `vcpkg_root` output so
+  following steps reuse it instead of re-resolving (or hardcoding) it.
+
+outputs:
+  vcpkg_root:
+    description: "vcpkg root resolved from `vcpkg` on PATH (empty if not found)."
+    value: ${{ steps.info.outputs.vcpkg_root }}
+
+runs:
+  using: composite
+  steps:
+    - name: Print toolset info
+      id: info
+      shell: pwsh
+      run: |
+        # Commit charge is the usual culprit behind C3859/C1076 — surface it
+        # in every log. All values in MB.
+        $os = Get-CimInstance Win32_OperatingSystem
+        $limitMB = [int]($os.TotalVirtualMemorySize / 1KB)
+        $availMB = [int]($os.FreeVirtualMemory / 1KB)
+        "Commit limit: $limitMB MB, committed: $($limitMB - $availMB) MB, available: $availMB MB"
+        Get-CimInstance Win32_PageFileUsage | ForEach-Object {
+          "Page file $($_.Name): $($_.AllocatedBaseSize) MB"
+        }
+        Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+          "Free disk $($_.DeviceID) $([int]($_.FreeSpace / 1MB)) MB of $([int]($_.Size / 1MB)) MB"
+        }
+        # IPs tie a CI log to the concrete machine/instance behind the runner
+        # label — needed when correlating with AWS console or firewall logs.
+        Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+          Where-Object { $_.IPAddress -ne '127.0.0.1' } |
+          ForEach-Object { "Local IP ($($_.InterfaceAlias)): $($_.IPAddress)" }
+        try {
+          "Public IP: $((Invoke-RestMethod 'https://checkip.amazonaws.com' -TimeoutSec 5).Trim())"
+        } catch {
+          "Public IP: lookup failed ($($_.Exception.Message))"
+        }
+        # Resolve vcpkg via PATH so we survive AMI bumps that moved it
+        # from C:\vcpkg to C:\code\vcpkg. Matches how `vcpkg integrate
+        # install` finds vcpkg in the real build steps — the hardcoded
+        # VCPKG_ROOT this action used to set was already dead in those
+        # steps too, it just happened to fail loudly here.
+        $vcpkg = (Get-Command vcpkg -ErrorAction SilentlyContinue).Source
+        # GitHub-hosted images ship vcpkg at the conventional location without
+        # putting it on PATH. Fall back to it, and only then extend PATH, so the
+        # later steps that run a bare `vcpkg` work there too.
+        if (-not $vcpkg -and (Test-Path 'C:\vcpkg\vcpkg.exe')) {
+          $vcpkg = 'C:\vcpkg\vcpkg.exe'
+          Write-Host 'vcpkg is not on PATH; found C:\vcpkg -- adding it to PATH'
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\vcpkg'
+        }
+        $vcpkgRoot = if ($vcpkg) { Split-Path $vcpkg } else { '' }
+        Add-Content -Path $env:GITHUB_OUTPUT -Value "vcpkg_root=$vcpkgRoot"
+        if ($vcpkg) {
+          & $vcpkg --version | Select-Object -First 1
+          if (Test-Path "$vcpkgRoot\.git") {
+            # vcpkg on self-hosted runners is owned by another user — opt
+            # into safe.directory per-invocation, not globally.
+            git -c safe.directory=* -C $vcpkgRoot describe --tags --always
+            git -c safe.directory=* -C $vcpkgRoot log -1 --format='HEAD %h %ci'
+          }
+          Write-Host '::group::vcpkg list'
+          & $vcpkg list
+          Write-Host '::endgroup::'
+          Get-ChildItem "$vcpkgRoot\installed" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $share = Join-Path $_.FullName 'share'
+            if (Test-Path $share) {
+              $n = (Get-ChildItem $share -Directory -ErrorAction SilentlyContinue).Count
+              "$($_.Name): $n ports"
+            }
+          }
+        } else {
+          Write-Host 'vcpkg not found on PATH, nor at C:\vcpkg'
+        }
+        # Hard-coded path: the runners are AMD64 Windows with the standard
+        # VS install location. Both `${env:ProgramFiles(x86)}` (pwsh string
+        # interpolation) and `[Environment]::GetEnvironmentVariable(...)`
+        # came back empty on the runner — see commits leading up to this
+        # action being extracted from build-test-windows.yml.
+        $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+        if (Test-Path $vswhere) {
+          # `-format value` accepts only one property — use JSON for both.
+          & $vswhere -all -products * -format json | ConvertFrom-Json | ForEach-Object {
+            "$($_.displayName) $($_.installationVersion)"
+          }
+        }
+        exit 0

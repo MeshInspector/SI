@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="XfTestAssertions.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="PartialOffsetHealingTest.cpp" />
+    <ClCompile Include="SmileInspectorTests.cpp" />
+    <ClCompile Include="StrategyIPRRestartTest.cpp" />
+    <ClCompile Include="AttachmentAutoPlacementTest.cpp" />
+    <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
+    <ClCompile Include="AttachmentTest.cpp" />
+    <ClCompile Include="ExtendPlanByStageTest.cpp" />
+    <ClCompile Include="ExportFilesNamingTest.cpp" />
+    <ClCompile Include="SensitiveLoggerTest.cpp" />
+    <ClCompile Include="WorkflowStepArticulationTest.cpp" />
+    <ClCompile Include="WorkflowStepOcclusalFacialTest.cpp" />
+    <ClCompile Include="WorkflowStepSegmentationTest.cpp" />
+    <ClCompile Include="WorkflowRunOrderTest.cpp" />
+    <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />
+    <ClCompile Include="WorkflowStepStagingTest.cpp" />
+    <ClCompile Include="SHA256FileTest.cpp" />
+    <ClCompile Include="CutRootsByGingivaTest.cpp" />
+    <ClCompile Include="CaseTreeTest.cpp" />
+    <ClCompile Include="CollapseWaitsTest.cpp" />
+    <ClCompile Include="StagingPlanMetricTest.cpp" />
+    <ClCompile Include="StagingIPRReliefTest.cpp" />
+    <ClCompile Include="StringUtilsTest.cpp" />
+    <ClCompile Include="TemplatePlaceholdersTest.cpp" />
+    <ClCompile Include="RegionMovableTeethTest.cpp" />
+    <ClCompile Include="TeethRangeSelectorTest.cpp" />
+    <ClCompile Include="GingivaBaseTest.cpp" />
+    <ClCompile Include="RealGingivaBaseRingTest.cpp" />
+    <ClCompile Include="FixSelfIntersectionsTest.cpp" />
+    <ClCompile Include="GingivaWallBuilderTest.cpp" />
+    <ClCompile Include="PreviewGingivaTest.cpp" />
+    <ClCompile Include="DisplacementSmootherTest.cpp" />
+    <ClCompile Include="LaplacianGingivaDeformerTest.cpp" />
+    <ClCompile Include="LayerRingsSmoothingTest.cpp" />
+    <ClCompile Include="MarginCorrectionTest.cpp" />
+    <ClCompile Include="MarginGridPivotsTest.cpp" />
+    <ClCompile Include="MeshGeometryUtilsTest.cpp" />
+    <ClCompile Include="PlannedIPRTest.cpp" />
+    <ClCompile Include="PoissonSolverTest.cpp" />
+    <ClCompile Include="PrintableModelBottomRelaxTest.cpp" />
+    <ClCompile Include="PrintableModelGridFillTest.cpp" />
+    <ClCompile Include="PrintableModelXYBaseTest.cpp" />
+    <ClCompile Include="TreatmentPlanStrategyTest.cpp" />
+    <ClCompile Include="TrimlineExportUtilsTest.cpp" />
+    <ClCompile Include="DentalBitsetThreadSafeTest.cpp" />
+    <ClCompile Include="ArchFormTest.cpp" />
+    <ClCompile Include="HuberLeastSquaresTest.cpp" />
+    <ClCompile Include="InitialTrimlineTest.cpp" />
+    <ClCompile Include="ContainerUtilsTest.cpp" />
+    <ClCompile Include="DentalContainerThreadSafeTest.cpp" />
+    <ClCompile Include="LibrariesManagerTest.cpp" />
+    <ClCompile Include="LocalStorageTest.cpp" />
+    <ClCompile Include="MainThreadTest.cpp" />
+    <ClCompile Include="MultithreadUtilsTest.cpp" />
+    <ClCompile Include="OpenCaseRequestTest.cpp" />
+    <ClCompile Include="FillerUtilsTest.cpp" />
+    <ClCompile Include="GingivaBaseMigrationTest.cpp" />
+    <ClCompile Include="GingivaColorMapTest.cpp" />
+    <ClCompile Include="RealGingivaDeformersTest.cpp" />
+    <ClCompile Include="RequestedFilesOrderTest.cpp" />
+    <ClCompile Include="DentalBooleanTest.cpp" />
+    <ClCompile Include="DentalBitsetTest.cpp" />
+    <ClCompile Include="DentalContainerTest.cpp" />
+    <ClCompile Include="ToothIdTest.cpp" />
+    <ClCompile Include="ToothSocketsTest.cpp" />
+    <ClCompile Include="XfExtractorTest.cpp" />
+    <ClCompile Include="XfUtilsSlerpTest.cpp" />
+    <ClCompile Include="VeneerPositioningTest.cpp" />
+    <ClCompile Include="ArchExpansionTest.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\SmileInspectorApp\SmileInspectorApp.vcxproj" />
+  </ItemGroup>
+</Project>

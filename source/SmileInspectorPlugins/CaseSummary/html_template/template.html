@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+/* ── Reset / base ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; background: #ccc; }
+
+/* ── A4 page ── */
+.page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 15mm;
+    background: #fff;
+    margin: 10mm auto;
+    page-break-after: always;
+    overflow: hidden;
+    position: relative;
+}
+@media print {
+    body { background: #fff; }
+    .page { margin: 0; page-break-after: always; }
+}
+
+/* ── Shared header ── */
+.header { display: flex; justify-content: space-between; margin-bottom: 28px; }
+.brand  { display: flex; align-items: center; }
+.logo   { height: 56px; margin-right: 14px; }
+.brand-text { display: flex; flex-direction: column; justify-content: center; }
+.brand-smile    { font-size: 32px; font-weight: 800; color: #1a202c; line-height: 1; letter-spacing: 1px; }
+.brand-inspector { font-size: 17px; font-weight: 500; color: #4a5568; letter-spacing: 4px; margin-top: 4px; }
+
+.info-table { border-collapse: collapse; float: right; margin-top: 4px; min-width: 220px; }
+.info-table td { padding: 7px 0; border-bottom: 1px solid #f0f0f0; vertical-align: top; font-size: 13px; }
+.info-table td:first-child { color: #2d3748; font-weight: 600; padding-right: 16px; white-space: nowrap; }
+.info-table td:last-child  { text-align: right; color: #4a5568; }
+.step-text { color: #718096; font-size: 12px; line-height: 1.6; display: block; }
+
+/* ── Section title ── */
+.title-row  { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; margin-top: 36px; clear: both; }
+.title-text { font-size: 20px; font-weight: 700; color: #1a202c; white-space: nowrap; }
+.title-line { flex: 1; height: 1px; background: #e2e8f0; }
+
+/* ── Page 1 – photo grid ── */
+.photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+}
+.photo-slot {
+    aspect-ratio: 4/3;
+    overflow: hidden;
+    background: #FFC5C5;
+    border-radius: 4px;
+}
+.photo-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.doctors-notes { margin-top: 22px; }
+.notes-title   { font-size: 14px; font-weight: 700; color: #1a202c; margin-bottom: 6px; }
+.notes-box     { min-height: 70px; border: 1px solid #e2e8f0; border-radius: 4px;
+                 padding: 8px; font-size: 12px; color: #4a5568; }
+
+/* ── Pages 3 & 4 – tooth arch chart ── */
+.legend-row        { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.legend            { width: 210px; }
+.legend-attachment { width: 367px; margin-bottom: 10px; }
+
+.chart { width: 100%; height: 340px; overflow: visible; position: relative; }
+.chart-inner {
+    position: absolute; left: 50%; top: 30px;
+    transform-origin: 395px 0;
+    transform: translateX(-395px) scale(1.32);
+    width: 800px; height: 280px;
+}
+.cross-line-h {
+    position: absolute; left: 150px; top: 102px; width: 490px; height: 2px;
+    background: #edf2f7; z-index: 0;
+}
+.cross-line-v {
+    position: absolute; left: 395px; top: 30px; width: 2px; height: 140px;
+    background: #edf2f7; z-index: 0;
+}
+.tooth {
+    position: absolute; transform: translate(-50%, -50%);
+    text-align: center; z-index: 10;
+}
+.tooth.missing   img { filter: grayscale(100%) brightness(70%); }
+.tooth.extracted img { filter: url(#extracted-filter); }
+.ipr-layer {
+    position: absolute; left: 0; top: 0; width: 800px; height: 300px;
+    pointer-events: none; z-index: 20; overflow: visible;
+}
+
+/* ── Page 4 – attachment legend ── */
+.legend-inline { display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: flex-end; }
+.legend-item   { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #4a5568; }
+.swatch        { display: inline-block; border-radius: 2px; }
+.sw-circle     { width: 10px; height: 10px; border-radius: 50%; }
+.sw-grey       { background: #9ca3af; }
+.sw-pink       { background: #F1A1A1; }
+.sw-blue       { background: #2563eb; }
+.sw-red        { background: #ef4444; }
+.sw-outline    { width: 10px; height: 10px; border: 1.5px solid #2563eb; }
+
+/* ── Page 5 – aligner spec ── */
+.aligner-section  { position: relative; margin-bottom: 24px; }
+.arch-svg-wrap    { position: relative; width: 100%; }
+.arch-svg         { width: 100%; display: block; overflow: visible; }
+.arch-label-row   { display: flex; justify-content: space-between; align-items: center;
+                     font-size: 11px; color: #718096; font-weight: 500; margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════
+     SVG FILTERS  (shared, invisible, referenced by pages 3-5)
+     ════════════════════════════════════════════════════ -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Extracted teeth: pink tint that preserves dark labels and transparency (pages 3-5) -->
+    <!-- 1) flood pink everywhere; 2) multiply-blend keeps dark pixels dark, lightens whites; -->
+    <!-- 3) composite "in" clips result to original alpha – no pink outside the tooth outline -->
+    <filter id="extracted-filter" color-interpolation-filters="sRGB">
+      <feFlood flood-color="#F1A1A1" result="pink"/>
+      <feBlend in="SourceGraphic" in2="pink" mode="multiply" result="blended"/>
+      <feComposite in="blended" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <!-- Missing teeth: greyscale + brightness 70% (pages 3-5) -->
+    <filter id="grey2">
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="0.7"/>
+        <feFuncG type="linear" slope="0.7"/>
+        <feFuncB type="linear" slope="0.7"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>
+
+
+<!-- ════════════════════════════════════════════════════
+     PHOTO PAGES – Treatment Plan and Photos (1 per 9 photos)
+     ════════════════════════════════════════════════════ -->
+{% for page in photo_pages %}
+<div class="page">
+  {% include "_page_header.html" %}
+
+  <div class="title-row">
+    <div class="title-text">Treatment Plan and Photos</div>
+    <div class="title-line"></div>
+  </div>
+
+  <div class="photo-grid">
+    {% for photo in page.photos %}
+    <div class="photo-slot">
+      <img src="{{ photo.src }}" alt="photo">
+    </div>
+    {% endfor %}
+  </div>
+</div><!-- end photo page -->
+{% endfor %}
+
+
+<!-- ════════════════════════════════════════════════════
+     PAGE 2 – Clinical Parameters
+     ════════════════════════════════════════════════════ -->
+<div class="page">
+  {% include "_page_header.html" %}
+
+  <div class="title-row" style="margin-top:10px;">
+    <div class="title-text">Clinical parameters</div>
+    <div class="title-line"></div>
+  </div>
+
+  <div class="doctors-notes">
+    <div class="notes-title">Doctor's notes:</div>
+    <div class="notes-box">{{ clinical.doctors_notes }}</div>
+  </div>
+</div><!-- end page 2 -->
+
+
+<!-- ════════════════════════════════════════════════════
+     PAGE 3 – Separation Scheme
+     ════════════════════════════════════════════════════ -->
+<div class="page">
+  {% include "_page_header.html" %}
+
+  <div class="title-row">
+      <div class="title-text">Interproximal Reduction Scheme</div>
+    <div class="title-line"></div>
+  </div>
+
+  <div class="legend-row">
+    <img src="IprPageLegend.svg" class="legend" style="width:168px;" alt="Legend" onerror="this.style.display='none'"/>
+  </div>
+
+  <div class="chart" style="margin-top:20mm;">
+    <div class="chart-inner">
+      <div class="cross-line-h"></div>
+      <div class="cross-line-v"></div>
+
+      <!-- Tooth images -->
+      {% for tooth in teeth %}
+      <div class="tooth {% if tooth.missing %}missing{% endif %} {% if tooth.extracted %}extracted{% endif %}"
+           style="left:{{ tooth.x }}px; top:{{ tooth.y }}px;">
+        <img src="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"/>
+      </div>
+      {% endfor %}
+
+      <!-- IPR labels (leader line + per-stage hexagons) -->
+      <svg class="ipr-layer">
+        {% for ipr in ipr %}
+        <!-- Leader line from tooth contact point -->
+        <line x1="{{ ipr.x }}" y1="{{ ipr.y_start }}"
+              x2="{{ ipr.x }}" y2="{{ ipr.y_end }}"
+              stroke="#718096" stroke-width="1"/>
+        <circle cx="{{ ipr.x }}" cy="{{ ipr.y_start }}"
+                r="2" fill="white" stroke="#718096" stroke-width="1"/>
+        <!-- Per-stage entry: stage number left of line tip, value hex to the right -->
+        {% for s in ipr.stages %}
+        <polygon points="{{ s.poly }}" fill="white" stroke="#718096" stroke-width="1"/>
+        <text x="{{ s.lbl_x }}" y="{{ s.lbl_y }}"
+              font-size="8" fill="#2563eb" font-weight="bold" text-anchor="middle">{{ s.stage }}</text>
+        <text x="{{ s.hex_cx }}" y="{{ s.hex_y + 3.5 }}"
+              font-size="9" fill="#1a202c" font-weight="bold" text-anchor="middle">{{ s.val }}</text>
+        {% endfor %}
+        <!-- Separator + total hex (only when there are multiple stages) -->
+        {% if ipr.multi %}
+        <line x1="{{ ipr.sep_x1 }}" y1="{{ ipr.sep_y }}"
+              x2="{{ ipr.sep_x2 }}" y2="{{ ipr.sep_y }}"
+              stroke="#cbd5e0" stroke-width="1"/>
+        <polygon points="{{ ipr.polygon_points }}" fill="white" stroke="#718096" stroke-width="1"/>
+        <text x="{{ ipr.tot_cx }}" y="{{ ipr.hex_y + 3.5 }}"
+              font-size="9" fill="#1a202c" font-weight="bold" text-anchor="middle">{{ ipr.value }}</text>
+        {% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+  </div>
+</div><!-- end page 3 -->
+
+
+<!-- ════════════════════════════════════════════════════
+     PAGE 4 – Attachment Specification
+     ════════════════════════════════════════════════════ -->
+<div class="page">
+  {% include "_page_header.html" %}
+
+  <div class="title-row">
+    <div class="title-text">Attachment specification</div>
+    <div class="title-line"></div>
+  </div>
+
+  <div class="legend-row">
+    <img src="AttachmentLegend.svg" class="legend-attachment" alt="Legend" onerror="this.style.display='none'"/>
+  </div>
+
+  <div class="chart">
+    <div class="chart-inner">
+      <div class="cross-line-h"></div>
+      <div class="cross-line-v"></div>
+
+      <!-- Tooth images (same arch as page 3) -->
+      {% for tooth in teeth %}
+      <div class="tooth {% if tooth.missing %}missing{% endif %} {% if tooth.extracted %}extracted{% endif %}"
+           style="left:{{ tooth.x }}px; top:{{ tooth.y }}px;">
+        <img src="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"/>
+      </div>
+      {% endfor %}
+
+      <!-- Attachment markers: circles inside teeth + leader line + stacked stage labels -->
+      <svg class="ipr-layer">
+        {% for tooth in teeth %}
+        {% if tooth.has_att %}
+        <!-- Circles inside tooth (one per attachment) -->
+        {% for c in tooth.att_circles %}
+        <circle cx="{{ c.cx }}" cy="{{ c.cy }}" r="{{ c.r }}" fill="{{ c.fill }}" opacity="0.85"/>
+        {% endfor %}
+        <!-- Single leader line; dot at the tooth-side end -->
+        <line x1="{{ tooth.x }}" y1="{{ tooth.att_line_y1 }}"
+              x2="{{ tooth.x }}" y2="{{ tooth.att_line_y2 }}"
+              stroke="#94a3b8" stroke-width="0.8"/>
+        <circle cx="{{ tooth.x }}" cy="{{ tooth.att_line_y1 }}" r="2" fill="#94a3b8"/>
+        <!-- Stacked stage-range labels at the far end of the leader line -->
+        {% for lbl in tooth.att_labels %}
+        <text x="{{ tooth.x }}" y="{{ lbl.y }}"
+              font-size="9" font-weight="bold" fill="{{ lbl.fill }}" text-anchor="middle">{{ lbl.text }}</text>
+        {% endfor %}
+        {% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+  </div>
+</div><!-- end page 4 -->
+
+
+<!-- ════════════════════════════════════════════════════
+     PAGE 5 – Aligner Specification
+     ════════════════════════════════════════════════════ -->
+<div class="page">
+  {% include "_page_header.html" %}
+
+  <div class="title-row">
+    <div class="title-text">Aligner specification</div>
+    <div class="title-line"></div>
+  </div>
+
+  <div class="legend-row">
+    <img src="AlignerPageLegend.svg" class="legend-attachment" style="width:168px;" alt="Legend" onerror="this.style.display='none'"/>
+  </div>
+
+  <!-- ── Upper arch (buccal above the tooth row) ── -->
+  <div style="height:40px;"></div>
+  <div style="margin-bottom:6px;">
+    <div class="arch-label-row">
+      <span>Buccal</span><span>Buccal</span>
+    </div>
+    <div class="arch-svg-wrap">
+      <svg class="arch-svg" viewBox="0 50 800 100" preserveAspectRatio="xMidYMid meet">
+        <!-- Aligner body outline -->
+        <path d="{{ upper_aligner_path }}" fill="rgba(219,234,254,0.55)" stroke="#93c5fd" stroke-width="1.2"/>
+        <!-- Tooth images -->
+        {% for tooth in upper_linear %}
+        {% if tooth.missing %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}" filter="url(#grey2)"/>
+        {% else %}
+        {% if tooth.extracted %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}" filter="url(#extracted-filter)"/>
+        {% else %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}"/>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+    <div class="arch-label-row">
+      <span>Lingual</span><span>Lingual</span>
+    </div>
+  </div>
+
+  <!-- ── Lower arch (buccal below the tooth row) ── -->
+  <div style="margin-top:70px;">
+    <div class="arch-label-row">
+      <span>Lingual</span><span>Lingual</span>
+    </div>
+    <div class="arch-svg-wrap">
+      <svg class="arch-svg" viewBox="0 50 800 100" preserveAspectRatio="xMidYMid meet">
+        <!-- Aligner body outline -->
+        <path d="{{ lower_aligner_path }}" fill="rgba(219,234,254,0.55)" stroke="#93c5fd" stroke-width="1.2"/>
+        <!-- Tooth images -->
+        {% for tooth in lower_linear %}
+        {% if tooth.missing %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}" filter="url(#grey2)"/>
+        {% else %}
+        {% if tooth.extracted %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}" filter="url(#extracted-filter)"/>
+        {% else %}
+        <image href="teeth/{{ notation }}/tooth_{{ tooth.fdi }}.svg"
+               x="{{ tooth.x - tooth.half_w }}" y="{{ tooth.y - tooth.half_h }}"
+               width="{{ tooth.img_w }}" height="{{ tooth.img_h }}"/>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      </svg>
+    </div>
+    <div class="arch-label-row">
+      <span>Buccal</span><span>Buccal</span>
+    </div>
+  </div>
+
+</div><!-- end page 5 -->
+
+</body>
+</html>

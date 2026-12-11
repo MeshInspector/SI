@@ -1,0 +1,263 @@
+name: Build and test MacOS
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+      app_version:
+        required: true
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        default: true
+      environment:
+        required: false
+        type: string
+        default: "dev"
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+    inputs:
+      app_version:
+        required: false
+        description: app_version to be set
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: false
+        type: boolean
+        description: whether need to upload artifacts
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos-build:
+    timeout-minutes: 60
+    runs-on: [ self-hosted, macos, arm64, build, smileinspector ]
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [ Release ]
+    steps:
+      # https://github.com/actions/checkout/issues/354#issuecomment-759282642
+      - name: Clear workspace
+        if: false
+        run: rm -rf ${{ github.workspace }} && mkdir ${{ github.workspace }}
+
+      - name: Checkout main repo (no submodules yet)
+        if: false
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          fetch-depth: 1
+
+      - name: Auth git with gh cli
+        if: false
+        run: |
+          echo "${{ secrets.CHECKOUT_TOKEN }}" | gh auth login --with-token
+          gh auth setup-git
+
+      - name: Get MeshLib submodule commit hash
+        if: false
+        id: get-mic-hash
+        run: |
+          git submodule update --init --depth=1 thirdparty/MeshLib
+          HASH=$(git -C thirdparty/MeshLib rev-parse HEAD)
+          echo "mic_hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore MeshLib from cache
+        if: false
+        uses: actions/cache@v6
+        with:
+          path: |
+            thirdparty/MeshLib
+            .git/modules/thirdparty/MeshLib
+          key: meshlib-${{ steps.get-mic-hash.outputs.mic_hash }}
+
+      - name: Checkout repo (now with submodules)
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Create virtualenv
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          echo PATH=$PATH >> $GITHUB_ENV
+
+      - name: install Brew deps
+        run: ./scripts/install_brew_requirements.sh
+        working-directory: ./thirdparty/MeshLib
+
+      - name: build MeshLib thirdparties
+        run: ./scripts/build_thirdparty.sh
+        working-directory: ./thirdparty/MeshLib
+
+      - name: update application version
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: python3 ./scripts/update_application_version.py ${{inputs.app_version}}
+
+      - name: Update authorization environment
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          python3 -m pip install json5
+          python3 ./scripts/update_environment_config.py "${{inputs.environment}}"
+
+      - name: build thirdparties
+        run: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
+          echo $PATH
+          brew install cmake tl-expected nlohmann-json catch2 python@3.12
+          ./scripts/build_thirdparty.sh
+
+      - name: report the Boost, OpenVDB and OpenSSL the build will see
+        run: |
+          # Two Homebrews can live on the runner, the arm64 one and an Intel one under /usr/local: whichever
+          # headers or libraries win decide what the build compiles and links against.
+          echo "::group::Boost"
+          brew list --versions boost
+          ls -d "$(brew --prefix)"/Cellar/boost/* || true
+          for BOOST_DIR in "$(brew --prefix)" "$(brew --prefix boost)" /usr/local ; do
+            echo "${BOOST_DIR}:"
+            grep -E '^#define BOOST_LIB_VERSION' "${BOOST_DIR}/include/boost/version.hpp" || true
+            grep -c 'boost/url/impl/url.hpp' "${BOOST_DIR}/include/boost/url/url.hpp" || true
+          done
+          # Boost.URL is header-only since 1.92, so a pre-1.92 copy of its headers anywhere on
+          # the include path makes us link against symbols libboost_url no longer exports.
+          find . -path ./.git -prune -o -path '*boost/url/url.hpp' -print
+          echo "::endgroup::"
+
+          echo "::group::OpenVDB"
+          brew list --versions openvdb
+          ls -l "$(brew --prefix openvdb)"/lib/libopenvdb* || true
+          # The namespace the objects are built for is v<major>_<minor> of whichever headers win.
+          for VDB_DIR in "$(brew --prefix)" "$(brew --prefix openvdb)" thirdparty/MeshLib /usr/local ; do
+            echo "${VDB_DIR}:"
+            grep -E '^#define OPENVDB_LIBRARY_VERSION_STRING' "${VDB_DIR}/include/openvdb/version.h" 2>/dev/null || echo "  no openvdb/version.h"
+          done
+          find . -path ./.git -prune -o -path '*openvdb/version.h' -print
+          echo "::endgroup::"
+
+          echo "::group::OpenSSL"
+          brew list --versions openssl@3
+          # The arm64 link drops a library built for x86_64, so the architecture is what matters here.
+          for SSL_DIR in "$(brew --prefix openssl@3)" /usr/local/opt/openssl@3 ; do
+            echo "${SSL_DIR}:"
+            lipo -archs "${SSL_DIR}/lib/libcrypto.dylib" 2>/dev/null || echo "  no libcrypto.dylib"
+          done
+          echo "::endgroup::"
+
+      - name: build
+        run: ./scripts/build_source_mac.sh
+
+      #- name: Run Start-and-Exit Test
+      #  timeout-minutes: 5
+      #  run: |
+      #    pwd
+      #    MR_LOCAL_RESOURCES=1 ./build/bin/SmileInspector.app/Contents/MacOS/SmileInspector -tryHidden -noTelemetry -noEventLoop -unloadPluginsAtEnd
+
+      - name: create .App
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: ./scripts/distribution_apple.sh
+
+      - name: record the bill of materials
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          APP_VERSION='${{ inputs.app_version }}' \
+            ./scripts/write_bom.sh SmileInspector_mac_${{inputs.app_version}}_bom.txt
+
+      # Onto the release, which outlives any artifact, and stays as private as the repository itself.
+      - name: Upload the bill of materials to the release
+        if: ${{ inputs.UPLOAD_ARTIFACTS && inputs.tag != '' }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release upload --clobber ${{inputs.tag}} \
+                            SmileInspector_mac_${{inputs.app_version}}_bom.txt
+          # gh says nothing on success when stdout is not a terminal; this is the proof it landed.
+          gh release view ${{inputs.tag}} --json assets --jq '.assets[].name'
+
+      - name: Zip the App
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: zip -r -y SmileInspector_mac_${{inputs.app_version}}.zip ./SmileInspector.app
+
+      #- name: Upload Distributions
+      #  if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release'}}
+      #  run: |
+      #    echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+      #    gh release upload --clobber ${{inputs.tag}} \
+      #                      SmileInspector_mac_${{inputs.app_version}}.zip
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        with:
+          name: SmileInspectorApp-macos-arm
+          path: ./SmileInspector_mac_${{inputs.app_version}}.zip
+          retention-days: 1
+
+  macos-codesign:
+    if: ${{ inputs.UPLOAD_ARTIFACTS }}
+    needs: [ macos-build ]
+    timeout-minutes: 50
+    runs-on: [ self-hosted, macos, arm64, build, smileinspector ]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-arm-codesign ]
+        include:
+          - os: macos-arm-codesign
+            platform: arm
+    steps:
+      - name: Checkout main repo (no submodules yet)
+        if: false
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          fetch-depth: 1
+
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v8
+        with:
+          pattern: SmileInspectorApp-macos-arm
+          merge-multiple: true
+
+      - name: Unzip artifact
+        run: |
+          rm -rf SmileInspector.app || true
+          unzip -q SmileInspector_mac_${{inputs.app_version}}.zip
+
+      - name: Codesign
+        env:
+          KEYCHAIN_NAME: build.keychain
+        run: |
+          security unlock-keychain -p ${{ secrets.MACOS_BUILD_KEYCHAIN_PASS }} "$KEYCHAIN_NAME"
+          security list-keychains -s "$KEYCHAIN_NAME"
+          security default-keychain -s "$KEYCHAIN_NAME"
+          security set-keychain-settings -lut 600 "$KEYCHAIN_NAME"
+
+          # for non interactive codesigning
+          security set-key-partition-list -S apple-tool:,apple: -s -k ${{ secrets.MACOS_BUILD_KEYCHAIN_PASS }} build.keychain
+
+          ./scripts/codesign_macos_app.sh ${{inputs.app_version}}
+          mv SmileInspector_signed.pkg SmileInspector_mac_${{inputs.app_version}}.pkg
+
+      - name: Upload Distributions
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          gh release upload --clobber ${{inputs.tag}} \
+                            SmileInspector_mac_${{inputs.app_version}}.pkg
+
+      - name: Delete Artifact
+        if: always()
+        uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
+        with:
+          name: SmileInspectorApp-macos-arm
+          failOnError: false

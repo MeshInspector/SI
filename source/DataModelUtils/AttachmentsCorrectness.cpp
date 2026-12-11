@@ -1,0 +1,832 @@
+#include "AttachmentsCorrectness.h"
+
+#include "i18n.h"
+
+#include "DataModel/Gingiva.h"
+#include "DataModel/ToothStagesUtils.h"
+
+#include "MRMesh/MRMeshCollide.h"
+#include "MRMesh/MRMeshMeshDistance.h"
+
+namespace
+{
+
+constexpr size_t cMaxProblemLinesShown = 12;
+
+using Settings = AttachmentsCorrectness::CheckSettings;
+
+// The session settings, and the config they were last reconciled with
+struct SessionCheckSettings
+{
+    Settings session = AttachmentsCorrectness::checkSettingsFromConfig();
+    Settings configSeen = session;
+};
+
+SessionCheckSettings& sSessionCheckSettings()
+{
+    static SessionCheckSettings sessionCheckSettings;
+    return sessionCheckSettings;
+}
+
+template <typename T>
+void sAdoptConfigChange( T& sessionValue, const T& configSeenValue, const T& configValue )
+{
+    if ( configSeenValue != configValue )
+        sessionValue = configValue;
+}
+
+void sAdoptConfigChanges( SessionCheckSettings& state, const Settings& config )
+{
+    if ( state.configSeen == config )
+        return;
+    Settings& session = state.session;
+    const Settings& seen = state.configSeen;
+    sAdoptConfigChange( session.checkToothContact, seen.checkToothContact, config.checkToothContact );
+    sAdoptConfigChange( session.checkDegenerateRange, seen.checkDegenerateRange, config.checkDegenerateRange );
+    sAdoptConfigChange( session.checkOppositeJawTeeth, seen.checkOppositeJawTeeth, config.checkOppositeJawTeeth );
+    sAdoptConfigChange( session.checkOtherAttachments, seen.checkOtherAttachments, config.checkOtherAttachments );
+    sAdoptConfigChange( session.checkGingiva, seen.checkGingiva, config.checkGingiva );
+    sAdoptConfigChange( session.checkCloseToGum, seen.checkCloseToGum, config.checkCloseToGum );
+    sAdoptConfigChange( session.checkCloseToNeighbor, seen.checkCloseToNeighbor, config.checkCloseToNeighbor );
+    sAdoptConfigChange( session.closeToGumDistance, seen.closeToGumDistance, config.closeToGumDistance );
+    sAdoptConfigChange( session.closeToNeighborDistance, seen.closeToNeighborDistance, config.closeToNeighborDistance );
+    state.configSeen = config;
+}
+
+} // namespace
+
+namespace AttachmentsCorrectness
+{
+
+CheckSettings checkSettingsFromConfig()
+{
+    CheckSettings settings;
+    settings.checkToothContact = MLHelpers::getConfig<bool, "technical.Attachments.checkToothContact">();
+    settings.checkDegenerateRange = MLHelpers::getConfig<bool, "technical.Attachments.checkStageRange">();
+    settings.checkOppositeJawTeeth = MLHelpers::getConfig<bool, "technical.Attachments.checkOppositeJawCollision">();
+    settings.checkOtherAttachments = MLHelpers::getConfig<bool, "technical.Attachments.checkAttachmentCollision">();
+    settings.checkGingiva = MLHelpers::getConfig<bool, "technical.Attachments.checkGingivaCollision">();
+    settings.checkCloseToGum = MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToGum">();
+    settings.checkCloseToNeighbor = MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToNeighbor">();
+    settings.closeToGumDistance = MLHelpers::getConfig<float, "technical.Attachments.checkCloseToGumDistance">();
+    settings.closeToNeighborDistance =
+        MLHelpers::getConfig<float, "technical.Attachments.checkCloseToNeighborDistance">();
+    return settings;
+}
+
+CheckSettings sessionCheckSettings()
+{
+    auto& state = sSessionCheckSettings();
+    sAdoptConfigChanges( state, checkSettingsFromConfig() );
+    return state.session;
+}
+
+void setSessionCheckSettings( const CheckSettings& settings )
+{
+    auto& state = sSessionCheckSettings();
+    sAdoptConfigChanges( state, checkSettingsFromConfig() );
+    if ( state.session == settings )
+        return;
+    state.session = settings;
+    DataModel::signal()( Event::Type::AttachmentChecksChanged );
+}
+
+} // namespace AttachmentsCorrectness
+
+namespace
+{
+
+struct PositionedMesh
+{
+    const MR::Mesh* mesh = nullptr;
+    MR::AffineXf3f worldXf;
+    MR::Box3f worldBox;
+};
+
+PositionedMesh sMakePositionedMesh( const MR::Mesh* mesh, const MR::AffineXf3f& worldXf )
+{
+    PositionedMesh result;
+    if ( !mesh )
+        return result;
+
+    result.mesh = mesh;
+    result.worldXf = worldXf;
+    result.worldBox = MR::transformed( mesh->getBoundingBox(), worldXf );
+    return result;
+}
+
+bool sMeshesIntersect( const PositionedMesh& a, const PositionedMesh& b )
+{
+    if ( !a.mesh || !b.mesh )
+        return false;
+
+    if ( !a.worldBox.intersects( b.worldBox ) )
+        return false;
+
+    const MR::AffineXf3f rigidB2A = a.worldXf.inverse() * b.worldXf;
+    return !MR::findCollidingTriangles( *a.mesh, *b.mesh, &rigidB2A, true ).empty();
+}
+
+bool sMeshesCloserThan( const PositionedMesh& a, const PositionedMesh& b, const float threshold )
+{
+    if ( !a.mesh || !b.mesh )
+        return false;
+
+    if ( !a.worldBox.intersects( b.worldBox.expanded( MR::Vector3f::diagonal( threshold ) ) ) )
+        return false;
+
+    const MR::AffineXf3f rigidB2A = a.worldXf.inverse() * b.worldXf;
+    const float threshSq = threshold * threshold;
+    return MR::findDistance( *a.mesh, *b.mesh, &rigidB2A, threshSq ).distSq < threshSq;
+}
+
+struct AttachmentEntry
+{
+    std::shared_ptr<DataModel::Attachment> attachment;
+    const MR::Mesh* toothMesh = nullptr;
+    ToothID tid;
+    int firstStage = 0;
+    int lastStage = 0;
+    bool rangeProducible = false;
+    std::shared_ptr<MR::Mesh> bakedMesh;
+};
+
+std::vector<AttachmentEntry> sCollectAttachments(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const bool bakeMeshes = true )
+{
+    std::vector<AttachmentEntry> entries;
+    for ( const auto& tooth : DataModel::getTeeth( jawPair ) )
+    {
+        const MR::Mesh* toothMesh = tooth.value() ? tooth.value()->meshPtr() : nullptr;
+        for ( const auto& attachment : DataModel::getAttachments( tooth ) )
+        {
+            if ( !attachment )
+                continue;
+
+            AttachmentEntry entry;
+            entry.attachment = attachment;
+            entry.toothMesh = toothMesh;
+            entry.tid = tooth.id();
+
+            const auto& range = attachment->getAvailabilityRange();
+            entry.firstStage = range.stageStart;
+            entry.lastStage = std::min( range.stageEnd, DataModel::lastStageOf( entry.tid.jawType() ) );
+            entry.rangeProducible = entry.firstStage >= 0 && entry.firstStage <= entry.lastStage;
+
+            if ( bakeMeshes )
+            {
+                if ( const auto* meshPtr = attachment->meshPtr() )
+                {
+                    auto baked = std::make_shared<MR::Mesh>( *meshPtr );
+                    baked->transform( attachment->xf() );
+                    entry.bakedMesh = std::move( baked );
+                }
+            }
+
+            entries.push_back( std::move( entry ) );
+        }
+    }
+    return entries;
+}
+
+std::string sAttachmentTitle( const AttachmentEntry& entry )
+{
+    return fmt::format( f_tr( "tooth {}, '{}'" ), toString( entry.tid ), entry.attachment->getShapeName() );
+}
+
+void sPushProblem(
+    std::vector<AttachmentsCorrectness::Problem>& problems, AttachmentsCorrectness::ProblemType type,
+    const AttachmentEntry& entry, int stageIndex, std::string text,
+    std::weak_ptr<DataModel::Attachment> otherAttachment = {}, ToothID otherTid = {} )
+{
+    AttachmentsCorrectness::Problem problem;
+    problem.type = type;
+    problem.tid = entry.tid;
+    problem.attachment = entry.attachment;
+    problem.otherAttachment = std::move( otherAttachment );
+    problem.otherTid = otherTid;
+    problem.stageIndex = stageIndex;
+    problem.text = std::move( text );
+    problems.push_back( std::move( problem ) );
+}
+
+void sCheckDegenerateRanges(
+    const std::vector<AttachmentEntry>& entries, const DataModel::Attachment* onlyForAttachment,
+    std::vector<AttachmentsCorrectness::Problem>& problems )
+{
+    for ( const auto& entry : entries )
+    {
+        if ( onlyForAttachment && entry.attachment.get() != onlyForAttachment )
+            continue;
+
+        const auto& range = entry.attachment->getAvailabilityRange();
+        const int lastStage = DataModel::lastStageOf( entry.tid.jawType() );
+
+        const auto verdict = AttachmentsCorrectness::classifyRange( range, lastStage );
+        // a jaw without a final position produces no aligners, only a corrupt range is still the attachment own fault
+        if ( !AttachmentsCorrectness::hasStagesToCheck( lastStage ) &&
+             verdict != AttachmentsCorrectness::RangeVerdict::Empty )
+            continue;
+
+        std::string text;
+        switch ( verdict )
+        {
+        case AttachmentsCorrectness::RangeVerdict::Ok:
+            continue;
+        case AttachmentsCorrectness::RangeVerdict::Empty:
+            text = fmt::format(
+                f_tr( "{}: availability range is empty ({}-{})." ), sAttachmentTitle( entry ), range.stageStart,
+                range.stageEnd );
+            break;
+        case AttachmentsCorrectness::RangeVerdict::StartsAfterLastStage:
+            text = fmt::format(
+                f_tr(
+                    "{}: starts on stage {} while the last stage of the jaw is {} - the attachment is never "
+                    "produced." ),
+                sAttachmentTitle( entry ), range.stageStart, lastStage );
+            break;
+        case AttachmentsCorrectness::RangeVerdict::InitialModelOnly:
+            text = fmt::format(
+                f_tr( "{}: present on the initial model only and disappears from aligner 1." ),
+                sAttachmentTitle( entry ) );
+            break;
+        }
+
+        sPushProblem( problems, AttachmentsCorrectness::ProblemType::DegenerateRange, entry, -1, std::move( text ) );
+    }
+}
+
+void sCheckToothContact(
+    const std::vector<AttachmentEntry>& entries, const DataModel::Attachment* onlyForAttachment,
+    std::vector<AttachmentsCorrectness::Problem>& problems )
+{
+    for ( const auto& entry : entries )
+    {
+        if ( onlyForAttachment && entry.attachment.get() != onlyForAttachment )
+            continue;
+
+        // Shapes modifying no volume are dropped when the printable model is built, contact means nothing for them.
+        if ( entry.attachment->getVolumeModificationType() ==
+             DataModel::Attachment::VolumeModificationType::NO_VOLUME_MODIFICATION )
+            continue;
+
+        const auto& attachmentMesh = entry.attachment->meshPtr();
+        // An empty attachment mesh would pass the insideness test as trivially inside.
+        if ( !entry.toothMesh || !attachmentMesh || attachmentMesh->topology.numValidFaces() == 0 )
+            continue;
+
+        const auto contactVerdict = AttachmentsCorrectness::classifyToothContact(
+            *attachmentMesh, *entry.toothMesh, entry.attachment->getXfFromShape() );
+        if ( contactVerdict == AttachmentsCorrectness::ToothContactVerdict::Ok )
+            continue;
+
+        AttachmentsCorrectness::ProblemType type = AttachmentsCorrectness::ProblemType::NoToothContact;
+        std::string text;
+        if ( contactVerdict == AttachmentsCorrectness::ToothContactVerdict::NoContact )
+            text = fmt::format(
+                f_tr( "{}: does not touch the tooth - the attachment has no effect." ), sAttachmentTitle( entry ) );
+        else
+        {
+            type = AttachmentsCorrectness::ProblemType::SunkIntoTooth;
+            text = fmt::format(
+                f_tr( "{}: is fully sunk into the tooth - the attachment has no effect." ), sAttachmentTitle( entry ) );
+        }
+
+        sPushProblem( problems, type, entry, -1, std::move( text ) );
+    }
+}
+
+using PositionedAttachments = std::vector<std::pair<const AttachmentEntry*, PositionedMesh>>;
+
+PositionedAttachments sPositionAttachments(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<AttachmentEntry>& entries, const int stage,
+    const bool fromScene )
+{
+    PositionedAttachments positioned;
+    for ( const auto& entry : entries )
+    {
+        if ( !entry.rangeProducible || stage < entry.firstStage || stage > entry.lastStage )
+            continue;
+
+        if ( !DataModel::isToothPresented( jawPair, entry.tid, stage ) )
+            continue;
+
+        if ( fromScene )
+            positioned.emplace_back(
+                &entry, sMakePositionedMesh( entry.attachment->meshPtr(), entry.attachment->worldXf() ) );
+        else
+        {
+            const MR::AffineXf3f toothWorldXf =
+                DataModel::calcToothStageWorldTransform( jawPair, entry.tid, stage, true );
+            positioned.emplace_back( &entry, sMakePositionedMesh( entry.bakedMesh.get(), toothWorldXf ) );
+        }
+    }
+    return positioned;
+}
+
+struct StageContext
+{
+    const std::shared_ptr<DataModel::JawPair>& jawPair;
+    int stage = 0;
+    const PositionedAttachments& available;
+    const DataModel::Attachment* onlyForAttachment = nullptr;
+    std::set<std::pair<const void*, const void*>>& reportedPairs;
+    std::vector<AttachmentsCorrectness::Problem>& problems;
+    bool useScenePositions = false;
+
+    bool wasReported( const void* a, const void* b ) const { return reportedPairs.count( { a, b } ) > 0; }
+    bool alreadyReported( const void* a, const void* b ) { return !reportedPairs.emplace( a, b ).second; }
+    bool skipPair( const DataModel::Attachment* a, const DataModel::Attachment* b = nullptr ) const
+    {
+        return onlyForAttachment && onlyForAttachment != a && onlyForAttachment != b;
+    }
+    MR::AffineXf3f toothXf( const std::shared_ptr<DataModel::Tooth>& tooth ) const
+    {
+        return useScenePositions ? tooth->worldXf()
+                                 : DataModel::calcToothStageWorldTransform( jawPair, tooth->getToothID(), stage, true );
+    }
+};
+
+void sCheckAttachmentPairs( StageContext& context, const Settings& settings )
+{
+    for ( size_t i = 0; i + 1 < context.available.size(); ++i )
+    {
+        const auto& [entryA, meshA] = context.available[i];
+        DentalBitset neighborIdsOfA;
+        if ( settings.checkCloseToNeighbor )
+            neighborIdsOfA = DataModel::getNeighborTeethIds(
+                context.jawPair, entryA->tid, context.stage, DataModel::OppositeNeighborsToInclude::None );
+
+        for ( size_t j = i + 1; j < context.available.size(); ++j )
+        {
+            const auto& [entryB, meshB] = context.available[j];
+            if ( context.skipPair( entryA->attachment.get(), entryB->attachment.get() ) )
+                continue;
+            if ( context.wasReported( entryA->attachment.get(), entryB->attachment.get() ) )
+                continue;
+
+            if ( settings.checkOtherAttachments && sMeshesIntersect( meshA, meshB ) )
+            {
+                context.alreadyReported( entryA->attachment.get(), entryB->attachment.get() );
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::AttachmentCollision, *entryA, context.stage,
+                    fmt::format(
+                        f_tr( "{} intersects {} starting from stage {}." ), sAttachmentTitle( *entryA ),
+                        sAttachmentTitle( *entryB ), context.stage ),
+                    entryB->attachment );
+            }
+            else if (
+                settings.checkCloseToNeighbor && neighborIdsOfA[entryB->tid] &&
+                !context.wasReported( entryB->attachment.get(), entryA->attachment.get() ) &&
+                sMeshesCloserThan( meshA, meshB, settings.closeToNeighborDistance ) )
+            {
+                context.alreadyReported( entryB->attachment.get(), entryA->attachment.get() );
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entryA, context.stage,
+                    fmt::format(
+                        f_tr( "{} is closer than {} mm to a neighboring tooth starting from stage {}." ),
+                        sAttachmentTitle( *entryA ), settings.closeToNeighborDistance, context.stage ),
+                    entryB->attachment, entryB->tid );
+            }
+        }
+    }
+}
+
+void sCheckOppositeJawTeeth( StageContext& context )
+{
+    for ( const auto jawType : { JawType::Upper, JawType::Lower } )
+    {
+        const JawType attachmentsJaw = getOppositeJaw( jawType );
+        const bool hasAttachmentsToTest = std::any_of(
+            context.available.begin(), context.available.end(),
+            [&context, attachmentsJaw]( const auto& item )
+            {
+                return item.first->tid.jawType() == attachmentsJaw && !context.skipPair( item.first->attachment.get() );
+            } );
+        if ( !hasAttachmentsToTest )
+            continue;
+
+        std::vector<std::pair<ToothID, PositionedMesh>> teethOfThisJaw;
+        for ( const auto& tooth : DataModel::getTeethPresented( context.jawPair, context.stage, jawType ) )
+            teethOfThisJaw.emplace_back(
+                tooth.id(), sMakePositionedMesh( tooth.value()->meshPtr(), context.toothXf( tooth.value() ) ) );
+
+        for ( const auto& [entry, attachMesh] : context.available )
+        {
+            if ( entry->tid.jawType() != attachmentsJaw || context.skipPair( entry->attachment.get() ) )
+                continue;
+
+            for ( const auto& [toothId, toothMesh] : teethOfThisJaw )
+            {
+                if ( !sMeshesIntersect( attachMesh, toothMesh ) )
+                    continue;
+                if ( context.alreadyReported( entry->attachment.get(), toothMesh.mesh ) )
+                    continue;
+
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::OppositeJawCollision, *entry, context.stage,
+                    fmt::format(
+                        f_tr( "{} intersects tooth {} of the opposite jaw starting from stage {}." ),
+                        sAttachmentTitle( *entry ), toString( toothId ), context.stage ),
+                    {}, toothId );
+            }
+        }
+    }
+}
+
+void sCheckGingiva( StageContext& context, const Settings& settings )
+{
+    for ( const auto jawType : { JawType::Upper, JawType::Lower } )
+    {
+        const auto gingiva = DataModel::getGingiva( context.jawPair, jawType );
+        if ( !gingiva )
+            continue;
+
+        bool needsMesh = false;
+        for ( const auto& [entry, attachMesh] : context.available )
+        {
+            if ( entry->tid.jawType() != jawType || context.skipPair( entry->attachment.get() ) )
+                continue;
+            if ( context.wasReported( entry->attachment.get(), gingiva.get() ) )
+                continue;
+            if ( settings.checkGingiva ||
+                 ( settings.checkCloseToGum && !context.wasReported( gingiva.get(), entry->attachment.get() ) ) )
+            {
+                needsMesh = true;
+                break;
+            }
+        }
+        if ( !needsMesh )
+            continue;
+
+        std::optional<decltype( gingiva->generatePerStageMesh( context.stage, false ) )> stageGeometry;
+        const MR::Mesh* rawGingivaMesh = nullptr;
+        MR::AffineXf3f gingivaWorldXf;
+        if ( context.useScenePositions )
+        {
+            rawGingivaMesh = gingiva->meshPtr();
+            gingivaWorldXf = gingiva->worldXf();
+        }
+        else
+        {
+            stageGeometry.emplace( gingiva->generatePerStageMesh( context.stage, false ) );
+            if ( !*stageGeometry )
+                continue;
+            rawGingivaMesh = &( *stageGeometry )->mesh;
+            gingivaWorldXf =
+                DataModel::getJawWorldTransform( context.jawPair, jawType, context.stage, true ) * gingiva->xf();
+        }
+        if ( !rawGingivaMesh )
+            continue;
+
+        const PositionedMesh gingivaMesh = sMakePositionedMesh( rawGingivaMesh, gingivaWorldXf );
+        if ( !gingivaMesh.mesh )
+            continue;
+
+        for ( const auto& [entry, attachMesh] : context.available )
+        {
+            if ( entry->tid.jawType() != jawType || context.skipPair( entry->attachment.get() ) )
+                continue;
+            if ( context.wasReported( entry->attachment.get(), gingiva.get() ) )
+                continue;
+
+            if ( settings.checkGingiva && sMeshesIntersect( attachMesh, gingivaMesh ) )
+            {
+                context.alreadyReported( entry->attachment.get(), gingiva.get() );
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::GingivaCollision, *entry, context.stage,
+                    fmt::format(
+                        f_tr( "{} intersects the gingiva starting from stage {}." ), sAttachmentTitle( *entry ),
+                        context.stage ) );
+            }
+            else if (
+                settings.checkCloseToGum && !context.wasReported( gingiva.get(), entry->attachment.get() ) &&
+                sMeshesCloserThan( attachMesh, gingivaMesh, settings.closeToGumDistance ) )
+            {
+                context.alreadyReported( gingiva.get(), entry->attachment.get() );
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::CloseToGum, *entry, context.stage,
+                    fmt::format(
+                        f_tr( "{} is closer than {} mm to the gingiva starting from stage {}." ),
+                        sAttachmentTitle( *entry ), settings.closeToGumDistance, context.stage ) );
+            }
+        }
+    }
+}
+
+void sCheckCloseToNeighbor( StageContext& context, const float threshold )
+{
+    for ( const auto jawType : { JawType::Upper, JawType::Lower } )
+    {
+        std::vector<std::pair<ToothID, PositionedMesh>> teethOfJaw;
+        for ( const auto& tooth : DataModel::getTeethPresented( context.jawPair, context.stage, jawType ) )
+            teethOfJaw.emplace_back(
+                tooth.id(), sMakePositionedMesh( tooth.value()->meshPtr(), context.toothXf( tooth.value() ) ) );
+
+        for ( const auto& [entry, attachMesh] : context.available )
+        {
+            if ( entry->tid.jawType() != jawType || context.skipPair( entry->attachment.get() ) || !attachMesh.mesh )
+                continue;
+
+            const DentalBitset neighborIds = DataModel::getNeighborTeethIds(
+                context.jawPair, entry->tid, context.stage, DataModel::OppositeNeighborsToInclude::None );
+
+            for ( const auto& [neighborId, neighborMesh] : teethOfJaw )
+            {
+                if ( !neighborIds[neighborId] || !neighborMesh.mesh )
+                    continue;
+                if ( context.wasReported( entry->attachment.get(), neighborMesh.mesh ) )
+                    continue;
+                if ( !sMeshesCloserThan( attachMesh, neighborMesh, threshold ) )
+                    continue;
+                context.alreadyReported( entry->attachment.get(), neighborMesh.mesh );
+                sPushProblem(
+                    context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entry, context.stage,
+                    fmt::format(
+                        f_tr( "{} is closer than {} mm to a neighboring tooth starting from stage {}." ),
+                        sAttachmentTitle( *entry ), threshold, context.stage ),
+                    {}, neighborId );
+            }
+        }
+    }
+}
+
+void sCheckOneStage( StageContext& context, const Settings& settings )
+{
+    if ( settings.checkOtherAttachments || settings.checkCloseToNeighbor )
+        sCheckAttachmentPairs( context, settings );
+    if ( settings.checkOppositeJawTeeth )
+        sCheckOppositeJawTeeth( context );
+    if ( settings.checkGingiva || settings.checkCloseToGum )
+        sCheckGingiva( context, settings );
+    if ( settings.checkCloseToNeighbor )
+        sCheckCloseToNeighbor( context, settings.closeToNeighborDistance );
+}
+
+enum class StageScope
+{
+    AllStages,
+    CurrentStage,
+};
+
+StageScope sStageScope( AttachmentsCorrectness::ProblemType type )
+{
+    switch ( type )
+    {
+    case AttachmentsCorrectness::ProblemType::GingivaCollision:
+    case AttachmentsCorrectness::ProblemType::CloseToGum:
+        return StageScope::CurrentStage;
+    default:
+        return StageScope::AllStages;
+    }
+}
+
+// Returns the last stage examined; empty when the stage-dependent checks did not run at all.
+std::optional<int> sCollectStageProblems(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<AttachmentEntry>& entries,
+    const Settings& settings, const DataModel::Attachment* onlyForAttachment, const int currentStage,
+    std::vector<AttachmentsCorrectness::Problem>& problems )
+{
+    if ( !AttachmentsCorrectness::hasStagesToCheck( DataModel::lastStageOf( JawType::Unknown ) ) )
+    {
+        Logs::info( "Attachments correctness: stage checks skipped, no jaw has a final position" );
+        return {};
+    }
+
+    if ( settings.checkDegenerateRange )
+        sCheckDegenerateRanges( entries, onlyForAttachment, problems );
+
+    if ( !settings.checkOppositeJawTeeth && !settings.checkOtherAttachments && !settings.checkGingiva &&
+         !settings.checkCloseToGum && !settings.checkCloseToNeighbor )
+        return {};
+
+    int lastStage = 0;
+    for ( const auto& entry : entries )
+        lastStage = std::max( lastStage, entry.lastStage );
+
+    std::set<std::pair<const void*, const void*>> reportedPairs;
+    const StageScope gingivaScope = sStageScope( AttachmentsCorrectness::ProblemType::CloseToGum );
+    Settings loopSettings = settings;
+    if ( gingivaScope == StageScope::CurrentStage )
+    {
+        loopSettings.checkGingiva = false;
+        loopSettings.checkCloseToGum = false;
+    }
+    for ( int stage = 0; stage <= lastStage; ++stage )
+    {
+        const PositionedAttachments availableHere = sPositionAttachments( jawPair, entries, stage, false );
+        if ( availableHere.empty() )
+            continue;
+
+        if ( onlyForAttachment &&
+             std::none_of(
+                 availableHere.begin(), availableHere.end(), [onlyForAttachment]( const auto& item )
+                 { return item.first->attachment.get() == onlyForAttachment; } ) )
+            continue;
+
+        StageContext context{ jawPair, stage, availableHere, onlyForAttachment, reportedPairs, problems };
+        sCheckOneStage( context, loopSettings );
+    }
+
+    if ( ( settings.checkGingiva || settings.checkCloseToGum ) && gingivaScope == StageScope::CurrentStage )
+    {
+        const PositionedAttachments gingivaAvailable = sPositionAttachments( jawPair, entries, currentStage, false );
+        if ( !gingivaAvailable.empty() &&
+             ( !onlyForAttachment ||
+               std::any_of(
+                   gingivaAvailable.begin(), gingivaAvailable.end(), [onlyForAttachment]( const auto& item )
+                   { return item.first->attachment.get() == onlyForAttachment; } ) ) )
+        {
+            StageContext context{ jawPair, currentStage, gingivaAvailable, onlyForAttachment, reportedPairs, problems };
+            sCheckGingiva( context, settings );
+        }
+    }
+
+    return lastStage;
+}
+
+std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const Settings& settings,
+    const DataModel::Attachment* onlyForAttachment )
+{
+    std::vector<AttachmentsCorrectness::Problem> problems;
+    if ( !jawPair )
+        return problems;
+
+    const auto startTime = std::chrono::steady_clock::now();
+
+    const std::vector<AttachmentEntry> entries = sCollectAttachments( jawPair );
+    if ( entries.empty() )
+        return problems;
+
+    if ( settings.checkToothContact )
+        sCheckToothContact( entries, onlyForAttachment, problems );
+
+    const int currentStage = DataModel::getActiveStageIndex();
+    const std::optional<int> lastStage =
+        sCollectStageProblems( jawPair, entries, settings, onlyForAttachment, currentStage, problems );
+
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - startTime );
+    Logs::info(
+        "Attachments correctness: {} attachment(s) over {} stage(s), gingiva stage {}, in {} ms{}, problems: {}",
+        entries.size(), lastStage ? *lastStage + 1 : 0, currentStage, elapsed.count(),
+        onlyForAttachment ? ", single attachment" : "", problems.size() );
+
+    for ( const auto& problem : problems )
+        Logs::warn( "Attachments correctness: {}", problem.text );
+
+    return problems;
+}
+
+} // namespace
+
+namespace AttachmentsCorrectness
+{
+
+bool hasStagesToCheck( const int lastStage )
+{
+    return lastStage >= 1;
+}
+
+RangeVerdict classifyRange( const DataModel::Attachment::AvailabilityRange& range, const int lastStage )
+{
+    if ( range.stageStart < 0 || range.stageEnd < range.stageStart )
+        return RangeVerdict::Empty;
+
+    if ( range.stageStart > lastStage )
+        return RangeVerdict::StartsAfterLastStage;
+
+    if ( range.stageStart == 0 && std::min( range.stageEnd, lastStage ) == 0 )
+        return RangeVerdict::InitialModelOnly;
+
+    return RangeVerdict::Ok;
+}
+
+ToothContactVerdict classifyToothContact(
+    const MR::Mesh& attachmentMesh, const MR::Mesh& toothMesh, const MR::AffineXf3f& attachmentToTooth )
+{
+    const MR::AffineXf3f toothToAttachment = attachmentToTooth.inverse();
+    if ( !MR::findCollidingTriangles( attachmentMesh, toothMesh, &toothToAttachment, true ).empty() )
+        return ToothContactVerdict::Ok;
+
+    return MR::isNonIntersectingInside( attachmentMesh, toothMesh, &toothToAttachment )
+        ? ToothContactVerdict::SunkIntoTooth
+        : ToothContactVerdict::NoContact;
+}
+
+std::vector<Problem> check( const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings )
+{
+    return sCollectProblems( jawPair, settings, nullptr );
+}
+
+std::vector<Problem> checkAttachment(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& attachment,
+    const CheckSettings& settings )
+{
+    if ( !attachment )
+        return {};
+
+    return sCollectProblems( jawPair, settings, attachment.get() );
+}
+
+std::vector<Problem> checkShown(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const int stage, const CheckSettings& settings )
+{
+    std::vector<Problem> problems;
+    if ( !jawPair )
+        return problems;
+
+    if ( !hasStagesToCheck( DataModel::lastStageOf( JawType::Unknown ) ) )
+        return problems;
+
+    const std::vector<AttachmentEntry> entries = sCollectAttachments( jawPair, false );
+    if ( entries.empty() )
+        return problems;
+
+    const PositionedAttachments available = sPositionAttachments( jawPair, entries, stage, true );
+    if ( available.empty() )
+        return problems;
+
+    std::set<std::pair<const void*, const void*>> reportedPairs;
+    StageContext context{ jawPair, stage, available, nullptr, reportedPairs, problems, /*useScenePositions=*/true };
+    sCheckOneStage( context, settings );
+
+    return problems;
+}
+
+std::vector<Problem> checkStageIndependent(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings )
+{
+    std::vector<Problem> problems;
+    if ( !jawPair )
+        return problems;
+
+    const std::vector<AttachmentEntry> entries = sCollectAttachments( jawPair, false );
+    if ( entries.empty() )
+        return problems;
+
+    if ( settings.checkToothContact )
+        sCheckToothContact( entries, nullptr, problems );
+    if ( !hasStagesToCheck( DataModel::lastStageOf( JawType::Unknown ) ) )
+        return problems;
+    if ( settings.checkDegenerateRange )
+        sCheckDegenerateRanges( entries, nullptr, problems );
+
+    return problems;
+}
+
+std::vector<std::string> problemLines( const std::vector<Problem>& problems )
+{
+    std::vector<std::string> texts;
+    for ( const auto& problem : problems )
+    {
+        if ( texts.size() >= cMaxProblemLinesShown )
+            break;
+        texts.push_back( problem.text );
+    }
+    if ( problems.size() > cMaxProblemLinesShown )
+    {
+        texts.push_back(
+            fmt::format(
+                f_tr( "... and {} more, see the attachments list." ), problems.size() - cMaxProblemLinesShown ) );
+    }
+    return texts;
+}
+
+std::string shortProblemText(
+    const std::shared_ptr<DataModel::Attachment>& attachment, const std::vector<Problem>& problems )
+{
+    if ( !attachment )
+        return {};
+
+    for ( const auto& problem : problems )
+    {
+        if ( problem.attachment.lock() != attachment && problem.otherAttachment.lock() != attachment )
+            continue;
+
+        switch ( problem.type )
+        {
+        case ProblemType::DegenerateRange:
+            return s_tr( "Range" );
+        case ProblemType::OppositeJawCollision:
+            return fmt::format( f_tr( "Opposite jaw (st. {})" ), problem.stageIndex );
+        case ProblemType::AttachmentCollision:
+            return fmt::format( f_tr( "Attachment (st. {})" ), problem.stageIndex );
+        case ProblemType::GingivaCollision:
+            return fmt::format( f_tr( "Gingiva (st. {})" ), problem.stageIndex );
+        case ProblemType::NoToothContact:
+            return s_tr( "No contact" );
+        case ProblemType::SunkIntoTooth:
+            return s_tr( "Sunk in" );
+        case ProblemType::CloseToGum:
+            return fmt::format( f_tr( "Close to gum (st. {})" ), problem.stageIndex );
+        case ProblemType::CloseToNeighborTooth:
+            return fmt::format( f_tr( "Close to neighbor (st. {})" ), problem.stageIndex );
+        }
+    }
+
+    return {};
+}
+
+} // namespace AttachmentsCorrectness

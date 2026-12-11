@@ -1,0 +1,390 @@
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap');
+
+:root {
+    --green-active: #5AB648;
+    --green-dark-active: #1C9C01;
+    --progress: 38%;
+    --white: #FFFFFF;
+    --gray-light: #EEF0F5;
+    --gray: #D6D8E0;
+    --gray-darker: #DBDDE5;
+    --gray-dark: #797979;
+    --black: #000000;
+    --black-shadow: #0000000A;
+
+    /* Mobile-first sizing tokens */
+    --header-before-after-margin: 12px auto;
+    --header-before-after-height: 34px;
+    --header-before-after-width: 186px;
+    --header-before-after-font-size: 12px;
+    --header-before-after-icon-size: 16px;
+    --header-label-font-size: 12px;
+    --header-label-min-height: 24px;
+    --header-label-icon-margin: 0 6px 0 0;
+    --switch-margin: 0 0 0 12px;
+
+    --view-selector-height: 36px;
+    --view-selector-max-width: 360px;
+    --view-selector-radius: 10px;
+    --view-button-flex: 1 1 0;
+    --view-button-width: auto;
+    --view-button-min-width: 0;
+    --view-button-radius: 10px;
+    --view-button-font-size: 13px;
+
+    --playback-container-height: 60px;
+    --playback-container-margin: 12px 0;
+    --playback-container-padding: 12px;
+    --playback-progress-margin-left: 10px;
+    --playback-progress-labels-margin: 0px 4px 0;
+}
+
+@media (min-width: 768px) {
+    :root {
+        --header-before-after-margin: 12px auto 20px;
+        --header-before-after-height: 48px;
+        --header-before-after-width: 257px;
+        --header-before-after-font-size: 16px;
+        --header-before-after-icon-size: 24px;
+        --header-label-font-size: 16px;
+        --header-label-min-height: 28px;
+
+        --view-selector-height: 50px;
+        --view-selector-max-width: 460px;
+        --view-selector-radius: 12px;
+        --view-button-flex: 0 0 92px;
+        --view-button-width: 92px;
+        --view-button-min-width: 92px;
+        --view-button-radius: 12px;
+        --view-button-font-size: 16px;
+
+        --playback-container-height: 70px;
+        --playback-container-margin: 20px 0 24px;
+        --playback-container-padding: 12px 24px;
+        --playback-progress-margin-left: 24px;
+        --playback-progress-labels-margin: 6px 4px 0;
+    }
+}
+
+* {
+    font-family: Open Sans, sans-serif;
+    box-sizing: border-box;
+}
+
+html, body {
+    background: var(--gray-light);
+    padding: 0;
+    margin: 0;
+    height: 100%;
+}
+
+.header {
+}
+
+.header .before-after {
+    cursor: pointer;
+    margin: var(--header-before-after-margin);
+    height: var(--header-before-after-height);
+    width: var(--header-before-after-width);
+    border-radius: 24px;
+    background: var(--white);
+    box-shadow: 0 4px 8px 0 var(--black-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: var(--header-before-after-font-size);
+    user-select: none;
+}
+
+.header .before-after .text {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.header .before-after .icon {
+    width: var(--header-before-after-icon-size);
+    height: var(--header-before-after-icon-size);
+    margin-right: 6px;
+}
+
+.header .label {
+    font-weight: bold;
+    font-size: var(--header-label-font-size);
+    min-height: var(--header-label-min-height);
+    color: var(--gray-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.header .label .icon {
+    margin: var(--header-label-icon-margin);
+}
+
+.switch {
+    display: inline-block;
+    line-height: 0;
+    margin: var(--switch-margin);
+}
+
+.toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 48px;
+    height: 24px;
+    margin: 0;
+    border-radius: 12px;
+    background: var(--gray);
+    border: none;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.toggle::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--white);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    transition: transform 0.2s ease;
+}
+
+.toggle:checked {
+    background: var(--green-active);
+    border-color: var(--green-active);
+}
+
+.toggle:checked::before {
+    transform: translateX(24px);
+}
+
+.toggle:focus-visible {
+    outline: 2px solid var(--green-active);
+    outline-offset: 1px;
+}
+
+.patient-viewer-container {
+    background: var(--gray-light);
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.patient-viewer-container .canvas-container {
+    flex: 1;
+    margin: 24px 12px;
+    border: 1px solid var(--gray-light);
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+}
+.patient-viewer-container.split-view .canvas-container {
+    border-color: var(--gray-darker);
+}
+.patient-viewer-container .canvas-container .emscripten {
+    position: relative;
+    left: -1px;
+    width: 100%;
+    height: 100%;
+}
+/* temporal workaround:
+ component ::after is used to hide bottom white border of wasm viewport
+ */
+.patient-viewer-container .canvas-container::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--gray-light);
+    border-radius: 40px;
+    z-index: 1;
+}
+.patient-viewer-container.split-view .canvas-container::after {
+    display: none;
+}
+
+.footer {
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 12px;
+}
+
+.view-selector {
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: var(--view-selector-height);
+    max-width: var(--view-selector-max-width);
+    width: 100%;
+    background: var(--white);
+    border: 1px solid var(--gray-darker);
+    border-radius: var(--view-selector-radius);
+}
+
+.view-selector .view-button {
+    flex: var(--view-button-flex);
+    width: var(--view-button-width);
+    min-width: var(--view-button-min-width);
+    height: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    border-radius: var(--view-button-radius);
+    color: #181A1D;
+    font-weight: bold;
+    font-size: var(--view-button-font-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.view-selector .view-button:not(:disabled):hover,
+.view-selector .view-button:not(:disabled):active,
+.view-selector .view-button.active {
+    background: #5AB648;
+    color: #FFFFFF;
+}
+
+/* controls before case is loaded; pill of toggle is dimmed as one piece */
+.controls-disabled .header .before-after,
+.view-selector .view-button:disabled,
+.playback-container .playback-button:disabled,
+.seek:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.controls-disabled .header .before-after .text,
+.toggle:disabled {
+    cursor: default;
+}
+
+/* pill is dimmed already; some browsers (iOS Safari) dim disabled input once more */
+.toggle:disabled {
+    opacity: 1;
+}
+
+/* rule of its own: selector list with pseudo-element browser does not know is dropped whole */
+.seek:disabled::-moz-range-thumb {
+    cursor: default;
+}
+
+.playback-container {
+    max-width: 860px;
+    width: 100%;
+    height: var(--playback-container-height);
+    margin: var(--playback-container-margin);
+    box-shadow: 0 4px 8px 0 #0000000A;
+    border-radius: 16px;
+    background: #D6D8E0;
+    padding: var(--playback-container-padding);
+    display: flex;
+}
+
+.playback-container .playback-button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 1px solid var(--gray-darker);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: 0.2s ease;
+    position: relative;
+}
+
+.playback-container .playback-button:after {
+    content: "";
+    position: absolute;
+    border-left: 12px solid var(--green-dark-active);
+    border-top: 8px solid var(--white);
+    border-bottom: 8px solid var(--white);
+    left: 11px;
+}
+
+.playback-container .playback-button.is-playing:after {
+    border-left: 0;
+    border-top: 0;
+    border-bottom: 0;
+    width: 4px;
+    height: 14px;
+    left: 9px;
+    top: 8px;
+    background: var(--green-dark-active);
+    box-shadow: 8px 0 0 var(--green-dark-active);
+}
+
+.playback-container .playback-progress {
+    flex: 1;
+    margin-left: var(--playback-progress-margin-left);
+    margin-top: 3px;
+}
+
+.seek {
+    --track-h: 8px;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: var(--track-h);
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+    background: linear-gradient(
+            to right,
+            var(--green-active) 0%,
+            var(--green-active) var(--progress),
+            #ffffff var(--progress),
+            #ffffff 100%
+    );
+}
+
+.seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--green-active);
+    border: 2px solid #EAF8E8;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--green-active);
+    cursor: pointer;
+}
+
+.playback-progress .progress-labels {
+    margin: var(--playback-progress-labels-margin);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: #181A1D;
+}

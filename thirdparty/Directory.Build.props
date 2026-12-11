@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- SmileInspector does not import STEP: without it MRIOExtras stops linking OpenCASCADE,
+       so the TK*.dll set leaves the distribution. The submodule itself stays untouched.
+       Every MeshLib project sees the define, as the CMake build does through
+       config_cmake.h: MRViewer and MRCommonPlugins guard their STEP settings with it too. -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>MRIOEXTRAS_NO_STEP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

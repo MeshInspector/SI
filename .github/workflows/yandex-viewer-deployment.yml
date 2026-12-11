@@ -1,0 +1,261 @@
+name: Deploy Viewer Wasm to yandex cloud
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: false
+        type: string
+        default: "ru"
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to deploy
+        required: true
+        type: string
+      app_version:
+        description: Version of the app to deploy
+        required: true
+        type: string
+      environment:
+        description: Environment to deploy to
+        required: true
+        type: choice
+        options:
+          - ru
+        default: "ru"
+      DEPLOY_EMBEDDED_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy embedded viewer to web
+        default: false
+      DEPLOY_PATIENT_VIEWER_WASM:
+        required: false
+        type: boolean
+        description: Deploy patient viewer to web
+        default: false
+
+jobs:
+  yandex-deployment:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [EmbeddedMultithreaded, EmbeddedSinglethreaded, PatientMultithreaded, PatientSinglethreaded]
+        include:
+          - config: EmbeddedMultithreaded
+            target: embedded-viewer
+            build-dir: RSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Embed_
+            bucket-prefix: mt32
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - config: EmbeddedSinglethreaded
+            target: embedded-viewer
+            build-dir: SRSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Single_
+            bucket-prefix: st
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - config: PatientMultithreaded
+            target: patient-viewer
+            build-dir: RSPV
+            archive-name: SmileInspectorPatientViewerWasm
+            release-postfix: ""
+            bucket-prefix: mt32
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+          - config: PatientSinglethreaded
+            target: patient-viewer
+            build-dir: SRSPV
+            archive-name: SmileInspectorPatientViewerWasmSingle
+            release-postfix: Single_
+            bucket-prefix: st
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+
+    steps:
+      - name: Download Emscripten artifacts from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar archives
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{ matrix.build-dir }} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip Emscripten${{ matrix.config }}.tar
+          tar -xvf Emscripten${{ matrix.config }}.tar
+
+      - name: Install the Yandex Cloud CLI
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -a -i "${HOME}/yandex-cloud"
+          echo "${HOME}/yandex-cloud/bin" >> "${GITHUB_PATH}"
+
+      - name: Authenticate to Yandex Cloud
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+          YC_FOLDER_ID: ${{ vars.YC_FOLDER_ID }}
+        run: |
+          printf '%s' "${YC_SA_KEY_JSON}" > "${RUNNER_TEMP}/yc-key.json"
+          yc config profile create default
+          yc config set service-account-key "${RUNNER_TEMP}/yc-key.json"
+          yc config set folder-id "${YC_FOLDER_ID}"
+
+      # The bucket name and its keys live in the Lockbox secret the storage-viewers stack writes, so the
+      # only credential this workflow holds is the service account key that reads that secret.
+      - name: Upload the runtime
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          SECRET_NAME: smileinspector/prod/${{ matrix.target }}-site
+          SOURCE_DIR: ${{ matrix.build-dir }}
+          PREFIX: ${{ matrix.bucket-prefix }}
+        run: |
+          payload() { yc lockbox payload get --name "${SECRET_NAME}" --key "$1"; }
+
+          export AWS_ACCESS_KEY_ID="$(payload ACCESS_KEY)"
+          export AWS_SECRET_ACCESS_KEY="$(payload SECRET_KEY)"
+          export AWS_DEFAULT_REGION=ru-central1
+          # Object Storage rejects the checksum headers awscli v2 sends by default, the same incompatibility
+          # the terraform s3 backend works around with skip_s3_checksum.
+          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+          export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+
+          BUCKET="$(payload BUCKET_NAME)"
+          ENDPOINT="$(payload ENDPOINT)"
+          s3() { aws --endpoint-url "${ENDPOINT}" s3 "$@"; }
+
+          # The names inside a build are not content hashed, so an hour is the window in which a browser
+          # can still hold the previous build. The CDN is purged at the end of the run regardless.
+          s3 sync "${SOURCE_DIR}" "s3://${BUCKET}/${PREFIX}/" --delete \
+            --exclude "root-index.html" --exclude "*.py" --exclude "*.gz" \
+            --cache-control "public, max-age=3600"
+
+          for file in "${SOURCE_DIR}"/*.gz; do
+            [ -f "${file}" ] || continue
+            s3 cp "${file}" "s3://${BUCKET}/${PREFIX}/$(basename "${file}")" \
+              --content-encoding gzip --cache-control "public, max-age=3600"
+          done
+
+          if [ -f "${SOURCE_DIR}/index.html" ]; then
+            s3 cp "${SOURCE_DIR}/index.html" "s3://${BUCKET}/${PREFIX}/index.html" \
+              --content-type "text/html; charset=utf-8" --cache-control "no-store"
+          fi
+
+  yandex-upload-root-bootstrap:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    needs: yandex-deployment
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [embedded-viewer, patient-viewer]
+        include:
+          - target: embedded-viewer
+            build-dir: SRSV_Embed
+            archive-name: SmileInspectorViewerWasmEmbed
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_EMBEDDED_VIEWER_WASM || inputs.DEPLOY_EMBEDDED_VIEWER_WASM }}
+          - target: patient-viewer
+            build-dir: SRSPV
+            archive-name: SmileInspectorPatientViewerWasmSingle
+            release-postfix: Single_
+            need_deploy: ${{ github.event.inputs.DEPLOY_PATIENT_VIEWER_WASM || inputs.DEPLOY_PATIENT_VIEWER_WASM }}
+
+    steps:
+      - name: Download bootstrap artifact from release
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download \
+              ${{ inputs.tag }} \
+              --repo ${{ github.repository }} \
+              --pattern "${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip" \
+              --clobber
+
+      - name: Untar bootstrap archive
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          rm -rf ${{ matrix.build-dir }} || true
+          rm *.tar || true
+          mv ${{ matrix.archive-name }}_${{ matrix.release-postfix }}${{ inputs.app_version }}.zip EmscriptenBootstrap${{ matrix.target }}.tar
+          tar -xvf EmscriptenBootstrap${{ matrix.target }}.tar
+
+      - name: Install the Yandex Cloud CLI
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -a -i "${HOME}/yandex-cloud"
+          echo "${HOME}/yandex-cloud/bin" >> "${GITHUB_PATH}"
+
+      - name: Authenticate to Yandex Cloud
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          YC_SA_KEY_JSON: ${{ secrets.YC_SA_KEY_JSON }}
+          YC_FOLDER_ID: ${{ vars.YC_FOLDER_ID }}
+        run: |
+          printf '%s' "${YC_SA_KEY_JSON}" > "${RUNNER_TEMP}/yc-key.json"
+          yc config profile create default
+          yc config set service-account-key "${RUNNER_TEMP}/yc-key.json"
+          yc config set folder-id "${YC_FOLDER_ID}"
+
+      # root-index.html is the page that picks a runtime variant, so it must never be served stale: a
+      # cached copy would keep sending browsers to a directory the new build may no longer fill.
+      - name: Upload the root bootstrap
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          SECRET_NAME: smileinspector/prod/${{ matrix.target }}-site
+          SOURCE_DIR: ${{ matrix.build-dir }}
+        run: |
+          payload() { yc lockbox payload get --name "${SECRET_NAME}" --key "$1"; }
+
+          export AWS_ACCESS_KEY_ID="$(payload ACCESS_KEY)"
+          export AWS_SECRET_ACCESS_KEY="$(payload SECRET_KEY)"
+          export AWS_DEFAULT_REGION=ru-central1
+          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+          export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+
+          BUCKET="$(payload BUCKET_NAME)"
+          ENDPOINT="$(payload ENDPOINT)"
+          s3() { aws --endpoint-url "${ENDPOINT}" s3 "$@"; }
+
+          s3 cp "${SOURCE_DIR}/root-index.html" "s3://${BUCKET}/index.html" \
+            --content-type "text/html; charset=utf-8" --cache-control "no-store"
+          s3 cp "${SOURCE_DIR}/wasm_runtime_redirect.js" "s3://${BUCKET}/wasm_runtime_redirect.js" \
+            --content-type "text/javascript; charset=utf-8" --cache-control "no-store"
+          if [ -f "${SOURCE_DIR}/favicon.ico" ]; then
+            s3 cp "${SOURCE_DIR}/favicon.ico" "s3://${BUCKET}/favicon.ico" \
+              --content-type "image/x-icon" --cache-control "public, max-age=3600"
+          fi
+
+      - name: Purge the CDN cache
+        if: ${{ matrix.need_deploy == 'true' || matrix.need_deploy == true }}
+        env:
+          SECRET_NAME: smileinspector/prod/${{ matrix.target }}-site
+        run: |
+          RESOURCE_ID="$(yc lockbox payload get --name "${SECRET_NAME}" --key CDN_RESOURCE_ID)"
+          yc cdn cache purge --resource-id "${RESOURCE_ID}" --all

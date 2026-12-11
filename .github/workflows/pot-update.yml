@@ -1,0 +1,81 @@
+name: Update pot files manual
+
+on:
+  workflow_dispatch:
+  #schedule:
+  #  - cron: "0 0 * * 0"  # Run every Sunday at midnight
+
+jobs:
+  update-pot-files:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:43  # gettext 0.25.1
+
+    env:
+      GIT_BRANCH_NAME: SI-3586-translate-all-output
+
+    steps:
+      - name: Install tools
+        run: |
+          dnf install -y gettext gh git python3
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # ref: master
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+
+      # https://github.com/actions/checkout/issues/766
+      - name: Fix git permissions
+        run: |
+          git config --global --add safe.directory ${GITHUB_WORKSPACE}
+
+      - name: Update translation templates
+        run: |
+          python3 scripts/gettext/update_translations.py locale_tr/SmileInspector.pot source/
+          python3 scripts/gettext/update_json_translations.py locale_tr/SmileInspectorPlugins.pot \
+            source/SmileInspectorApp/SmileInspectorItems.json \
+            source/SmileInspectorViewer/SmileInspectorViewerAppItems.json
+
+      - name: Check for changes
+        id: check-diff
+        run: |
+          # ignore auto-updated timestamp, ignore source line comments
+          pot_diff () { git diff --unified=0 --ignore-matching-lines="POT-Creation-Date.*" --ignore-matching-lines="#: .*" locale_tr/*.pot ; }
+          pot_diff
+          if [ -n "$(pot_diff)" ] ; then
+            echo "need_update=true" >> $GITHUB_OUTPUT
+          else
+           echo "need_update=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Update translations
+        if: ${{ steps.check-diff.outputs.need_update == 'true' }}
+        run: |
+          python3 scripts/gettext/merge_po_from_pot.py locale_tr/ locale_tr/SmileInspector.pot locale_tr/SmileInspectorPlugins.pot
+
+      - name: Push changes
+        if: ${{ steps.check-diff.outputs.need_update == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.CHECKOUT_TOKEN }} # TODO: replace token?
+        run: |
+          git config --global user.email "${{ secrets.MESHINSPECTOR_BOT_EMAIL }}@gmail.com"
+          git config --global user.name "meshinspector-bot"
+
+          git checkout -b $GIT_BRANCH_NAME
+          git commit -am "Manual Update translation templates"
+          git push --force origin $GIT_BRANCH_NAME
+
+      - name: Create pull request
+        if: ${{ steps.check-diff.outputs.need_update == 'true' }}
+        # https://github.com/cli/cli/discussions/5792#discussioncomment-2939617
+        # > running `gh pr create` on a branch that already has a PR will error out with a descriptive message
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.CHECKOUT_TOKEN }} # TODO: replace token?
+        run: |
+          gh pr create --title "Manual: Update translation templates" \
+                       --body "No body" \
+                       --base main \
+                       --head $GIT_BRANCH_NAME \
+                       --reviewer sergeypetrochenkov

@@ -1,0 +1,78 @@
+# otp2smilewrapper
+
+Convert a SmileInspector **OTP** (`.otps`) case into the partner **SmileWrapper**
+(`*_wrap.zip`) format.
+
+## Modules
+
+- **`otp_reader.py`** — clean, reusable reader of the OTP scene. Generic
+  reflection `Node` tree + `.ctm` mesh-path resolution, and dental views
+  (`JawPair` / `Jaw` / `Tooth` / `Attachment` / `Stage`) including the per-stage tooth transform
+  math (keypoint slerp, mirrors `interpolateToothStageTransform`). Does **not**
+  decode meshes — only resolves their `.ctm` paths.
+- **`smilewrapper_writer.py`** — assembles `smilewrapper.json`, writes `.ctm`
+  meshes into `teeth/` + `gingivas/` (verbatim, or with a rigid transform baked
+  into their vertices via meshlib), md5s, zips. Decoupled from the reader.
+- **`convert.py`** — CLI bridging the two.
+
+## Usage
+
+```
+python convert.py <case.otps | otp_dir> [-o out_wrap.zip] [--case-number N]
+                   [--stage-start A] [--stage-end B] [--no-reorient]
+```
+
+Requires Python 3, `numpy`, and `meshlib` (`pip install numpy meshlib`). `meshlib`
+is used for reorientation (baking the rotation into meshes) and for the attachment
+boolean; `--no-reorient` with no attachments needs only `numpy`.
+
+`--stage-start` / `--stage-end` export an inclusive OTP stage range (default: all
+stages). Output stages are re-indexed from 0, and an attachment is applied when it
+is available on at least one stage in the range.
+
+## Mapping
+
+| SmileWrapper | Source in OTP |
+|---|---|
+| `source_files.teeth[].filename` | tooth `.ctm`, reoriented into the canonical frame |
+| `transformations[stage].tooth_id[FDI]` | `calcToothStageTransform` (keypoint slerp), conjugated into the canonical frame — identity at stage 0 |
+| `source_files.gingivas[stage][jaw]` | per-stage `StageGingiva` `.ctm`, reoriented; `transform` = the jaw's `Articulation`, conjugated into the canonical frame (smileos-ot applies it to the whole jaw on that stage) |
+| `anatomical_basis.tooth_id[FDI]` | tooth axes (buccal/mesial/occlusal) + `ToothOrigin`, reoriented |
+| tooth `.ctm` geometry | base tooth mesh + volume-modifying attachments booleaned in |
+| `metadata.num_stages` | max `StageIndex` + 1 |
+
+Only present teeth are exported: teeth with `ToothChart` status `Extracted` or
+`NotExist` are skipped (`Locked` teeth are present and kept).
+
+A subset of stages can be exported with `--stage-start` / `--stage-end`
+(inclusive); the output is re-indexed to a 0-based `num_stages` run.
+
+## Known assumptions / limitations
+
+- **Coordinate frame**: by default the output is reoriented to the SmileWrapper
+  canonical frame (occlusal `+Y`, facial `+Z`). Because the viewer places teeth
+  from mesh vertices (not the per-stage transforms), the rotation is **baked into
+  the mesh vertices** (teeth and gingiva) via meshlib, and the XFs are normalized
+  (`transformations[0]` = identity; per-stage tooth movement and the jaw
+  articulation conjugated into the new frame). `--no-reorient` keeps the OTP frame and
+  copies meshes byte-for-byte.
+- **Attachments** — the SmileWrapper format has no attachment field, so each
+  volume-modifying attachment is booleaned into its tooth mesh (`VOLUME_ADD` →
+  union, `VOLUME_SUBTRACT` → difference; placed by `xfFromShape`) before the
+  reorientation is baked. Attachments with no volume change or an empty mesh are
+  skipped; a boolean that fails leaves the tooth unchanged (warning on stderr).
+  A tooth carries a single mesh for all stages, so when the set of merged
+  attachments changes between stages (an attachment's `availabilityRange`), the
+  exported range is split into runs of stages with the same attachments and each
+  run is written to an archive of its own: `x_wrap.zip` becomes
+  `x_stages_00_25_wrap.zip`, `x_stages_26_32_wrap.zip`, … (OTP stage numbers,
+  inclusive; each archive re-indexed from 0). A case whose attachments never
+  change still gives one `x_wrap.zip`.
+- **Mesial direction**: a tooth whose `ToothMesialDirection` is null gets
+  `occlusal × buccal` in `anatomical_basis` (warning on stderr).
+- **`anatomical_basis`** is best-effort (axes as matrix columns); convention not
+  verified against smileos-ot.
+- `margin_lines` / `skeleton` / `additionalInfo` are emitted empty/null.
+- The JawPair `VirtualBite` (per-stage bite jump) is not exported; only the static
+  jaw `Articulation` goes into `gingiva.transform`.
+- Final compatibility must be confirmed by loading the result in smileos-ot.

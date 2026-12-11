@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="PartialOffsetHealing.h" />
+    <ClInclude Include="XfUtils.h" />
+    <ClInclude Include="MeshGeometryUtils.h" />
+    <ClInclude Include="ScansColoringComputer.h" />
+    <ClInclude Include="ArchFormApproximation.h" />
+    <ClInclude Include="ArchPointOrdering.h" />
+    <ClInclude Include="ObjectsNonSolidTransformation.h" />
+    <ClInclude Include="FixSelfIntersections.h" />
+    <ClInclude Include="PaletteColoringUtils.h" />
+    <ClInclude Include="AngleUtils.h" />
+    <ClInclude Include="LengthUtils.h" />
+    <ClInclude Include="TrimlineUtils.h" />
+    <ClInclude Include="CubicCurve.h" />
+    <ClInclude Include="MeshFixingUtils.h" />
+    <ClInclude Include="MeshRepair.h" />
+    <ClInclude Include="Interpolation.h" />
+    <ClInclude Include="RegistrationParams.h" />
+    <ClInclude Include="PointCloudUtils.h" />
+    <ClInclude Include="PoissonSolver.h" />
+    <ClInclude Include="QuatUtils.h" />
+    <ClInclude Include="GeometryDumper.h" />
+    <ClInclude Include="DisplacementSmoother.h" />
+    <ClInclude Include="GingivaWallBuilder.h" />
+    <ClInclude Include="LayerRingsSmoothing.h" />
+    <ClInclude Include="VectorUtils.h" />
+    <ClInclude Include="DentalMeshGeometryUtils.h" />
+    <ClInclude Include="ArchFormBSpline.h" />
+    <ClInclude Include="ArchFormPolynomial4.h" />
+    <ClInclude Include="HuberLeastSquares.h" />
+    <ClInclude Include="ArchFormOffset.h" />
+    <ClInclude Include="ArchLengthMap.h" />
+    <ClInclude Include="GeometryDataUpdater.h" />
+    <ClInclude Include="ArrowMeshUtils.h" />
+    <ClInclude Include="ContourUtils.h" />
+    <ClInclude Include="DividedTrimLine.h" />
+    <ClInclude Include="PlanarContours.h" />
+    <ClInclude Include="BitSetUtils.h" />
+    <ClInclude Include="PolylineUtils.h" />
+    <ClInclude Include="OcclusalDirectionDetector.h" />
+    <ClInclude Include="Nightguard\NightguardGenerator.h">
+      <Filter>Nightguard</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplaceRoot.h" />
+    <ClInclude Include="DecimateBone.h" />
+    <ClInclude Include="MechanicalArticulator\CollisionSimulator.h">
+      <Filter>MechanicalArticulator</Filter>
+    </ClInclude>
+    <ClInclude Include="MechanicalArticulator\MechanicalArticulator.h">
+      <Filter>MechanicalArticulator</Filter>
+    </ClInclude>
+    <ClInclude Include="BoundaryConcaveFaces.h" />
+    <ClInclude Include="MLSegmentation\MLAutoSegmentation.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+    <ClInclude Include="MLSegmentation\MLSegmentationLearningUtils.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+    <ClInclude Include="MLSegmentation\MLSegmentationPalette.h">
+      <Filter>MLSegmentation</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="PartialOffsetHealing.cpp" />
+    <ClCompile Include="XfUtils.cpp" />
+    <ClCompile Include="MeshGeometryUtils.cpp" />
+    <ClCompile Include="ScansColoringComputer.cpp" />
+    <ClCompile Include="ObjectsNonSolidTransformation.cpp" />
+    <ClCompile Include="FixSelfIntersections.cpp" />
+    <ClCompile Include="ArchFormApproximation.cpp" />
+    <ClCompile Include="ArchPointOrdering.cpp" />
+    <ClCompile Include="PaletteColoringUtils.cpp" />
+    <ClCompile Include="TrimlineUtils.cpp" />
+    <ClCompile Include="CubicCurve.cpp" />
+    <ClCompile Include="MeshFixingUtils.cpp" />
+    <ClCompile Include="MeshRepair.cpp" />
+    <ClCompile Include="Interpolation.cpp" />
+    <ClCompile Include="PointCloudUtils.cpp" />
+    <ClCompile Include="PoissonSolver.cpp" />
+    <ClCompile Include="GeometryDumper.cpp" />
+    <ClCompile Include="DisplacementSmoother.cpp" />
+    <ClCompile Include="GingivaWallBuilder.cpp" />
+    <ClCompile Include="LayerRingsSmoothing.cpp" />
+    <ClCompile Include="VectorUtils.cpp" />
+    <ClCompile Include="DentalMeshGeometryUtils.cpp" />
+    <ClCompile Include="ArchFormBSpline.cpp" />
+    <ClCompile Include="ArchFormPolynomial4.cpp" />
+    <ClCompile Include="HuberLeastSquares.cpp" />
+    <ClCompile Include="ArchFormOffset.cpp" />
+    <ClCompile Include="GeometryDataUpdater.cpp" />
+    <ClCompile Include="ArrowMeshUtils.cpp" />
+    <ClCompile Include="ContourUtils.cpp" />
+    <ClCompile Include="DividedTrimLine.cpp" />
+    <ClCompile Include="PlanarContours.cpp" />
+    <ClCompile Include="BitSetUtils.cpp" />
+    <ClCompile Include="PolylineUtils.cpp" />
+    <ClCompile Include="OcclusalDirectionDetector.cpp" />
+    <ClCompile Include="Nightguard\NightguardGenerator.cpp">
+      <Filter>Nightguard</Filter>
+    </ClCompile>
+    <ClCompile Include="Nightguard\EstimatePlane.cpp">
+      <Filter>Nightguard</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplaceRoot.cpp" />
+    <ClCompile Include="DecimateBone.cpp" />
+    <ClCompile Include="MechanicalArticulator\CollisionSimulator.cpp">
+      <Filter>MechanicalArticulator</Filter>
+    </ClCompile>
+    <ClCompile Include="MechanicalArticulator\MechanicalArticulator.cpp">
+      <Filter>MechanicalArticulator</Filter>
+    </ClCompile>
+    <ClCompile Include="BoundaryConcaveFaces.cpp" />
+    <ClCompile Include="MLSegmentation\MLAutoSegmentation.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+    <ClCompile Include="MLSegmentation\MLSegmentationLearningUtils.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+    <ClCompile Include="MLSegmentation\MLSegmentationPalette.cpp">
+      <Filter>MLSegmentation</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Nightguard">
+      <UniqueIdentifier>{2ed9119c-322d-4ece-83e9-55eaa7fd9327}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MechanicalArticulator">
+      <UniqueIdentifier>{2dff9d7c-6fc6-4234-82d0-d4408cd01fac}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MLSegmentation">
+      <UniqueIdentifier>{1353f295-10dc-4d7b-b542-6617ce64cc3a}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

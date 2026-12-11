@@ -1,0 +1,20 @@
+# SI-120 Apply clang-format to all files in project
+c520c33c5d4e6647516cb4a2a835217b96d6be49
+
+# Put a newline at the end of every .h/.cpp under source
+93b14ccf3d070379140fb5566db119dbb2bb383b
+
+# Store the last 65 .h/.cpp with LF line endings
+8d54fa749fd000543903f02751e6a0567b1c5dfb
+
+# Format the 14 files the LF sweep rewrote anyway
+60321c20b25ef5eefc28e2f43ccf7a1da2bbde1b
+
+# Apply clang-format to the whole source tree
+299bfadc64677808a160909666cf6e45d157d04a
+
+# Normalize line endings across the repository
+fcff06f48393148e71f594db0bb8995fa696a050
+
+# Bring the JSON configs and the workflow YAML in line with .editorconfig
+58f1674f6764947b233b1a198d1f0f9975273e5a

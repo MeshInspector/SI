@@ -1,0 +1,48 @@
+{
+  "russian": {
+    "hello": "Привет",
+    "bye": "Пока",
+    "Treatment plan": "План лечения",
+    "Treatment plan # {}": "План лечения № {}",
+    "Order": "Заказ",
+    "Patient": "Пациент",
+    "Doctor": "Доктор",
+    "Maxillary aligners number": "Количество элайнеров в/ч",
+    "Mandibular aligners number": "Количество элайнеров н/ч",
+    "Treatment plan and photo": "План лечения и фотографии",
+    "Treatment summary": "Краткое описание лечения",
+    "Separation schema": "Схема сепараций",
+    "Attachments specification": "Спецификация аттачментов",
+    "Aligners specification": "Спецификация элайнеров",
+    "Additional information": "Дополнительная информация",
+    "Additive": "Аддитивный",
+    "Subtractive": "Субтрактивный",
+    "Reject": "Отклонить",
+    "Approve": "Одобрить",
+    "Edit": "Правка"
+  },
+  "deutsche": {
+    "hello": "Hallo",
+    "bye": "Tschüss",
+    "Treatment plan": "Behandlungsplan",
+    "Treatment plan # {}": "Behandlungsplan # {}",
+    "Order": "Befehl",
+    "Patient": "Geduldig",
+    "Doctor": "Arzt",
+    "Maxillary aligners number": "Anzahl der Oberkiefer-Aligner",
+    "Mandibular aligners number": "Anzahl der Unterkiefer-Aligner",
+    "Reject": "Отклонить",
+    "Approve": "Одобрить",
+    "Edit": "Правка"
+  },
+  "georgian": {
+    "hello": "გამარჯობა",
+    "bye": "ნახვამდის",
+    "Treatment plan": "მკურნალობის გეგმა",
+    "Order": "",
+    "Patient": "",
+    "Doctor": "",
+    "Maxillary aligners number": "",
+    "Mandibular aligners number": ""
+  }
+}

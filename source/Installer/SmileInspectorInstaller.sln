@@ -1,0 +1,26 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.9.34723.18
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{B7DD6F7E-DEF8-4E67-B5B7-07EF123DB6F0}") = "SmileInspectorWix", "SmileInspectorInstaller\SmileInspectorWix.wixproj", "{BF2208A0-AF52-4421-A892-E10FA0A521ED}"
+EndProject
+Project("{B7DD6F7E-DEF8-4E67-B5B7-07EF123DB6F0}") = "Bundle", "Bundle\Bundle.wixproj", "{B9BC1DFD-CB95-4964-9F36-773565D1E4FF}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BF2208A0-AF52-4421-A892-E10FA0A521ED}.Release|x64.ActiveCfg = Release|x64
+		{BF2208A0-AF52-4421-A892-E10FA0A521ED}.Release|x64.Build.0 = Release|x64
+		{B9BC1DFD-CB95-4964-9F36-773565D1E4FF}.Release|x64.ActiveCfg = Release|x64
+		{B9BC1DFD-CB95-4964-9F36-773565D1E4FF}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {74A382E0-A02B-4D4D-845D-7526075D95CF}
+	EndGlobalSection
+EndGlobal

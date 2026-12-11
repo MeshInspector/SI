@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18}</ProjectGuid>
+    <RootNamespace>SmileInspectorViewerPlugins</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>SmileInspectorBasicUtils</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>SmileInspectorBasicUtils</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;SMILEINSPECTOR_BASICUTILS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;SMILEINSPECTOR_BASICUTILS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <Command>copy $(PythonDllPath) $(TargetDir)python$(PythonVersion).dll
+copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
+      <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModelUtils\DataModelUtils.vcxproj">
+      <Project>{6e1f58f0-6a5f-4781-9afc-ac0c08b0aa2d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModel\DataModel.vcxproj">
+      <Project>{3cd931f3-d4f6-4057-9696-27d860e6083e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DentalGeometry\DentalGeometry.vcxproj">
+      <Project>{e0717340-47b8-486a-8d77-452cbaba04b7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
+      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
+      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj">
+      <Project>{7cc4f0fe-ace6-4441-9dd7-296066b6d69f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\imgui\imgui.vcxproj">
+      <Project>{766f017f-ba42-484a-abb7-b667e7fa924c}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AnimationWidget.h" />
+    <ClInclude Include="AppUtils.h" />
+    <ClInclude Include="AttachmentsProblemsColoring.h" />
+    <ClInclude Include="AttachmentsVisibilityPlugin.h" />
+    <ClInclude Include="CameraUtils.h" />
+    <ClInclude Include="ColorGingiva.h" />
+    <ClInclude Include="ColorTeeth.h" />
+    <ClInclude Include="DefaultAppearance.h" />
+    <ClInclude Include="DentalMaterials.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="GingivaUtils.h" />
+    <ClInclude Include="ColorPalette.h" />
+    <ClInclude Include="AppTheme.h" />
+    <ClInclude Include="PlatformUI.h" />
+    <ClInclude Include="OpenGLWidget.h" />
+    <ClInclude Include="PaletteColoringUtils.h" />
+    <ClInclude Include="RenderDentalObject.h" />
+    <ClInclude Include="ScanDeviationColoring.h" />
+    <ClInclude Include="ScansColoringComputer.h" />
+    <ClInclude Include="VisibilityUtils.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AnimationWidget.cpp" />
+    <ClCompile Include="AppUtils.cpp" />
+    <ClCompile Include="AttachmentsProblemsColoring.cpp" />
+    <ClCompile Include="AttachmentsVisibilityPlugin.cpp" />
+    <ClCompile Include="CameraUtils.cpp" />
+    <ClCompile Include="CaseHistoryCleaner.cpp" />
+    <ClCompile Include="ColorGingiva.cpp" />
+    <ClCompile Include="ColorTeeth.cpp" />
+    <ClCompile Include="DefaultAppearance.cpp" />
+    <ClCompile Include="DentalMaterials.cpp" />
+    <ClCompile Include="GingivaUtils.cpp" />
+    <ClCompile Include="ColorPalette.cpp" />
+    <ClCompile Include="AppTheme.cpp" />
+    <ClCompile Include="PlatformUI.cpp" />
+    <ClCompile Include="OpenGLWidget.cpp" />
+    <ClCompile Include="PaletteColoringUtils.cpp" />
+    <ClCompile Include="RenderDentalObject.cpp" />
+    <ClCompile Include="ScanDeviationColoring.cpp" />
+    <ClCompile Include="ScansColoringComputer.cpp" />
+    <ClCompile Include="VisibilityUtils.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

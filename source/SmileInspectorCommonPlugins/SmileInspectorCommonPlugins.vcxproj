@@ -1,0 +1,380 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{5D626114-6B61-46C2-BE7A-CE81EE91A1E1}</ProjectGuid>
+    <RootNamespace>SmileInspectorCommonPlugins</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="..\..\thirdparty\MeshLib\source\platform.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\common.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <TargetName>SmileInspectorCommonPlugins</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <TargetName>SmileInspectorCommonPlugins</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;SMILEINSPECTOR_CORE_PLUGINS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;SMILEINSPECTOR_CORE_PLUGINS_EXPORTS;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>$(SmileInspectorSourceDir)Precompiled\Precompiled.h</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>$(PythonLibPath);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRSymbolMesh\MRSymbolMesh.vcxproj">
+      <Project>{eaa47dfb-ecea-4d46-90be-718b190f06c4}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModelUtils\DataModelUtils.vcxproj">
+      <Project>{6e1f58f0-6a5f-4781-9afc-ac0c08b0aa2d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DataModel\DataModel.vcxproj">
+      <Project>{3cd931f3-d4f6-4057-9696-27d860e6083e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DentalGeometry\DentalGeometry.vcxproj">
+      <Project>{e0717340-47b8-486a-8d77-452cbaba04b7}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Geometry\Geometry.vcxproj">
+      <Project>{3526b47c-9607-42f5-88af-afe43277fd19}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
+      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Settings\Settings.vcxproj">
+      <Project>{6f65746d-a83e-4d3c-8abb-7b338e51f10b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\SmileInspectorBasicUtils\SmileInspectorBasicUtils.vcxproj">
+      <Project>{6ad5a69d-1f8c-4ff9-bd74-d4813c1c5a18}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Utils\Utils.vcxproj">
+      <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRCommonPlugins\MRCommonPlugins.vcxproj">
+      <Project>{05930596-6226-42ba-a449-bdf2123c0f3f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
+      <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
+      <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
+      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj">
+      <Project>{7cc4f0fe-ace6-4441-9dd7-296066b6d69f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\imgui\imgui.vcxproj">
+      <Project>{766f017f-ba42-484a-abb7-b667e7fa924c}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AttachmentCollisionsPlugin.cpp" />
+    <ClCompile Include="DevToolsPanelPlugin.cpp" />
+    <ClCompile Include="IButtonsWidget.cpp" />
+    <ClCompile Include="LastActivityTime.cpp" />
+    <ClCompile Include="MeasureFeatureDistancePlugin.cpp" />
+    <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp" />
+    <ClCompile Include="OcclusogramUtils.cpp" />
+    <ClCompile Include="TeethContactsTacker.cpp" />
+    <ClCompile Include="TeethOcclusionTacker.cpp" />
+    <ClCompile Include="ToothBoneDistanceUtils.cpp" />
+    <ClCompile Include="PlaceAttachmentsPlugin.cpp" />
+    <ClCompile Include="ActiveJaw.cpp" />
+    <ClCompile Include="ToothAxes.cpp" />
+    <ClCompile Include="AlveolarDiscrepancyCalculator.cpp" />
+    <ClCompile Include="AlveolarDiscrepancyPlugin.cpp" />
+    <ClCompile Include="AnimationPlugin.cpp" />
+    <ClCompile Include="AppStatePlugin.cpp" />
+    <ClCompile Include="AuthorizationNativeWindow.cpp" />
+    <ClCompile Include="AuthorizationPlugin.cpp" />
+    <ClCompile Include="AuthorizationUI.cpp" />
+    <ClCompile Include="AutosavePlugin.cpp" />
+    <ClCompile Include="BiteClassificationPlugin.cpp" />
+    <ClCompile Include="BiteJumpSetupPlugin.cpp" />
+    <ClCompile Include="BoltonAnalysisPlugin.cpp" />
+    <ClCompile Include="BottomPanelController.cpp" />
+    <ClCompile Include="ChildSegmentedButtonsWidget.cpp" />
+    <ClCompile Include="CaseInfoPlugin.cpp" />
+    <ClCompile Include="CaseManagementWithProgress.cpp" />
+    <ClCompile Include="CirclePlaneGraphics.cpp" />
+    <ClCompile Include="CollapsingButtonsInit.cpp" />
+    <ClCompile Include="CommentsPlugin.cpp" />
+    <ClCompile Include="CommentsWidget.cpp" />
+    <ClCompile Include="ConfigEditorPlugin.cpp" />
+    <ClCompile Include="RootProtrudeOutBoneWatcherPlugin.cpp" />
+    <ClCompile Include="DeveloperModePlugin.cpp" />
+    <ClCompile Include="ExperimentalMRS\ExperimentalCompassPlugin.cpp" />
+    <ClCompile Include="ExperimentalMRS\SMObjectTransformWidget.cpp" />
+    <ClCompile Include="FaceRegionsView.cpp" />
+    <ClCompile Include="FakeGingivaDeformPlugin.cpp" />
+    <ClCompile Include="FitToScreenWidget.cpp" />
+    <ClCompile Include="GhostTeethPlugin.cpp" />
+    <ClCompile Include="GingivaDeformPlugins.cpp" />
+    <ClCompile Include="GingivaBaseEditor.cpp" />
+    <ClCompile Include="GingivaModelSwitch.cpp" />
+    <ClCompile Include="GridWidget.cpp" />
+    <ClCompile Include="Gui2D.cpp" />
+    <ClCompile Include="GuidelinesPlugin.cpp" />
+    <ClCompile Include="GuiViewPortLimitation.cpp" />
+    <ClCompile Include="ISegmentedButtonsWidget.cpp" />
+    <ClCompile Include="ISpacedButtonsWidget.cpp" />
+    <ClCompile Include="IPContactsSettings.cpp" />
+    <ClCompile Include="IPLabelsPlugin.cpp" />
+    <ClCompile Include="IPRValuesPlugin.cpp" />
+    <ClCompile Include="MidPlaneAxesPlugin.cpp" />
+    <ClCompile Include="MidPlanePlugin.cpp" />
+    <ClCompile Include="MobileTooltipTimeout.cpp" />
+    <ClCompile Include="MultiViewport.cpp" />
+    <ClCompile Include="OcclusalMidPlaneGraphics.cpp" />
+    <ClCompile Include="OcclusogramCommonPlugin.cpp" />
+    <ClCompile Include="OcclusogramJawScansPlugin.cpp" />
+    <ClCompile Include="OcclusogramTeethPlugin.cpp" />
+    <ClCompile Include="OpenCasePlugin.cpp" />
+    <ClCompile Include="OverbiteOverjetPlugin.cpp" />
+    <ClCompile Include="PluginCloseWithModalDialog.cpp" />
+    <ClCompile Include="PluginsManager.cpp" />
+    <ClCompile Include="PredefinedViewWidget.cpp" />
+    <ClCompile Include="PreloadPlugin.cpp" />
+    <ClCompile Include="PreviewScreenshots.cpp" />
+    <ClCompile Include="ProductDescriptionLabel.cpp" />
+    <ClCompile Include="ProgressBarStages.cpp" />
+    <ClCompile Include="RibbonExpander.cpp" />
+    <ClCompile Include="RealGingivaDeformPlugin.cpp" />
+    <ClCompile Include="RealGingivaRegionsView.cpp" />
+    <ClCompile Include="RevisionsPlugin.cpp" />
+    <ClCompile Include="RibbonUtils.cpp" />
+    <ClCompile Include="SceneListWidget.cpp" />
+    <ClCompile Include="SharedTextures.cpp" />
+    <ClCompile Include="ShortcutManager.cpp" />
+    <ClCompile Include="ShortcutsCommands.cpp" />
+    <ClCompile Include="ShortcutsPlugin.cpp" />
+    <ClCompile Include="ShortcutsUtils.cpp" />
+    <ClCompile Include="SIUIElements.cpp" />
+    <ClCompile Include="SIUIElementsButton.cpp" />
+    <ClCompile Include="SIUIElementsInput.cpp" />
+    <ClCompile Include="SIUIElementsSlider.cpp" />
+    <ClCompile Include="SIUIElementsPanelToggleTab.cpp" />
+    <ClCompile Include="SIUIElementsSwitcher.cpp" />
+    <ClCompile Include="SIUIElementsMobileInput.cpp" />
+    <ClCompile Include="SmileBasePlugin.cpp" />
+    <ClCompile Include="SmileInspectorPluginsUtils.cpp" />
+    <ClCompile Include="StageNavigation.cpp" />
+    <ClCompile Include="StagePlayerPlugin.cpp" />
+    <ClCompile Include="StageRangeWidget.cpp" />
+    <ClCompile Include="TaskStatusPlugin.cpp" />
+    <ClCompile Include="TeethColorizerPlugin.cpp" />
+    <ClCompile Include="TeethMovementTableWidget.cpp" />
+    <ClCompile Include="TeethNumerationLabelsPlugin.cpp" />
+    <ClCompile Include="HistoryActions.cpp" />
+    <ClCompile Include="ToothChartPlugin.cpp" />
+    <ClCompile Include="ToothGuidesPlugin.cpp" />
+    <ClCompile Include="ToothStatusLabels.cpp" />
+    <ClCompile Include="UIControls.cpp" />
+    <ClCompile Include="UIShowModal.cpp" />
+    <ClCompile Include="UIStyle.cpp" />
+    <ClCompile Include="UIStyleManager.cpp" />
+    <ClCompile Include="UIUtils.cpp" />
+    <ClCompile Include="UIUtilsImages.cpp" />
+    <ClCompile Include="UpdateRibbonMenu.cpp" />
+    <ClCompile Include="ViewerSettingsIPContactsTab.cpp" />
+    <ClCompile Include="ViewerSettingsPlugin.cpp" />
+    <ClCompile Include="VirtualBitePlugin.cpp" />
+    <ClCompile Include="VisibilityWidget.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AnimationPlugin.h" />
+    <ClInclude Include="AttachmentCollisionsPlugin.h" />
+    <ClInclude Include="DevToolsPanelPlugin.h" />
+    <ClInclude Include="IButtonsWidget.h" />
+    <ClInclude Include="LastActivityTime.h" />
+    <ClInclude Include="MeasureFeatureDistancePlugin.h" />
+    <ClInclude Include="MechanicalArticulator\VirtualBiteController.h" />
+    <ClInclude Include="OcclusogramUtils.h" />
+    <ClInclude Include="TeethContactsTacker.h" />
+    <ClInclude Include="TeethOcclusionTacker.h" />
+    <ClInclude Include="ToothBoneDistanceUtils.h" />
+    <ClInclude Include="PlaceAttachmentsPlugin.h" />
+    <ClInclude Include="ActiveJaw.h" />
+    <ClInclude Include="ToothAxes.h" />
+    <ClInclude Include="AlveolarDiscrepancyCalculator.h" />
+    <ClInclude Include="AlveolarDiscrepancyPlugin.h" />
+    <ClInclude Include="AppStatePlugin.h" />
+    <ClInclude Include="AtlasButton.h" />
+    <ClInclude Include="AuthorizationNativeWindow.h" />
+    <ClInclude Include="AuthorizationPlugin.h" />
+    <ClInclude Include="AuthorizationUI.h" />
+    <ClInclude Include="AutosavePlugin.h" />
+    <ClInclude Include="BiteClassificationPlugin.h" />
+    <ClInclude Include="BiteJumpSetupPlugin.h" />
+    <ClInclude Include="BoltonAnalysisPlugin.h" />
+    <ClInclude Include="BottomPanelController.h" />
+    <ClInclude Include="ChildSegmentedButtonsWidget.h" />
+    <ClInclude Include="CaseInfoPlugin.h" />
+    <ClInclude Include="CaseManagementWithProgress.h" />
+    <ClInclude Include="CirclePlaneGraphics.h" />
+    <ClInclude Include="CollapsingButtonsInit.h" />
+    <ClInclude Include="CollapsingButtonsWidget.h" />
+    <ClInclude Include="CommentsPlugin.h" />
+    <ClInclude Include="CommentsWidget.h" />
+    <ClInclude Include="ConfigEditorPlugin.h" />
+    <ClInclude Include="RootProtrudeOutBoneWatcherPlugin.h" />
+    <ClInclude Include="DeveloperModePlugin.h" />
+    <ClInclude Include="ExperimentalMRS\ExperimentalCompassPlugin.h" />
+    <ClInclude Include="ExperimentalMRS\SMObjectTransformWidget.h" />
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="FaceRegionsView.h" />
+    <ClInclude Include="FakeGingivaDeformPlugin.h" />
+    <ClInclude Include="FitToScreenWidget.h" />
+    <ClInclude Include="GhostTeethPlugin.h" />
+    <ClInclude Include="GingivaDeformPlugins.h" />
+    <ClInclude Include="GingivaBaseEditor.h" />
+    <ClInclude Include="GingivaModelSwitch.h" />
+    <ClInclude Include="GridWidget.h" />
+    <ClInclude Include="Gui2D.h" />
+    <ClInclude Include="GuidelinesPlugin.h" />
+    <ClInclude Include="GuiViewPortLimitation.h" />
+    <ClInclude Include="ISegmentedButtonsWidget.h" />
+    <ClInclude Include="ISpacedButtonsWidget.h" />
+    <ClInclude Include="ImguiBoundingBox.h" />
+    <ClInclude Include="IPContactsSettings.h" />
+    <ClInclude Include="IPLabelsPlugin.h" />
+    <ClInclude Include="IPluginsManager.h" />
+    <ClInclude Include="IPRValuesPlugin.h" />
+    <ClInclude Include="MidPlaneAxesPlugin.h" />
+    <ClInclude Include="MidPlanePlugin.h" />
+    <ClInclude Include="MobileTooltipTimeout.h" />
+    <ClInclude Include="MultiViewport.h" />
+    <ClInclude Include="OcclusalMidPlaneGraphics.h" />
+    <ClInclude Include="OcclusogramCommonPlugin.h" />
+    <ClInclude Include="OcclusogramJawScansPlugin.h" />
+    <ClInclude Include="OcclusogramTeethPlugin.h" />
+    <ClInclude Include="OpenCasePlugin.h" />
+    <ClInclude Include="OverbiteOverjetPlugin.h" />
+    <ClInclude Include="PluginCloseWithModalDialog.h" />
+    <ClInclude Include="PluginsManager.h" />
+    <ClInclude Include="PredefinedViewWidget.h" />
+    <ClInclude Include="PreloadPlugin.h" />
+    <ClInclude Include="PreviewScreenshots.h" />
+    <ClInclude Include="ProductDescriptionLabel.h" />
+    <ClInclude Include="ProgressBarStages.h" />
+    <ClInclude Include="RibbonExpander.h" />
+    <ClInclude Include="RealGingivaDeformPlugin.h" />
+    <ClInclude Include="RealGingivaRegionsView.h" />
+    <ClInclude Include="RevisionsPlugin.h" />
+    <ClInclude Include="RibbonUtils.h" />
+    <ClInclude Include="SceneListWidget.h" />
+    <ClInclude Include="SharedTextures.h" />
+    <ClInclude Include="ShortcutManager.h" />
+    <ClInclude Include="ShortcutsCommands.h" />
+    <ClInclude Include="ShortcutsPlugin.h" />
+    <ClInclude Include="ShortcutsUtils.h" />
+    <ClInclude Include="SIUIElements.h" />
+    <ClInclude Include="SmileBasePlugin.h" />
+    <ClInclude Include="SmileInspectorPluginsUtils.h" />
+    <ClInclude Include="StageNavigation.h" />
+    <ClInclude Include="StagePlayerPlugin.h" />
+    <ClInclude Include="StageRangeWidget.h" />
+    <ClInclude Include="TaskStatusPlugin.h" />
+    <ClInclude Include="TeethColorizerPlugin.h" />
+    <ClInclude Include="TeethMovementTableWidget.h" />
+    <ClInclude Include="TeethNumerationLabelsPlugin.h" />
+    <ClInclude Include="HistoryActions.h" />
+    <ClInclude Include="ToothChartPlugin.h" />
+    <ClInclude Include="ToothGuidesPlugin.h" />
+    <ClInclude Include="ToothStatusLabels.h" />
+    <ClInclude Include="UIControls.h" />
+    <ClInclude Include="UIShowModal.h" />
+    <ClInclude Include="UIStyle.h" />
+    <ClInclude Include="UIStyleGuards.h" />
+    <ClInclude Include="UIStyleManager.h" />
+    <ClInclude Include="UIUtils.h" />
+    <ClInclude Include="UpdateRibbonMenu.h" />
+    <ClInclude Include="ViewerSettingsPlugin.h" />
+    <ClInclude Include="VirtualBitePlugin.h" />
+    <ClInclude Include="VisibilityWidget.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

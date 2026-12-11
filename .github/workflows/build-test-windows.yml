@@ -1,0 +1,286 @@
+name: Build and test Windows
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
+      app_version:
+        required: true
+        type: string
+      UPLOAD_ARTIFACTS:
+        required: true
+        type: boolean
+      FULL_BUILD:
+        required: true
+        type: boolean
+        default: false
+      environment:
+        required: false
+        type: string
+        default: "dev"
+      run_tests:
+        required: false
+        type: boolean
+        default: false
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+
+env:
+  RUN_TESTS: ${{ (inputs.run_tests == 'true' || inputs.run_tests == true) || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+  VCPKG_VERSION: '2026.10.16'
+
+jobs:
+  windows-build:
+    timeout-minutes: 90
+    runs-on:
+      [vs-2026, georgia, smileinspector]
+    environment: ${{ github.event.inputs.environment || inputs.environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Release]
+
+    steps:
+      # A runner runs one job at a time, so a process that has a file of this workspace loaded when the job starts is
+      # one an earlier job left behind: an app a hung UI test kept alive, a python that imported the bindings. It is
+      # what the clearing below fails on, so it is stopped first - by what it holds, not by its name - and named here.
+      - name: Stop processes an earlier job left in the workspace
+        run: |
+          $workspace = "${{ github.workspace }}\"
+          Get-Process | Where-Object {
+              $_.Id -ne $PID -and ( $_.Modules.FileName -like "$workspace*" )
+          } -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "Stopping $($_.ProcessName) (pid $($_.Id), $($_.Path)), started $($_.StartTime)"
+              Stop-Process -Id $_.Id -Force
+          }
+
+      - name: Clear workspace
+        run: Remove-Item -Path "${{ github.workspace }}\*" -Recurse -Force
+
+      - name: Get AWS instance type
+        run: |
+          try {
+            Invoke-WebRequest -Uri http://169.254.169.254/latest/meta-data/instance-type -TimeoutSec 2 -ErrorAction SilentlyContinue
+          } catch { Write-Warning -Message "Error returned! $_" }
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::259351611210:role/MeshInspector_vcpkg-export_write
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          # test_suite reads its meshes (.ply, .ctm, .stl) from LFS
+          lfs: true
+
+      # A recursive checkout clones every MeshLib submodule, including the ones vcpkg provides,
+      # and gives up on the second failure of any host (gitlab.com for eigen, which the script
+      # falls back to its GitHub mirror for).
+      - name: Clone submodules
+        shell: pwsh
+        env:
+          CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
+        run: scripts/clone_submodules_windows.ps1
+
+      # Resolves the vcpkg root from PATH (survives AMI bumps that move vcpkg) and prints the
+      # runner snapshot. Without this step the reference below is empty and ensure-vcpkg-version
+      # silently falls back to C:\vcpkg while the build keeps using the tree from PATH.
+      - name: Collect runner toolset info
+        id: toolset-info
+        continue-on-error: true
+        uses: ./.github/actions/collect-runner-toolset-info
+
+      - name: Ensure required vcpkg version
+        shell: pwsh
+        run: scripts/ensure-vcpkg-version.ps1 -Desired '${{ env.VCPKG_VERSION }}' -Root '${{ steps.toolset-info.outputs.vcpkg_root }}'
+
+      # ensure-vcpkg-version clones and bootstraps a missing tree but never touches PATH, while
+      # install.bat and `vcpkg integrate install` resolve vcpkg from PATH only.
+      - name: Put pinned vcpkg on PATH
+        shell: pwsh
+        run: |
+          $root = '${{ steps.toolset-info.outputs.vcpkg_root }}'
+          if (-not $root) { $root = 'C:\vcpkg' }
+          Add-Content -Path $env:GITHUB_PATH -Value $root
+
+      - name: Verify vcpkg revision
+        shell: pwsh
+        run: |
+          $vcpkg = (Get-Command vcpkg -ErrorAction SilentlyContinue).Source
+          if (-not $vcpkg) { throw 'vcpkg not found on PATH' }
+          $root = Split-Path $vcpkg
+          $tag = git -c safe.directory=* -C $root describe --tags --abbrev=0
+          Write-Host "vcpkg root: $root, revision: '$tag', required: '${{ env.VCPKG_VERSION }}'"
+          if ($tag -ne '${{ env.VCPKG_VERSION }}') { throw "vcpkg revision mismatch at $root" }
+
+      # Our install.bat is a thin wrapper: it chains MeshLib's with our requirements added, so a
+      # single vcpkg invocation covers both requirement lists with one cache tag and one
+      # overlay setup. The previous standalone copy derived the S3 tag from the vcpkg binary
+      # version instead of the checked-out tag and so pointed at a different cache folder.
+      - name: Update vcpkg packages
+        run: |
+          .\thirdparty\install.bat --write-s3
+
+      - name: Integrate vcpkg
+        run: vcpkg integrate install
+
+      - name: Update version
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: py -3.12 scripts\update_application_version.py ${{inputs.app_version}}
+
+      - name: Update authorization environment
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          py -3.12 -m pip install json5
+          py -3.12 ./scripts/update_environment_config.py "${{inputs.environment}}"
+
+      - name: Build Debug
+        if: ${{ inputs.FULL_BUILD }}
+        run: py -3.12 scripts\build_script.py Debug
+
+      - name: Build Release
+        run: py -3.12 scripts\build_script.py Release
+
+      - name: Distribute
+        if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release' }}
+        run: |
+          py -3.12 scripts\build_installer_folder.py ./source/Installer/SmileInspectorInstaller SmileInspectorDist
+          py -3.12 scripts\zip_distribution.py SmileInspectorDist.zip SmileInspectorDist
+
+      - name: Build Installer
+        if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release' }}
+        run: |
+          py -3.12 scripts\update_installer_version.py ${{inputs.app_version}}
+          py -3.12 scripts\update_installer_lcs.py "${{inputs.environment}}"
+          py -3.12 scripts\make_installer.py
+
+      - name: Move files to workdir and rename
+        if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release' }}
+        run: |
+          move source\Installer\Bundle\bin\x64\Release\Bundle.exe SmileInspector.exe
+          Rename-Item -Path "SmileInspectorDist.zip" -NewName "SmileInspectorDist_${{inputs.app_version}}.zip"
+          Rename-Item -Path "SmileInspector.exe" -NewName "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+
+      - name: Copy Mesa libraries to provide SI start without GPU
+        if: ${{ matrix.config == 'Release' && env.RUN_TESTS }}
+        run: |
+          aws s3 cp s3://data-autotest/si_data/libgallium_wgl.dll build\Release_x64\libgallium_wgl.dll
+          aws s3 cp s3://data-autotest/si_data/opengl32.dll build\Release_x64\opengl32.dll
+
+      - name: Install Python Modules for Tests
+        if: ${{ matrix.config == 'Release' && env.RUN_TESTS }}
+        run: py -3.12 -m pip install -r test_suite/requirements.txt
+
+      # the teeth library the tests match with, built in: not in the open repository, taken from the closed one with
+      # the token the submodules are cloned with
+      - name: Copy matching library for test
+        if: ${{ matrix.config == 'Release' && env.RUN_TESTS }}
+        shell: pwsh
+        env:
+          CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
+        run: |
+          $libraries = Join-Path $env:RUNNER_TEMP "LibrarySmileInspector"
+          if (Test-Path $libraries) { Remove-Item $libraries -Recurse -Force }
+          git clone --depth 1 "https://x-access-token:$env:CHECKOUT_TOKEN@github.com/MeshInspector/LibrarySmileInspector.git" $libraries
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item (Join-Path $libraries "libraries\Simple.zip") build\Release_x64\Simple.zip
+
+      - name: Generate Authorization info
+        if: ${{ matrix.config == 'Release' && env.RUN_TESTS }}
+        env:
+          # auth-api is read from GeneralConfig.json (the environment patched in above),
+          # so the token cannot come from a provider the app does not renew through.
+          TESTUSER_NAME: ${{ secrets.TESTUSER_NAME }}
+          TESTUSER_PASSWORD: ${{ secrets.TESTUSER_PASSWORD }}
+        run: |
+          py -3.12 -m pip install json5
+          py -3.12 scripts/devops/auth-for-tests.py
+        continue-on-error: true
+
+      - name: Locate Visual Studio
+        id: locate-vs
+        if: ${{ matrix.config == 'Release' && (env.RUN_TESTS == 'true' || env.RUN_TESTS == true) }}
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { Write-Error "vswhere.exe not found at $vswhere"; exit 1 }
+          $vcPath = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath
+          if (-not $vcPath) { Write-Error "No Visual Studio installation found via vswhere."; exit 1 }
+          Write-Host "Found Visual Studio at: $vcPath"
+          "VC_PATH=$vcPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload Distributions
+        if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release'}}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload --clobber ${{inputs.tag}} `
+                            SmileInspectorDist_${{inputs.app_version}}.zip
+          gh release upload --clobber ${{inputs.tag}} `
+                           SmileInspectorInstaller_${{inputs.app_version}}.exe
+
+      - name: Run Tests
+        if: ${{ matrix.config == 'Release' && (env.RUN_TESTS == 'true' || env.RUN_TESTS == true) }}
+        timeout-minutes: 30
+        env:
+          GALLIUM_DRIVER: "llvmpipe"
+          MESA_GL_VERSION_OVERRIDE: "4.3COMPAT"
+        run: |
+          cd test_suite
+          py -3.12 -m pytest test_batch.py test_ui_links.py -vv --durations=27 --junitxml=../pytest-results.xml
+
+      # The C++ UI tests (source/SmileInspectorUiTests). Not in SmileInspectorDental.sln, so they are built
+      # here, after the zip and the installer are made: the test program never ends up in either. Dev only.
+      # BuildProjectReferences=false: the projects it links were built by Build Release; building them again only
+      # re-runs their post-build copies, which fail on a DLL still held by an app a hung python test left running.
+      # !cancelled() lets them run after the python tests failed; locate-vs keeps them from running after the job
+      # itself failed before there was a build to link against.
+      - name: Build C++ UI tests
+        id: build-ui-tests
+        if: ${{ !cancelled() && steps.locate-vs.outcome == 'success' && matrix.config == 'Release' && env.RUN_TESTS == 'true' && inputs.environment == 'dev' }}
+        run: |
+          & "$env:VC_PATH\MSBuild\Current\Bin\MSBuild.exe" source\SmileInspector.sln "-t:5_ Applications\SmileInspectorUiTests" -m -p:Configuration=Release -p:Platform=x64 -p:BuildProjectReferences=false
+          exit $LASTEXITCODE
+
+      - name: Run C++ UI tests
+        if: ${{ !cancelled() && steps.build-ui-tests.outcome == 'success' }}
+        # the tests take ~5 min locally and slower on llvmpipe; a crash of the application hangs the runner, and this
+        # is what ends it
+        timeout-minutes: 20
+        working-directory: build\Release_x64
+        env:
+          GALLIUM_DRIVER: "llvmpipe"
+          MESA_GL_VERSION_OVERRIDE: "4.3COMPAT"
+        run: |
+          .\SmileInspectorUiTests.exe "--gtest_output=xml:$env:GITHUB_WORKSPACE\ui-tests.xml"
+          $code = $LASTEXITCODE
+          # the application log of this run, for the artifact below
+          Get-ChildItem "$env:TEMP\MeshLib\Logs\MRLog_*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 |
+            Copy-Item -Destination "$env:GITHUB_WORKSPACE\ui-tests-log.txt"
+          exit $code
+
+      - name: Upload C++ UI test results
+        if: ${{ !cancelled() && steps.build-ui-tests.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpp-ui-tests
+          path: |
+            ui-tests.xml
+            ui-tests-log.txt
+          if-no-files-found: ignore
+
+      # Every test with its time, a table for pytest and one for the C++ UI tests: printed here and put on the run's
+      # summary page.
+      - name: Test durations
+        if: ${{ !cancelled() && matrix.config == 'Release' && env.RUN_TESTS == 'true' }}
+        run: py -3.12 scripts/devops/ui_test_durations.py --pytest pytest-results.xml --gtest ui-tests.xml

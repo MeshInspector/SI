@@ -1,0 +1,339 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="Case.cpp">
+      <Filter>Case</Filter>
+    </ClCompile>
+    <ClCompile Include="CBCTLoader.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="Crown.cpp" />
+    <ClCompile Include="Crowns.cpp" />
+    <ClCompile Include="CaseObjects.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="StageAndJaw.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="TemplatePlaceholders.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="DataModelUtils.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="DentalBitsetThreadSafe.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="DentalMeshObject.cpp" />
+    <ClCompile Include="DentalBitset.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="DentalObject.cpp" />
+    <ClCompile Include="Event.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="FakeGingiva.cpp" />
+    <ClCompile Include="RealGingiva.cpp" />
+    <ClCompile Include="ZeroStageGingiva.cpp" />
+    <ClCompile Include="RealGingivaParams.cpp" />
+    <ClCompile Include="RealGingivaTrimline.cpp" />
+    <ClCompile Include="Fillers.cpp" />
+    <ClCompile Include="Gingiva.cpp" />
+    <ClCompile Include="GingivaType.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="GlobalCoordinateSystem.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="MlBasis.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="GingivaScan.cpp" />
+    <ClCompile Include="Jaw.cpp" />
+    <ClCompile Include="JawPair.cpp" />
+    <ClCompile Include="JawScan.cpp" />
+    <ClCompile Include="Library.cpp" />
+    <ClCompile Include="OriginalScan.cpp" />
+    <ClCompile Include="Product.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="StageController.cpp" />
+    <ClCompile Include="SupplymentaryData.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="Teeth.cpp" />
+    <ClCompile Include="Arch.cpp" />
+    <ClCompile Include="TeethContact.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="TeethIPRUtils.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="TeethTransforms.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="Tooth.cpp" />
+    <ClCompile Include="ToothChart.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="ToothId.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="JawType.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="StagingStrategies.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="ToothStages.cpp" />
+    <ClCompile Include="ToothStagesUtils.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="TreatmentPlanStrategy.cpp" />
+    <ClCompile Include="RoundingPrecision.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="Veneer.cpp" />
+    <ClCompile Include="VeneerMinimumThickness.cpp" />
+    <ClCompile Include="VeneerUnits.cpp" />
+    <ClCompile Include="XfExtractor.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="PrintableModel.cpp" />
+    <ClCompile Include="SkullBone.cpp" />
+    <ClCompile Include="SkullBoneDecimation.cpp" />
+    <ClCompile Include="Attachment.cpp" />
+    <ClCompile Include="AttachmentShape.cpp" />
+    <ClCompile Include="AttachmentPresets.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="AttachmentsLibrary.cpp" />
+    <ClCompile Include="Stage.cpp" />
+    <ClCompile Include="Stages.cpp" />
+    <ClCompile Include="Aligner.cpp" />
+    <ClCompile Include="Filler.cpp" />
+    <ClCompile Include="ToothLandmarksModel.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="Backup.cpp">
+      <Filter>Case</Filter>
+    </ClCompile>
+    <ClCompile Include="SkullVoxels.cpp" />
+    <ClCompile Include="FillerData.cpp" />
+    <ClCompile Include="CTTooth.cpp" />
+    <ClCompile Include="CTTeeth.cpp" />
+    <ClCompile Include="StageGingiva.cpp" />
+    <ClCompile Include="StaticGingiva.cpp" />
+    <ClCompile Include="Nightguard.cpp" />
+    <ClCompile Include="Validating.cpp">
+      <Filter>Case</Filter>
+    </ClCompile>
+    <ClCompile Include="PrintableMatrix.cpp" />
+    <ClCompile Include="Pontic.cpp" />
+    <ClCompile Include="Pontics.cpp" />
+    <ClCompile Include="CaseUtils.cpp">
+      <Filter>Case</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Case.h">
+      <Filter>Case</Filter>
+    </ClInclude>
+    <ClInclude Include="CrowdingDetectionSettings.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="CrowdingGingivaSettings.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="CrowdingTrimlineSettings.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="CBCTLoader.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="Crown.h" />
+    <ClInclude Include="Crowns.h" />
+    <ClInclude Include="CaseObjects.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="StageAndJaw.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="TemplatePlaceholders.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="DataModelUtils.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="DentalBitsetThreadSafe.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="DentalContainer.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="DentalContainerThreadSafe.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="DentalMeshObject.h" />
+    <ClInclude Include="DentalBitset.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="DentalObject.h" />
+    <ClInclude Include="Event.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="FakeGingiva.h" />
+    <ClInclude Include="IGingivaDeformer.h" />
+    <ClInclude Include="RealGingiva.h" />
+    <ClInclude Include="BaseRingLayout.h" />
+    <ClInclude Include="RealGingivaMarkup.h" />
+    <ClInclude Include="RealGingivaParams.h" />
+    <ClInclude Include="RealGingivaTrimline.h" />
+    <ClInclude Include="ZeroStageGingiva.h" />
+    <ClInclude Include="FakeGingivaHeuristicsSettings.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="Fillers.h" />
+    <ClInclude Include="FixtureBase.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="Gingiva.h" />
+    <ClInclude Include="GingivaType.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="GlobalCoordinateSystem.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="MlBasis.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="exports.h" />
+    <ClInclude Include="GingivaScan.h" />
+    <ClInclude Include="JawQuadrant.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Jaw.h" />
+    <ClInclude Include="JawPair.h" />
+    <ClInclude Include="JawScan.h" />
+    <ClInclude Include="JawType.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Library.h" />
+    <ClInclude Include="OriginalScan.h" />
+    <ClInclude Include="Product.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="StageController.h" />
+    <ClInclude Include="SupplymentaryData.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Teeth.h" />
+    <ClInclude Include="Arch.h" />
+    <ClInclude Include="TeethContact.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="TeethIPRUtils.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="TeethTransforms.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="Tooth.h" />
+    <ClInclude Include="ToothChart.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothId.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothOcclusion.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothPairId.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="StagingStrategies.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothStages.h" />
+    <ClInclude Include="ToothStagesUtils.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="TreatmentPlanStrategy.h" />
+    <ClInclude Include="RoundingPrecision.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="Veneer.h" />
+    <ClInclude Include="VeneerMinimumThickness.h" />
+    <ClInclude Include="VeneerUnits.h" />
+    <ClInclude Include="XfExtractor.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="PrintableModel.h" />
+    <ClInclude Include="SkullBone.h" />
+    <ClInclude Include="SkullBoneDecimation.h" />
+    <ClInclude Include="Attachment.h" />
+    <ClInclude Include="AttachmentShape.h" />
+    <ClInclude Include="AttachmentPresets.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
+    <ClInclude Include="AttachmentsLibrary.h" />
+    <ClInclude Include="Stage.h" />
+    <ClInclude Include="Stages.h" />
+    <ClInclude Include="Aligner.h" />
+    <ClInclude Include="Filler.h" />
+    <ClInclude Include="DentalMaterial.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothLandmarkTypes.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothLandmarksModel.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ToothType.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Backup.h">
+      <Filter>Case</Filter>
+    </ClInclude>
+    <ClInclude Include="SkullVoxels.h" />
+    <ClInclude Include="TeethIPR.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="FillerData.h" />
+    <ClInclude Include="CTTooth.h" />
+    <ClInclude Include="CTTeeth.h" />
+    <ClInclude Include="StageGingiva.h" />
+    <ClInclude Include="StaticGingiva.h" />
+    <ClInclude Include="Nightguard.h" />
+    <ClInclude Include="Validating.h">
+      <Filter>Case</Filter>
+    </ClInclude>
+    <ClInclude Include="PrintableMatrix.h" />
+    <ClInclude Include="GingivaBasis.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="GingivaBaseSettings.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="ScallopedTrimlineParams.h">
+      <Filter>Settings</Filter>
+    </ClInclude>
+    <ClInclude Include="Pontic.h" />
+    <ClInclude Include="Pontics.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Case">
+      <UniqueIdentifier>{bf8a082b-12e4-4f3a-a06d-7616bce7569c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Settings">
+      <UniqueIdentifier>{a2fffdab-8b59-44f2-a1e7-8aa9d475935c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Types">
+      <UniqueIdentifier>{bbfc88f0-fb4b-414b-b068-165138013d52}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Utils">
+      <UniqueIdentifier>{69952e1c-09eb-4a46-bb66-2eb04420642b}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

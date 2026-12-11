@@ -1,0 +1,70 @@
+name: Update Release Body
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release Tag (optional)'
+        required: false
+
+  release:
+    types:
+      - released
+
+permissions:
+  contents: write
+
+jobs:
+  update-release-body:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Determine latest release tag
+        id: latest_release
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
+          LATEST_RELEASE_TAG=$(gh release list --exclude-drafts --repo ${{ github.repository }} --limit 1 | awk '{print $4}')
+          echo "::set-output name=tag::${LATEST_RELEASE_TAG}"
+
+      - name: Read release tag
+        id: read_tag
+        if: github.event.inputs.tag
+        run: echo "::set-output name=tag::${{ github.event.inputs.tag }}"
+
+      - name: Set release tag
+        id: set_app_version
+        run: |
+          tag='${{ steps.read_tag.outputs.tag }}'
+          if [[ -z "${tag}" ]]; then
+            tag='${{ steps.latest_release.outputs.tag }}'
+          fi
+          app_version=${tag%%-*}
+          echo "tag=${tag}" >> $GITHUB_OUTPUT
+          echo "app_version=${app_version}" >> $GITHUB_OUTPUT
+
+      - name: Setup Release Table
+        run: |
+          cp scripts/devops/release_table.txt .
+          pattern_path="RELEASE_PATH"
+          path_repl="https://github.com/MeshInspector/SmileInspector/releases/download/${{steps.set_app_version.outputs.tag}}"
+          pattern_version='APP_VERSION'
+          version_repl='${{steps.set_app_version.outputs.app_version}}'
+          pattern_short_version='SHORT_VERSION'
+          sed -i "s|${pattern_path}|${path_repl}|g" release_table.txt
+          sed -i "s|${pattern_version}|${version_repl}|g" release_table.txt
+          sed -i "s|${pattern_short_version}|${version_repl}|g" release_table.txt
+
+      - name: Upload New Release Body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          original_release_body=$(gh release view "${{ steps.set_app_version.outputs.tag }}" --json body -q '.body')
+          release_table=$(cat release_table.txt)
+          updated_release_body="${original_release_body//%details_after_publish%/$release_table}"
+          echo "${updated_release_body}" > updated_release_body.txt
+          gh release edit ${{ steps.set_app_version.outputs.tag }} --notes-file updated_release_body.txt

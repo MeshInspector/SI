@@ -1,0 +1,13 @@
+CompileFlags:
+  Add: [
+    "-isysroot", "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "-std=c++20"
+  ]
+Index:
+  Background: Yes
+  StandardLibrary: libc++
+Diagnostics:
+  UnusedIncludes: Strict
+  ClangTidy: Yes
+  ClangTidyChecks: "-*"
+

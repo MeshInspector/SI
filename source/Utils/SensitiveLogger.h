@@ -1,0 +1,64 @@
+#pragma once
+#include "exports.h"
+
+#include "Logs.h"
+
+#include <string>
+#include <string_view>
+
+namespace Logs::Sensitive
+{
+
+// What may be written to log of `text`: secrets - tokens, passwords, signatures of urls - and who patient and
+// doctor are replaced by _MASKED_, in json, in json escaped once and in query of url
+UTILS_API std::string sanitize( std::string_view text );
+
+// The same levels as Logs has, with message passed through sanitize. Nothing is formatted or masked for a level
+// that is off: a dump of response is megabytes, and masking it is a dozen passes over them
+
+template <typename... Args>
+void info( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::info ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::info( "{}", sanitize( raw ) );
+}
+
+template <typename... Args>
+void warn( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::warn ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::warn( "{}", sanitize( raw ) );
+}
+
+template <typename... Args>
+void error( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::err ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::error( "{}", sanitize( raw ) );
+}
+
+template <typename... Args>
+void debug( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::debug ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::debug( "{}", sanitize( raw ) );
+}
+
+template <typename... Args>
+void trace( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::trace ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::trace( "{}", sanitize( raw ) );
+}
+
+} // namespace Logs::Sensitive
