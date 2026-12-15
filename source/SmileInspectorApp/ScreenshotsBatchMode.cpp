@@ -359,28 +359,10 @@ void startScreenshotsRunner_(
     runner->start();
 }
 
-/// Same readiness as `ImportCasesBatchMode` / `OpenCasePlugin`: wait for web preload overlay to finish and GL.
-void tryStartScreenshotsBatchWhenReady_( std::filesystem::path root, std::optional<std::string> finalPosModelName )
+// Once application is initialized and GL is: screenshots are drawn
+void sStartScreenshotsBatch( std::filesystem::path root, std::optional<std::string> finalPosModelName )
 {
-    if ( !Application::isInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), finalPosModelName = std::move( finalPosModelName )]() mutable
-            { tryStartScreenshotsBatchWhenReady_( std::move( root ), std::move( finalPosModelName ) ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-    auto& viewer = MR::Viewer::instanceRef();
-    if ( !viewer.isGLInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), finalPosModelName = std::move( finalPosModelName )]() mutable
-            { tryStartScreenshotsBatchWhenReady_( std::move( root ), std::move( finalPosModelName ) ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-
-    // Armed only now (viewer ready) so the preload/GL startup wait isn't counted as inactivity.
+    // Armed only now so the startup wait isn't counted as inactivity.
     auto watchdog = std::make_shared<BatchWatchdog>();
 
     if ( !finalPosModelName )
@@ -491,7 +473,7 @@ bool hasScreenshotsBatchRequest()
 #endif
 }
 
-void scheduleScreenshotsBatchIfNeeded()
+void scheduleScreenshotsBatchIfNeeded( const Threading::MainThread& mainThread )
 {
 #ifndef __EMSCRIPTEN__
     if ( !gScreenshotsCasesRoot )
@@ -501,9 +483,9 @@ void scheduleScreenshotsBatchIfNeeded()
     gScreenshotsCasesRoot.reset();
     gScreenshotsFinalPosModelName.reset();
 
-    MR::CommandLoop::appendCommand(
-        [root, finalPosModelName]() { tryStartScreenshotsBatchWhenReady_( root, finalPosModelName ); },
-        MR::CommandLoop::StartPosition::AfterWindowAppear );
+    Application::whenInitialized(
+        mainThread, [root, finalPosModelName]() { sStartScreenshotsBatch( root, finalPosModelName ); }, {},
+        []() { return MR::Viewer::instanceRef().isGLInitialized(); } );
 #endif
 }
 

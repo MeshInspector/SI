@@ -158,10 +158,10 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     sApplyConsoleRunWindow( launchParams );
 
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::scheduleImportCasesBatchIfNeeded();
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded();
-    SmileInspectorApp::scheduleExportForMlBatchIfNeeded();
-    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded();
+    SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleExportForMlBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
 
@@ -273,10 +273,10 @@ int main( int argc, char** argv )
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
-    SmileInspectorApp::scheduleImportCasesBatchIfNeeded();
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded();
-    SmileInspectorApp::scheduleExportForMlBatchIfNeeded();
-    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded();
+    SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleExportForMlBatchIfNeeded( Threading::MainThread::viewer() );
+    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
 
     const int viewerRc = MR::launchDefaultViewer(
         launchParams,

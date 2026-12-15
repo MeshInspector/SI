@@ -60,8 +60,8 @@ namespace
 
 using SmileInspectorApp::ConsoleRunExitCode;
 
-// Period of timers that ask again whether run may go on
-constexpr int cStartPollPeriodMs = 1000;
+// Period of timer that asks again whether libraries have come
+constexpr int cLibrariesPollPeriodMs = 1000;
 // Settle the window/DPI/ribbon before FastForward, else the font-atlas rebuild races with rendering and crashes ImGui.
 constexpr int kSettleMs = 2000;
 
@@ -124,13 +124,8 @@ struct ConsoleRun
     std::optional<int> exitCode;
     // where run comes back to: viewer's command loop in window application, own queue in console
     std::optional<Threading::MainThread> mainThread;
-    std::optional<std::chrono::steady_clock::time_point> initWaitStart; // first time run found app not ready
-    // check posted by startPoll and not run yet: stalled loop gets no second one
-    std::atomic<bool> startPollPosted = false;
     // owns running scenario's context for whole run (callbacks capture raw `this` into it)
     std::unique_ptr<ConsoleScenarioContextImpl> context;
-    // asks sStartConsoleScenario again while app is not ready. Last: stopped before members its callback reaches go
-    Utils::Platform::TaskLoopTimer startPoll;
 };
 
 // Exit now, skipping viewer/global teardown which can std::terminate under software GL after a successful run
@@ -512,7 +507,7 @@ public:
                         } );
                 return true;
             },
-            cStartPollPeriodMs );
+            cLibrariesPollPeriodMs );
     }
 
     // Steps start kSettleMs later, posted to main thread: window draws on its own meanwhile, no frame is forced
@@ -1105,39 +1100,36 @@ ConsoleRun& ConsoleRun::instance()
     return run;
 }
 
-// Checked once a second till app is initialized, then: authorize, look the scenario up by name, run it.
-// Last function here: it makes ConsoleScenarioContextImpl, so it stands after the class
+// Each check while app is not initialized. Initialization waits for a session, so a refused one ends the run here,
+// and a stall is cut off instead of waiting forever. @p waitStart - first check, set by it
+bool sWaitForInitialization( std::optional<std::chrono::steady_clock::time_point>& waitStart )
+{
+    if ( const auto refused = sSignInRefusedReason(); !refused.empty() )
+        sStopWithExitCode( ConsoleRunExitCode::AuthorizationFailed, "authorization failed: " + refused );
+    constexpr auto cInitTimeout = std::chrono::minutes( 5 );
+    const auto now = std::chrono::steady_clock::now();
+    if ( !waitStart )
+        waitStart = now;
+    else if ( now - *waitStart > cInitTimeout )
+    {
+        const bool authorized =
+            !WebServices::isWebAuthorizationEnabled() || WebServices::WebAuthorization::instance().isAuthorized();
+        sStopWithExitCode(
+            authorized ? ConsoleRunExitCode::Failure : ConsoleRunExitCode::AuthorizationFailed,
+            fmt::format(
+                "the application did not initialize in {} min{}", cInitTimeout.count(),
+                authorized ? "" : ", no session was obtained" ) );
+    }
+    return true;
+}
+
+// Once app is initialized - else workflow plugins report "Application is not initialized": authorize, look the
+// scenario up by name, run it. Last function here: it makes ConsoleScenarioContextImpl, so it stands after the class
 void sStartConsoleScenario()
 {
     auto& run = ConsoleRun::instance();
     if ( !run.request )
         return;
-
-    // Wait for app initialization before running, else workflow plugins report "Application is not initialized".
-    // It waits for a session, so a refused one ends the run here, and a stall is cut off instead of looping forever
-    if ( !Application::isInitialized() )
-    {
-        if ( const auto refused = sSignInRefusedReason(); !refused.empty() )
-        {
-            sStopWithExitCode( ConsoleRunExitCode::AuthorizationFailed, "authorization failed: " + refused );
-        }
-        constexpr auto cInitTimeout = std::chrono::minutes( 5 );
-        const auto now = std::chrono::steady_clock::now();
-        if ( !run.initWaitStart )
-            run.initWaitStart = now;
-        else if ( now - *run.initWaitStart > cInitTimeout )
-        {
-            const bool authorized =
-                !WebServices::isWebAuthorizationEnabled() || WebServices::WebAuthorization::instance().isAuthorized();
-            sStopWithExitCode(
-                authorized ? ConsoleRunExitCode::Failure : ConsoleRunExitCode::AuthorizationFailed,
-                fmt::format(
-                    "the application did not initialize in {} min{}", cInitTimeout.count(),
-                    authorized ? "" : ", no session was obtained" ) );
-        }
-        return; // asked again by startPoll
-    }
-    run.startPoll.stop();
 
     ConsoleRunRequest req = std::move( *run.request );
     run.request.reset();
@@ -1418,21 +1410,10 @@ void scheduleConsoleRunIfNeeded()
               .serviceToken = run.request->serviceToken } );
     if ( !run.mainThread )
         MLHelpers::fatalError( "Console run: application has not handed its main thread over" );
-    // Asked once a second till scenario starts: timer posts check to main thread, one at a time - loop is not turned
-    // for it, and no window is waited for
-    run.startPoll.start(
-        [&run]()
-        {
-            if ( !run.startPollPosted.exchange( true ) )
-                run.mainThread->post(
-                    [&run]()
-                    {
-                        run.startPollPosted = false;
-                        sStartConsoleScenario();
-                    } );
-            return true;
-        },
-        cStartPollPeriodMs );
+    Application::whenInitialized(
+        *run.mainThread, sStartConsoleScenario,
+        [waitStart = std::optional<std::chrono::steady_clock::time_point>{}]() mutable
+        { return sWaitForInitialization( waitStart ); } );
 }
 
 void setConsoleRunMainThread( const Threading::MainThread& mainThread )

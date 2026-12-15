@@ -4,7 +4,13 @@
 #include "Utils/CaseType.h"
 
 #include <filesystem>
+#include <functional>
 #include <string>
+
+namespace Threading
+{
+class MainThread;
+} // namespace Threading
 
 // Which of our applications is running, and the folders it scratches in. It lives here rather than in
 // Utils, which is a general purpose library with no business knowing that a product called OraCAD
@@ -33,6 +39,11 @@ DATAMODELUTILS_API void setDeveloperMode( const bool enabled );
 // it raises AppInitialized and, in wasm, tells the page; work that needs it waits for isInitialized
 DATAMODELUTILS_API void markInitialized();
 DATAMODELUTILS_API bool isInitialized();
+// Calls onReady once on mainThread when application is initialized and extraReady, if given, holds; checked once a
+// second by timer. onWaiting is called on each check before that, false ends wait. One wait per process
+DATAMODELUTILS_API void whenInitialized(
+    const Threading::MainThread& mainThread, std::function<void()> onReady, std::function<bool()> onWaiting = {},
+    std::function<bool()> extraReady = {} );
 
 // A viewer is a build, not a mode the application is put into, so which one this is settles while it is
 // compiled: VIEWER_ONLY marks both viewers and PATIENT_VIEWER tells one of them apart. Asking the two for

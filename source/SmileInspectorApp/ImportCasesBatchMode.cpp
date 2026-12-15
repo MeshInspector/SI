@@ -326,26 +326,10 @@ private:
     size_t skipCount_ = 0;
 };
 
-/// Wait for preload (OpenCasePlugin) and GL (ScreenshotsBatchRunner) so the first open doesn't race autosave restore.
-void tryStartImportCasesBatchWhenReady_( std::filesystem::path root )
+// Once application is initialized, so first open does not race autosave restore
+void sStartImportCasesBatch( std::filesystem::path root )
 {
-    if ( !Application::isInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root )]() mutable { tryStartImportCasesBatchWhenReady_( std::move( root ) ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-    auto& viewer = MR::Viewer::instanceRef();
-    if ( !viewer.isGLInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root )]() mutable { tryStartImportCasesBatchWhenReady_( std::move( root ) ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-
-    // Armed only now (viewer ready) so the preload/GL startup wait isn't counted as inactivity.
+    // Armed only now so the startup wait isn't counted as inactivity.
     auto watchdog = std::make_shared<BatchWatchdog>();
     auto runner = std::make_shared<ImportCasesBatchRunner>( std::move( root ), watchdog );
     runner->start();
@@ -405,7 +389,7 @@ bool hasImportCasesBatchRequest()
 #endif
 }
 
-void scheduleImportCasesBatchIfNeeded()
+void scheduleImportCasesBatchIfNeeded( const Threading::MainThread& mainThread )
 {
 #ifndef __EMSCRIPTEN__
     if ( !gImportCasesRoot )
@@ -413,8 +397,7 @@ void scheduleImportCasesBatchIfNeeded()
     const std::filesystem::path root = *gImportCasesRoot;
     gImportCasesRoot.reset();
 
-    MR::CommandLoop::appendCommand(
-        [root]() { tryStartImportCasesBatchWhenReady_( root ); }, MR::CommandLoop::StartPosition::AfterWindowAppear );
+    Application::whenInitialized( mainThread, [root]() { sStartImportCasesBatch( root ); } );
 #endif
 }
 

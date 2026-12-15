@@ -199,27 +199,9 @@ private:
     size_t failCount_ = 0;
 };
 
-/// Same readiness gate as ImportCasesBatchMode / ScreenshotsBatchMode: wait for the web preload overlay and GL.
-void tryStartExportForMlBatchWhenReady_( std::filesystem::path root, bool stagingOnly )
+// Once application is initialized
+void sStartExportForMlBatch( std::filesystem::path root, const bool stagingOnly )
 {
-    if ( !Application::isInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), stagingOnly]() mutable
-            { tryStartExportForMlBatchWhenReady_( std::move( root ), stagingOnly ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-    auto& viewer = MR::Viewer::instanceRef();
-    if ( !viewer.isGLInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), stagingOnly]() mutable
-            { tryStartExportForMlBatchWhenReady_( std::move( root ), stagingOnly ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-
     // preXf is built per-case (see ExportForMlBatchRunner::onCaseOpened), so it cannot be precomputed here.
     auto runner = std::make_shared<ExportForMlBatchRunner>( std::move( root ), stagingOnly );
     runner->start();
@@ -292,7 +274,7 @@ bool hasExportForMlBatchRequest()
 #endif
 }
 
-void scheduleExportForMlBatchIfNeeded()
+void scheduleExportForMlBatchIfNeeded( const Threading::MainThread& mainThread )
 {
 #ifndef __EMSCRIPTEN__
     if ( !gExportForMlCasesRoot )
@@ -302,9 +284,7 @@ void scheduleExportForMlBatchIfNeeded()
     gExportForMlCasesRoot.reset();
     gExportForMlStagingOnly = false;
 
-    MR::CommandLoop::appendCommand(
-        [root, stagingOnly]() { tryStartExportForMlBatchWhenReady_( root, stagingOnly ); },
-        MR::CommandLoop::StartPosition::AfterWindowAppear );
+    Application::whenInitialized( mainThread, [root, stagingOnly]() { sStartExportForMlBatch( root, stagingOnly ); } );
 #endif
 }
 

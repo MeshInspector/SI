@@ -1,9 +1,12 @@
 #include "Application.h"
 
+#include "MainThread.h"
 #include "WebServices/LCSCommunication.h"
 
+#include "Utils/FatalErrors.h"
 #include "Utils/Logs.h"
 #include "Utils/SystemUtils.h"
+#include "Utils/TaskLoopTimer.h"
 #include "Utils/WebLogger.h"
 
 #include "MRMesh/MRConfig.h"
@@ -11,6 +14,7 @@
 #include "MRMesh/MRSystem.h"
 
 #include <atomic>
+#include <optional>
 
 #ifdef EMSCRIPTEN
 #include <emscripten.h>
@@ -49,6 +53,19 @@ std::filesystem::path pathFolderLibrariesAttachments;
 std::filesystem::path pathFolderLibrariesFixtureBase;
 std::filesystem::path pathFolderConfiguration;
 
+// Wait of whenInitialized, one per process: application or console waits for itself once
+struct InitializedWait
+{
+    std::optional<Threading::MainThread> mainThread;
+    std::function<void()> onReady; // empty: no wait
+    std::function<bool()> onWaiting;
+    std::function<bool()> extraReady;
+    // check posted and not run yet: stalled loop gets no second one
+    std::atomic<bool> posted = false;
+    // Last: stopped before members its callback reaches go
+    Utils::Platform::TaskLoopTimer timer;
+};
+
 std::filesystem::path sCreateTempFolderIfNeeded(
     const std::filesystem::path& parentFolder, const std::string& folderName )
 {
@@ -80,6 +97,39 @@ std::filesystem::path sCreateTempAppFolderIfNeeded( const std::string& appFolder
     }
 
     return sCreateTempFolderIfNeeded( tmp / appFolderName, "" );
+}
+
+InitializedWait& sInitializedWait()
+{
+    static InitializedWait wait;
+    return wait;
+}
+
+void sEndInitializedWait()
+{
+    auto& wait = sInitializedWait();
+    wait.timer.stop();
+    wait.onReady = {};
+    wait.onWaiting = {};
+    wait.extraReady = {};
+}
+
+// On main thread, posted by timer of wait
+void sCheckInitialized()
+{
+    auto& wait = sInitializedWait();
+    wait.posted = false;
+    if ( !wait.onReady )
+        return; // ended meanwhile
+    if ( !Application::isInitialized() || ( wait.extraReady && !wait.extraReady() ) )
+    {
+        if ( wait.onWaiting && !wait.onWaiting() )
+            sEndInitializedWait();
+        return;
+    }
+    const auto onReady = std::move( wait.onReady );
+    sEndInitializedWait();
+    onReady();
 }
 
 } // namespace
@@ -152,6 +202,29 @@ void markInitialized()
 bool isInitialized()
 {
     return initialized;
+}
+
+void whenInitialized(
+    const Threading::MainThread& mainThread, std::function<void()> onReady, std::function<bool()> onWaiting,
+    std::function<bool()> extraReady )
+{
+    auto& wait = sInitializedWait();
+    if ( wait.onReady )
+        MLHelpers::fatalError( "whenInitialized: application is waited for already" );
+    wait.mainThread = mainThread;
+    wait.onReady = std::move( onReady );
+    wait.onWaiting = std::move( onWaiting );
+    wait.extraReady = std::move( extraReady );
+    // timer only posts check: loop is not turned for it, no window is waited for, its frame is not user's activity
+    constexpr int cCheckPeriodMs = 1000;
+    wait.timer.start(
+        [&wait]()
+        {
+            if ( !wait.posted.exchange( true ) )
+                wait.mainThread->postOwn( sCheckInitialized );
+            return true;
+        },
+        cCheckPeriodMs );
 }
 
 void createAppFolders()

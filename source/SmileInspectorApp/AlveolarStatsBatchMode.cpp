@@ -357,27 +357,9 @@ private:
     size_t failCount_ = 0;
 };
 
-/// Same readiness gate as the other batch modes: wait for the web preload overlay and GL.
-void tryStartAlveolarStatsBatchWhenReady_( std::filesystem::path root, std::filesystem::path outFile, bool allJawPairs )
+// Once application is initialized
+void sStartAlveolarStatsBatch( std::filesystem::path root, std::filesystem::path outFile, const bool allJawPairs )
 {
-    if ( !Application::isInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), outFile = std::move( outFile ), allJawPairs]() mutable
-            { tryStartAlveolarStatsBatchWhenReady_( std::move( root ), std::move( outFile ), allJawPairs ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-    auto& viewer = MR::Viewer::instanceRef();
-    if ( !viewer.isGLInitialized() )
-    {
-        MR::CommandLoop::appendCommand(
-            [root = std::move( root ), outFile = std::move( outFile ), allJawPairs]() mutable
-            { tryStartAlveolarStatsBatchWhenReady_( std::move( root ), std::move( outFile ), allJawPairs ); },
-            MR::CommandLoop::StartPosition::AfterWindowAppear );
-        return;
-    }
-
     auto watchdog = std::make_shared<BatchWatchdog>();
     auto runner = std::make_shared<AlveolarStatsBatchRunner>(
         std::move( root ), std::move( outFile ), allJawPairs, std::move( watchdog ) );
@@ -463,7 +445,7 @@ bool hasAlveolarStatsBatchRequest()
 #endif
 }
 
-void scheduleAlveolarStatsBatchIfNeeded()
+void scheduleAlveolarStatsBatchIfNeeded( const Threading::MainThread& mainThread )
 {
 #ifndef __EMSCRIPTEN__
     if ( !gAlveolarStatsCasesRoot )
@@ -476,9 +458,8 @@ void scheduleAlveolarStatsBatchIfNeeded()
     gAlveolarStatsOutFile.reset();
     gAlveolarStatsAllJawPairs = false;
 
-    MR::CommandLoop::appendCommand(
-        [root, outFile, allJawPairs]() { tryStartAlveolarStatsBatchWhenReady_( root, outFile, allJawPairs ); },
-        MR::CommandLoop::StartPosition::AfterWindowAppear );
+    Application::whenInitialized(
+        mainThread, [root, outFile, allJawPairs]() { sStartAlveolarStatsBatch( root, outFile, allJawPairs ); } );
 #endif
 }
 
