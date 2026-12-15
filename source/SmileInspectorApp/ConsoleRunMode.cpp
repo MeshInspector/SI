@@ -46,7 +46,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
-#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <functional>
@@ -157,25 +156,6 @@ void sWriteReport( const ConsoleRunExitCode code, const std::string& message )
     ConsoleRun::instance().report.write( code == ConsoleRunExitCode::Success, message );
 }
 
-// Why no session can come any more, with nobody to sign in; empty while one still may
-std::string sSignInRefusedReason()
-{
-    if ( !WebServices::isWebAuthorizationEnabled() )
-        return {};
-    const auto& auth = WebServices::WebAuthorization::instance();
-    if ( auth.isAuthorized() )
-        return {};
-    if ( auto error = auth.startupSessionError(); !error.empty() )
-        return error;
-    if ( auth.checkRefreshTokenExpired() )
-        return "the server refused the refresh token (session expired); sign in via the GUI once, or pass "
-               "--refresh-token + --email";
-    if ( !auth.checkRefreshTokenExists() )
-        return "no saved session and no token in the arguments; sign in via the GUI once, or pass "
-               "--refresh-token + --email";
-    return {};
-}
-
 // Engine-level authorization, common to all scenarios. Cloud workflow stages (Articulation/Segmentation) require it.
 // The start of the application signed in with the tokens of the arguments (setStartupSession): what is left is a
 // session not yet exchanged
@@ -204,23 +184,107 @@ MR::Expected<void> sAuthorizeHeadless()
     sExitProcess( code );
 }
 
-// Reads the value for `flag` ("--flag value" or "--flag=value"); false + err if a separate value is missing.
-bool sTakeFlagValue( int argc, char** argv, int& i, const std::string& flag, std::string& dst, std::string& err )
+// Flags of --run besides --run and --task. Scenario ones (not flagOnly) are what a task carries instead; tokens and
+// the window are flags only
+const std::vector<ConsoleTask::Option<ConsoleRunRequest>>& sRunOptions()
 {
-    const std::string a = argv[i];
-    if ( a == flag )
-    {
-        if ( i + 1 >= argc )
-        {
-            err = "Missing value after " + flag;
-            return false;
-        }
-        dst = argv[++i];
-        return true;
-    }
-    // a == "--flag=value"
-    dst = a.substr( flag.size() + 1 );
-    return true;
+    static const std::vector<ConsoleTask::Option<ConsoleRunRequest>> options = {
+        { .flag = "--accessToken",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.accessToken = v;
+              return std::string{};
+          },
+          .flagOnly = true },
+        { .flag = "--service-token",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.serviceToken = v;
+              return std::string{};
+          },
+          .flagOnly = true },
+        { .flag = "--refresh-token",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.refreshToken = v;
+              return std::string{};
+          },
+          .flagOnly = true },
+        { .flag = "--email",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.email = v;
+              return std::string{};
+          },
+          .flagOnly = true },
+        { .flag = "--window-mode",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              if ( v == "show" )
+                  r.windowMode = WinMode::Show;
+              else if ( v == "hide" )
+                  r.windowMode = WinMode::Hide;
+              else
+                  return "Invalid --window-mode '" + v +
+                      "'. Use show | hide (nowindow is not supported: the workflow needs a real GL context).";
+              return std::string{};
+          },
+          .flagOnly = true },
+        { .flag = "--upper-scan",
+          .path = []( ConsoleRunRequest& r, const std::filesystem::path& v ) { r.params.upperScan = v; } },
+        { .flag = "--lower-scan",
+          .path = []( ConsoleRunRequest& r, const std::filesystem::path& v ) { r.params.lowerScan = v; } },
+        { .flag = "--outputDirectory",
+          .path = []( ConsoleRunRequest& r, const std::filesystem::path& v ) { r.params.outputDirectory = v; } },
+        { .flag = "--patient-first-name",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.params.patientFirstName = v;
+              return std::string{};
+          } },
+        { .flag = "--patient-last-name",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.params.patientLastName = v;
+              return std::string{};
+          } },
+        { .flag = "--case-name",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.params.caseName = v;
+              return std::string{};
+          } },
+        { .flag = "--case-id",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.params.cmsCaseId = v;
+              return std::string{};
+          } },
+        { .flag = "--scan-format",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.params.scanFormat = v;
+              return std::string{};
+          } },
+        { .flag = "--stop-after",
+          .text =
+              []( ConsoleRunRequest& r, const std::string& v )
+          {
+              r.stopAfter = v;
+              return std::string{};
+          } },
+    };
+    return options;
 }
 
 MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleRunRequest& req )
@@ -966,7 +1030,7 @@ ConsoleRun& ConsoleRun::instance()
 // and a stall is cut off instead of waiting forever. @p waitStart - first check, set by it
 bool sWaitForInitialization( std::optional<std::chrono::steady_clock::time_point>& waitStart )
 {
-    if ( const auto refused = sSignInRefusedReason(); !refused.empty() )
+    if ( const auto refused = ConsoleTask::signInRefusedReason(); !refused.empty() )
         sStopWithExitCode( ConsoleRunExitCode::AuthorizationFailed, "authorization failed: " + refused );
     constexpr auto cInitTimeout = std::chrono::minutes( 5 );
     const auto now = std::chrono::steady_clock::now();
@@ -1030,144 +1094,55 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
     bool seen = false;
     bool sawOtherConsoleFlag = false;
     bool sawScenarioFlag = false;
-    std::string windowModeStr;
     std::string taskPath;
-
-    auto matches = []( const char* arg, const std::string& flag )
-    {
-        return arg == flag || ( std::strncmp( arg, ( flag + "=" ).c_str(), flag.size() + 1 ) == 0 );
-    };
 
     int out = 1; // keep argv[0]
     for ( int i = 1; i < argc; ++i )
     {
-        std::string value;
-        for ( const char* f :
-              { "--accessToken", "--service-token", "--refresh-token", "--email", "--upper-scan", "--lower-scan",
-                "--outputDirectory", "--patient-first-name", "--patient-last-name", "--case-name", "--case-id",
-                "--scan-format", "--create-cms-case", "--upload-result", "--stop-after", "--window-mode", "--task" } )
-            if ( matches( argv[i], f ) )
+        const std::string_view arg = argv[i];
+        if ( ConsoleTask::matchesFlag( arg, "--task" ) || ConsoleTask::matchesFlag( arg, "--run" ) )
+        {
+            auto value = ConsoleTask::takeFlagValue( argc, argv, i, arg.starts_with( "--task" ) ? "--task" : "--run" );
+            if ( !value )
+            {
+                err = value.error();
+                return false;
+            }
+            if ( arg.starts_with( "--task" ) )
+            {
+                taskPath = *value;
                 sawOtherConsoleFlag = true;
-        for ( const char* f :
-              { "--upper-scan", "--lower-scan", "--outputDirectory", "--patient-first-name", "--patient-last-name",
-                "--case-name", "--case-id", "--scan-format", "--create-cms-case", "--upload-result", "--stop-after" } )
-            if ( matches( argv[i], f ) )
-                sawScenarioFlag = true;
-        if ( matches( argv[i], "--task" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--task", taskPath, err ) )
-                return false;
+            }
+            else
+            {
+                seen = true;
+                req.scenario = *value;
+            }
             continue;
         }
-        if ( matches( argv[i], "--run" ) )
+        // switches: there is what they turn on; they are left unset unless given, so no member switch of the table
+        if ( ConsoleTask::matchesFlag( arg, "--create-cms-case" ) ||
+             ConsoleTask::matchesFlag( arg, "--upload-result" ) )
         {
-            seen = true;
-            if ( !sTakeFlagValue( argc, argv, i, "--run", req.scenario, err ) )
-                return false;
-            continue;
-        }
-        if ( matches( argv[i], "--accessToken" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--accessToken", req.accessToken, err ) )
-                return false;
-            continue;
-        }
-        if ( matches( argv[i], "--service-token" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--service-token", req.serviceToken, err ) )
-                return false;
-            continue;
-        }
-        if ( matches( argv[i], "--refresh-token" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--refresh-token", req.refreshToken, err ) )
-                return false;
-            continue;
-        }
-        if ( matches( argv[i], "--email" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--email", req.email, err ) )
-                return false;
-            continue;
-        }
-        if ( matches( argv[i], "--upper-scan" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--upper-scan", value, err ) )
-                return false;
-            req.params.upperScan = value;
-            continue;
-        }
-        if ( matches( argv[i], "--lower-scan" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--lower-scan", value, err ) )
-                return false;
-            req.params.lowerScan = value;
-            continue;
-        }
-        if ( matches( argv[i], "--outputDirectory" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--outputDirectory", value, err ) )
-                return false;
-            req.params.outputDirectory = value;
-            continue;
-        }
-        if ( matches( argv[i], "--patient-first-name" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--patient-first-name", value, err ) )
-                return false;
-            req.params.patientFirstName = value;
-            continue;
-        }
-        if ( matches( argv[i], "--patient-last-name" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--patient-last-name", value, err ) )
-                return false;
-            req.params.patientLastName = value;
-            continue;
-        }
-        if ( matches( argv[i], "--case-name" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--case-name", value, err ) )
-                return false;
-            req.params.caseName = value;
-            continue;
-        }
-        if ( matches( argv[i], "--case-id" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--case-id", value, err ) )
-                return false;
-            req.params.cmsCaseId = value;
-            continue;
-        }
-        if ( matches( argv[i], "--scan-format" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--scan-format", value, err ) )
-                return false;
-            req.params.scanFormat = value;
-            continue;
-        }
-        if ( matches( argv[i], "--stop-after" ) )
-        {
-            if ( !sTakeFlagValue( argc, argv, i, "--stop-after", req.stopAfter, err ) )
-                return false;
-            continue;
-        }
-        // flags with no value: there is what they turn on. Given one, flag is refused rather than dropped unseen
-        if ( matches( argv[i], "--create-cms-case" ) || matches( argv[i], "--upload-result" ) )
-        {
-            const std::string_view arg = argv[i];
             if ( arg.find( '=' ) != std::string_view::npos )
             {
                 err = std::string( arg.substr( 0, arg.find( '=' ) ) ) + " takes no value.";
                 return false;
             }
             ( arg == "--create-cms-case" ? req.params.createCmsCase : req.params.uploadResult ) = true;
+            sawOtherConsoleFlag = sawScenarioFlag = true;
             continue;
         }
-        if ( matches( argv[i], "--window-mode" ) )
+        const auto option = ConsoleTask::takeOption( argc, argv, i, sRunOptions(), req );
+        if ( !option )
         {
-            if ( !sTakeFlagValue( argc, argv, i, "--window-mode", windowModeStr, err ) )
-                return false;
+            err = option.error();
+            return false;
+        }
+        if ( *option )
+        {
+            sawOtherConsoleFlag = true;
+            sawScenarioFlag = sawScenarioFlag || !( *option )->flagOnly;
             continue;
         }
         argv[out++] = argv[i];
@@ -1227,20 +1202,6 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
         err = "--refresh-token also requires --email.";
         return false;
     }
-    if ( !windowModeStr.empty() )
-    {
-        if ( windowModeStr == "show" )
-            req.windowMode = WinMode::Show;
-        else if ( windowModeStr == "hide" )
-            req.windowMode = WinMode::Hide;
-        else
-        {
-            err = "Invalid --window-mode '" + windowModeStr +
-                "'. Use show | hide (nowindow is not supported: the workflow needs a real GL context).";
-            return false;
-        }
-    }
-
     run.request = std::move( req );
     run.requested = true;
     return true;

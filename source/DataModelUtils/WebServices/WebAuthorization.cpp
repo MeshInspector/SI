@@ -485,6 +485,7 @@ void WebAuthorization::startAuthorization()
             // The token handed over may be a wrong or a dead one while a live one of the same account is saved: the
             // saved token is the second try - of that account only, never signing in to somebody else's
             std::unique_lock guard( mutex_ );
+            savedLogin_ = authData_.refreshToken.isEmpty() ? std::string{} : authData_.email;
             if ( !authData_.refreshToken.isEmpty() && authData_.refreshToken.jwtValue != session.refreshToken )
             {
                 if ( authData_.email == session.email )
@@ -1518,8 +1519,10 @@ MR::Expected<std::string> WebAuthorization::acceptSignInTokens_(
         {
             replaceRefreshTokenLocked_( tokens.refreshToken );
 #ifndef EMSCRIPTEN
-            // under the lock: a sign-out right after must not find its empty token overwritten on the disk
-            saveAuthToken( { .login = email, .token = tokens.refreshToken } );
+            // under the lock: a sign-out right after must not find its empty token overwritten on the disk. A session
+            // handed over to a run of another account is not the user's: the session the GUI saved stays as it was
+            if ( !unattended_ || email == savedLogin_ )
+                saveAuthToken( { .login = email, .token = tokens.refreshToken } );
 #endif
         }
         authData_.authToken = authToken;

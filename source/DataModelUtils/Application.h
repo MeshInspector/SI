@@ -39,6 +39,20 @@ DATAMODELUTILS_API void setDeveloperMode( const bool enabled );
 // it raises AppInitialized and, in wasm, tells the page; work that needs it waits for isInitialized
 DATAMODELUTILS_API void markInitialized();
 DATAMODELUTILS_API bool isInitialized();
+// What an application hooks into startServices
+struct StartHooks
+{
+    // files of the look registered with ConfigServiceSync before it starts - whoever draws
+    std::function<void()> beforeSync;
+    // before the saved token is first read: the deep link listener, whose token would reach nobody otherwise
+    std::function<void()> beforeSignIn;
+};
+// The start every application does once before its work: what TaskManager, the libraries and the configuration fetch,
+// the web logs and the sign-in come back to @p mainThread; the account's configuration is listened for, then the
+// sign-in starts - with the session handed over (WebServices::setStartupSession), if any. The data folder is mounted
+// by the caller, whose loop tells when it is synchronized
+DATAMODELUTILS_API void startServices( const Threading::MainThread& mainThread, const StartHooks& hooks = {} );
+
 // Calls onReady once on mainThread when application is initialized and extraReady, if given, holds; checked once a
 // second by timer. onWaiting is called on each check before that, false ends wait. One wait per process
 DATAMODELUTILS_API void whenInitialized(

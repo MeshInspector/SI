@@ -42,18 +42,14 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagementOpenRequest.h"
-#include "DataModelUtils/ConfigServiceSync.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/ExternalStorage.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/L10nDictionary.h"
-#include "DataModelUtils/LibrariesManager.h"
-#include "DataModelUtils/TaskManager.h"
 #include "DataModelUtils/WebServices/ConfigurationService.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkWin.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
-#include "DataModelUtils/WebServices/WebLogService.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "Geometry/GeometryDumper.h"
@@ -1228,31 +1224,28 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     sMountAppDataFolder();
     claimExportCache();
 
-    // before the sign-in, after which the configuration is fetched: what is fetched comes back to the viewer
-    TaskManager::instance().setMainThread( Threading::MainThread::viewer() );
-    Libraries::setMainThread( Threading::MainThread::viewer() );
-    ConfigServiceSync::instance().setMainThread( Threading::MainThread::viewer() );
-    // the files of the look are registered before the sync starts; a console run fetches the account's config alone
-    if ( auto* preloadPlugin = PreloadPlugin::instance(); preloadPlugin && drawsStart_ )
-        preloadPlugin->start();
-    // the account's configuration is fetched on the token: listened for before any token can come, a handed over one
-    // included
-    ConfigServiceSync::instance().start();
-
-    // before first instance(), which reads saved token: token saved in between would reach neither
+    Application::startServices(
+        Threading::MainThread::viewer(),
+        { .beforeSync =
+              [drawsStart = drawsStart_]()
+          {
+              // the files of the look; a console run fetches the account's config alone
+              if ( auto* preloadPlugin = PreloadPlugin::instance(); preloadPlugin && drawsStart )
+                  preloadPlugin->start();
+          },
+          .beforeSignIn =
+              []()
+          {
+    // before first instance() of the authorization, which reads saved token: token saved in between would
+    // reach neither
 #if defined( _WIN32 ) && !defined( VIEWER_ONLY )
-    WebServices::runDeepLinkListener( sAcceptHandedOverToken, sBringWindowToFront );
+              WebServices::runDeepLinkListener( sAcceptHandedOverToken, sBringWindowToFront );
+              sMarkOpenCaseForLinks();
 #elif defined( __APPLE__ ) && !defined( VIEWER_ONLY )
-    WebServices::runDeepLinkListener( sAcceptHandedOverToken, sBringWindowToFront, sTellLinkNeedsNewerVersion );
+              WebServices::runDeepLinkListener(
+                  sAcceptHandedOverToken, sBringWindowToFront, sTellLinkNeedsNewerVersion );
 #endif
-#if defined( _WIN32 ) && !defined( VIEWER_ONLY )
-    sMarkOpenCaseForLinks();
-#endif
-    // listens before the sign-in starts: the token it waits for comes from it
-    WebServices::WebLogService::instance().setMainThread( Threading::MainThread::viewer() );
-    WebServices::WebAuthorization::instance().setMainThread( Threading::MainThread::viewer() );
-    // with a session handed over before the start, a console run's, the saved token is not tried at all
-    WebServices::WebAuthorization::instance().startAuthorization();
+          } } );
 
     auto settingsPlugin = ViewerSettingsPlugin::instance();
     if ( settingsPlugin )

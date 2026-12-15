@@ -1,7 +1,6 @@
 #include "SmileInspectorViewerSetup.h"
 
 #include "ConsoleRunMode.h"
-#include "ImportCasesBatchMode.h"
 #include "ScreenshotsBatchMode.h"
 #include "SmileInspectorVersion.h"
 
@@ -18,6 +17,8 @@
 #include "Settings/AppConfig.h"
 
 #include <iostream>
+#include <string_view>
+#include <utility>
 
 const std::string applicationName = "SmileInspector";
 const std::string applicationVersion = APP_VERSION;
@@ -43,6 +44,22 @@ void setupEnvironment()
 #ifndef __EMSCRIPTEN__
 namespace
 {
+
+// A batch mode moved to SmileInspectorConsole: an old script that still asks the application for it is told where,
+// rather than the flag passed to the viewer and the window opened instead. Empty - none is asked for
+std::string sMovedBatchMode( const int argc, char** argv )
+{
+    constexpr std::pair<std::string_view, std::string_view> cMoved[] = {
+        { "--import-cases", "SmileInspectorConsole -import-cases --cases-root <dir>" },
+        { "--export-for-ml",
+          "SmileInspectorConsole -save --cases-root <dir> --export-folder <dir>/ml-export --ml-basis" },
+        { "--alveolar-stats", "SmileInspectorConsole -alveolar-stats --cases-root <dir>" } };
+    for ( int i = 1; i < argc; ++i )
+        for ( const auto& [flag, console] : cMoved )
+            if ( argv[i] == flag )
+                return std::string( flag ) + " moved to " + std::string( console ) + ".";
+    return {};
+}
 
 // --run draws its window as it asked, hidden by default; plugin dialogs stay inside it, not in OS windows of their own
 void sApplyConsoleRunWindow( MR::LaunchParams& launchParams )
@@ -80,13 +97,11 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
 
     int argc = int( argv.size() );
 
-    std::string importCasesBatchErr;
-    if ( !SmileInspectorApp::consumeImportCasesBatchArgs( argc, argv.data(), importCasesBatchErr ) )
+    if ( const auto moved = sMovedBatchMode( argc, argv.data() ); !moved.empty() )
     {
-        std::cerr << importCasesBatchErr << '\n';
+        std::cerr << moved << '\n';
         return 2;
     }
-
     std::string screenshotsBatchErr;
     if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv.data(), screenshotsBatchErr ) )
     {
@@ -99,11 +114,11 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         std::cerr << consoleRunErr << '\n';
         return 2;
     }
-    const int batchRequests = SmileInspectorApp::hasImportCasesBatchRequest() +
+    const int batchRequests =
         SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasConsoleRunRequest();
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --run.\n";
+        std::cerr << "Use only one of --screenshots / --run.\n";
         return 2;
     }
 
@@ -143,7 +158,6 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     sApplyConsoleRunWindow( launchParams );
 
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
@@ -169,13 +183,13 @@ int main( int argc, char** argv )
     Utils::System::setupInitialLocale();
     setupEnvironment();
 
-    std::string importCasesBatchErr;
-    if ( !SmileInspectorApp::consumeImportCasesBatchArgs( argc, argv, importCasesBatchErr ) )
+#ifndef __EMSCRIPTEN__
+    if ( const auto moved = sMovedBatchMode( argc, argv ); !moved.empty() )
     {
-        std::cerr << importCasesBatchErr << '\n';
+        std::cerr << moved << '\n';
         return 2;
     }
-
+#endif
     std::string screenshotsBatchErr;
     if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv, screenshotsBatchErr ) )
     {
@@ -193,11 +207,10 @@ int main( int argc, char** argv )
     }
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
 #endif
-    const int batchRequests =
-        SmileInspectorApp::hasImportCasesBatchRequest() + SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
+    const int batchRequests = SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --run.\n";
+        std::cerr << "Use only one of --screenshots / --run.\n";
         return 2;
     }
 
@@ -243,7 +256,6 @@ int main( int argc, char** argv )
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
-    SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
 
     const int viewerRc = MR::launchDefaultViewer(

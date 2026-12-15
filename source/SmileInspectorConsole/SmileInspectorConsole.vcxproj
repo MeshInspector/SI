@@ -89,11 +89,19 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="AlveolarStatsMode.cpp" />
     <ClCompile Include="CaseConsoleOps.cpp" />
+    <ClCompile Include="ImportCasesMode.cpp" />
+    <ClCompile Include="MlExportMode.cpp" />
     <ClCompile Include="SmileInspectorConsoleMain.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AlveolarStatsMode.h" />
     <ClInclude Include="CaseConsoleOps.h" />
+    <ClInclude Include="ConsoleArgs.h" />
+    <ClInclude Include="ImportCasesMode.h" />
+    <ClInclude Include="MlExportMode.h" />
+    <ClInclude Include="SmileInspectorConsoleVersion.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">

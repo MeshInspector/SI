@@ -300,6 +300,8 @@ private:
     std::vector<std::string> earlierRefreshTokens_;
     // saved token of the account a startup session signs in to, tried once if the session's own is refused; mutex_
     std::string fallbackRefreshToken_;
+    // account of the session saved on this computer when a startup session came; mutex_
+    std::string savedLogin_;
     // mutex_
     std::string startupSessionError_;
     // the viewer's loop till an application says otherwise: what every application had before setMainThread

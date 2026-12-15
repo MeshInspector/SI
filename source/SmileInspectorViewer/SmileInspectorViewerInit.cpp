@@ -26,15 +26,10 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagementOpenRequest.h"
-#include "DataModelUtils/ConfigServiceSync.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/L10nDictionary.h"
-#include "DataModelUtils/LibrariesManager.h"
-#include "DataModelUtils/TaskManager.h"
 #include "DataModelUtils/WebServices/ConfigurationService.h"
-#include "DataModelUtils/WebServices/WebAuthorization.h"
-#include "DataModelUtils/WebServices/WebLogService.h"
 
 #include "Settings/AppConfig.h"
 #include "Utils/StringUtils.h"
@@ -578,19 +573,14 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     Application::createAppFolders();
     sMountAppTempFolder();
 
-    // before the sign-in, after which the configuration is fetched: what is fetched comes back to the viewer
-    TaskManager::instance().setMainThread( Threading::MainThread::viewer() );
-    Libraries::setMainThread( Threading::MainThread::viewer() );
-    ConfigServiceSync::instance().setMainThread( Threading::MainThread::viewer() );
     // the files of the look are registered before the sync starts
-    if ( auto* preloadPlugin = PreloadPlugin::instance() )
-        preloadPlugin->start();
-    // the account's configuration is fetched on the token: listened for before the sign-in starts
-    ConfigServiceSync::instance().start();
-    // listens before the sign-in starts: the token it waits for comes from it
-    WebServices::WebLogService::instance().setMainThread( Threading::MainThread::viewer() );
-    WebServices::WebAuthorization::instance().setMainThread( Threading::MainThread::viewer() );
-    WebServices::WebAuthorization::instance().runAuthorizationTask();
+    Application::startServices(
+        Threading::MainThread::viewer(),
+        { .beforeSync = []()
+          {
+              if ( auto* preloadPlugin = PreloadPlugin::instance() )
+                  preloadPlugin->start();
+          } } );
 
     auto settingsPlugin = ViewerSettingsPlugin::instance();
     if ( settingsPlugin )

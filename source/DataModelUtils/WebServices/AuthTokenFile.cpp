@@ -1,5 +1,7 @@
 #include "AuthTokenFile.h"
 
+#include "../Application.h"
+
 #include "MRMesh/MRConfig.h"
 #include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRSystem.h"
@@ -14,11 +16,18 @@ namespace
 
 std::filesystem::path sTokenDir()
 {
-    // the folder is named by the application: asked before the settings manager names it, it is %APPDATA% itself, and
-    // a saved token is not found there
+    // the folder is named by the application. A console names none to MR::Config and finds the one the application
+    // saved by its name, as Application::createAppFolders does; asked before either is named, it is %APPDATA% itself,
+    // and a saved token is not found there
+    auto dir = MR::getUserConfigDir();
     if ( MR::Config::instance().getAppName().empty() )
-        Logs::error( "The auth token is looked for before the application is named: the saved one is not found" );
-    return MR::getUserConfigDir() / "Token";
+    {
+        if ( Application::name().empty() )
+            Logs::error( "The auth token is looked for before the application is named: the saved one is not found" );
+        else
+            dir /= MR::asU8String( Application::name() );
+    }
+    return dir / "Token";
 }
 
 } // namespace
