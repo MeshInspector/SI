@@ -25,6 +25,7 @@
     <ClCompile Include="CollapseWaitsTest.cpp" />
     <ClCompile Include="StagingPlanMetricTest.cpp" />
     <ClCompile Include="StagingIPRReliefTest.cpp" />
+    <ClCompile Include="PathUtilsTest.cpp" />
     <ClCompile Include="StringUtilsTest.cpp" />
     <ClCompile Include="TemplatePlaceholdersTest.cpp" />
     <ClCompile Include="RegionMovableTeethTest.cpp" />

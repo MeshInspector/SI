@@ -1,5 +1,8 @@
 #include "PathUtils.h"
 
+#include "FatalErrors.h"
+#include "StringUtils.h"
+
 #include "MRMesh/MRStringConvert.h"
 
 #include <algorithm>
@@ -108,6 +111,26 @@ std::string sanitizeFilename( std::string s, size_t maxBytes )
         s = "_";
 
     return s;
+}
+
+bool hasExtension( const std::filesystem::path& path, const FileExtension extension )
+{
+    auto ext = pathToString( path.extension() );
+    Utils::Strings::toLowerAsciiInPlace( ext );
+    switch ( extension )
+    {
+    case FileExtension::Zip:
+        return ext == ".zip";
+    case FileExtension::Json:
+        return ext == ".json";
+    case FileExtension::Png:
+        return ext == ".png";
+    case FileExtension::Jpg:
+        return ext == ".jpg" || ext == ".jpeg";
+    case FileExtension::Ctm:
+        return ext == ".ctm";
+    }
+    MLHelpers::fatalError( "hasExtension: unknown FileExtension" );
 }
 
 } // namespace PathUtils

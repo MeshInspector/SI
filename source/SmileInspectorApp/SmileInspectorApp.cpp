@@ -1,8 +1,11 @@
 #include "SmileInspectorViewerSetup.h"
 
 #include "ConsoleRunMode.h"
-#include "ScreenshotsBatchMode.h"
 #include "SmileInspectorVersion.h"
+
+#ifndef __EMSCRIPTEN__
+#include "ScreenshotsBatchMode.h"
+#endif
 
 #ifndef EMSCRIPTEN
 #include "SmileInspectorPlugins/SmileSplashWindow.h"
@@ -171,6 +174,8 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     WebServices::WebLogService::instance().stop( true );
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
+    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
+        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( SmileInspectorApp::hasConsoleRunRequest() )
@@ -183,22 +188,21 @@ int main( int argc, char** argv )
     Utils::System::setupInitialLocale();
     setupEnvironment();
 
+    // --screenshots and --run: desktop only, wasm has no command line to ask for them
+    bool consoleRun = false;
+    int batchRequests = 0;
 #ifndef __EMSCRIPTEN__
     if ( const auto moved = sMovedBatchMode( argc, argv ); !moved.empty() )
     {
         std::cerr << moved << '\n';
         return 2;
     }
-#endif
     std::string screenshotsBatchErr;
     if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv, screenshotsBatchErr ) )
     {
         std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
-    // --run: desktop only, wasm has no command line to ask for it
-    bool consoleRun = false;
-#ifndef __EMSCRIPTEN__
     std::string consoleRunErr;
     if ( !SmileInspectorApp::consumeConsoleRunArgs( argc, argv, consoleRunErr ) )
     {
@@ -206,8 +210,8 @@ int main( int argc, char** argv )
         return 2;
     }
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
+    batchRequests = SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
 #endif
-    const int batchRequests = SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
     if ( batchRequests > 1 )
     {
         std::cerr << "Use only one of --screenshots / --run.\n";
@@ -253,10 +257,10 @@ int main( int argc, char** argv )
         int( cfgArgv.size() ), cfgArgv.data(), SmileInspectorApp::consoleRunConfig() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
+    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
 
     const int viewerRc = MR::launchDefaultViewer(
         launchParams,
@@ -266,6 +270,8 @@ int main( int argc, char** argv )
 #ifndef __EMSCRIPTEN__
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
+    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
+        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( consoleRun )

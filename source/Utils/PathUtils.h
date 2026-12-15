@@ -7,8 +7,21 @@
 namespace PathUtils
 {
 
+// Extensions of files the code looks for; one more is a line here and a line in hasExtension
+enum class FileExtension
+{
+    Zip,
+    Json,
+    Png,
+    Jpg, // ".jpeg" as well
+    Ctm,
+};
+
 UTILS_API std::string pathToString( const std::filesystem::path& path, const bool forwarSlashes = true );
 UTILS_API std::filesystem::path stringToPath( const std::string& pathStr );
+
+// Whether @p path ends with @p extension, letter case ignored: "a.ZIP" is a zip
+UTILS_API bool hasExtension( const std::filesystem::path& path, const FileExtension extension );
 
 // Cuts `s` to at most `maxBytes` without splitting a UTF-8 sequence
 UTILS_API void truncateUtf8( std::string& s, size_t maxBytes );
