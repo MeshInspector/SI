@@ -65,7 +65,6 @@
       <Filter>WebServices</Filter>
     </ClInclude>
     <ClInclude Include="ToothChartUtils.h" />
-    <ClInclude Include="ToothLandmarkUtils.h" />
     <ClInclude Include="CaseValidation.h" />
     <ClInclude Include="Workflow\WorkflowStepArticulation.h">
       <Filter>Workflow\Steps</Filter>
@@ -226,7 +225,6 @@
     </ClCompile>
     <ClCompile Include="ToothChartUtils.cpp" />
     <ClCompile Include="L10nDictionary.cpp" />
-    <ClCompile Include="ToothLandmarkUtils.cpp" />
     <ClCompile Include="CaseValidation.cpp" />
     <ClCompile Include="Workflow\WorkflowStepArticulation.cpp">
       <Filter>Workflow\Steps</Filter>

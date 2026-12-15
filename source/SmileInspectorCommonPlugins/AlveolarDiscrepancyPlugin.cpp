@@ -8,7 +8,8 @@
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/ToothLandmarkUtils.h"
+
+#include "DentalGeometry/ToothLandmarkUtils.h"
 
 #include "Geometry/MeshGeometryUtils.h"
 
@@ -143,6 +144,9 @@ void AlveolarDiscrepancyPlugin::updateVisualization2D_()
         {
             if ( !data.measured || !Visibility::isJawVisible( jawPair, jawType, viewport.id ) )
                 continue;
+            // points are in jaw's frame
+            const auto jaw = DataModel::getJaw( jawPair, jawType );
+            const MR::AffineXf3f jawXf = jaw ? jaw->worldXf() : MR::AffineXf3f{};
 
             for ( const auto& [tid, pair] : data.landmarksMap )
             {
@@ -152,8 +156,8 @@ void AlveolarDiscrepancyPlugin::updateVisualization2D_()
 
                 MR::ImGuiMeasurementIndicators::line(
                     MR::ImGuiMeasurementIndicators::Element::both, requiredParams,
-                    transformToScreenCoords( viewport, pair->mesialPoint ),
-                    transformToScreenCoords( viewport, pair->distalPoint ) );
+                    transformToScreenCoords( viewport, jawXf( pair->mesialPoint ) ),
+                    transformToScreenCoords( viewport, jawXf( pair->distalPoint ) ) );
             }
 
             if ( data.pointsToCompareWith.size() > 1 )
@@ -163,8 +167,8 @@ void AlveolarDiscrepancyPlugin::updateVisualization2D_()
                 {
                     MR::ImGuiMeasurementIndicators::line(
                         MR::ImGuiMeasurementIndicators::Element::both, availableParams,
-                        transformToScreenCoords( viewport, *it ),
-                        transformToScreenCoords( viewport, *std::next( it ) ) );
+                        transformToScreenCoords( viewport, jawXf( *it ) ),
+                        transformToScreenCoords( viewport, jawXf( *std::next( it ) ) ) );
                 }
             }
             else

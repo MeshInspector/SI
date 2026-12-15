@@ -10,7 +10,8 @@
 
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
-#include "DataModelUtils/ToothLandmarkUtils.h"
+
+#include "DentalGeometry/ToothLandmarkUtils.h"
 
 #include "Geometry/VectorUtils.h"
 

@@ -132,7 +132,6 @@
     <ClInclude Include="SegmentationCache.h" />
     <ClInclude Include="Threading.h" />
     <ClInclude Include="ToothChartUtils.h" />
-    <ClInclude Include="ToothLandmarkUtils.h" />
     <ClInclude Include="WebServices\ArticulationProcessor.h" />
     <ClInclude Include="WebServices\ArticulationApiClient.h" />
     <ClInclude Include="WebServices\ArticulationApiLegacy.h" />
@@ -213,7 +212,6 @@
     <ClCompile Include="CopyMotionToAnotherTooth.cpp" />
     <ClCompile Include="Threading.cpp" />
     <ClCompile Include="ToothChartUtils.cpp" />
-    <ClCompile Include="ToothLandmarkUtils.cpp" />
     <ClCompile Include="WebServices\ArticulationProcessor.cpp" />
     <ClCompile Include="WebServices\ArticulationApiClient.cpp" />
     <ClCompile Include="WebServices\ArticulationApiLegacy.cpp" />

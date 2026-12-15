@@ -15,7 +15,9 @@
     <ClInclude Include="CutRootsByGingiva.h" />
     <ClInclude Include="RootMovementVolume.h" />
     <ClInclude Include="AttachmentFitCorrection.h" />
+    <ClInclude Include="AlveolarDiscrepancy.h" />
     <ClInclude Include="AttachmentPlacement.h" />
+    <ClInclude Include="ToothLandmarkUtils.h" />
     <ClInclude Include="AttachmentPositioning.h" />
     <ClInclude Include="GingivaGeneration.h" />
     <ClInclude Include="GingivaBase.h" />
@@ -141,7 +143,9 @@
     <ClCompile Include="CutRootsByGingiva.cpp" />
     <ClCompile Include="RootMovementVolume.cpp" />
     <ClCompile Include="AttachmentFitCorrection.cpp" />
+    <ClCompile Include="AlveolarDiscrepancy.cpp" />
     <ClCompile Include="AttachmentPlacement.cpp" />
+    <ClCompile Include="ToothLandmarkUtils.cpp" />
     <ClCompile Include="AttachmentPositioning.cpp" />
     <ClCompile Include="GingivaGeneration.cpp" />
     <ClCompile Include="GingivaBase.cpp" />

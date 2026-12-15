@@ -10,7 +10,8 @@
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/ToothLandmarkUtils.h"
+
+#include "DentalGeometry/ToothLandmarkUtils.h"
 
 #include "DataModel/RoundingPrecision.h"
 

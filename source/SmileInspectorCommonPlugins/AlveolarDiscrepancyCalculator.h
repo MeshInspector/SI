@@ -2,31 +2,16 @@
 
 #include "exports.h"
 
-// Calculates data on start,
-// Listens for changes, but recalculations are done only on demand.
-// No thread safety( with exception for static method that creates shared instance).
-// It is responsibility of methods caller.
+#include "DentalGeometry/AlveolarDiscrepancy.h"
+
+// Alveolar discrepancy of the active setup at the stage on screen, for the plugins that show it: landmarks are
+// collected once, the rest is recalculated on demand after teeth or jaws changed. The computation itself is
+// AlveolarDiscrepancy (DentalGeometry). Not thread safe, but for getSharedCalculator
 class AlveolarDiscrepancyCalculator
 {
 public:
-    struct LandmarksPair
-    {
-        MR::Vector3f mesialPoint; // MIP landmark
-        MR::Vector3f distalPoint; // DIP landmark
-    };
-
-    struct AlveolarData
-    {
-        DentalContainer<LandmarksPair> landmarksMapNoXf;
-        std::map<ToothID, std::shared_ptr<LandmarksPair>> landmarksMap;
-        std::vector<MR::Vector3f> pointsToCompareWith;
-
-        float requiredLength = 0.f;
-        float availableLength = 0.f;
-        float delta = 0.f; // available - required
-        std::string diagnosis;
-        bool measured = false; // false for a jaw with too few teeth to measure: delta and diagnosis mean nothing then
-    };
+    using LandmarksPair = AlveolarDiscrepancy::LandmarksPair;
+    using AlveolarData = AlveolarDiscrepancy::AlveolarData;
 
     AlveolarDiscrepancyCalculator();
     ~AlveolarDiscrepancyCalculator();
@@ -40,17 +25,9 @@ public:
 
     COREPLUGINS_API const std::map<JawType, AlveolarData>& getCalculatedData() const;
 private:
-    void reprojectRequiredPointsOntoPlane_();
-    void calculateAvailablePoints_();
-    void updateAlveolarData_();
-    void collectLandmarks_();
+    void calculate_();
 
-    void calculateAndClassify_();
-    void classify_();
-    void reclassify_();
-
-    std::map<std::string, std::pair<float, float>> limitsMap_;
-    std::map<JawType, AlveolarData> alveolarDataMap_;
+    AlveolarDiscrepancy::Data alveolarDataMap_;
 
     std::atomic<bool> needUpdate_ = false;
     boost::signals2::scoped_connection dataConnection_;

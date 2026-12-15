@@ -91,7 +91,9 @@
     <ClInclude Include="AlignerGeneration.h" />
     <ClInclude Include="FillerGeneration.h" />
     <ClInclude Include="AttachmentFitCorrection.h" />
+    <ClInclude Include="AlveolarDiscrepancy.h" />
     <ClInclude Include="AttachmentPlacement.h" />
+    <ClInclude Include="ToothLandmarkUtils.h" />
     <ClInclude Include="AttachmentPositioning.h" />
     <ClInclude Include="CaseExport.h" />
     <ClInclude Include="CBCT\AttachCTRoots.h" />
@@ -157,7 +159,9 @@
     <ClCompile Include="AlignerUtils.cpp" />
     <ClCompile Include="AlignerGeneration.cpp" />
     <ClCompile Include="AttachmentFitCorrection.cpp" />
+    <ClCompile Include="AlveolarDiscrepancy.cpp" />
     <ClCompile Include="AttachmentPlacement.cpp" />
+    <ClCompile Include="ToothLandmarkUtils.cpp" />
     <ClCompile Include="AttachmentPositioning.cpp" />
     <ClCompile Include="CaseExport.cpp" />
     <ClCompile Include="CBCT\AttachCTRoots.cpp" />

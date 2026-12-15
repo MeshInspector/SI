@@ -1,6 +1,5 @@
 #include "SmileInspectorViewerSetup.h"
 
-#include "AlveolarStatsBatchMode.h"
 #include "ConsoleRunMode.h"
 #include "ImportCasesBatchMode.h"
 #include "ScreenshotsBatchMode.h"
@@ -94,12 +93,6 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
-    std::string alveolarStatsBatchErr;
-    if ( !SmileInspectorApp::consumeAlveolarStatsBatchArgs( argc, argv.data(), alveolarStatsBatchErr ) )
-    {
-        std::cerr << alveolarStatsBatchErr << '\n';
-        return 2;
-    }
     std::string consoleRunErr;
     if ( !SmileInspectorApp::consumeConsoleRunArgs( argc, argv.data(), consoleRunErr ) )
     {
@@ -107,11 +100,10 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         return 2;
     }
     const int batchRequests = SmileInspectorApp::hasImportCasesBatchRequest() +
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasAlveolarStatsBatchRequest() +
-        SmileInspectorApp::hasConsoleRunRequest();
+        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasConsoleRunRequest();
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --alveolar-stats / --run.\n";
+        std::cerr << "Use only one of --import-cases / --screenshots / --run.\n";
         return 2;
     }
 
@@ -153,7 +145,6 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
     SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
 
@@ -191,12 +182,6 @@ int main( int argc, char** argv )
         std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
-    std::string alveolarStatsBatchErr;
-    if ( !SmileInspectorApp::consumeAlveolarStatsBatchArgs( argc, argv, alveolarStatsBatchErr ) )
-    {
-        std::cerr << alveolarStatsBatchErr << '\n';
-        return 2;
-    }
     // --run: desktop only, wasm has no command line to ask for it
     bool consoleRun = false;
 #ifndef __EMSCRIPTEN__
@@ -208,12 +193,11 @@ int main( int argc, char** argv )
     }
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
 #endif
-    const int batchRequests = SmileInspectorApp::hasImportCasesBatchRequest() +
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasAlveolarStatsBatchRequest() +
-        consoleRun;
+    const int batchRequests =
+        SmileInspectorApp::hasImportCasesBatchRequest() + SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --alveolar-stats / --run.\n";
+        std::cerr << "Use only one of --import-cases / --screenshots / --run.\n";
         return 2;
     }
 
@@ -261,7 +245,6 @@ int main( int argc, char** argv )
 #endif
     SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
 
     const int viewerRc = MR::launchDefaultViewer(
         launchParams,

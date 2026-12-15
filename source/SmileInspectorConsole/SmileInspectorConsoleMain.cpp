@@ -6,10 +6,14 @@
 #include "DataModelUtils/ml/FinalPosMlExport.h"
 #include "DataModelUtils/Threading.h"
 
+#include "DentalGeometry/AlveolarDiscrepancy.h"
+
 #include "DataModel/MlBasis.h"
+#include "DataModel/StageController.h"
 
 #include "Settings/AppConfig.h"
 
+#include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRSystem.h"
 
 #include <algorithm>
@@ -96,6 +100,15 @@ Mode 5 - staging collision report (open only, no modifications, no save):
   button works on the jaw on screen. The budgets are configuration, not options:
   -config.clinical.StagingCollisionResolve.MaxExtraStages 10 -config.clinical.StagingCollisionResolve.PlannerStageShare 3
 
+Mode 6 - alveolar discrepancy of cases (open only, no modifications, no save):
+  SmileInspectorConsole -alveolar-stats (--case <path/to/case.zip> | --cases-root <dir>) [--out-file <file.json>] \
+    [--all-jaw-pairs]
+  Measures each case at its INITIAL stage (diagnosis describes the untreated arch): required and available arch
+  length, delta, crowding / spacing and the diagnosis of clinical.AlveolarDiscrepancy.ClassificationLimits, per jaw,
+  of the main jaw pair (--all-jaw-pairs: of every one). One json for all cases, `<dir>/alveolar-stats.json` by
+  default; a case with no measurable jaw is skipped, a case that fails does not stop the others, the run fails if any
+  did.
+
 Optional: --log-level trace|debug|info|warn|error (default warn). info says what a run did, debug says why it
 chose what it chose, trace follows every step of a search. Logs go to the console and to MRLog_*.txt under the
 system temp Logs/ folder.
@@ -150,7 +163,8 @@ struct Args
         Open,
         Reset,
         Save,
-        Collisions
+        Collisions,
+        AlveolarStats
     } mode = Mode::None;
 
     std::filesystem::path configDir;
@@ -167,6 +181,8 @@ struct Args
     std::filesystem::path exportFolder;
     std::filesystem::path casesRoot;
     bool mlBasis = false;
+    std::filesystem::path outFile;
+    bool allJawPairs = false;
 
     bool noExportMeshes = false;
     bool noExportClouds = false;
@@ -229,7 +245,8 @@ constexpr ModeName cModes[] = {
     { "-open", "open", Args::Mode::Open },
     { "-reset", "reset", Args::Mode::Reset },
     { "-save", "save", Args::Mode::Save },
-    { "-collisions", "collisions", Args::Mode::Collisions } };
+    { "-collisions", "collisions", Args::Mode::Collisions },
+    { "-alveolar-stats", "alveolar-stats", Args::Mode::AlveolarStats } };
 
 std::string sSetLogLevel( Args& args, const std::string& level )
 {
@@ -267,6 +284,7 @@ const std::vector<Option>& sOptions()
         { .flag = "--staging-only", .key = "staging_only", .on = &Args::stagingOnly },
         { .flag = "--update-main-only", .key = "update_main_only", .on = &Args::updateMainOnly },
         { .flag = "--ml-basis", .key = "ml_basis", .on = &Args::mlBasis },
+        { .flag = "--all-jaw-pairs", .key = "all_jaw_pairs", .on = &Args::allJawPairs },
         { .flag = "--jaw",
           .key = "jaw",
           .text =
@@ -363,6 +381,9 @@ const std::vector<Option>& sOptions()
         { .flag = "--cases-root",
           .key = "cases_root",
           .path = []( Args& a, const std::filesystem::path& v ) { a.casesRoot = v; } },
+        { .flag = "--out-file",
+          .key = "out_file",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.outFile = v; } },
         { .flag = "--export-folder",
           .key = "export_folder",
           .path = []( Args& a, const std::filesystem::path& v ) { a.exportFolder = v; } },
@@ -386,7 +407,7 @@ MR::Expected<void> sLoadTask( Args& args )
         task.fail(
             ( scenario.empty() ? "no \"scenario\" in the task"
                                : "scenario '" + scenario + "' is not in this application" ) +
-            std::string( ": new, open, reset, save or collisions" ) );
+            std::string( ": new, open, reset, save, collisions or alveolar-stats" ) );
     else
         args.mode = mode->mode;
     std::vector<std::string> known = { "scenario", "config", "output_status" };
@@ -448,13 +469,13 @@ MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
     return Ml::exportForFinalPosModelLearning( exportFolder, options );
 }
 
-// Every *.zip of the folder, in name order; counts go to the report
-RunResult sExportCasesForMl( Args& args, const Ml::ExportForMlOptions& options )
+// Every *.zip of @p root, not of its subfolders, in name order
+MR::Expected<std::vector<std::filesystem::path>> sZipCases( const std::filesystem::path& root )
 {
     std::vector<std::filesystem::path> cases;
     std::error_code ec;
-    for ( std::filesystem::directory_iterator it( args.casesRoot, ec );
-          !ec && it != std::filesystem::directory_iterator(); it.increment( ec ) )
+    for ( std::filesystem::directory_iterator it( root, ec ); !ec && it != std::filesystem::directory_iterator();
+          it.increment( ec ) )
     {
         auto ext = PathUtils::pathToString( it->path().extension() );
         std::transform(
@@ -465,11 +486,20 @@ RunResult sExportCasesForMl( Args& args, const Ml::ExportForMlOptions& options )
             cases.push_back( it->path() );
     }
     if ( ec )
-        return sFailure(
-            "cannot read --cases-root " + PathUtils::pathToString( args.casesRoot ) + ": " + ec.message() );
+        return MR::unexpected( "cannot read --cases-root " + PathUtils::pathToString( root ) + ": " + ec.message() );
     if ( cases.empty() )
-        Logs::warn( "Export for ML: no .zip case files in {}", PathUtils::pathToString( args.casesRoot ) );
+        Logs::warn( "No .zip case files in {}", PathUtils::pathToString( root ) );
     std::sort( cases.begin(), cases.end() );
+    return cases;
+}
+
+// Every *.zip of the folder, in name order; counts go to the report
+RunResult sExportCasesForMl( Args& args, const Ml::ExportForMlOptions& options )
+{
+    const auto listed = sZipCases( args.casesRoot );
+    if ( !listed )
+        return sFailure( listed.error() );
+    const auto& cases = *listed;
 
     size_t ok = 0, skipped = 0, failed = 0;
     for ( size_t i = 0; i < cases.size(); ++i )
@@ -574,10 +604,153 @@ static bool parseArgs( int argc, char** argv, Args& out, std::string& error )
     }
     if ( modesGiven > 1 )
     {
-        error = "Use only one of -new, -open, -reset, -save, or -collisions.";
+        error = "Use only one of -new, -open, -reset, -save, -collisions or -alveolar-stats.";
         return false;
     }
     return true;
+}
+
+const char* sCrowdingSpacingType( const float delta )
+{
+    if ( delta < 0.f )
+        return "crowding";
+    if ( delta > 0.f )
+        return "spacing";
+    return "neutral";
+}
+
+// One object per measured jaw of the jaw pair, at its initial stage; number of them
+int sAlveolarStatsOfJawPair( Json::Value& jawsJson, const int jawPairIndex, const bool isMain )
+{
+    const auto jp = DataModel::getJawPair( jawPairIndex );
+    if ( !jp )
+        return 0;
+    // diagnosis describes the starting (untreated) arch, wherever the case was saved
+    const int initialStage = DataModel::StageController::instance().getInitial().index;
+    int written = 0;
+    for ( const auto& [jawType, data] : AlveolarDiscrepancy::calculate( jp, initialStage ) )
+    {
+        if ( !data.measured )
+            continue;
+        Json::Value jawJson( Json::objectValue );
+        jawJson["jaw"] = toString( jawType );
+        jawJson["jawPairIndex"] = jawPairIndex;
+        jawJson["revisionName"] = jp->getRevisionName();
+        jawJson["isMain"] = isMain;
+        jawJson["type"] = sCrowdingSpacingType( data.delta );
+        jawJson["diagnosis"] = data.diagnosis;
+        jawJson["delta"] = data.delta;
+        jawJson["requiredLength"] = data.requiredLength;
+        jawJson["availableLength"] = data.availableLength;
+        jawJson["teethCount"] = DataModel::getTeeth( jp, jawType ).count();
+        jawJson["presentedTeethCount"] = DataModel::getTeethPresented( jp, INT_MAX, jawType ).count();
+        jawsJson.append( std::move( jawJson ) );
+        ++written;
+    }
+    return written;
+}
+
+// One case into json of the cases; whether it was measured, skipped or failed
+std::string sAlveolarStatsOfCase(
+    const std::filesystem::path& casePath, const bool allJawPairs, Json::Value& casesJson )
+{
+    Json::Value caseJson( Json::objectValue );
+    caseJson["caseFile"] = PathUtils::pathToString( casePath.filename() );
+    std::string status;
+    if ( const auto opened = SmileInspectorConsole::openCaseSync( casePath ); !opened )
+    {
+        status = "failed";
+        caseJson["error"] = "open failed: " + opened.error();
+    }
+    else if ( DataModel::getJawPairCount() < 1 )
+    {
+        status = "failed";
+        caseJson["error"] = "no jaw pairs";
+    }
+    else
+    {
+        const int jawPairCount = DataModel::getJawPairCount();
+        const int mainIdx = DataModel::Case::instance().getMainJawPairIndex();
+        Json::Value jawsJson( Json::arrayValue );
+        for ( int idx = 0; idx < jawPairCount; ++idx )
+            if ( allJawPairs || idx == mainIdx )
+                sAlveolarStatsOfJawPair( jawsJson, idx, idx == mainIdx );
+        if ( jawsJson.empty() )
+        {
+            status = "skipped";
+            caseJson["error"] = "no alveolar discrepancy data (no presented teeth?)";
+        }
+        else
+        {
+            status = "ok";
+            caseJson["jaws"] = std::move( jawsJson );
+        }
+    }
+    CaseManagement::closeCase( true );
+    caseJson["status"] = status;
+    if ( status == "failed" )
+        Logs::error( "Alveolar stats: FAIL {}: {}", PathUtils::pathToString( casePath ), caseJson["error"].asString() );
+    else if ( status == "skipped" )
+        Logs::warn( "Alveolar stats: SKIP {} (no data)", PathUtils::pathToString( casePath ) );
+    casesJson.append( std::move( caseJson ) );
+    return status;
+}
+
+// Cases of --case or --cases-root into one json; counts go to the report
+RunResult sAlveolarStats( Args& args )
+{
+    // a bare file name has no folder to put the json beside: absolute first, its folder then
+    std::error_code ec;
+    const auto casePath = std::filesystem::absolute( args.casePath, ec );
+    const auto sourceFolder =
+        !args.casesRoot.empty() ? std::filesystem::absolute( args.casesRoot, ec ) : casePath.parent_path();
+    std::vector<std::filesystem::path> cases;
+    if ( !args.casesRoot.empty() )
+    {
+        auto listed = sZipCases( sourceFolder );
+        if ( !listed )
+            return sFailure( listed.error() );
+        cases = std::move( *listed );
+    }
+    else
+        cases.push_back( casePath );
+    const auto outFile = !args.outFile.empty() ? args.outFile : sourceFolder / "alveolar-stats.json";
+
+    Json::Value root( Json::objectValue );
+    root["schemaVersion"] = 1;
+    root["sourceFolder"] = PathUtils::pathToString( sourceFolder );
+    root["jawPairScope"] = args.allJawPairs ? "all" : "main";
+    root["cases"] = Json::Value( Json::arrayValue );
+    size_t ok = 0, skipped = 0, failed = 0;
+    // after each case: a run that hangs or dies keeps cases measured before
+    auto write = [&]
+    {
+        root["summary"]["cases"] = Json::UInt( cases.size() );
+        root["summary"]["ok"] = Json::UInt( ok );
+        root["summary"]["skipped"] = Json::UInt( skipped );
+        root["summary"]["failed"] = Json::UInt( failed );
+        return MR::serializeJsonValue( root, outFile );
+    };
+    for ( size_t i = 0; i < cases.size(); ++i )
+    {
+        Logs::info( "Alveolar stats: ({}/{}) {}", i + 1, cases.size(), PathUtils::pathToString( cases[i].filename() ) );
+        const auto status = sAlveolarStatsOfCase( cases[i], args.allJawPairs, root["cases"] );
+        ( status == "ok" ? ok : status == "skipped" ? skipped : failed ) += 1;
+        if ( const auto res = write(); !res )
+            return sFailure( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
+    }
+    if ( const auto res = write(); !res )
+        return sFailure( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
+    Logs::info(
+        "Alveolar stats: OK={} SKIP={} FAIL={} (of {}) into {}", ok, skipped, failed, cases.size(),
+        PathUtils::pathToString( outFile ) );
+    args.report.fields["cases"]["ok"] = Json::UInt64( ok );
+    args.report.fields["cases"]["skipped"] = Json::UInt64( skipped );
+    args.report.fields["cases"]["failed"] = Json::UInt64( failed );
+    args.report.fields["out_file"] = PathUtils::pathToString( outFile );
+    if ( failed > 0 )
+        return { 1, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+    return {};
 }
 
 static RunResult validateAndRun( Args& args )
@@ -587,6 +760,8 @@ static RunResult validateAndRun( Args& args )
         std::cerr << cUsage;
         return { 2, "no mode given" };
     }
+    if ( args.mode != Args::Mode::AlveolarStats && ( !args.outFile.empty() || args.allJawPairs ) )
+        return sUsageError( "--out-file and --all-jaw-pairs belong to -alveolar-stats." );
 
     if ( args.mode == Args::Mode::New )
     {
@@ -753,6 +928,14 @@ static RunResult validateAndRun( Args& args )
              !r )
             return sFailure( r.error() );
         return {};
+    }
+
+    if ( args.mode == Args::Mode::AlveolarStats )
+    {
+        if ( args.casePath.empty() == args.casesRoot.empty() )
+            return sUsageError(
+                "Mode -alveolar-stats requires one of --case <path-to-case.zip> or --cases-root <dir>." );
+        return sAlveolarStats( args );
     }
 
     return { 2, "no mode given" };

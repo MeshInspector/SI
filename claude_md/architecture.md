@@ -219,9 +219,10 @@ nothing above them - not `SmileInspectorBasicUtils`, not `SmileInspectorCommonPl
   synchronous on the calling thread - `completeCaseInCmsSync` charges through `chargeCaseExportSync`, and
   `--run` runs it on a worker, where the export plugin keeps `chargeCaseExportAsync` for its window.
 - **A batch mode that draws is not a console.** `--screenshots` renders the scene, so it is a mode of the viewer
-  and may use BasicUtils and the plugins it renders through; the same goes for a batch that measures through a
-  plugin's calculator (`AlveolarStatsBatchMode`). Such a mode lives in the application, never in
-  `SmileInspectorConsole`.
+  and may use BasicUtils and the plugins it renders through. Such a mode lives in the application, never in
+  `SmileInspectorConsole`. A batch that only measures is a console mode once its computation is below the plugins:
+  `-alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
+  only caches it for the screen (SI-4639), and `-save --cases-root` exports for ML (SI-4638).
 - **The exception today is the fast-forward run.** `ConsoleRunMode` walks the steps that are below the plugins
   already - Occlusal/Facial, Segmentation, Articulation - through `Workflow::runSteps`, and hands the rest of the
   path to `FastForwardPlugin`, because MatchTeeth, RealGingiva and FinalPos are still plugins. It goes away once

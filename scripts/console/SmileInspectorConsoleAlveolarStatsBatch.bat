@@ -1,7 +1,7 @@
 @echo off
 setlocal
 REM Collect AlveolarDiscrepancy diagnosis (crowding/spacing + numbers) for each .zip in CASES_DIR
-REM (SmileInspectorApp --alveolar-stats). Measured at each case's INITIAL stage.
+REM (SmileInspectorConsole -alveolar-stats). Measured at each case's INITIAL stage.
 REM Results are written to a single "%CASES_DIR%\alveolar-stats.json".
 REM Add --all-jaw-pairs to measure every jaw pair instead of just the main one.
 REM Set CASES_DIR to your folder.
@@ -14,10 +14,10 @@ if not exist "%CASES_DIR%" (
 )
 
 cd /d "%~dp0..\..\build\Release_x64"
-if not exist "SmileInspectorApp.exe" (
-  echo SmileInspectorApp.exe not found: "%CD%"
+if not exist "SmileInspectorConsole.exe" (
+  echo SmileInspectorConsole.exe not found: "%CD%"
   exit /b 1
 )
 
-SmileInspectorApp.exe --alveolar-stats "%CASES_DIR%"
+SmileInspectorConsole.exe -alveolar-stats --cases-root "%CASES_DIR%" --log-level info
 exit /b %ERRORLEVEL%
