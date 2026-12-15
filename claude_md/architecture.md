@@ -222,7 +222,10 @@ nothing above them - not `SmileInspectorBasicUtils`, not `SmileInspectorCommonPl
   and may use BasicUtils and the plugins it renders through. Such a mode lives in the application, never in
   `SmileInspectorConsole`. A batch that only measures is a console mode once its computation is below the plugins:
   `-alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
-  only caches it for the screen (SI-4639), and `-save --cases-root` exports for ML (SI-4638).
+  only caches it for the screen (SI-4639), and `-save --cases-root` exports for ML (SI-4638). A console mode that
+  needs the account - `-import-cases` (SI-4640) - signs in and applies the account's configuration the way the start
+  of the application does, on a queue of its own it drains (`ConsoleTask::Loop`, `startSignInWithConfiguration`,
+  then `Application::whenInitialized` starts the work); the others stay on the local config files.
 - **The exception today is the fast-forward run.** `ConsoleRunMode` walks the steps that are below the plugins
   already - Occlusal/Facial, Segmentation, Articulation - through `Workflow::runSteps`, and hands the rest of the
   path to `FastForwardPlugin`, because MatchTeeth, RealGingiva and FinalPos are still plugins. It goes away once

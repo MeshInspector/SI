@@ -1,14 +1,14 @@
 #include "CaseConsoleOps.h"
 
-#include "DentalGeometry/StagingCollisionResolve.h"
-#include "DentalGeometry/StagingCollisions.h"
-#include "DentalGeometry/StagingConstructivePlanner.h"
-#include "DentalGeometry/TeethContacts.h"
-
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/CaseValidation.h"
 #include "DataModelUtils/RevisionsUtils.h"
 #include "DataModelUtils/ToothChartUtils.h"
+
+#include "DentalGeometry/StagingCollisionResolve.h"
+#include "DentalGeometry/StagingCollisions.h"
+#include "DentalGeometry/StagingConstructivePlanner.h"
+#include "DentalGeometry/TeethContacts.h"
 
 #include "DataModel/JawPair.h"
 #include "DataModel/JawType.h"
@@ -2632,6 +2632,30 @@ MR::Expected<void> writeStagingCollisionReport(
         "collision report: {} collisions (max depth {:.3f} mm) over {} colliding pairs, wrote {}", totalCollisionCount,
         totalMaxDepth, collidingPairs.size(), MR::utf8string( reportPath ) );
     return {};
+}
+
+MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem::path& root )
+{
+    std::vector<std::filesystem::path> cases;
+    std::error_code ec;
+    for ( std::filesystem::directory_iterator it( root, ec ); !ec && it != std::filesystem::directory_iterator();
+          it.increment( ec ) )
+    {
+        auto ext = PathUtils::pathToString( it->path().extension() );
+        std::transform(
+            ext.begin(), ext.end(), ext.begin(), []( unsigned char c ) { return char( std::tolower( c ) ); } );
+        // entry whose state cannot be read is no case
+        std::error_code entryEc;
+        const auto name = PathUtils::pathToString( it->path().filename() );
+        if ( ext == ".zip" && !name.starts_with( '.' ) && it->is_regular_file( entryEc ) )
+            cases.push_back( it->path() );
+    }
+    if ( ec )
+        return MR::unexpected( "cannot read --cases-root " + PathUtils::pathToString( root ) + ": " + ec.message() );
+    if ( cases.empty() )
+        Logs::warn( "No .zip case files in {}", PathUtils::pathToString( root ) );
+    std::sort( cases.begin(), cases.end() );
+    return cases;
 }
 
 } // namespace SmileInspectorConsole

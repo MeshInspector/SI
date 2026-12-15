@@ -1,7 +1,12 @@
 #include "Application.h"
 
+#include "ConfigServiceSync.h"
+#include "LibrariesManager.h"
 #include "MainThread.h"
+#include "TaskManager.h"
 #include "WebServices/LCSCommunication.h"
+#include "WebServices/WebAuthorization.h"
+#include "WebServices/WebLogService.h"
 
 #include "Utils/FatalErrors.h"
 #include "Utils/Logs.h"
@@ -202,6 +207,27 @@ void markInitialized()
 bool isInitialized()
 {
     return initialized;
+}
+
+void startServices( const Threading::MainThread& mainThread, const StartHooks& hooks )
+{
+    // before the sign-in, after which the configuration is fetched: what is fetched comes back to the main thread
+    TaskManager::instance().setMainThread( mainThread );
+    Libraries::setMainThread( mainThread );
+    ConfigServiceSync::instance().setMainThread( mainThread );
+    if ( hooks.beforeSync )
+        hooks.beforeSync();
+    // the account's configuration is fetched on the token: listened for before any token can come, a handed over one
+    // included
+    ConfigServiceSync::instance().start();
+    if ( hooks.beforeSignIn )
+        hooks.beforeSignIn();
+    // listens before the sign-in starts: the token it waits for comes from it
+    WebServices::WebLogService::instance().setMainThread( mainThread );
+    auto& auth = WebServices::WebAuthorization::instance();
+    auth.setMainThread( mainThread );
+    // with a session handed over before the start, the saved token is not tried at all
+    auth.startAuthorization();
 }
 
 void whenInitialized(

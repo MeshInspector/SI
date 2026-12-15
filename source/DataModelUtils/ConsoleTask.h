@@ -4,16 +4,27 @@
 // Desktop only: wasm has no command line to give a task
 #ifndef __EMSCRIPTEN__
 
+#include "MainThread.h"
 #include "Workflow/WorkflowState.h"
+
+#include "Utils/PathUtils.h"
 
 #include "MRMesh/MRExpected.h"
 
 #include <json/value.h>
 
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+namespace WebServices
+{
+struct StartupSession;
+} // namespace WebServices
 
 // Task of a run without a user - task.json in, report.json out - read the same by the console and by the --run of
 // the application: what each of them takes from a task is its own, how it is read and reported is here
@@ -51,10 +62,97 @@ private:
     std::string error_;
 };
 
+DATAMODELUTILS_API bool isUrl( const std::string& value );
+
+// Path of a value of the command line or a task, UTF-8: a URL is kept as it is - its slashes are not made native
+DATAMODELUTILS_API std::filesystem::path pathOf( const std::string& value );
+
+// Whether @p arg is @p flag, alone or as "--flag=value"
+DATAMODELUTILS_API bool matchesFlag( std::string_view arg, std::string_view flag );
+
+// Value of @p flag at argv[i]: of "--flag=value", or the next argument, @p i stepping over it
+DATAMODELUTILS_API MR::Expected<std::string> takeFlagValue( int argc, char** argv, int& i, std::string_view flag );
+
+// Option of a run: --flag on command line (--flag value or --flag=value), "key" in task.json. One of the setters
+// takes it; a switch (on, onOptional) has no value
+template <typename Args>
+struct Option
+{
+    const char* flag;
+    const char* key = nullptr; // none: command line only
+    bool Args::* on = nullptr; // switch: given is on
+    std::optional<bool> Args::* onOptional = nullptr; // switch left unset unless given
+    // error, empty if taken
+    std::string ( *text )( Args&, const std::string& ) = nullptr;
+    void ( *path )( Args&, const std::filesystem::path& ) = nullptr;
+    // a token: never read from a task, where it would lie in a file
+    bool flagOnly = false;
+};
+
+// Takes argv[i] if it is one of @p options, @p i stepping over its value: the option taken, nullptr for an argument
+// none of them is - whoever parses decides on it
+template <typename Args>
+MR::Expected<const Option<Args>*> takeOption(
+    int argc, char** argv, int& i, const std::vector<Option<Args>>& options, Args& args )
+{
+    for ( const auto& option : options )
+    {
+        if ( !matchesFlag( argv[i], option.flag ) )
+            continue;
+        if ( option.on || option.onOptional )
+        {
+            // given a value, the switch is refused rather than the value dropped unseen
+            if ( std::string_view( argv[i] ).find( '=' ) != std::string_view::npos )
+                return MR::unexpected( std::string( option.flag ) + " takes no value." );
+            if ( option.on )
+                args.*( option.on ) = true;
+            else
+                args.*( option.onOptional ) = true;
+            return &option;
+        }
+        auto value = takeFlagValue( argc, argv, i, option.flag );
+        if ( !value )
+            return MR::unexpected( value.error() );
+        if ( option.path )
+            option.path( args, pathOf( *value ) );
+        else if ( auto error = option.text( args, *value ); !error.empty() )
+            return MR::unexpected( std::move( error ) );
+        return &option;
+    }
+    return nullptr;
+}
+
+// Keys of @p options from @p task, as their flags would set them; the names read go to @p known
+template <typename Args>
+void readOptions( Reader& task, const std::vector<Option<Args>>& options, Args& args, std::vector<std::string>& known )
+{
+    for ( const auto& option : options )
+    {
+        if ( option.flagOnly || !option.key )
+            continue;
+        known.push_back( option.key );
+        const Json::Value& value = task.json()[option.key];
+        if ( value.isNull() )
+            continue;
+        if ( option.on )
+            task.flag( option.key, args.*( option.on ) );
+        else if ( option.onOptional )
+            task.flag( option.key, args.*( option.onOptional ) );
+        else if ( option.path )
+        {
+            std::filesystem::path path;
+            task.path( option.key, path );
+            option.path( args, path );
+        }
+        else if ( !value.isString() && !value.isNumeric() )
+            task.fail( std::string( "\"" ) + option.key + "\": expected a string" );
+        else if ( auto error = option.text( args, value.asString() ); !error.empty() )
+            task.fail( std::move( error ) );
+    }
+}
+
 // Names of @p object not in @p known, as json array
 DATAMODELUTILS_API Json::Value unknownMembers( const Json::Value& object, const std::vector<std::string>& known );
-
-DATAMODELUTILS_API bool isUrl( const std::string& value );
 
 // Step of workflow a run may stop after: None is no step
 DATAMODELUTILS_API MR::Expected<WorkflowType> parseStopAfter( const std::string& name );
@@ -78,6 +176,40 @@ struct Report
     // Before exit: application may crash on shutdown even after good run
     DATAMODELUTILS_API void write( bool ok, const std::string& message ) const;
 };
+
+// Why no session can come any more, with nobody to sign in; empty while one still may
+DATAMODELUTILS_API std::string signInRefusedReason();
+
+// Loop of a console: a queue of its own on this thread, its main one. What workers hand to the main thread runs while
+// the loop waits for the work of the console - which is posted to it too, a step at a time
+class Loop
+{
+public:
+    DATAMODELUTILS_API Loop();
+
+    const Threading::MainThread& mainThread() const { return mainThread_; }
+
+    // Drains the queue until @p done holds; without @p timeout there is no limit
+    DATAMODELUTILS_API MR::Expected<void> runUntil(
+        const std::function<bool()>& done, std::optional<std::chrono::milliseconds> timeout = {} );
+private:
+    Threading::MainThread mainThread_;
+};
+
+// What the start of the application does with its viewer, for a console: starts sign-in with @p session - the saved
+// one of the GUI when it holds no token - and the configuration of account and user from Configuration Service, all of
+// it coming back to @p loop; the token starts sending logs to the server, as in the application. Waits for nothing:
+// Application::whenInitialized on the loop starts the work, its onWaiting tells a refused sign-in
+// (signInRefusedReason); @p onRequiredFailed, on the loop, a file of the account that never came. A failure that may
+// pass, a network one, is left to the authorization task to retry. Background it starts is ended by stopBackground
+DATAMODELUTILS_API void startSignInWithConfiguration(
+    const WebServices::StartupSession& session, Loop& loop,
+    std::function<void( const std::string& error )> onRequiredFailed );
+
+// Ends background work of startSignInWithConfiguration - authorization task, downloads - and waits for it, then sends
+// the logs collected, before exit; @p loop runs meanwhile, so that a worker handing something to the main thread is not
+// left waiting
+DATAMODELUTILS_API void stopBackground( Loop& loop );
 
 } // namespace ConsoleTask
 

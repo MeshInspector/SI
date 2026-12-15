@@ -85,7 +85,6 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="ImportCasesBatchMode.cpp" />
     <ClCompile Include="ScreenshotsBatchMode.cpp" />
     <ClCompile Include="ConsoleRunMode.cpp" />
     <ClCompile Include="ConsoleScenario.cpp" />
@@ -95,7 +94,6 @@
     <ClCompile Include="SmileInspectorViewerSetup.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ImportCasesBatchMode.h" />
     <ClInclude Include="ScreenshotsBatchMode.h" />
     <ClInclude Include="ConsoleRunMode.h" />
     <ClInclude Include="ConsoleScenario.h" />

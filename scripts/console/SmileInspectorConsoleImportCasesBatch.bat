@@ -1,16 +1,15 @@
 @echo off
 setlocal EnableDelayedExpansion
 REM ===========================================================================
-REM Import all *.zip cases from CASES_DIR into the CMS (SmileInspectorApp --import-cases).
-REM The app opens each case, creates a CMS case, uploads it, sets status, then moves to the next.
+REM Import all *.zip cases from CASES_DIR into the CMS (SmileInspectorConsole -import-cases).
+REM The console signs in (the session saved by the GUI, or --email + --refresh-token added below), takes
+REM the configuration of the account, then opens each case, creates a CMS case, uploads it, sets status.
 REM This wrapper shows live progress in THIS window AND writes the full output (incl. errors) to a
 REM per-run log next to this script, so a stalled / failed run can be diagnosed afterwards.
 REM Set CASES_DIR below. Requires PowerShell (standard on Windows).
 REM
-REM Diagnosing a stall: the log is flushed per line, so the LAST "opening (N/M)" line in it is the
-REM case the run hung on. A rebuilt app aborts a stalled case after ~5 min with a
-REM "no progress ... aborting" line and ends with a "finished. OK=.. FAIL=.. SKIP=.." summary;
-REM an old build without that watchdog hangs silently (no further lines).
+REM Diagnosing a stall: the log is flushed per line, so the LAST "Import cases: (N/M)" line in it is
+REM the case the run hung on; the run ends with an "Import cases: OK=.. SKIP=.. FAIL=.." summary.
 REM ===========================================================================
 
 set "CASES_DIR=C:\path\to\case_zips"
@@ -23,8 +22,8 @@ if not exist "%CASES_DIR%\." (
 )
 
 cd /d "%~dp0..\..\build\Release_x64"
-if not exist "SmileInspectorApp.exe" (
-  echo [FAIL] SmileInspectorApp.exe not found in "%CD%". Build Release_x64 or edit path.
+if not exist "SmileInspectorConsole.exe" (
+  echo [FAIL] SmileInspectorConsole.exe not found in "%CD%". Build Release_x64 or edit path.
   pause
   exit /b 1
 )
@@ -41,12 +40,12 @@ echo Importing cases from : "%CASES_DIR%"
 echo Log file             : "!LOGFILE!"
 echo.
 
-REM SmileInspectorApp is a GUI-subsystem exe, so we drive it through PowerShell: piping its output makes
-REM PowerShell wait for the process and captures the inherited stdout/stderr (where spdlog writes). For each
+REM The output is driven through PowerShell: piping it makes PowerShell wait for the process and
+REM captures stdout/stderr (where spdlog writes). For each
 REM line we echo it (live console) AND append it to the log with Add-Content, which opens+writes+closes per
 REM line - so the log is flushed immediately and a hang leaves the last processed case on disk. The app exit
 REM code is propagated via $LASTEXITCODE. ErrorActionPreference=Continue keeps native stderr from aborting.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Continue'; & '.\SmileInspectorApp.exe' --import-cases '%CASES_DIR%' 2>&1 | ForEach-Object { $_; Add-Content -LiteralPath '!LOGFILE!' -Value $_ -Encoding UTF8 }; exit $LASTEXITCODE"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Continue'; & '.\SmileInspectorConsole.exe' -import-cases --cases-root '%CASES_DIR%' --log-level info 2>&1 | ForEach-Object { $_; Add-Content -LiteralPath '!LOGFILE!' -Value $_ -Encoding UTF8 }; exit $LASTEXITCODE"
 set "ERR=!errorlevel!"
 
 echo.

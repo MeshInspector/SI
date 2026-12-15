@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace SmileInspectorConsole
 {
@@ -89,6 +90,10 @@ struct CollisionResolveOptions
     JawType jawType =
         JawType::Unknown; // the jaw the search works on, as the button takes the jaw on screen; both by default
 };
+
+// Every *.zip of @p root, not of its subfolders, in name order - but for dot ones, such as "._case.zip" macOS leaves
+// beside a case; none is warned of
+MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem::path& root );
 
 /// Open-only interproximal collision report over every stage of the opened case (no save). Writes
 /// `<outputFolder>/<case-stem>-collisions.json`: per jaw the colliding neighbour pairs with their signed distance

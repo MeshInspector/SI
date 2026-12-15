@@ -6,6 +6,7 @@ base_path = os.path.dirname(os.path.abspath(__file__))
 base_path = os.path.join(base_path,"..")
 viewer_path =  os.path.join(base_path,"source/SmileInspectorViewer")
 patient_viewer_path = os.path.join(base_path,"source/SmileInspectorPatientViewer")
+console_path = os.path.join(base_path,"source/SmileInspectorConsole")
 base_path = os.path.join(base_path,"source/SmileInspectorApp")
 
 version = str(sys.argv[1])
@@ -39,3 +40,4 @@ def generateVersionHeader(path, version, commit):
 generateVersionHeader(base_path, version, commit)
 generateVersionHeader(viewer_path, version, commit)
 generateVersionHeader(patient_viewer_path, version, commit)
+generateVersionHeader(console_path, version, commit)

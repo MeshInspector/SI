@@ -3,7 +3,14 @@
 
 #include "ConsoleTask.h"
 
+#include "Application.h"
+#include "ConfigServiceSync.h"
+#include "TaskManager.h"
+#include "WebServices/WebAuthorization.h"
+#include "WebServices/WebLogService.h"
+
 #include "Utils/JsonUtils.h"
+#include "Utils/PlatformDepended.h"
 
 #include "MRMesh/MRSerializer.h"
 
@@ -67,7 +74,7 @@ void Reader::path( const char* name, std::filesystem::path& dst )
     text( name, value );
     if ( value.empty() )
         return;
-    const auto p = PathUtils::stringToPath( value );
+    const auto p = pathOf( value );
     dst = isUrl( value ) || p.is_absolute() ? p : folder_ / p;
 }
 
@@ -119,6 +126,26 @@ MR::Expected<void> Reader::result() const
     if ( !error_.empty() )
         return MR::unexpected( error_ );
     return {};
+}
+
+std::filesystem::path pathOf( const std::string& value )
+{
+    return isUrl( value ) ? std::filesystem::path( value ) : PathUtils::stringToPath( value );
+}
+
+bool matchesFlag( const std::string_view arg, const std::string_view flag )
+{
+    return arg == flag || ( arg.size() > flag.size() && arg.starts_with( flag ) && arg[flag.size()] == '=' );
+}
+
+MR::Expected<std::string> takeFlagValue( const int argc, char** argv, int& i, const std::string_view flag )
+{
+    const std::string_view arg = argv[i];
+    if ( arg != flag )
+        return std::string( arg.substr( flag.size() + 1 ) );
+    if ( i + 1 >= argc )
+        return MR::unexpected( "Missing value after " + std::string( flag ) );
+    return std::string( argv[++i] );
 }
 
 Json::Value unknownMembers( const Json::Value& object, const std::vector<std::string>& known )
@@ -182,6 +209,84 @@ void Report::write( const bool ok, const std::string& message ) const
     std::filesystem::create_directories( statusPath.parent_path(), ec );
     if ( const auto r = MR::serializeJsonValue( report, statusPath ); !r )
         Logs::error( "Could not write the report {}: {}", PathUtils::pathToString( statusPath ), r.error() );
+}
+
+std::string signInRefusedReason()
+{
+    if ( !WebServices::isWebAuthorizationEnabled() )
+        return {};
+    const auto& auth = WebServices::WebAuthorization::instance();
+    if ( auth.isAuthorized() )
+        return {};
+    if ( auto error = auth.startupSessionError(); !error.empty() )
+        return error;
+    if ( auth.checkRefreshTokenExpired() )
+        return "the server refused the refresh token (session expired); sign in via the GUI once, or pass "
+               "--refresh-token + --email";
+    if ( !auth.checkRefreshTokenExists() )
+        return "no saved session and no token in the arguments; sign in via the GUI once, or pass "
+               "--refresh-token + --email";
+    return {};
+}
+
+Loop::Loop() : mainThread_( Threading::MainThread::ownQueue() )
+{}
+
+MR::Expected<void> Loop::runUntil(
+    const std::function<bool()>& done, const std::optional<std::chrono::milliseconds> timeout )
+{
+    const auto started = std::chrono::steady_clock::now();
+    while ( !done() )
+    {
+        if ( timeout && std::chrono::steady_clock::now() - started > *timeout )
+            return MR::unexpected(
+                fmt::format(
+                    "did not end in {} s", std::chrono::duration_cast<std::chrono::seconds>( *timeout ).count() ) );
+        mainThread_.drain( std::chrono::milliseconds( 100 ) );
+    }
+    return {};
+}
+
+void startSignInWithConfiguration(
+    const WebServices::StartupSession& session, Loop& loop,
+    std::function<void( const std::string& error )> onRequiredFailed )
+{
+    const auto& mainThread = loop.mainThread();
+    if ( !session.refreshToken.empty() || !session.accessToken.empty() || !session.serviceToken.empty() )
+        WebServices::setStartupSession( session );
+    // told on a worker of TaskManager: handed to the loop, where the run reads what it writes
+    ConfigServiceSync::instance().setOnRequiredFailed(
+        [mainThread, onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
+        { mainThread.post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
+    // the data folder: nothing to mount on the desktop, the event is the folders' part of the start
+    Utils::Platform::mountFolder(
+        Application::dataFolder(),
+        [mainThread]()
+        {
+            mainThread.post(
+                []()
+                {
+                    EventDataAppFolderSynchronized eventData{ Application::dataFolder() };
+                    DataModel::signal()( { Event::Type::AppFolderSynchronized, &eventData } );
+                } );
+        } );
+    // what the start of the application does with its viewer, on this loop; no look is fetched
+    // the task of the start signs in at once, on a worker: a sign-in of this thread beside it would send a second one
+    Application::startServices( mainThread );
+}
+
+void stopBackground( Loop& loop )
+{
+    // the run that set it ends: a file failing later tells nobody
+    ConfigServiceSync::instance().setOnRequiredFailed( {} );
+    Threading::requestStop();
+    WebServices::WebAuthorization::instance().stopAuthorizationTask();
+    TaskManager::instance().stop();
+    // what workers handed over before they saw the stop is run, so none of them is left waiting for the main thread
+    (void)loop.runUntil( []() { return false; }, std::chrono::milliseconds( 500 ) );
+    Threading::waitBackground();
+    // the logs of the end go out too, as the application sends them after its background
+    WebServices::WebLogService::instance().stop( true );
 }
 
 } // namespace ConsoleTask
