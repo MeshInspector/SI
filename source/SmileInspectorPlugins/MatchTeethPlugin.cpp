@@ -30,6 +30,7 @@
 
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
+#include "DataModelUtils/Workflow/WorkflowStepMatchTeeth.h"
 
 #include "DataModel/Arch.h"
 #include "DataModel/CaseObjects.h"
@@ -113,6 +114,12 @@ constexpr float cButtonIconSizeUnscaled = 16.f;
 namespace
 {
 MatchTeethPlugin* sInstance{ nullptr };
+
+// the step of the path this dialog serves while open
+Workflow::MatchTeeth::Step* sStep()
+{
+    return dynamic_cast<Workflow::MatchTeeth::Step*>( Workflow::getStep( WorkflowType::MatchTeeth ) );
+}
 
 #if 0
 
@@ -247,9 +254,11 @@ bool MatchTeethPlugin::onSmilePluginEnable_()
 
     updateSelectedLibrary_();
 
+    // a crown the library has no tooth for: the dialog opens with nothing loaded and says why
+    if ( jawType && !loadLibraryTeeth_( *jawType ) )
+        jawType.reset();
     if ( jawType )
     {
-        matcher_.loadTeethFromLibrary( *jawType, getStoreLibrary_() );
         constexpr bool drawNotification = false;
         constexpr bool isParallel = true;
         bool needAutorun = true;
@@ -273,6 +282,9 @@ bool MatchTeethPlugin::onSmilePluginEnable_()
 
     switchToInitialStage_();
     DataModel::StageController::instance().setBlocked( true );
+    // while open, the step a walk tells to work does what this dialog would
+    if ( const auto step = sStep() )
+        step->setStartWork( [this]() { startWorkOfDialog_(); } );
 
     if ( jawType )
     {
@@ -285,6 +297,8 @@ bool MatchTeethPlugin::onSmilePluginEnable_()
 
 bool MatchTeethPlugin::onSmilePluginDisable_()
 {
+    if ( const auto step = sStep() )
+        step->setStartWork( std::nullopt );
     resetMRS_();
 
     // the choice of the checkbox here lasts while this dialog does
@@ -586,7 +600,7 @@ void MatchTeethPlugin::drawAdvancedContent_()
         if ( SI::UI::button( SI::UI::ButtonType::Standard, "1). Load library teeth##MatchTeethPlugin", devButtonSize ) )
         {
             Logs::info( "Load library teeth", selectedTid_.fdi() );
-            matcher_.loadTeethFromLibrary( JawType::Unknown, getStoreLibrary_() );
+            loadLibraryTeeth_( JawType::Unknown );
         }
 
         if ( SI::UI::button(
@@ -728,50 +742,37 @@ void MatchTeethPlugin::drawAdvancedContent_()
 
 Workflow::IWorkflowState::Work MatchTeethPlugin::hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    Workflow::IWorkflowState::Work work;
-    if ( isAvailable() ) // check if plugin is available
-    {
-        if ( jawPair )
-        {
-            const bool matched = Matching::isMatched( jawPair );
-            if ( !matched )
-            {
-                work.hasWork = true;
-                if ( isActive() )
-                {
-                    work.callback = [&]()
-                    {
-                        matchTeeth();
-                    };
-                }
-            }
-            else if ( !Matching::hasArchForEachJaw( DataModel::getActiveJawPair() ) )
-            {
-                work.hasWork = true;
-                if ( fixIntersectionAttempt_ == false )
-                {
-                    if ( isActive() )
-                    {
-                        work.callback = [this]()
-                        {
-                            autoFixIntersection();
-                        };
-                    }
-                }
-                else
-                {
-                    if ( isActive() )
-                    {
-                        work.callback = [this]()
-                        {
-                            createArchForm();
-                        };
-                    }
-                }
-            }
-        }
-    }
-    return work;
+    const auto step = sStep();
+    return step && isAvailable() ? step->hasWork( jawPair ) : IWorkflowState::Work{};
+}
+
+bool MatchTeethPlugin::loadLibraryTeeth_( const JawType jawType )
+{
+    const auto library = getStoreLibrary_();
+    const auto loaded = matcher_.loadTeethFromLibrary( jawType, library );
+    if ( loaded )
+        return true;
+    Logs::error( "{}", loaded.error() );
+    const auto missing = library ? matcher_.crownsWithoutLibraryTooth( jawType, library ) : std::vector<ToothID>{};
+    HelpersUI::ImGuiShowModalDialog(
+        { .dialogType = HelpersUI::ModalDialogType::Error,
+          .name = HelpersUI::getPluginRibbonName( this ),
+          .texts = {
+              { missing.empty() ? s_tr( "Teeth library is not available." )
+                                : fmt::format(
+                                      f_tr( "No library tooth available for {} (it may be a wisdom tooth)." ),
+                                      toString( missing.front() ) ) } } } );
+    return false;
+}
+
+void MatchTeethPlugin::startWorkOfDialog_()
+{
+    if ( !Matching::isMatched( jawPair_ ) )
+        matchTeeth();
+    else if ( !fixIntersectionAttempt_ )
+        autoFixIntersection();
+    else
+        createArchForm();
 }
 
 void MatchTeethPlugin::finishMatchingRun_( const bool fixIntersectionAttempted )
@@ -1145,74 +1146,28 @@ void MatchTeethPlugin::processAction(
 
     // the library chosen in the dialog is where a reset takes the tooth anew from
     matcher_.setLibrary( getStoreLibrary_() );
-    auto doAction = [this, action]( const ToothID& tid )
-    {
-        if ( tid.isValid() )
-        {
-            matcher_.run( action, tid );
-            // a picked crown may have no tooth
-            if ( const auto tooth = DataModel::getTooth( jawPair_, tid ) )
-                tooth->setDirtyFlags( MR::DIRTY_ALL );
-        }
-    };
-
     if ( selectedTid_.isValid() )
     {
-        doAction( selectedTid_ );
+        matcher_.run( action, selectedTid_ );
+        // a picked crown may have no tooth
+        if ( const auto tooth = DataModel::getTooth( jawPair_, selectedTid_ ) )
+            tooth->setDirtyFlags( MR::DIRTY_ALL );
     }
     else
     {
-        const auto tids = DataModel::getTeethIds( jawPair_, jawType );
-
-        if ( parallel )
-        {
-            tbb::parallel_for_each(
-                tids.begin(), tids.end(),
-                [this, &action, &progressCb, &doAction]( const ToothID tid )
-                {
-                    if ( ( MR::ProgressBar::isOrdered() ) && ( MR::ProgressBar::isCanceled() ) )
-                    {
-                        cancelProgress_();
-                        Logs::warn(
-                            "Parallel. Skip matching action: {} for tooth: {} due to ProgressBar Cancelled.",
-                            magic_enum::enum_name( action ), tid.fdi() );
-                    }
-                    else
-                    {
-                        doAction( tid );
-
-                        if ( progressCb )
-                        {
-                            std::lock_guard<std::mutex> lock( progressMutex_ );
-                            currentStep_.fetch_add( 1 );
-                            progressCb( float( currentStep_ ) / stepsCount_ );
-                        }
-                    }
-                } );
-        }
-        else
-        {
-            for ( const auto& tid : tids )
+        const bool done = matcher_.runOnTeeth(
+            action, jawType, parallel,
+            []() { return !( MR::ProgressBar::isOrdered() && MR::ProgressBar::isCanceled() ); },
+            [this, &progressCb]()
             {
-                if ( ( MR::ProgressBar::isOrdered() ) && ( MR::ProgressBar::isCanceled() ) )
-                {
-                    cancelProgress_();
-                    Logs::warn(
-                        "Non-parallel. Skip matching action: {} for tooth: {} due to ProgressBar Cancelled.",
-                        magic_enum::enum_name( action ), tid.fdi() );
-                }
-                else
-                {
-                    doAction( tid );
-
-                    if ( progressCb )
-                    {
-                        currentStep_.fetch_add( 1 );
-                        progressCb( float( currentStep_ ) / stepsCount_ );
-                    }
-                }
-            }
-        }
+                if ( !progressCb )
+                    return;
+                std::lock_guard<std::mutex> lock( progressMutex_ );
+                currentStep_.fetch_add( 1 );
+                progressCb( float( currentStep_ ) / stepsCount_ );
+            } );
+        if ( !done )
+            cancelProgress_();
     }
 
     if ( runBeforeAfterCallbacks && callbackActionAfter_ )
@@ -1337,45 +1292,21 @@ void MatchTeethPlugin::setupVisibility_()
 
 std::function<void()> MatchTeethPlugin::autoFixIntersectionAction_( std::function<void()> mainThreadPostProcessing )
 {
-    bool isSuccess = true;
-    currentStep_ = 0;
-    const auto progress = MR::ProgressBar::callBackSetProgress;
-    stepsCount_ = DataModel::getTeeth( jawPair_ ).count() - 1;
-
-    const auto& teeth = DataModel::getTeethIds( jawPair_ );
-
-    if ( teeth.count() < 2 )
-        return mainThreadPostProcessing;
-
-    for ( auto it = std::next( teeth.begin() ); it != teeth.end(); ++it )
+    const auto result = matcher_.fixNeighbourIntersections( MR::ProgressBar::callBackSetProgress );
+    if ( result.canceled )
     {
-        if ( MR::ProgressBar::isCanceled() )
+        cancelProgress_();
+        return [this]()
         {
-            cancelProgress_();
-            return [this]()
-            {
-                const std::string pluginName = HelpersUI::getPluginRibbonName( this );
-                HelpersUI::ImGuiShowModalDialog( {
-                    .dialogType = HelpersUI::ModalDialogType::Error,
-                    .name = pluginName + s_tr( " Error!" ),
-                    .texts =
-                        { { s_tr( "Not all IP contacts was checked and resolved." ) },
-                          { s_tr( "Better restart Fix Intersection or reset teeth and rematch." ) } },
-                } );
-            };
-        }
-        auto prev = std::prev( it );
-        ToothID tid1 = *it, tid2 = *prev;
-        if ( tid1.isUpper() == tid2.isUpper() )
-        {
-            constexpr bool autoMode = true, forceResolve = false;
-            isSuccess = matcher_.fixIntersections( tid1, tid2, autoMode, forceResolve ) && isSuccess;
-        }
-        if ( progress )
-        {
-            progress( float( currentStep_ ) / stepsCount_ );
-            currentStep_.fetch_add( 1 );
-        }
+            const std::string pluginName = HelpersUI::getPluginRibbonName( this );
+            HelpersUI::ImGuiShowModalDialog( {
+                .dialogType = HelpersUI::ModalDialogType::Error,
+                .name = pluginName + s_tr( " Error!" ),
+                .texts =
+                    { { s_tr( "Not all IP contacts was checked and resolved." ) },
+                      { s_tr( "Better restart Fix Intersection or reset teeth and rematch." ) } },
+            } );
+        };
     }
     return mainThreadPostProcessing;
 }

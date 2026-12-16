@@ -1,10 +1,18 @@
 #include "PluginsManager.h"
 
+#include "AppStatePlugin.h"
 #include "AutosavePlugin.h"
+#include "ExperimentalMRS/ExperimentalCompassPlugin.h"
+#include "FakeGingivaDeformPlugin.h"
+#include "IPLabelsPlugin.h"
 #include "IPluginsManager.h"
+#include "OcclusogramCommonPlugin.h"
+#include "RealGingivaDeformPlugin.h"
 #include "RibbonExpander.h"
 #include "SmileBasePlugin.h"
 #include "VisibilityWidget.h"
+
+#include "DataModelUtils/Workflow/WorkflowStepMatchTeeth.h"
 
 #include "MRViewer/MRRibbonSchema.h"
 #include "MRViewer/MRSceneCache.h"
@@ -15,6 +23,10 @@ static PluginsManager::IPluginsManager* pluginsManagerInstance = nullptr;
 
 static std::vector<SmileBasePlugin*> allSmileBasePlugins;
 static std::vector<SmileBasePlugin*> allWorkflowPlugins;
+
+// What a matching run without its dialog turned off, to turn on again after: only what was on
+std::vector<MR::RibbonMenuItem*> gPluginsHeldForMatching;
+std::vector<SmileBasePlugin*> gGingivaHeldForMatching;
 
 const PluginsManager::PluginsRelations* sGetPluginRelations( const MR::RibbonMenuItem* plugin )
 {
@@ -45,6 +57,41 @@ bool sCheckIfItemIsEnemy( const MR::RibbonMenuItem* plugin, const MR::RibbonMenu
     return false;
 };
 
+// What follows tooth meshes stops while matching changes them on a worker: the plugins the Matching dialog turns off
+void sHoldSceneForMatching()
+{
+    gPluginsHeldForMatching.clear();
+    for ( MR::RibbonMenuItem* const plugin : std::initializer_list<MR::RibbonMenuItem*>{
+              OcclusogramCommonPlugin::instance(), IPLabelsPlugin::instance(), ExperimentalCompassPlugin::instance() } )
+    {
+        if ( plugin && plugin->isActive() )
+        {
+            plugin->action();
+            gPluginsHeldForMatching.push_back( plugin );
+        }
+    }
+    gGingivaHeldForMatching.clear();
+    for ( SmileBasePlugin* const plugin : std::initializer_list<SmileBasePlugin*>{
+              FakeGingivaDeformPlugin::instance(), RealGingivaDeformPlugin::instance() } )
+    {
+        if ( plugin && plugin->isActive() && plugin->enable( false ) )
+            gGingivaHeldForMatching.push_back( plugin );
+    }
+    if ( const auto appState = AppStatePlugin::instance() )
+        appState->stopMonitoringChanges();
+}
+
+void sReleaseSceneForMatching()
+{
+    for ( SmileBasePlugin* const plugin : gGingivaHeldForMatching )
+        plugin->enable( true );
+    gGingivaHeldForMatching.clear();
+    for ( MR::RibbonMenuItem* const plugin : gPluginsHeldForMatching )
+        PluginsManager::activatePlugin( plugin );
+    gPluginsHeldForMatching.clear();
+    if ( const auto appState = AppStatePlugin::instance() )
+        appState->startMonitoringChanges();
+}
 } // namespace
 
 namespace PluginsManager
@@ -80,6 +127,11 @@ void registerWorkflowStepsOfPlugins()
         if ( plugin->registersAsWorkflowStep() )
             Workflow::registerStep( plugin );
     }
+    // a run of matching without its dialog stills what follows the scene, as the dialog does; here, so that every
+    // application registering the steps of its plugins sets it
+    if ( const auto matchTeeth =
+             dynamic_cast<Workflow::MatchTeeth::Step*>( Workflow::getStep( WorkflowType::MatchTeeth ) ) )
+        matchTeeth->setSceneHold( { .hold = &sHoldSceneForMatching, .release = &sReleaseSceneForMatching } );
 }
 
 bool disableAllPlugins(

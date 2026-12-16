@@ -13,7 +13,9 @@
 
 #include "MRMesh/MRAffineXf3.h"
 #include "MRMesh/MRMeshFwd.h"
+#include "MRMesh/MRProgressCallback.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -374,6 +376,22 @@ public:
 
     // One action on one tooth
     DENTALGEOMETRY_API void run( const Action action, const ToothID& tid );
+    // One action on every tooth of @p jawType, in parallel or one by one. @p keepGoing is asked before each tooth,
+    // false skips the rest; @p onToothDone follows each tooth done. False when teeth were skipped
+    DENTALGEOMETRY_API bool runOnTeeth(
+        const Action action, const JawType jawType, const bool parallel, const std::function<bool()>& keepGoing = {},
+        const std::function<void()>& onToothDone = {} );
+    // The actions of a matching run on every tooth, in their order; @p progress over the whole run, false - stop.
+    // False when stopped
+    DENTALGEOMETRY_API bool runSteps( const Steps& steps, const MR::ProgressCallback& progress = {} );
+
+    struct NeighbourFixResult
+    {
+        bool fixed = true; // every contact was fixed
+        bool canceled = false;
+    };
+    // The contact of each pair of neighbours of one jaw fixed in auto mode; @p progress over the pairs, false - stop
+    DENTALGEOMETRY_API NeighbourFixResult fixNeighbourIntersections( const MR::ProgressCallback& progress = {} );
 
     // Library tooth copied into case for each crown of the jaw; none copied when library lacks one - see
     // crownsWithoutLibraryTooth

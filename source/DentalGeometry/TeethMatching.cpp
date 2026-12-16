@@ -13,6 +13,7 @@
 #include "Geometry/ObjectsNonSolidTransformation.h"
 
 #include "Utils/FatalErrors.h"
+#include "Utils/JsonReflections.h"
 
 #include "MRMesh/MRDirMax.h"
 #include "MRMesh/MREdgePaths.h"
@@ -30,6 +31,7 @@
 #include <tbb/parallel_for_each.h>
 
 #include <atomic>
+#include <mutex>
 
 namespace
 {
@@ -472,6 +474,90 @@ void TeethMatcher::run( const Action action, const ToothID& tid )
         break;
     }
     MLHelpers::fatalError( "Matching: unknown action" );
+}
+
+bool TeethMatcher::runOnTeeth(
+    const Action action, const JawType jawType, const bool parallel, const std::function<bool()>& keepGoing,
+    const std::function<void()>& onToothDone )
+{
+    std::atomic<bool> skipped = false;
+    const auto doTooth = [&]( const ToothID tid )
+    {
+        if ( keepGoing && !keepGoing() )
+        {
+            skipped = true;
+            Logs::warn(
+                "Matching: action {} skipped for tooth {}: stopped", magic_enum::enum_name( action ), tid.fdi() );
+            return;
+        }
+        if ( !tid.isValid() )
+            return;
+        run( action, tid );
+        DataModel::getTooth( jawPair_, tid )->setDirtyFlags( MR::DIRTY_ALL );
+        if ( onToothDone )
+            onToothDone();
+    };
+    const auto tids = DataModel::getTeethIds( jawPair_, jawType );
+    if ( parallel )
+        tbb::parallel_for_each( tids.begin(), tids.end(), doTooth );
+    else
+        for ( const ToothID tid : tids )
+            doTooth( tid );
+    return !skipped;
+}
+
+bool TeethMatcher::runSteps( const Steps& steps, const MR::ProgressCallback& progress )
+{
+    const size_t total = steps.size() * DataModel::getTeeth( jawPair_ ).count();
+    std::atomic<size_t> done = 0;
+    std::atomic<bool> stopped = false;
+    std::mutex progressMutex;
+    for ( const auto& step : steps )
+    {
+        if ( stopped )
+            return false;
+        Logs::info(
+            "Matching action : {} -> {}", done.load(),
+            MLHelpers::JsonReflection::serializeObject( step.action ).toStyledString() );
+        runOnTeeth(
+            step.action, JawType::Unknown, true, [&stopped]() { return !stopped; },
+            [&]()
+            {
+                if ( !progress )
+                    return;
+                std::lock_guard lock( progressMutex );
+                if ( !progress( float( ++done ) / float( total ) ) )
+                    stopped = true;
+            } );
+    }
+    return !stopped;
+}
+
+TeethMatcher::NeighbourFixResult TeethMatcher::fixNeighbourIntersections( const MR::ProgressCallback& progress )
+{
+    NeighbourFixResult result;
+    const auto& teeth = DataModel::getTeethIds( jawPair_ );
+    if ( teeth.count() < 2 )
+        return result;
+    const size_t total = DataModel::getTeeth( jawPair_ ).count() - 1;
+    size_t done = 0;
+    for ( auto it = std::next( teeth.begin() ); it != teeth.end(); ++it )
+    {
+        // asked before each pair: a cancel fixes nothing more
+        if ( progress && !progress( float( done ) / float( total ) ) )
+        {
+            result.canceled = true;
+            return result;
+        }
+        const ToothID tid1 = *it, tid2 = *std::prev( it );
+        if ( tid1.isUpper() == tid2.isUpper() )
+        {
+            constexpr bool autoMode = true, forceResolve = false;
+            result.fixed = fixIntersections( tid1, tid2, autoMode, forceResolve ) && result.fixed;
+        }
+        ++done;
+    }
+    return result;
 }
 
 MR::VertBitSet TeethMatcher::getMarginRegionOnToothByToothScan( const ToothID tid, bool onRootPartOnly )
