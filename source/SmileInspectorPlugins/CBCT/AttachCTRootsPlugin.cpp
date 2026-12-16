@@ -10,10 +10,10 @@
 #include "SmileInspectorBasicUtils/PlatformUI.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DentalGeometry/CBCT/AttachCTRoots.h"
-
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/LibrariesTeethManager.h"
+
+#include "DentalGeometry/CBCT/AttachCTRoots.h"
 
 #include "DataModel/CTTooth.h"
 #include "DataModel/Library.h"
@@ -168,12 +168,12 @@ void AttachCTRootsPlugin::drawDialogContent_( ImGuiContext* )
 
                 constexpr bool autoMode = false;
                 constexpr bool forceResolve = true;
-                MatchingTools::fixIntersectionsForContact(
+                Matching::fixIntersectionsForContact(
                     DataModel::getActiveJawPair(), tid1, tid2,
                     matchingToolMethodsParams.fixInterproximalIntersectionParams, autoMode, forceResolve );
-                MatchingTools::fixAllTopologicalProblemsOnTooth(
+                Matching::fixAllTopologicalProblemsOnTooth(
                     DataModel::getActiveJawPair(), tid1, matchingToolMethodsParams );
-                MatchingTools::fixAllTopologicalProblemsOnTooth(
+                Matching::fixAllTopologicalProblemsOnTooth(
                     DataModel::getActiveJawPair(), tid2, matchingToolMethodsParams );
             } );
     }
@@ -193,7 +193,7 @@ bool AttachCTRootsPlugin::autoFixIntersection_()
         for ( const std::shared_ptr<DataModel::Tooth>& tooth : DataModel::getTeeth( jawPair ) )
         {
             // TODO: can be done in parallel, but setDirtyFlag (...) inside be a problem
-            MatchingTools::fixAllTopologicalProblemsOnTooth( jawPair, tooth->getToothID(), matchingParams );
+            Matching::fixAllTopologicalProblemsOnTooth( jawPair, tooth->getToothID(), matchingParams );
             tooth->setDirtyFlags( MR::DIRTY_ALL );
         }
     };
@@ -250,7 +250,7 @@ std::function<void()> AttachCTRootsPlugin::autoFixIntersectionAction_( std::func
         {
             constexpr bool autoMode = true, forceResolve = false;
 
-            isSuccess = MatchingTools::fixIntersectionsForContact(
+            isSuccess = Matching::fixIntersectionsForContact(
                             jawPair_, tid1, tid2, fixIntersectionParams, autoMode, forceResolve ) &&
                 isSuccess;
         }
