@@ -1,0 +1,14 @@
+{
+  "scenario": "fast-forward",
+  "scan_upper": "../scans/Jaw_Upper.ply",
+  "scan_lower": "../scans/Jaw_Lower.ply",
+  "output_directory": "output/fast_forward_attachments",
+  "output_status": "output/fast_forward_attachments/report.json",
+  "caseName": "console run example, whole path",
+  "stop_after": "Attachments",
+  "create_cms_case": true,
+  "config": {
+    "technical.Workflow.FastForward.Enabled.Orthodontical": [
+      "Segmentation", "Articulation", "MatchTeeth", "RealGingiva", "FinalPos", "Staging", "Attachments" ]
+  }
+}

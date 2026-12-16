@@ -56,3 +56,26 @@ To enable and run them explicitly, set the environment variable `RUN_ML_CONSOLE_
 
 You can also combine with markers/selection, e.g.:
 `RUN_ML_CONSOLE_TESTS=1 python -m pytest test_suite/test_ml_console.py -k "save or open" -q`
+
+## Console run tests (disabled by default)
+
+`console_tasks/` holds examples of `task.json`; each runs by hand as it is, its paths taken from its own folder and its
+output written under `console_tasks/output` (ignored by git):
+
+```bat
+build\Release_x64\SmileInspectorApp.exe --task test_suite\console_tasks\matching_service_local.json
+build\Release_x64\SmileInspectorConsole.exe --task test_suite\console_tasks\console_save_ml.json
+build\Release_x64\SmileInspectorApp.exe --task test_suite\console_tasks\screenshots.json
+```
+
+`screenshots.json` takes the shots of the one case in `console_tasks/screenshots_case`.
+
+`test_console_run.py` runs the same files, its output sent into a temp folder, and checks the exit code and
+`report.json`. The keys, the report and the exit codes are described on the Confluence page "Console applications:
+types, scenarios, task.json and testing". They are not run in CI.
+
+- `RUN_CONSOLE_RUN_TESTS=1` - the checks of the arguments, refused before the application signs in.
+- `RUN_CONSOLE_RUN_ONLINE=1` as well - the runs: they use the session the application saved (sign in once in its
+  window) and create cases in the CMS of that account, so run them signed in to dev.
+
+`$env:RUN_CONSOLE_RUN_TESTS = "1"; $env:RUN_CONSOLE_RUN_ONLINE = "1"; python -m pytest .\test_suite\test_console_run.py -q`

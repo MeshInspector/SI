@@ -1,0 +1,8 @@
+{
+  "scenario": "save",
+  "case": "../cases/4_Matched.zip",
+  "export_folder": "output/console_save_ml",
+  "ml_basis": true,
+  "log_level": "info",
+  "output_status": "output/console_save_ml/report.json"
+}
