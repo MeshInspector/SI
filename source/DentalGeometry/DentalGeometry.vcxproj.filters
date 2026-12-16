@@ -20,6 +20,7 @@
     <ClInclude Include="ToothLandmarkUtils.h" />
     <ClInclude Include="AttachmentPositioning.h" />
     <ClInclude Include="GingivaData.h" />
+    <ClInclude Include="TeethMatching.h" />
     <ClInclude Include="GingivaGeneration.h" />
     <ClInclude Include="GingivaBase.h" />
     <ClInclude Include="MirrorTooth.h" />
@@ -149,6 +150,7 @@
     <ClCompile Include="ToothLandmarkUtils.cpp" />
     <ClCompile Include="AttachmentPositioning.cpp" />
     <ClCompile Include="GingivaData.cpp" />
+    <ClCompile Include="TeethMatching.cpp" />
     <ClCompile Include="GingivaGeneration.cpp" />
     <ClCompile Include="GingivaBase.cpp" />
     <ClCompile Include="MirrorTooth.cpp" />
