@@ -1,0 +1,10 @@
+{
+  "scenario": "matching-service",
+  "scan_upper": "../scans/Jaw_Upper.ply",
+  "scan_lower": "../scans/Jaw_Lower.ply",
+  "output_directory": "output/matching_service_local",
+  "output_status": "output/matching_service_local/report.json",
+  "upload_result": false,
+  "charge_export": false,
+  "config": { "technical.Workflow.FastForward.Enabled.Orthodontical": [ "Segmentation", "MatchTeeth" ] }
+}

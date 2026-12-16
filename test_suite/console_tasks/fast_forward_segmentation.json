@@ -1,0 +1,11 @@
+{
+  "scenario": "fast-forward",
+  "scan_upper": "../scans/Jaw_Upper.ply",
+  "scan_lower": "../scans/Jaw_Lower.ply",
+  "output_directory": "output/fast_forward_segmentation",
+  "output_status": "output/fast_forward_segmentation/report.json",
+  "caseName": "console run example, segmentation",
+  "stop_after": "Segmentation",
+  "create_cms_case": true,
+  "config": { "technical.Workflow.FastForward.Enabled.Orthodontical": [ "Segmentation" ] }
+}
