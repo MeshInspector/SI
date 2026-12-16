@@ -62,10 +62,14 @@ on:
       run_tests:
         description: "Run python-based unit tests."
         value: ${{ jobs.setenv.outputs.run_tests }}
+      internal_build:
+        description: "false for a pull request from a fork: it gets no self-hosted runner, no secret and no deployment"
+        value: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
   setenv:
-    runs-on: aws-micro
+    # A pull request from a fork never reaches our self-hosted runners, this job included.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'aws-micro' || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       upload_artifacts: ${{ steps.set-outputs.outputs.upload_artifacts }}

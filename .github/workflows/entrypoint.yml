@@ -44,6 +44,12 @@ on:
         description: Build with debug
         default: false
 
+# A pull request from a fork (internal_build == false) runs setenv on a GitHub-hosted runner and
+# nothing else here: every other job needs a self-hosted runner, a secret or an AWS role. The
+# repository is public, so this is not the boundary on its own - a fork can edit this very file.
+# The boundary is the approval every run of an outside contributor waits for (Settings > Actions):
+# approve one only after reading what it changes under .github/.
+
 jobs:
   setenv:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
@@ -62,12 +68,14 @@ jobs:
   # Reports formatting but blocks nothing: no other job depends on it, so a red run
   # still produces and signs its installers.
   format-check:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    needs:
+      - setenv
     uses: ./.github/workflows/format-check.yml
     secrets: inherit
 
   versioning-and-release-url:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
     permissions:
@@ -83,7 +91,7 @@ jobs:
       CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
 
   windows-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -98,7 +106,7 @@ jobs:
     secrets: inherit
 
   windows-sign-installers:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -110,7 +118,7 @@ jobs:
     secrets: inherit
 
   mac-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -123,7 +131,7 @@ jobs:
     secrets: inherit
 
   wasm-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -136,7 +144,7 @@ jobs:
     secrets: inherit
 
   wasm-viewer-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -149,7 +157,7 @@ jobs:
     secrets: inherit
 
   wasm-patient-viewer-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -166,7 +174,7 @@ jobs:
   # 7 days as artifacts of the run and go nowhere else: pushing to ECR is left to a manual run of the workflow.
   # dev and qa only: the docker job enters the GitHub environment, and production and next have protection rules.
   ubuntu-build-and-test:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'dev' || needs.setenv.outputs.environment == 'qa') }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'dev' || needs.setenv.outputs.environment == 'qa') }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -183,7 +191,7 @@ jobs:
     secrets: inherit
 
   wasm-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -196,7 +204,7 @@ jobs:
     secrets: inherit
 
   wasm-viewer-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -211,7 +219,7 @@ jobs:
     secrets: inherit
 
   wasm-keycloak-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' && needs.setenv.outputs.deploy_keycloak_wasm == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' && needs.setenv.outputs.deploy_keycloak_wasm == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -224,7 +232,7 @@ jobs:
     secrets: inherit
 
   wasm-keycloak-viewer-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' && needs.setenv.outputs.deploy_keycloak_wasm == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' && needs.setenv.outputs.deploy_keycloak_wasm == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -239,7 +247,7 @@ jobs:
     secrets: inherit
 
   wasm-patient-viewer-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.deploy_wasm == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
@@ -253,7 +261,7 @@ jobs:
     secrets: inherit
 
   macos-notarize-deployment:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' }}
+    if: ${{ needs.setenv.outputs.internal_build == 'true' && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' }}
     needs:
       - setenv
       - versioning-and-release-url
