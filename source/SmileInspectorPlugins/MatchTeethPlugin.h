@@ -39,11 +39,13 @@ private:
     virtual bool onSmilePluginEnable_() override;
     virtual bool onSmilePluginDisable_() override;
     virtual bool onMouseDown_( MR::MouseButton btn, int modifiers ) override;
-    // IWorkflowState
-    // for Next workflow step
-    // return Work with hasWork false if no work for plugin and true if has work to do and callback for next step (task)
-    // if exists
+    // the dialog of Workflow::MatchTeeth::Step, which is the step of the path: what a walk asks it asks the step
+    virtual bool registersAsWorkflowStep() const override { return false; }
     virtual Work hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair ) override;
+    // what the open dialog does when the step is told to work: match, then fix the contacts, then the arches
+    void startWorkOfDialog_();
+    // library teeth of the jaw into the case; false, with the reason shown, when the library cannot give them
+    bool loadLibraryTeeth_( const JawType jawType );
 
     virtual void drawDialogContent_( ImGuiContext* ) override;
     virtual bool hasSimpleInterface_() const override { return true; }

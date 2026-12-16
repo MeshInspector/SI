@@ -72,6 +72,9 @@
     <ClInclude Include="Workflow\WorkflowStepAttachments.h">
       <Filter>Workflow\Steps</Filter>
     </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepMatchTeeth.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
     <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h">
       <Filter>Workflow\Steps</Filter>
     </ClInclude>
@@ -231,6 +234,9 @@
       <Filter>Workflow\Steps</Filter>
     </ClCompile>
     <ClCompile Include="Workflow\WorkflowStepAttachments.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepMatchTeeth.cpp">
       <Filter>Workflow\Steps</Filter>
     </ClCompile>
     <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp">

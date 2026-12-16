@@ -3,6 +3,7 @@
 #include "WorkflowAvailability.h"
 #include "WorkflowStepArticulation.h"
 #include "WorkflowStepAttachments.h"
+#include "WorkflowStepMatchTeeth.h"
 #include "WorkflowStepOcclusalFacial.h"
 #include "WorkflowStepSegmentation.h"
 #include "WorkflowStepStaging.h"
@@ -145,6 +146,7 @@ void registerDefaultSteps()
 
     steps.push_back( std::make_unique<Articulation::Step>() );
     steps.push_back( std::make_unique<Attachments::Step>() );
+    steps.push_back( std::make_unique<MatchTeeth::Step>() );
     steps.push_back( std::make_unique<OcclusalFacial::Step>() );
     steps.push_back( std::make_unique<Segmentation::Step>() );
     steps.push_back( std::make_unique<Staging::Step>() );
