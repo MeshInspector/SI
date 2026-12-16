@@ -2,6 +2,8 @@
 
 #include "DentalMaterials.h"
 
+#include "DataModelUtils/Gingiva.h"
+
 #include "DentalGeometry/ColorizeGum.h"
 
 #include "MRIOExtras/MRPng.h"
@@ -14,6 +16,10 @@ const std::string ENVIRONMENT_MAP_PATH = "resource/textures/empty_warehouse_01_1
 
 std::optional<ColorGumParams> colorGumParams;
 std::optional<bool> sIsColorizeGingiva;
+
+// a gingiva built below the plugins looks as one of the scene does: registered as this library is loaded, for every
+// application that draws the scene
+[[maybe_unused]] const bool cGingivaLookSet = ( Gingiva::setLook( &Coloring::setGingivaColorMap ), true );
 
 } // namespace
 
@@ -32,6 +38,13 @@ void resetColorGumParams()
     const ColorGumParams params =
         MLHelpers::getConfig<ColorGumParams, "technical.VisualProperties.ColorizeGumParams">();
     colorGumParams = params;
+}
+
+std::optional<ColorGumParams> gingivaColoring()
+{
+    if ( !isColorizeGingiva() )
+        return std::nullopt;
+    return getColorGumParamsRef();
 }
 
 MR::Expected<MR::Image, std::string> getEnvironmentMapImage()

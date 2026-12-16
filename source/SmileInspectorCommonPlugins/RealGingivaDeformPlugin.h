@@ -4,9 +4,12 @@
 #include "RealGingivaRegionsView.h"
 #include "SmileBasePlugin.h"
 
+#include "DentalGeometry/ColorizeGum.h"
 #include "DentalGeometry/RealGingiva/GingivaDeformers.h"
 
 #include "MRPch/MRTBB.h"
+
+#include <optional>
 
 struct RealGingivaDataSource;
 
@@ -92,10 +95,11 @@ private:
     // jaws shown without the remeshing their deformers do
     DentalBitset updateGingiva_( const DentalBitset& changedTeeth, const bool remeshAllowed );
     // what the update of these teeth reads from the data model, one per jaw; main thread only
-    std::vector<RealGingivaDataSource> collectGingivaSources_( const DentalBitset& changedTeeth );
+    std::vector<RealGingivaDataSource> collectGingivaSources_(
+        const DentalBitset& changedTeeth, const std::optional<ColorGumParams>& colorGumParams );
     // reads nothing but its arguments, so a worker may call it; shownTeethTransforms recolours what moved
     static std::vector<JawGingiva> generateJawGingivas_(
-        const std::vector<RealGingivaDataSource>& sources, const bool colorize, const bool remeshAllowed,
+        const std::vector<RealGingivaDataSource>& sources, const bool remeshAllowed,
         const std::unordered_map<JawType, DentalContainer<MR::AffineXf3f>>* shownTeethTransforms );
     // shows the deformed jaws; main thread only. Returns the teeth of the jaws shown without their remeshing
     DentalBitset showJawGingivas_( std::vector<JawGingiva>& jawGingivas, const bool colorize );

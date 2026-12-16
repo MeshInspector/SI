@@ -1,7 +1,10 @@
 #include "InitialFinal.h"
 
 #include "SmileInspectorBasicUtils/CameraUtils.h"
-#include "SmileInspectorBasicUtils/GingivaUtils.h"
+#include "SmileInspectorBasicUtils/ColorGingiva.h"
+
+#include "DataModelUtils/Gingiva.h"
+#include "DataModelUtils/MainThread.h"
 
 #include "DataModel/Gingiva.h"
 
@@ -405,7 +408,8 @@ void InitialFinal::calculateInitGingiva_()
         {
             if ( auto gingiva = DataModel::getGingiva( jawPair, jawType ) )
             {
-                auto gingivaData = generateGingivaData( jawPair, jawType, teeth, teethTransforms, nullptr, true, true );
+                auto gingivaData = generateGingivaData(
+                    jawPair, jawType, teeth, teethTransforms, nullptr, Coloring::getColorGumParamsRef(), true );
                 if ( !gingivaData )
                 {
                     Logs::error( "Initial gingiva of the {} jaw: {}", toString( jawType ), gingivaData.error() );
@@ -416,7 +420,7 @@ void InitialFinal::calculateInitGingiva_()
                 gingivaData->gingiva = clonedGingiva;
                 std::vector<GingivaData> gingivaDatas;
                 gingivaDatas.push_back( std::move( *gingivaData ) );
-                flushGingivaDataOnMainThread( std::move( gingivaDatas ) );
+                Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
                 jaw->addChild( clonedGingiva );
                 clonedGingiva->setVisible( false );
 

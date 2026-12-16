@@ -10,11 +10,14 @@
 #include "SmileInspectorBasicUtils/GingivaUtils.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DentalGeometry/GingivaGeneration.h"
-
 #include "DataModelUtils/DataModelCheckers.h"
+#include "DataModelUtils/Gingiva.h"
 #include "DataModelUtils/i18n.h"
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
+
+#include "DentalGeometry/GingivaData.h"
+#include "DentalGeometry/GingivaGeneration.h"
 
 #include "DataModel/Aligner.h"
 #include "DataModel/CaseObjects.h"
@@ -499,33 +502,6 @@ bool FakeGingivaDeformPlugin::addFakeGingivaIfNeededAndSetDeformer_()
 {
     bool created = false;
 
-    DataModel::GingivaMeshDeformerFunc deformer = [jawPair = jawPair_, toothType = toothType_](
-                                                      const JawType jawType, const int stage,
-                                                      const bool isRealTime ) -> MR::Expected<DataModel::GingivaResult>
-    {
-        if ( const auto fakeGingiva = DataModel::getFakeGingiva( jawPair, jawType ) )
-        {
-            Logs::trace( "Fake gingiva deformer: {} jaw, stage {}, generating", toString( jawType ), stage );
-            const auto teeth = DataModel::getTeethPresented( jawPair, stage, jawType, toothType );
-            const auto teethTransforms = DataModel::calcTeethStageOrCurrentTransforms( jawPair, teeth.index(), stage );
-
-            if ( fakeGingiva->getMargins().empty() )
-            {
-                const auto allTeeth = DataModel::getTeeth( jawPair, jawType, DataModel::ExactToothType::Any );
-                fakeGingiva->setMargins( SI::calculateMargins( allTeeth ) );
-            }
-
-            return SI::generateFakeGingivaMesh(
-                jawPair, jawType, fakeGingiva->getMargins(), fakeGingiva->getGeneratorParams(), teeth, teethTransforms,
-                isRealTime );
-        }
-        else
-        {
-            Logs::warn( "unable to find FakeGingiva object for generate mesh" );
-            return MR::unexpected( "unable to find FakeGingiva object for generate mesh" );
-        }
-    };
-
     fakeGingivaParametersPresets_ = getFakeGingivaPresets();
     // Copy the shared numeric tuning out of the config registry into our plugin-owned,
     // non-static member. Doing it here (rather than caching a static reference) keeps the
@@ -552,62 +528,20 @@ bool FakeGingivaDeformPlugin::addFakeGingivaIfNeededAndSetDeformer_()
         }
     }
 
-    auto deformerParams = getDefaultFakeGingivaPreset();
-    for ( auto& [_jawType, jawParams] : deformerParams )
-        fillPresetFromConfig_( jawParams );
-
     for ( const JawType jawType : availableJawTypes_ )
     {
-        std::shared_ptr<DataModel::FakeGingiva> fakeGingiva;
-        if ( auto gingivaFromCase = DataModel::getFakeGingiva( jawPair_, jawType ) )
+        const bool hadOne = DataModel::getFakeGingiva( jawPair_, jawType ) != nullptr;
+        const auto fakeGingiva = ensureFakeGingiva( jawPair_, jawType );
+        // a jaw switched from the real gingiva before it had a fake one hands it the visibility of the real one
+        if ( fakeGingiva && !hadOne && DataModel::getRealGingiva( jawPair_, jawType ) )
         {
-            fakeGingiva = gingivaFromCase;
-            // a no-op after the case upgrade, and setGeneratorParams below would otherwise drop a base it missed
-            DataModel::takeDeprecatedGingivaBase( jawPair_, jawType );
-            auto currentParams = fakeGingiva->getGeneratorParams();
-            // Numeric tuning is not serialized into the case, so any values deserialized
-            // into `currentParams.heuristics.settings` are stale C++ defaults. Overwrite them with
-            // the currently-configured values. The crowding structs are unreflected for the same
-            // reason, so they come from the config too -- which also means a change made in the
-            // panel lasts until the plugin is next enabled, not across sessions.
-            currentParams.heuristics.settings = heuristicsSettings_;
-            currentParams.crowdingDetection = crowdingDetectionSettings_;
-            currentParams.crowdingGingiva = crowdingGingivaSettings_;
-            fakeGingiva->setGeneratorParams( currentParams );
-            deformerParams[jawType] = currentParams;
-            created = true;
+            fakeGingiva->setVisible( false );
+            Visibility::showGingivaOfJawType( jawPair_, jawType );
         }
-        else if ( DataModel::getJaw( jawPair_, jawType ).operator bool() )
-        {
-            if ( const auto checkTeethExists = DataModel::checkTeethExists( jawPair_, jawType ); !checkTeethExists )
-            {
-                Logs::warn( "{}", checkTeethExists.error() );
-                continue;
-            }
-
-            // no event: the gingiva is built below; a base of no width, from a preset without one, is not kept
-            const DataModel::GingivaBaseSettings defaultBase = SI::getGingivaBaseOfJaw( jawPair_, jawType );
-            const auto jaw = DataModel::getJaw( jawPair_, jawType );
-            if ( jaw && !jaw->getGingivaBase() && defaultBase.baseWidth > 0.f )
-                jaw->setGingivaBase( defaultBase );
-            fakeGingiva = std::make_shared<DataModel::FakeGingiva>();
-            fakeGingiva->setName( "Fake Gingiva" );
-
-            addFakeGingiva( jawPair_, jawType, fakeGingiva ); // to DataModel
-            // a jaw switched from the real gingiva before it had a fake one hands it the visibility of the real one
-            if ( DataModel::getRealGingiva( jawPair_, jawType ) )
-            {
-                fakeGingiva->setVisible( false );
-                Visibility::showGingivaOfJawType( jawPair_, jawType );
-            }
-            fakeGingiva->setGeneratorParams( deformerParams.at( jawType ) );
-            created = true;
-        }
-        // Neither branch above has it when the jaw itself is absent
+        // none with no jaw, or no teeth to stand around
         if ( !fakeGingiva )
             continue;
-
-        fakeGingiva->setThreadSafeGingivaDeformer( deformer );
+        created = true;
 
         if ( fakeGingiva->getMargins().empty() )
         {
@@ -616,6 +550,8 @@ bool FakeGingivaDeformPlugin::addFakeGingivaIfNeededAndSetDeformer_()
             fakeGingiva->setMargins( SI::calculateMargins( DataModel::getTeeth( jawPair_, jawType, toothType_ ) ) );
         }
     }
+    // the gingiva of each stage, which the roots cut and the export ask for
+    installStageGingivaBuilder( jawPair_, DataModel::GingivaType::FakeGingiva, { .fakeToothType = toothType_ } );
     return created;
 }
 
@@ -663,29 +599,16 @@ void FakeGingivaDeformPlugin::connectToSignals_()
 
 void FakeGingivaDeformPlugin::updateGingiva_( const std::unordered_map<JawType, bool>& jawsToUpdateMap )
 {
+    const auto colorGumParams = Coloring::gingivaColoring();
     std::vector<GingivaData> gingivaDatas;
     for ( const JawType jawType : availableJawTypes_ )
     {
         if ( !jawsToUpdateMap.contains( jawType ) || !jawsToUpdateMap.at( jawType ) )
             continue;
 
-        const auto gingivaObj = DataModel::getFakeGingiva( jawPair_, jawType );
-        if ( !gingivaObj )
-        {
-            Logs::error( "FakeGingivaDeformPlugin::updateGingiva_: no gingiva" );
-            continue;
-        }
-        // Traced per step: SI-4255 hung somewhere between one jaw's mesh and the next one's, and the
-        // generation itself logs nothing until the margin ranges are in
-        Logs::trace( "updateGingiva_: {} jaw, collecting teeth", toString( jawType ) );
-        const int currentStageIndex = DataModel::getActiveStageIndex();
-        const bool colorize = Coloring::isColorizeGingiva();
-        const auto teeth = DataModel::getTeethPresented( jawPair_, currentStageIndex, jawType, toothType_ );
-        const auto teethTransforms =
-            DataModel::calcTeethStageOrCurrentTransforms( jawPair_, teeth.index(), std::nullopt );
-
-        Logs::trace( "updateGingiva_: {} jaw, stage {}, generating", toString( jawType ), currentStageIndex );
-        auto res = generateFakeGingivaData( jawPair_, jawType, teeth, teethTransforms, gingivaObj, colorize, true );
+        Logs::trace( "updateGingiva_: {} jaw, generating", toString( jawType ) );
+        auto res =
+            Gingiva::generate( jawPair_, jawType, DataModel::GingivaType::FakeGingiva, toothType_, colorGumParams );
         if ( !res )
         {
             Logs::error( "generateFakeGingivaMesh failed for jaw: {}, error: {}.", toString( jawType ), res.error() );
@@ -695,7 +618,7 @@ void FakeGingivaDeformPlugin::updateGingiva_( const std::unordered_map<JawType, 
     }
 
     Logs::trace( "updateGingiva_: flushing {} jaws", gingivaDatas.size() );
-    flushGingivaDataOnMainThread( std::move( gingivaDatas ) );
+    Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
 }
 
 MR_REGISTER_RIBBON_ITEM( FakeGingivaDeformPlugin )

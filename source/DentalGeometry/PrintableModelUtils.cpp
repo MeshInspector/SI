@@ -5,6 +5,7 @@
 #include "CutRootsByGingiva.h"
 #include "DentalBoolean.h"
 #include "DentalUtils.h"
+#include "GingivaData.h"
 #include "RealGingiva/GingivaDeformers.h"
 #include "TrimlineDentalUtils.h"
 
@@ -2425,7 +2426,8 @@ MR::Expected<DataModel::GingivaResult> makeRawExportGingiva(
         Logs::info(
             "Real gingiva of stage {} {}: {}; building it without the deform plugin", stageAndJaw.stageIndex,
             toString( stageAndJaw.jawType ), maybeGingivaRes.error() );
-        maybeGingivaRes = RealGingiva::buildStageGingiva( jawPair, stageAndJaw.jawType, stageAndJaw.stageIndex );
+        maybeGingivaRes = buildStageGingiva(
+            jawPair, stageAndJaw.jawType, DataModel::GingivaType::RealGingiva, stageAndJaw.stageIndex, false );
     }
     if ( !maybeGingivaRes )
         return maybeGingivaRes; // weird

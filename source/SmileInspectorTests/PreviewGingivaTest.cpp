@@ -1,3 +1,4 @@
+#include "DentalGeometry/GingivaData.h"
 #include "DentalGeometry/RealGingiva/GingivaDeformers.h"
 
 #include "DataModel/Case.h"
@@ -176,7 +177,9 @@ TEST( SmileInspectorTests_PreviewGingiva, BakedStagesKeepTheModelThatHasADeforme
 {
     const DoctorPreviewConfigGuard config( DataModel::PreviewGingiva::FakeGingiva, true );
     const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
-    RealGingiva::installStageGingivaBuilder( jawPair, std::make_shared<RealGingiva::PreparedDeformers>() );
+    installStageGingivaBuilder(
+        jawPair, DataModel::GingivaType::RealGingiva,
+        { .realPrepared = std::make_shared<RealGingiva::PreparedDeformers>() } );
     const auto upperJaw = upperJawOfDoctorPreview( jawPair );
     ASSERT_TRUE( upperJaw );
     EXPECT_EQ( upperJaw->getGingivaType(), DataModel::GingivaType::RealGingiva );
@@ -198,7 +201,9 @@ TEST( SmileInspectorTests_PreviewGingiva, BakedStagesWithoutAnyDeformerKeepThePr
 TEST( SmileInspectorTests_PreviewGingiva, StagesAreBakedOfTheModelTheCopyShows )
 {
     const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::FakeGingiva, true );
-    RealGingiva::installStageGingivaBuilder( jawPair, std::make_shared<RealGingiva::PreparedDeformers>() );
+    installStageGingivaBuilder(
+        jawPair, DataModel::GingivaType::RealGingiva,
+        { .realPrepared = std::make_shared<RealGingiva::PreparedDeformers>() } );
     const auto bakedJawPair = makeUpperJawPair( DataModel::GingivaType::RealGingiva );
     EXPECT_GT( DataModel::bakeStageGingivas( jawPair, bakedJawPair, false ), 0 );
 

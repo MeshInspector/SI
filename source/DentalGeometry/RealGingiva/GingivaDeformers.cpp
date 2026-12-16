@@ -15,22 +15,6 @@
 namespace
 {
 
-struct StageGingivaBuilder
-{
-    // weak: the gingiva holding this builder lives under the pair
-    std::weak_ptr<DataModel::JawPair> jawPair;
-    std::shared_ptr<RealGingiva::PreparedDeformers> preparedDeformers;
-
-    MR::Expected<DataModel::GingivaResult> operator()(
-        const JawType jawType, const int stage, const bool /*isRealTime*/ ) const
-    {
-        const auto lockedJawPair = jawPair.lock();
-        if ( !lockedJawPair )
-            return MR::unexpected( "The jaw pair of the real gingiva is gone" );
-        return RealGingiva::buildStageGingiva( lockedJawPair, jawType, stage, preparedDeformers.get() );
-    }
-};
-
 DentalContainer<std::shared_ptr<const MR::Mesh>> sCollectToothMeshes(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const DentalBitset& teeth )
 {
@@ -282,28 +266,6 @@ MR::Expected<ShownGingivaDeform> deformShownRealGingiva( const DeformSource& sou
     if ( shownDeform )
         shownDeform->remeshPending = remeshes && !remeshAllowed;
     return shownDeform;
-}
-
-MR::Expected<DataModel::GingivaResult> buildStageGingiva(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
-    PreparedDeformers* preparedDeformers /*= nullptr*/ )
-{
-    // only the teeth the stage presents: a deformer treats a tooth extracted by then as missing
-    const DentalBitset presentedTeeth =
-        DataModel::getTeethPresented( jawPair, stage, jawType, DataModel::ExactToothType::Any ).index();
-    return deformRealGingiva(
-        jawPair, jawType, DataModel::calcTeethStageOrCurrentTransforms( jawPair, presentedTeeth, stage ),
-        preparedDeformers );
-}
-
-void installStageGingivaBuilder(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, std::shared_ptr<PreparedDeformers> preparedDeformers )
-{
-    for ( const JawType jawType : DataModel::getJawTypes( jawPair ) )
-    {
-        if ( const auto realGingiva = DataModel::getRealGingiva( jawPair, jawType ) )
-            realGingiva->setThreadSafeGingivaDeformer( StageGingivaBuilder{ jawPair, preparedDeformers } );
-    }
 }
 
 } // namespace RealGingiva

@@ -146,13 +146,4 @@ DENTALGEOMETRY_API MR::Expected<ShownGingivaDeform> deformShownRealGingiva(
 DENTALGEOMETRY_API MR::Expected<ShownGingivaDeform> deformShownRealGingiva(
     const DeformSource& source, const bool remeshAllowed );
 
-// deformRealGingiva to the stage keyframes; without preparedDeformers the deformer is prepared for this call only.
-DENTALGEOMETRY_API MR::Expected<DataModel::GingivaResult> buildStageGingiva(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
-    PreparedDeformers* preparedDeformers = nullptr );
-
-// Lets DataModel's generatePerStageMesh build every real gingiva of the pair; call again for a newly added one.
-DENTALGEOMETRY_API void installStageGingivaBuilder(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, std::shared_ptr<PreparedDeformers> preparedDeformers );
-
 } // namespace RealGingiva
