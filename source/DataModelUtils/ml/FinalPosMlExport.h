@@ -2,6 +2,9 @@
 
 #include "../exports.h"
 
+// Desktop only: a folder of training data is written on a computer, not in a browser
+#ifndef __EMSCRIPTEN__
+
 #include "MRMesh/MRAffineXf3.h"
 #include "MRMesh/MRExpected.h"
 #include "MRMesh/MRVector3.h"
@@ -45,11 +48,21 @@ struct ExportForMlOptions
     std::optional<std::string> outputSubfolderName;
 };
 
+/// What an export did. A case whose setups move no tooth (no non-identity final transform) has no FinalPos signal:
+/// nothing is written for it, and a batch skips it rather than fails
+enum class ExportOutcome
+{
+    Written,
+    NoFinalPosSignal
+};
+
 /// Read-only export for Final Position ML training; writes crowns, clouds, bases, per-setup revisions, and
 /// `metadata.json` under `<exportFolderParent>/<case-stem>/`, keyed by zero-padded Universal number. Operates on the
 /// open `DataModel::Case` singleton without modifying or saving it; excludes teeth marked Extracted on the main jaw
-/// pair, and fails before writing if no setup has any non-identity final transform. See final-pos-ml.md.
-DATAMODELUTILS_API MR::Expected<void> exportForFinalPosModelLearning(
+/// pair, and writes nothing if no setup has any non-identity final transform. See final-pos-ml.md.
+DATAMODELUTILS_API MR::Expected<ExportOutcome> exportForFinalPosModelLearning(
     const std::filesystem::path& exportFolderParent, ExportForMlOptions options );
 
 } // namespace Ml
+
+#endif // !__EMSCRIPTEN__

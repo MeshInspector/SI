@@ -2,13 +2,17 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
+#include "DataModelUtils/ConsoleTask.h"
 #include "DataModelUtils/ml/FinalPosMlExport.h"
 #include "DataModelUtils/Threading.h"
+
+#include "DataModel/MlBasis.h"
 
 #include "Settings/AppConfig.h"
 
 #include "MRMesh/MRSystem.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -54,9 +58,14 @@ Mode 3 - reset local case to "new" minimal state (one setup, jaw scans + metadat
   Otherwise a warning is logged and axes/meshes stay as after cleanup only. Writes the zip in place.
 
 Mode 4 - export ML pack from an existing case (open only, no modifications, no save):
-  SmileInspectorConsole -save --case <path/to/case.zip> --export-folder </path/to/folder> \
-    [--revisions <revisions_*.json>] [--main-revision] \
+  SmileInspectorConsole -save (--case <path/to/case.zip> | --cases-root <dir>) --export-folder </path/to/folder> \
+    [--revisions <revisions_*.json>] [--main-revision] [--ml-basis] \
     [--no-meshes] [--no-clouds] [--no-bases] [--no-xfs] [--export-in-final] [--no-staging] [--staging-only]
+  --cases-root exports every *.zip of <dir> (not its subfolders) in name order, closing each case before the next;
+    a case with no FinalPos signal is skipped, a case that fails does not stop the others, and the run fails if any
+    did; --revisions, one file for one case, is refused with it. --ml-basis normalises each case into the ML-model
+    basis (preXf from the ML and occlusal/facial axes of the config, the same for every case), as the live /predict
+    request sees it; without it the export stays in the raw data-model frame.
   Opens the case (same load as -open, no gingiva/teeth/save); `--revisions` does not apply staging, only supplies `metadata.json`.
     If you pass `--revisions`, the file must exist (same as mode -open).
   Writes `<export-folder>/<case-stem>/`: `objs/Crown_<U>.obj`, `clouds/Crown_<U>.xyz` (U: 1-9 zero-padded as 01-09), optional `bases.json` and `bases/Basis_<U>.ply` (buccal/occlusal arrow polylines; skipped with `--no-bases`) /
@@ -94,10 +103,18 @@ system temp Logs/ folder.
 Optional: --config-dir <dir>  - directory containing GeneralConfig.json and SmileInspectorConsoleConfig.json
 (default: current working directory). Run from the build output folder (bin) where configs are copied.
 
+Any mode from a task instead of flags, as the application's --run takes one:
+  SmileInspectorConsole --task <task.json> [-config.<path> <value> ...]
+  "scenario": new | open | reset | save | collisions names the mode; every option is a key of the same name in
+  snake_case ("export_folder", "no_meshes", "case_name", ...), a switch is true or false. Relative paths are taken
+  from the folder of the task. "config" is applied under the -config.<path> values of the command line, and
+  "output_status" names the report.json written when the run ends. Flags given beside --task are an error.
+
 )";
 
 static void setupConsoleEnvironment(
-    int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel )
+    int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel,
+    const Json::Value& taskConfig )
 {
     // no viewer and no loop of it: this thread is the main one, and a command left for that loop is refused
     Threading::setMainThreadWithoutLoop();
@@ -110,7 +127,7 @@ static void setupConsoleEnvironment(
     }
     AppConfig::Files::setConfig( std::move( configFiles ) );
     // the same -config.<path> <json> overrides the applications take, applied on top of the files just named
-    AppConfig::Files::setConfigFromCommandLine( argc, argv );
+    AppConfig::Files::setConfigFromCommandLine( argc, argv, taskConfig );
 
     Application::setType( Utils::CaseType::Orthodontical );
     Application::setName( "SmileInspector" );
@@ -148,6 +165,8 @@ struct Args
     std::optional<std::filesystem::path> landmarksPath;
     std::optional<std::filesystem::path> revisionsJsonPath;
     std::filesystem::path exportFolder;
+    std::filesystem::path casesRoot;
+    bool mlBasis = false;
 
     bool noExportMeshes = false;
     bool noExportClouds = false;
@@ -174,313 +193,327 @@ struct Args
     std::string patientLast;
     std::string doctorFirst;
     std::string doctorLast;
-
-    bool sawNew = false;
-    bool sawOpen = false;
-    bool sawReset = false;
-    bool sawSave = false;
-    bool sawCollisions = false;
+    std::filesystem::path taskPath;
+    Json::Value taskConfig;
+    ConsoleTask::Report report;
 };
+
+// Mode: -flag on command line, "scenario" in task.json
+struct ModeName
+{
+    const char* flag;
+    const char* scenario;
+    Args::Mode mode;
+};
+
+// Option of the modes: --flag on command line, "key" in task.json. One of the three takes it
+struct Option
+{
+    const char* flag;
+    const char* key;
+    bool Args::* on = nullptr; // switch: given is on
+    // error, empty if taken
+    std::string ( *text )( Args&, const std::string& ) = nullptr;
+    void ( *path )( Args&, const std::filesystem::path& ) = nullptr;
+};
+
+// What validateAndRun ends with: code of process, and why it is not 0
+struct RunResult
+{
+    int code = 0;
+    std::string message;
+};
+
+constexpr ModeName cModes[] = {
+    { "-new", "new", Args::Mode::New },
+    { "-open", "open", Args::Mode::Open },
+    { "-reset", "reset", Args::Mode::Reset },
+    { "-save", "save", Args::Mode::Save },
+    { "-collisions", "collisions", Args::Mode::Collisions } };
+
+std::string sSetLogLevel( Args& args, const std::string& level )
+{
+    if ( level == "trace" )
+        args.logLevel = spdlog::level::level_enum::trace;
+    else if ( level == "debug" )
+        args.logLevel = spdlog::level::level_enum::debug;
+    else if ( level == "info" )
+        args.logLevel = spdlog::level::level_enum::info;
+    else if ( level == "warn" )
+        args.logLevel = spdlog::level::level_enum::warn;
+    else if ( level == "error" )
+        args.logLevel = spdlog::level::level_enum::err;
+    else
+        return "Unknown --log-level '" + level + "'. Use trace, debug, info, warn or error.";
+    return {};
+}
+
+const std::vector<Option>& sOptions()
+{
+    static const std::vector<Option> options = {
+        { .flag = "--resolve", .key = "resolve", .on = &Args::resolveCollisions },
+        { .flag = "--best-of-both", .key = "best_of_both", .on = &Args::bestOfBoth },
+        { .flag = "--constructive", .key = "constructive", .on = &Args::constructive },
+        { .flag = "--pipeline", .key = "pipeline", .on = &Args::pipeline },
+        { .flag = "--ipr-relief", .key = "ipr_relief", .on = &Args::iprRelief },
+        { .flag = "--resolve-twice", .key = "resolve_twice", .on = &Args::resolveTwice },
+        { .flag = "--no-meshes", .key = "no_meshes", .on = &Args::noExportMeshes },
+        { .flag = "--no-clouds", .key = "no_clouds", .on = &Args::noExportClouds },
+        { .flag = "--no-bases", .key = "no_bases", .on = &Args::noExportBases },
+        { .flag = "--no-xfs", .key = "no_xfs", .on = &Args::noExportXfs },
+        { .flag = "--export-in-final", .key = "export_in_final", .on = &Args::exportInFinal },
+        { .flag = "--main-revision", .key = "main_revision", .on = &Args::exportMainRevisionOnly },
+        { .flag = "--no-staging", .key = "no_staging", .on = &Args::noExportStaging },
+        { .flag = "--staging-only", .key = "staging_only", .on = &Args::stagingOnly },
+        { .flag = "--update-main-only", .key = "update_main_only", .on = &Args::updateMainOnly },
+        { .flag = "--ml-basis", .key = "ml_basis", .on = &Args::mlBasis },
+        { .flag = "--jaw",
+          .key = "jaw",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.resolveJaw = v;
+              return std::string{};
+          } },
+        { .flag = "--cancel-after",
+          .key = "cancel_after",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.cancelAfterSeconds = static_cast<float>( std::atof( v.c_str() ) );
+              return std::string{};
+          } },
+        { .flag = "--log-level", .key = "log_level", .text = sSetLogLevel },
+        { .flag = "--staging",
+          .key = "staging",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.stagingForCollisions = v;
+              return std::string{};
+          } },
+        { .flag = "--case-name",
+          .key = "case_name",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.caseName = v;
+              return std::string{};
+          } },
+        { .flag = "--patient-first",
+          .key = "patient_first",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.patientFirst = v;
+              return std::string{};
+          } },
+        { .flag = "--patient-last",
+          .key = "patient_last",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.patientLast = v;
+              return std::string{};
+          } },
+        { .flag = "--doctor-first",
+          .key = "doctor_first",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.doctorFirst = v;
+              return std::string{};
+          } },
+        { .flag = "--doctor-last",
+          .key = "doctor_last",
+          .text =
+              []( Args& a, const std::string& v )
+          {
+              a.doctorLast = v;
+              return std::string{};
+          } },
+        { .flag = "--out-dir",
+          .key = "out_dir",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.outDir = v; } },
+        { .flag = "--case", .key = "case", .path = []( Args& a, const std::filesystem::path& v ) { a.casePath = v; } },
+        { .flag = "--upper-gingiva",
+          .key = "upper_gingiva",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.upperGingiva = v; } },
+        { .flag = "--lower-gingiva",
+          .key = "lower_gingiva",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.lowerGingiva = v; } },
+        { .flag = "--teeth",
+          .key = "teeth",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.teethDir = v; } },
+        { .flag = "--landmarks",
+          .key = "landmarks",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.landmarksPath = v; } },
+        { .flag = "--revisions",
+          .key = "revisions",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.revisionsJsonPath = v; } },
+        { .flag = "--upper-scan",
+          .key = "upper_scan",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.upperScan = v; } },
+        { .flag = "--lower-scan",
+          .key = "lower_scan",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.lowerScan = v; } },
+        { .flag = "--config-dir",
+          .key = "config_dir",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.configDir = v; } },
+        { .flag = "--cases-root",
+          .key = "cases_root",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.casesRoot = v; } },
+        { .flag = "--export-folder",
+          .key = "export_folder",
+          .path = []( Args& a, const std::filesystem::path& v ) { a.exportFolder = v; } },
+    };
+    return options;
+}
+
+// Fills @p args from task.json as the flags would, with config and report of the task
+MR::Expected<void> sLoadTask( Args& args )
+{
+    auto loaded = ConsoleTask::Reader::load( args.taskPath );
+    if ( !loaded )
+        return MR::unexpected( loaded.error() );
+    auto& task = *loaded;
+    task.path( "output_status", args.report.statusPath );
+    std::string scenario;
+    task.text( "scenario", scenario );
+    const auto mode = std::find_if(
+        std::begin( cModes ), std::end( cModes ), [&]( const ModeName& m ) { return scenario == m.scenario; } );
+    if ( mode == std::end( cModes ) )
+        task.fail(
+            ( scenario.empty() ? "no \"scenario\" in the task"
+                               : "scenario '" + scenario + "' is not in this application" ) +
+            std::string( ": new, open, reset, save or collisions" ) );
+    else
+        args.mode = mode->mode;
+    std::vector<std::string> known = { "scenario", "config", "output_status" };
+    for ( const Option& option : sOptions() )
+    {
+        known.push_back( option.key );
+        const Json::Value& value = task.json()[option.key];
+        if ( value.isNull() )
+            continue;
+        if ( option.on )
+            task.flag( option.key, args.*( option.on ) );
+        else if ( option.path )
+        {
+            std::filesystem::path path;
+            task.path( option.key, path );
+            option.path( args, path );
+        }
+        else if ( !value.isString() && !value.isNumeric() )
+            task.fail( std::string( "\"" ) + option.key + "\": expected a string" );
+        else if ( const auto error = option.text( args, value.asString() ); !error.empty() )
+            task.fail( error );
+    }
+    Json::Value dropped( Json::arrayValue );
+    task.config( task.json(), args.taskConfig, nullptr, dropped );
+    if ( const auto r = task.result(); !r )
+        return r;
+    args.report.task = scenario;
+    if ( const auto unknown = ConsoleTask::unknownMembers( task.json(), known ); !unknown.empty() )
+        args.report.unknownFields["task"] = unknown;
+    return {};
+}
+
+RunResult sUsageError( const std::string& message )
+{
+    std::cerr << message << "\n" << cUsage;
+    return { 2, message };
+}
+
+RunResult sFailure( const std::string& message )
+{
+    Logs::error( "{}", message );
+    return { 1, message };
+}
+
+// Opens one case and exports it, in ML-model basis if asked
+MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
+    const std::filesystem::path& casePath, const std::filesystem::path& exportFolder, const bool mlBasis,
+    Ml::ExportForMlOptions options )
+{
+    if ( auto r = SmileInspectorConsole::openCaseSync( casePath ); !r )
+        return MR::unexpected( r.error() );
+    if ( mlBasis )
+    {
+        const auto preXf = DataModel::buildCaseToMlBasisXf( DataModel::getMlBasisDirections() );
+        if ( !preXf )
+            return MR::unexpected( "cannot build ML-model basis transform: " + preXf.error() );
+        options.toMlBasisXf = *preXf;
+    }
+    return Ml::exportForFinalPosModelLearning( exportFolder, options );
+}
+
+// Every *.zip of the folder, in name order; counts go to the report
+RunResult sExportCasesForMl( Args& args, const Ml::ExportForMlOptions& options )
+{
+    std::vector<std::filesystem::path> cases;
+    std::error_code ec;
+    for ( std::filesystem::directory_iterator it( args.casesRoot, ec );
+          !ec && it != std::filesystem::directory_iterator(); it.increment( ec ) )
+    {
+        auto ext = PathUtils::pathToString( it->path().extension() );
+        std::transform(
+            ext.begin(), ext.end(), ext.begin(), []( unsigned char c ) { return char( std::tolower( c ) ); } );
+        // entry whose state cannot be read is no case
+        std::error_code entryEc;
+        if ( ext == ".zip" && it->is_regular_file( entryEc ) )
+            cases.push_back( it->path() );
+    }
+    if ( ec )
+        return sFailure(
+            "cannot read --cases-root " + PathUtils::pathToString( args.casesRoot ) + ": " + ec.message() );
+    if ( cases.empty() )
+        Logs::warn( "Export for ML: no .zip case files in {}", PathUtils::pathToString( args.casesRoot ) );
+    std::sort( cases.begin(), cases.end() );
+
+    size_t ok = 0, skipped = 0, failed = 0;
+    for ( size_t i = 0; i < cases.size(); ++i )
+    {
+        const auto name = PathUtils::pathToString( cases[i].filename() );
+        Logs::info( "Export for ML: ({}/{}) {}", i + 1, cases.size(), name );
+        const auto res = sExportCaseForMl( cases[i], args.exportFolder, args.mlBasis, options );
+        CaseManagement::closeCase( true );
+        if ( !res )
+        {
+            ++failed;
+            Logs::error( "Export for ML: FAIL {}: {}", name, res.error() );
+        }
+        else if ( *res == Ml::ExportOutcome::NoFinalPosSignal )
+        {
+            ++skipped;
+            Logs::warn( "Export for ML: SKIP {} (no FinalPos signal)", name );
+        }
+        else
+            ++ok;
+    }
+    const auto summary = fmt::format(
+        "Export for ML: OK={} SKIP={} FAIL={} (of {}) under {}", ok, skipped, failed, cases.size(),
+        PathUtils::pathToString( args.exportFolder ) );
+    Logs::info( "{}", summary );
+    args.report.fields["cases"]["ok"] = Json::UInt64( ok );
+    args.report.fields["cases"]["skipped"] = Json::UInt64( skipped );
+    args.report.fields["cases"]["failed"] = Json::UInt64( failed );
+    if ( failed > 0 )
+        return { 1, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+    return {};
+}
 
 static bool parseArgs( int argc, char** argv, Args& out, std::string& error )
 {
-    auto takeValue = [&]( int& i, const char* flag ) -> const char*
-    {
-        if ( i + 1 >= argc )
-        {
-            error = std::string( "Missing value after " ) + flag;
-            return nullptr;
-        }
-        return argv[++i];
-    };
-
+    int modesGiven = 0;
+    bool optionGiven = false;
     for ( int i = 1; i < argc; ++i )
     {
-        std::string a = argv[i];
+        const std::string a = argv[i];
         if ( a == "-h" || a == "--help" )
         {
             std::cout << cUsage;
             std::exit( 0 );
-        }
-        if ( a == "-new" )
-        {
-            out.sawNew = true;
-            out.mode = Args::Mode::New;
-            continue;
-        }
-        if ( a == "-open" )
-        {
-            out.sawOpen = true;
-            out.mode = Args::Mode::Open;
-            continue;
-        }
-        if ( a == "-reset" )
-        {
-            out.sawReset = true;
-            out.mode = Args::Mode::Reset;
-            continue;
-        }
-        if ( a == "-save" )
-        {
-            out.sawSave = true;
-            out.mode = Args::Mode::Save;
-            continue;
-        }
-        if ( a == "-collisions" )
-        {
-            out.sawCollisions = true;
-            out.mode = Args::Mode::Collisions;
-            continue;
-        }
-        if ( a == "--resolve" )
-        {
-            out.resolveCollisions = true;
-            continue;
-        }
-        if ( a == "--best-of-both" )
-        {
-            out.bestOfBoth = true;
-            continue;
-        }
-        if ( a == "--constructive" )
-        {
-            out.constructive = true;
-            continue;
-        }
-        if ( a == "--pipeline" )
-        {
-            out.pipeline = true;
-            continue;
-        }
-        if ( a == "--ipr-relief" )
-        {
-            out.iprRelief = true;
-            continue;
-        }
-        if ( a == "--resolve-twice" )
-        {
-            out.resolveTwice = true;
-            continue;
-        }
-        if ( a == "--jaw" )
-        {
-            if ( const char* v = takeValue( i, "--jaw" ) )
-                out.resolveJaw = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--cancel-after" )
-        {
-            if ( const char* v = takeValue( i, "--cancel-after" ) )
-                out.cancelAfterSeconds = static_cast<float>( std::atof( v ) );
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--log-level" )
-        {
-            const char* v = takeValue( i, "--log-level" );
-            if ( !v )
-                return false;
-            const std::string level = v;
-            if ( level == "trace" )
-                out.logLevel = spdlog::level::level_enum::trace;
-            else if ( level == "debug" )
-                out.logLevel = spdlog::level::level_enum::debug;
-            else if ( level == "info" )
-                out.logLevel = spdlog::level::level_enum::info;
-            else if ( level == "warn" )
-                out.logLevel = spdlog::level::level_enum::warn;
-            else if ( level == "error" )
-                out.logLevel = spdlog::level::level_enum::err;
-            else
-            {
-                error = "Unknown --log-level '" + level + "'. Use trace, debug, info, warn or error.";
-                return false;
-            }
-            continue;
-        }
-        if ( a == "--staging" )
-        {
-            if ( const char* v = takeValue( i, "--staging" ) )
-                out.stagingForCollisions = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--out-dir" )
-        {
-            if ( const char* v = takeValue( i, "--out-dir" ) )
-                out.outDir = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--case-name" )
-        {
-            if ( const char* v = takeValue( i, "--case-name" ) )
-                out.caseName = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--case" )
-        {
-            if ( const char* v = takeValue( i, "--case" ) )
-                out.casePath = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--upper-gingiva" )
-        {
-            if ( const char* v = takeValue( i, "--upper-gingiva" ) )
-                out.upperGingiva = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--lower-gingiva" )
-        {
-            if ( const char* v = takeValue( i, "--lower-gingiva" ) )
-                out.lowerGingiva = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--teeth" )
-        {
-            if ( const char* v = takeValue( i, "--teeth" ) )
-                out.teethDir = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--landmarks" )
-        {
-            if ( const char* v = takeValue( i, "--landmarks" ) )
-                out.landmarksPath = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--revisions" )
-        {
-            if ( const char* v = takeValue( i, "--revisions" ) )
-                out.revisionsJsonPath = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--upper-scan" )
-        {
-            if ( const char* v = takeValue( i, "--upper-scan" ) )
-                out.upperScan = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--lower-scan" )
-        {
-            if ( const char* v = takeValue( i, "--lower-scan" ) )
-                out.lowerScan = std::filesystem::path{ v };
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--patient-first" )
-        {
-            if ( const char* v = takeValue( i, "--patient-first" ) )
-                out.patientFirst = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--patient-last" )
-        {
-            if ( const char* v = takeValue( i, "--patient-last" ) )
-                out.patientLast = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--doctor-first" )
-        {
-            if ( const char* v = takeValue( i, "--doctor-first" ) )
-                out.doctorFirst = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--doctor-last" )
-        {
-            if ( const char* v = takeValue( i, "--doctor-last" ) )
-                out.doctorLast = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--config-dir" )
-        {
-            if ( const char* v = takeValue( i, "--config-dir" ) )
-                out.configDir = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--export-folder" )
-        {
-            if ( const char* v = takeValue( i, "--export-folder" ) )
-                out.exportFolder = v;
-            else
-                return false;
-            continue;
-        }
-        if ( a == "--no-meshes" )
-        {
-            out.noExportMeshes = true;
-            continue;
-        }
-        if ( a == "--no-clouds" )
-        {
-            out.noExportClouds = true;
-            continue;
-        }
-        if ( a == "--no-bases" )
-        {
-            out.noExportBases = true;
-            continue;
-        }
-        if ( a == "--no-xfs" )
-        {
-            out.noExportXfs = true;
-            continue;
-        }
-        if ( a == "--export-in-final" )
-        {
-            out.exportInFinal = true;
-            continue;
-        }
-        if ( a == "--main-revision" )
-        {
-            out.exportMainRevisionOnly = true;
-            continue;
-        }
-        if ( a == "--no-staging" )
-        {
-            out.noExportStaging = true;
-            continue;
-        }
-        if ( a == "--staging-only" )
-        {
-            out.stagingOnly = true;
-            continue;
-        }
-        if ( a == "--update-main-only" )
-        {
-            out.updateMainOnly = true;
-            continue;
         }
         if ( a.starts_with( "-config." ) )
         {
@@ -488,12 +521,58 @@ static bool parseArgs( int argc, char** argv, Args& out, std::string& error )
             ++i;
             continue;
         }
-        error = "Unknown argument: " + a;
+        if ( a == "--task" )
+        {
+            if ( i + 1 >= argc )
+            {
+                error = "Missing value after --task";
+                return false;
+            }
+            out.taskPath = argv[++i];
+            continue;
+        }
+        if ( const auto mode = std::find_if(
+                 std::begin( cModes ), std::end( cModes ), [&]( const ModeName& m ) { return a == m.flag; } );
+             mode != std::end( cModes ) )
+        {
+            out.mode = mode->mode;
+            ++modesGiven;
+            continue;
+        }
+        const auto& options = sOptions();
+        const auto option =
+            std::find_if( options.begin(), options.end(), [&]( const Option& o ) { return a == o.flag; } );
+        if ( option == options.end() )
+        {
+            error = "Unknown argument: " + a;
+            return false;
+        }
+        optionGiven = true;
+        if ( option->on )
+        {
+            out.*( option->on ) = true;
+            continue;
+        }
+        if ( i + 1 >= argc )
+        {
+            error = std::string( "Missing value after " ) + option->flag;
+            return false;
+        }
+        const char* value = argv[++i];
+        if ( option->path )
+            option->path( out, std::filesystem::path{ value } );
+        else if ( auto err = option->text( out, value ); !err.empty() )
+        {
+            error = std::move( err );
+            return false;
+        }
+    }
+    if ( !out.taskPath.empty() && ( modesGiven > 0 || optionGiven ) )
+    {
+        error = "--task carries the parameters of the mode: give them in the file, not as flags.";
         return false;
     }
-    const int modeFlags = static_cast<int>( out.sawNew ) + static_cast<int>( out.sawOpen ) +
-        static_cast<int>( out.sawReset ) + static_cast<int>( out.sawSave ) + static_cast<int>( out.sawCollisions );
-    if ( modeFlags > 1 )
+    if ( modesGiven > 1 )
     {
         error = "Use only one of -new, -open, -reset, -save, or -collisions.";
         return false;
@@ -501,150 +580,91 @@ static bool parseArgs( int argc, char** argv, Args& out, std::string& error )
     return true;
 }
 
-static int validateAndRun( Args& args )
+static RunResult validateAndRun( Args& args )
 {
     if ( args.mode == Args::Mode::None )
     {
         std::cerr << cUsage;
-        return 2;
+        return { 2, "no mode given" };
     }
 
     if ( args.mode == Args::Mode::New )
     {
         if ( args.outDir.empty() || args.caseName.empty() )
-        {
-            std::cerr << "Mode -new requires --out-dir and --case-name.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -new requires --out-dir and --case-name." );
         if ( args.patientFirst.empty() || args.patientLast.empty() )
-        {
-            std::cerr << "Mode -new requires --patient-first and --patient-last.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -new requires --patient-first and --patient-last." );
         const bool hasUpper = args.upperScan && !args.upperScan->empty();
         const bool hasLower = args.lowerScan && !args.lowerScan->empty();
         if ( !hasUpper && !hasLower )
-        {
-            std::cerr << "Mode -new requires at least one of --upper-scan or --lower-scan (path to a mesh file).\n"
-                      << cUsage;
-            return 2;
-        }
+            return sUsageError(
+                "Mode -new requires at least one of --upper-scan or --lower-scan (path to a mesh file)." );
 
         if ( auto r = SmileInspectorConsole::createNewCaseLocal(
                  args.outDir, args.caseName, args.upperScan, args.lowerScan, args.patientFirst, args.patientLast,
                  args.doctorFirst, args.doctorLast );
              !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
 
-        return 0;
+        return {};
     }
 
     if ( args.mode == Args::Mode::Open )
     {
         if ( args.casePath.empty() )
-        {
-            std::cerr << "Mode -open requires --case <path-to-case.zip>.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -open requires --case <path-to-case.zip>." );
         if ( auto r = SmileInspectorConsole::openCaseSync( args.casePath ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
         if ( args.updateMainOnly )
         {
             if ( auto r = SmileInspectorConsole::updateMainRevision(); !r )
-            {
-                Logs::error( "{}", r.error() );
-                return 1;
-            }
+                return sFailure( r.error() );
             if ( auto r = SmileInspectorConsole::saveOpenedCaseLocally(); !r )
-            {
-                Logs::error( "{}", r.error() );
-                return 1;
-            }
-            return 0;
+                return sFailure( r.error() );
+            return {};
         }
 
         if ( auto r = SmileInspectorConsole::addGingivaScans( args.upperGingiva, args.lowerGingiva ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
 
         SmileInspectorConsole::setupOcclusalFacial();
 
         SmileInspectorConsole::activateMainJawPairForConsoleOpen();
 
         if ( auto r = SmileInspectorConsole::addTeethFromDirectory( args.teethDir ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
 
         if ( auto r = SmileInspectorConsole::addLandmarksFromPath( args.landmarksPath ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
 
         if ( args.revisionsJsonPath )
         {
             if ( auto r = SmileInspectorConsole::addStagingFromRevisionsBundle( *args.revisionsJsonPath ); !r )
-            {
-                Logs::error( "{}", r.error() );
-                return 1;
-            }
+                return sFailure( r.error() );
         }
 
         if ( auto r = SmileInspectorConsole::saveOpenedCaseLocally(); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
-        return 0;
+            return sFailure( r.error() );
+        return {};
     }
 
     if ( args.mode == Args::Mode::Reset )
     {
         if ( args.casePath.empty() )
-        {
-            std::cerr << "Mode -reset requires --case <path-to-case.zip>.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -reset requires --case <path-to-case.zip>." );
         if ( auto r = SmileInspectorConsole::resetCaseToNewLocalState( args.casePath ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
-        return 0;
+            return sFailure( r.error() );
+        return {};
     }
 
     if ( args.mode == Args::Mode::Save )
     {
-        if ( args.casePath.empty() )
-        {
-            std::cerr << "Mode -save requires --case <path-to-case.zip>.\n" << cUsage;
-            return 2;
-        }
+        if ( args.casePath.empty() == args.casesRoot.empty() )
+            return sUsageError( "Mode -save requires one of --case <path-to-case.zip> or --cases-root <dir>." );
         if ( args.exportFolder.empty() )
-        {
-            std::cerr << "Mode -save requires --export-folder </path/to/folder>.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -save requires --export-folder </path/to/folder>." );
         if ( args.stagingOnly && args.noExportStaging )
-        {
-            std::cerr << "Mode -save: --staging-only and --no-staging cannot be combined.\n" << cUsage;
-            return 2;
-        }
-        if ( auto r = SmileInspectorConsole::openCaseSync( args.casePath ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sUsageError( "Mode -save: --staging-only and --no-staging cannot be combined." );
 
         Ml::ExportForMlOptions mlOpt;
         mlOpt.exportMeshes = !args.noExportMeshes;
@@ -657,35 +677,38 @@ static int validateAndRun( Args& args )
         mlOpt.stagingOnly = args.stagingOnly;
         if ( args.revisionsJsonPath )
         {
+            // statuses of one case would be written into metadata of each
+            if ( !args.casesRoot.empty() )
+                return sUsageError( "Mode -save: --revisions belongs to one case, not to --cases-root." );
             if ( !std::filesystem::is_regular_file( *args.revisionsJsonPath ) )
             {
-                Logs::error(
-                    "--revisions must be an existing JSON file: {}.", MR::utf8string( *args.revisionsJsonPath ) );
-                return 1;
+                return sFailure(
+                    fmt::format(
+                        "--revisions must be an existing JSON file: {}.",
+                        PathUtils::pathToString( *args.revisionsJsonPath ) ) );
             }
             mlOpt.revisionsJsonForMetadata = *args.revisionsJsonPath;
         }
 
-        if ( auto r = Ml::exportForFinalPosModelLearning( args.exportFolder, mlOpt ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
-        return 0;
+        if ( !args.casesRoot.empty() )
+            return sExportCasesForMl( args, mlOpt );
+        const auto r = sExportCaseForMl( args.casePath, args.exportFolder, args.mlBasis, mlOpt );
+        if ( !r )
+            return sFailure( r.error() );
+        if ( *r == Ml::ExportOutcome::NoFinalPosSignal )
+            return sFailure(
+                "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." );
+        // export writes into folder of its own, named as case file
+        args.report.outputDirectory = args.exportFolder / DataModel::Case::instance().getCaseFileName();
+        return {};
     }
 
     if ( args.mode == Args::Mode::Collisions )
     {
         if ( args.casePath.empty() )
-        {
-            std::cerr << "Mode -collisions requires --case <path-to-case.zip>.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -collisions requires --case <path-to-case.zip>." );
         if ( args.exportFolder.empty() )
-        {
-            std::cerr << "Mode -collisions requires --export-folder </path/to/folder>.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -collisions requires --export-folder </path/to/folder>." );
 
         SmileInspectorConsole::StagingForCollisionReport staging =
             SmileInspectorConsole::StagingForCollisionReport::KeepCaseStaging;
@@ -698,28 +721,19 @@ static int validateAndRun( Args& args )
         else if ( args.stagingForCollisions == "distalization-third" )
             staging = SmileInspectorConsole::StagingForCollisionReport::DistalizationThird;
         else if ( args.stagingForCollisions != "keep" )
-        {
-            std::cerr << "Mode -collisions: --staging must be keep, simple-average, simple-max, "
-                         "distalization-half or distalization-third.\n"
-                      << cUsage;
-            return 2;
-        }
+            return sUsageError(
+                "Mode -collisions: --staging must be keep, simple-average, simple-max, "
+                "distalization-half or distalization-third." );
         JawType resolveJaw = JawType::Unknown;
         if ( args.resolveJaw == "upper" )
             resolveJaw = JawType::Upper;
         else if ( args.resolveJaw == "lower" )
             resolveJaw = JawType::Lower;
         else if ( !args.resolveJaw.empty() )
-        {
-            std::cerr << "Mode -collisions: --jaw must be upper or lower.\n" << cUsage;
-            return 2;
-        }
+            return sUsageError( "Mode -collisions: --jaw must be upper or lower." );
 
         if ( auto r = SmileInspectorConsole::openCaseSync( args.casePath ); !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
+            return sFailure( r.error() );
         std::optional<SmileInspectorConsole::CollisionResolveOptions> resolve;
         if ( args.resolveCollisions )
         {
@@ -737,14 +751,11 @@ static int validateAndRun( Args& args )
         if ( auto r = SmileInspectorConsole::writeStagingCollisionReport(
                  args.casePath, args.exportFolder, staging, resolve );
              !r )
-        {
-            Logs::error( "{}", r.error() );
-            return 1;
-        }
-        return 0;
+            return sFailure( r.error() );
+        return {};
     }
 
-    return 2;
+    return { 2, "no mode given" };
 }
 
 } // namespace
@@ -760,12 +771,28 @@ int main( int argc, char** argv )
         std::cerr << parseError << "\n" << cUsage;
         return 2;
     }
+    if ( !args.taskPath.empty() )
+    {
+        if ( const auto r = sLoadTask( args ); !r )
+        {
+            std::cerr << r.error() << "\n";
+            args.report.write( false, r.error() );
+            return 2;
+        }
+    }
 
-    setupConsoleEnvironment( argc, argv, args.configDir, args.logLevel );
+    setupConsoleEnvironment( argc, argv, args.configDir, args.logLevel, args.taskConfig );
+    if ( !args.report.unknownFields.empty() )
+        Logs::warn( "Ignored task fields {}", args.report.unknownFields.toStyledString() );
 
-    const int exitCode = validateAndRun( args );
+    const auto result = validateAndRun( args );
+    args.report.caseName = !args.caseName.empty() ? args.caseName : PathUtils::pathToString( args.casePath.stem() );
+    if ( args.report.outputDirectory.empty() )
+        args.report.outputDirectory = args.mode == Args::Mode::New ? args.outDir : args.exportFolder;
+    // before teardown, which may crash after good run
+    args.report.write( result.code == 0, result.message );
     // Tear down case meshes while LinksMeshesCounter/Case singletons are still alive (as CloseCasePlugin /
     // Viewer::launchShut do), else ~DentalMeshObject may run after static destruction took LinksMeshesCounter.
     CaseManagement::closeCase( true );
-    return exitCode;
+    return result.code;
 }

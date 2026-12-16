@@ -135,9 +135,11 @@ private:
         const bool chargeMeteredAction, std::function<void()> onDone,
         std::function<void( const std::string& )> onError );
 
+#ifndef __EMSCRIPTEN__
     // Dev-mode "Export for ML": pick an output folder, then export the open case's ML dataset (normalised into the
     // ML-model basis) for either the active ("actual") revision or the case's stored main revision. Shows a modal.
     void exportCurrentCaseForMl_( bool useActiveRevision );
+#endif
 
     FinalPosAiModelsService aiModelsService_;
 
@@ -230,7 +232,9 @@ private:
     // tooth anatomical basis across XYZ basis
     int toothFDI_debugFDA_ = 11;
     bool fiPos_debugFDA_ = true;
+#ifndef __EMSCRIPTEN__
     int exportForMlTargetMode_ = 0; // dev "Export for ML" radio: 0 = actual (active) revision, 1 = main revision
+#endif
 
     // `region` is the one the prediction was given, so what it tidies up is what it moved
     void applyAiPostProcessing_( const DentalBitset& region, const bool writeHistory = true );

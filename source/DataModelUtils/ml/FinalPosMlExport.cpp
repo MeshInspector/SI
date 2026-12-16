@@ -1,3 +1,6 @@
+// Desktop only: a folder of training data is written on a computer, not in a browser
+#ifndef __EMSCRIPTEN__
+
 #include "FinalPosMlExport.h"
 
 #include "DataModel/Case.h"
@@ -129,7 +132,7 @@ Json::Value metadataStatusesForExport( const std::optional<std::filesystem::path
 namespace Ml
 {
 
-MR::Expected<void> exportForFinalPosModelLearning(
+MR::Expected<ExportOutcome> exportForFinalPosModelLearning(
     const std::filesystem::path& exportFolderParent, ExportForMlOptions options )
 {
     if ( !DataModel::isCaseOpened() )
@@ -200,11 +203,9 @@ MR::Expected<void> exportForFinalPosModelLearning(
             }
         }
     }
-    // Batch runners treat this "nothing to write" as a per-case SKIP, not a failure (see final-pos-ml.md TODO).
+    // batch skips such case (see final-pos-ml.md TODO)
     if ( !anyNonIdentityFinal )
-        return MR::unexpected(
-            std::string(
-                "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." ) );
+        return ExportOutcome::NoFinalPosSignal;
 
     const std::string caseStem = MR::utf8string( DataModel::Case::instance().getCaseFileName() );
     // Leaf output folder: case file stem by default, or an explicit caller-supplied name; must be non-empty.
@@ -523,7 +524,7 @@ MR::Expected<void> exportForFinalPosModelLearning(
         if ( options.exportMainRevisionOnly )
         {
             if ( auto w = writeRevisionForJawIdx( mainIdx ); !w )
-                return w;
+                return MR::unexpected( w.error() );
             Logs::info(
                 "exportForML: revisions/Revision_{}.json and Revision_{}_quats.json use case main setup (jaw pair index {}).",
                 mainIdx + 1, mainIdx + 1, mainIdx );
@@ -533,7 +534,7 @@ MR::Expected<void> exportForFinalPosModelLearning(
             for ( int j = 0; j < jpCount; ++j )
             {
                 if ( auto w = writeRevisionForJawIdx( j ); !w )
-                    return w;
+                    return MR::unexpected( w.error() );
             }
             Logs::info(
                 "exportForML: wrote revisions/Revision_1..Revision_{} and matching Revision_*_quats.json (all setups). "
@@ -579,7 +580,9 @@ MR::Expected<void> exportForFinalPosModelLearning(
     }
 
     Logs::info( "exportForML: wrote outputs under {}", MR::utf8string( std::filesystem::absolute( outDir ) ) );
-    return {};
+    return ExportOutcome::Written;
 }
 
 } // namespace Ml
+
+#endif // !__EMSCRIPTEN__

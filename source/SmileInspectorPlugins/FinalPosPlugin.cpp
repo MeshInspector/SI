@@ -27,12 +27,6 @@
 #include "SmileInspectorBasicUtils/PlatformUI.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DentalGeometry/CreateArch.h"
-#include "DentalGeometry/IPContactsRedistribution.h"
-#include "DentalGeometry/RedesignArchForm.h"
-#include "DentalGeometry/TeethContacts.h"
-#include "DentalGeometry/TeethPositioning.h"
-
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/ml/FinalPosMlExport.h"
@@ -40,6 +34,12 @@
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 #include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
+
+#include "DentalGeometry/CreateArch.h"
+#include "DentalGeometry/IPContactsRedistribution.h"
+#include "DentalGeometry/RedesignArchForm.h"
+#include "DentalGeometry/TeethContacts.h"
+#include "DentalGeometry/TeethPositioning.h"
 
 #include "DataModel/Arch.h"
 #include "DataModel/CaseObjects.h"
@@ -1004,6 +1004,8 @@ void FinalPosPlugin::drawAdvancedTab_()
             }
         }
 
+#ifndef __EMSCRIPTEN__
+        // a folder of training data: desktop only
         if ( SI::UI::collapsingHeader( "Export for ML" ) )
         {
             // Choose which revision becomes "main" in the export: the one we are working in now (default) or the
@@ -1017,6 +1019,7 @@ void FinalPosPlugin::drawAdvancedTab_()
                 exportCurrentCaseForMl_( exportForMlTargetMode_ == 0 );
             }
         }
+#endif
     }
 
     if ( !isFinalPosModifiable )
@@ -1065,6 +1068,7 @@ void FinalPosPlugin::drawSettingsTab_()
     drawArchExpansionSettings_();
 }
 
+#ifndef __EMSCRIPTEN__
 void FinalPosPlugin::exportCurrentCaseForMl_( bool useActiveRevision )
 {
     const std::filesystem::path folder = MR::openFolderDialog();
@@ -1095,13 +1099,18 @@ void FinalPosPlugin::exportCurrentCaseForMl_( bool useActiveRevision )
         opts.outputSubfolderName = caseStem + "-ml-export";
 
     const auto res = Ml::exportForFinalPosModelLearning( folder, opts );
+    const bool written = res && *res == Ml::ExportOutcome::Written;
     const std::filesystem::path outDir = opts.outputSubfolderName ? ( folder / *opts.outputSubfolderName ) : folder;
     HelpersUI::ImGuiShowModalDialog( {
-        .dialogType = res ? HelpersUI::ModalDialogType::Info : HelpersUI::ModalDialogType::Error,
+        .dialogType = written ? HelpersUI::ModalDialogType::Info : HelpersUI::ModalDialogType::Error,
         .name = "Export for ML",
-        .texts = { res ? fmt::format( "Exported ML data under {}", MR::utf8string( outDir ) ) : res.error() },
+        .texts =
+            { written   ? fmt::format( "Exported ML data under {}", PathUtils::pathToString( outDir ) )
+                  : res ? std::string( "No setup has any tooth with a non-identity final transform; nothing to write." )
+                        : res.error() },
     } );
 }
+#endif
 
 void FinalPosPlugin::articulateForMakeToothInCenter( const ToothID& tid, bool fiPos )
 {

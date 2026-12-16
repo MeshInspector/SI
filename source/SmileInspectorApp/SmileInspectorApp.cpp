@@ -2,7 +2,6 @@
 
 #include "AlveolarStatsBatchMode.h"
 #include "ConsoleRunMode.h"
-#include "ExportForMlBatchMode.h"
 #include "ImportCasesBatchMode.h"
 #include "ScreenshotsBatchMode.h"
 #include "SmileInspectorVersion.h"
@@ -95,12 +94,6 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
-    std::string exportForMlBatchErr;
-    if ( !SmileInspectorApp::consumeExportForMlBatchArgs( argc, argv.data(), exportForMlBatchErr ) )
-    {
-        std::cerr << exportForMlBatchErr << '\n';
-        return 2;
-    }
     std::string alveolarStatsBatchErr;
     if ( !SmileInspectorApp::consumeAlveolarStatsBatchArgs( argc, argv.data(), alveolarStatsBatchErr ) )
     {
@@ -114,11 +107,11 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         return 2;
     }
     const int batchRequests = SmileInspectorApp::hasImportCasesBatchRequest() +
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasExportForMlBatchRequest() +
-        SmileInspectorApp::hasAlveolarStatsBatchRequest() + SmileInspectorApp::hasConsoleRunRequest();
+        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasAlveolarStatsBatchRequest() +
+        SmileInspectorApp::hasConsoleRunRequest();
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --export-for-ml / --alveolar-stats / --run.\n";
+        std::cerr << "Use only one of --import-cases / --screenshots / --alveolar-stats / --run.\n";
         return 2;
     }
 
@@ -160,7 +153,6 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
     SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleExportForMlBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
@@ -199,12 +191,6 @@ int main( int argc, char** argv )
         std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
-    std::string exportForMlBatchErr;
-    if ( !SmileInspectorApp::consumeExportForMlBatchArgs( argc, argv, exportForMlBatchErr ) )
-    {
-        std::cerr << exportForMlBatchErr << '\n';
-        return 2;
-    }
     std::string alveolarStatsBatchErr;
     if ( !SmileInspectorApp::consumeAlveolarStatsBatchArgs( argc, argv, alveolarStatsBatchErr ) )
     {
@@ -223,11 +209,11 @@ int main( int argc, char** argv )
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
 #endif
     const int batchRequests = SmileInspectorApp::hasImportCasesBatchRequest() +
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasExportForMlBatchRequest() +
-        SmileInspectorApp::hasAlveolarStatsBatchRequest() + consoleRun;
+        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasAlveolarStatsBatchRequest() +
+        consoleRun;
     if ( batchRequests > 1 )
     {
-        std::cerr << "Use only one of --import-cases / --screenshots / --export-for-ml / --alveolar-stats / --run.\n";
+        std::cerr << "Use only one of --import-cases / --screenshots / --alveolar-stats / --run.\n";
         return 2;
     }
 
@@ -275,7 +261,6 @@ int main( int argc, char** argv )
 #endif
     SmileInspectorApp::scheduleImportCasesBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleExportForMlBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleAlveolarStatsBatchIfNeeded( Threading::MainThread::viewer() );
 
     const int viewerRc = MR::launchDefaultViewer(

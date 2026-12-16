@@ -135,8 +135,8 @@ default basis.
 When applied, `preXf` transforms: crown points/clouds by `preXf`, basis directions by `preXf.A`
 (linear only), origins by `preXf`, and every final/stage transform is **conjugated**
 `preXf · xf · preXf⁻¹` — mirroring the live service `prepareToothWorks`. The apply side
-(`runAiFinalPositionPrediction_`) undoes it with `M⁻¹ · xf_ml · M` for the jaw's own `M`. In the SI-app
-batch (`ExportForMlBatchMode`) `preXf` is rebuilt **per case** in `onCaseOpened`.
+(`runAiFinalPositionPrediction_`) undoes it with `M⁻¹ · xf_ml · M` for the jaw's own `M`. In the console
+batch (`-save --cases-root … --ml-basis`) `preXf` comes from the axes of the config, the same for every case.
 
 ## 4. Main revision & extracted teeth
 
@@ -223,11 +223,12 @@ main-revision pick (A4).
      parser-derived and already in the **ML basis**, so the export stays **raw** (no `preXf`). Main
      revision is the recomputed ML heuristic (`calculateMainRevision`); `--staging-only` writes only
      `staging-for-revision<N>.json`. Leaf folder = case stem.
-  2. **`SmileInspectorApp` batch** `--export-for-ml <folder> [--staging-only]` (`ExportForMlBatchMode`,
-     clone of `ImportCasesBatchMode`/`ScreenshotsBatchMode`: `openCaseSync` per case → export → close →
-     next, concise OK/SKIP/FAIL log; output under `<folder>/ml-export/<case-stem>/`). Main revision is
-     **never** recomputed — uses the case's stored `getMainJawPairIndex()`. Applies per-case `preXf`
-     (§3a), rebuilt per case in `onCaseOpened`.
+  2. **Console batch in the ML basis** `-save --cases-root <folder> --export-folder <folder>/ml-export
+     --ml-basis [--staging-only]` (SI-4638; the application's `--export-for-ml` / `ExportForMlBatchMode`
+     before it, `scripts/console/SmileInspectorConsoleExportForMlBatch.bat`): each `*.zip` of the folder,
+     open → export → close → next, OK/SKIP/FAIL summary, the run fails if any case did. Main revision is
+     **never** recomputed — uses the case's stored `getMainJawPairIndex()`. Applies `preXf` (§3a), the same
+     for every case. Also a `task.json` (`"scenario": "save"`, `"cases_root"`, `"ml_basis"`, …).
   3. **`SmileInspectorApp` dev-mode button** ("Export for ML…", `isDeveloperModeEnabled()` section in
      `FinalPosPlugin`) — full pack for the **current** case; radio **actual (default) / main** picks the
      target revision (actual = active jaw pair via `overrideMainJawPairIndex`). Same per-case `preXf`;
@@ -238,9 +239,9 @@ main-revision pick (A4).
   unset → raw) and `overrideMainJawPairIndex`. **Acceptance check passed:** the SI-app export of the five
   reference cases is byte-identical (max coord diff `0.0`) to what the live `/predict` request sends, and
   a real `+Z`-basis case that previously scattered now normalises correctly to `+Y`.
-- **TODO — batch skip policy (verify).** The export returns an error ("no setup has any tooth with a non-identity
-  final transform; nothing to write") for no-movement cases. The app/console batch runners treat this as a
-  **SKIP** (log + continue), **not** a failure. Confirm this is correct — a genuine no-FinalPos-signal case should
+- **TODO — batch skip policy (verify).** The export returns `ExportOutcome::NoFinalPosSignal` and writes nothing for no-movement
+  cases (an error text matched by the batch before SI-4638). The console batch treats it as a **SKIP** (log +
+  continue), **not** a failure; a single `-save --case` still fails with that message. Confirm this is correct — a genuine no-FinalPos-signal case should
   be skipped, but make sure we are not silently skipping cases that *should* export (e.g. a mis-set main revision
   whose final XFs are all identity).
 - **`status_block`**: once validated against real data, optionally let it override / sanity-

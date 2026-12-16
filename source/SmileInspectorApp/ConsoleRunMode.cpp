@@ -9,6 +9,7 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
+#include "DataModelUtils/ConsoleTask.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
@@ -26,13 +27,11 @@
 #include "Settings/global_config.h"
 #include "Utils/CaseType.h"
 #include "Utils/FatalErrors.h"
-#include "Utils/JsonUtils.h"
 #include "Utils/Logs.h"
 #include "Utils/PathUtils.h"
 #include "Utils/TaskLoopTimer.h"
 
 #include "MRMesh/MRExpected.h"
-#include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRStringConvert.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 
@@ -95,21 +94,6 @@ struct ConsoleRunRequest
     SmileInspectorApp::ConsoleScenarioParams params;
 };
 
-struct ConsoleRunReport
-{
-    std::filesystem::path statusPath;
-    std::string task;
-    std::string caseName;
-    std::filesystem::path outputDirectory;
-    Json::Value unknownFields{ Json::objectValue };
-    std::string cloudCaseId;
-    std::string outputUrl;
-    // what went wrong in a run that succeeded all the same
-    std::string warning;
-    // step workflow reached, set once it did
-    std::string stoppedAfter;
-};
-
 class ConsoleScenarioContextImpl;
 
 // Whole state of --run, one per process. Application hands its main thread over before run starts
@@ -119,7 +103,7 @@ struct ConsoleRun
 
     std::optional<ConsoleRunRequest> request; // cleared when scenario starts
     bool requested = false;
-    ConsoleRunReport report;
+    ConsoleTask::Report report;
     Json::Value taskConfig;
     std::optional<int> exitCode;
     // where run comes back to: viewer's command loop in window application, own queue in console
@@ -155,11 +139,6 @@ std::string sCurrentDateString()
     return buf;
 }
 
-bool sIsUrlInput( const std::string& s )
-{
-    return s.rfind( "http://", 0 ) == 0 || s.rfind( "https://", 0 ) == 0;
-}
-
 // Extension (with leading dot) from a URL's file name, query string ignored; empty if there is none.
 std::string sUrlFileExtension( const std::string& url )
 {
@@ -172,49 +151,10 @@ std::string sUrlFileExtension( const std::string& url )
     return name.substr( dot );
 }
 
-// one run may leave several things undone
-void sAddReportWarning( const std::string& warning )
-{
-    auto& runReport = ConsoleRun::instance().report;
-    runReport.warning += ( runReport.warning.empty() ? "" : "; " ) + warning;
-}
-
 // before exit: the app may crash on shutdown even after a good run
 void sWriteReport( const ConsoleRunExitCode code, const std::string& message )
 {
-    const auto& runReport = ConsoleRun::instance().report;
-    if ( runReport.statusPath.empty() )
-        return;
-    const bool ok = code == ConsoleRunExitCode::Success;
-    Json::Value report( Json::objectValue );
-    report["status"] = ok ? "ok" : "error";
-    if ( !ok )
-        report["error"] = message;
-    report["task"] = runReport.task;
-    report["caseName"] = runReport.caseName.empty() ? "Unknown" : runReport.caseName;
-    if ( !runReport.unknownFields.empty() )
-        report["unknown_fields"] = runReport.unknownFields;
-    if ( !runReport.cloudCaseId.empty() )
-        report["case_id"] = runReport.cloudCaseId;
-    if ( !runReport.outputUrl.empty() )
-        report["output_url"] = runReport.outputUrl;
-    if ( !runReport.warning.empty() )
-        report["warning"] = runReport.warning;
-    if ( ok && !runReport.stoppedAfter.empty() )
-        report["stopped_after"] = runReport.stoppedAfter;
-    Json::Value files( Json::arrayValue );
-    std::error_code ec;
-    if ( ok && !runReport.outputDirectory.empty() )
-        for ( const auto& entry : std::filesystem::directory_iterator( runReport.outputDirectory, ec ) )
-            if ( entry.is_regular_file( ec ) )
-                files.append( PathUtils::pathToString( entry.path().filename() ) );
-    report["files"] = files;
-    // run that failed before it saved anything has made no folder yet, and report of failure is one caller waits for
-    std::filesystem::create_directories( runReport.statusPath.parent_path(), ec );
-    if ( const auto r = MR::serializeJsonValue( report, runReport.statusPath ); !r )
-        Logs::error(
-            "Console run: could not write the report {}: {}", PathUtils::pathToString( runReport.statusPath ),
-            r.error() );
+    ConsoleRun::instance().report.write( code == ConsoleRunExitCode::Success, message );
 }
 
 // Why no session can come any more, with nobody to sign in; empty while one still may
@@ -283,146 +223,67 @@ bool sTakeFlagValue( int argc, char** argv, int& i, const std::string& flag, std
     return true;
 }
 
-// Step of workflow a run may stop after: None is no step
-MR::Expected<WorkflowType> sParseStopAfter( const std::string& name )
-{
-    const auto step = magic_enum::enum_cast<WorkflowType>( name );
-    if ( step && *step != WorkflowType::None )
-        return *step;
-    std::string steps;
-    for ( const WorkflowType s : magic_enum::enum_values<WorkflowType>() )
-        if ( s != WorkflowType::None )
-            steps += ( steps.empty() ? "" : ", " ) + std::string( magic_enum::enum_name( s ) );
-    return MR::unexpected( "unknown stop_after step '" + name + "'. Steps: " + steps + "." );
-}
-
-Json::Value sUnknownMembers( const Json::Value& object, const std::vector<std::string>& known )
-{
-    Json::Value unknown( Json::arrayValue );
-    for ( const std::string& name : object.getMemberNames() )
-        if ( std::find( known.begin(), known.end(), name ) == known.end() )
-            unknown.append( name );
-    return unknown;
-}
-
-void sAddConfig(
-    Json::Value& tree, const Json::Value& config, const std::vector<std::string>* allowedKeys, Json::Value& droppedKeys,
-    const std::string& prefix = {} )
-{
-    for ( const std::string& name : config.getMemberNames() )
-    {
-        const std::string key = prefix.empty() ? name : prefix + "." + name;
-        const bool listed =
-            allowedKeys && std::find( allowedKeys->begin(), allowedKeys->end(), key ) != allowedKeys->end();
-        if ( config[name].isObject() && !listed )
-            sAddConfig( tree, config[name], allowedKeys, droppedKeys, key );
-        else if ( allowedKeys && !listed )
-            droppedKeys.append( key );
-        else
-            JsonUtils::getOrAddJsonSubtree( tree, key ) = config[name];
-    }
-}
-
 MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleRunRequest& req )
 {
-    const auto task = MR::deserializeJsonValue( taskPath );
-    if ( !task )
-        return MR::unexpected( "cannot read the task " + PathUtils::pathToString( taskPath ) + ": " + task.error() );
-    if ( !task->isObject() )
-        return MR::unexpected( std::string( "the task is not a json object" ) );
-    const Json::Value& metadata = ( *task )["metadata"];
+    auto loaded = ConsoleTask::Reader::load( taskPath );
+    if ( !loaded )
+        return MR::unexpected( loaded.error() );
+    auto& task = *loaded;
+    const Json::Value& metadata = task.json()["metadata"];
     if ( !metadata.isNull() && !metadata.isObject() )
         return MR::unexpected( std::string( "\"metadata\": expected an object" ) );
 
-    std::string err;
-    auto text = [&err]( const Json::Value& source, const char* name, std::string& dst )
-    {
-        const Json::Value& v = source[name];
-        if ( v.isNull() )
-            return;
-        if ( !v.isString() )
-            err = std::string( "\"" ) + name + "\": expected a string";
-        else
-            dst = v.asString();
-    };
-    const auto folder = taskPath.parent_path();
-    auto path = [&]( const char* name )
-    {
-        std::string value;
-        text( *task, name, value );
-        const auto p = PathUtils::stringToPath( value );
-        return value.empty() || sIsUrlInput( value ) || p.is_absolute() ? p : folder / p;
-    };
-    // with a case, the scans are paths of files in it
-    std::string caseId;
-    text( *task, "case_id", caseId );
-    auto scan = [&]( const char* name )
-    {
-        std::string value;
-        text( *task, name, value );
-        return caseId.empty() ? path( name ) : PathUtils::stringToPath( value );
-    };
-
     auto& run = ConsoleRun::instance();
     auto& params = req.params;
-    params.upperScan = scan( "scan_upper" );
-    params.lowerScan = scan( "scan_lower" );
-    params.outputDirectory = path( "output_directory" );
-    run.report.statusPath = path( "output_status" );
-    text( *task, "scan_format", params.scanFormat );
-    text( *task, "stop_after", req.stopAfter );
+    task.text( "case_id", params.cmsCaseId );
+    // with a case, the scans are paths of files in it
+    for ( const auto& [name, dst] :
+          { std::pair{ "scan_upper", &params.upperScan }, std::pair{ "scan_lower", &params.lowerScan } } )
+    {
+        if ( !params.cmsCaseId.empty() )
+        {
+            std::string value;
+            task.text( name, value );
+            *dst = PathUtils::stringToPath( value );
+        }
+        else
+            task.path( name, *dst );
+    }
+    task.path( "output_directory", params.outputDirectory );
+    task.path( "output_status", run.report.statusPath );
+    task.text( "scan_format", params.scanFormat );
+    task.text( "stop_after", req.stopAfter );
     // as --run names it; both given must agree
     std::string scenario;
-    text( *task, "scenario", scenario );
+    task.text( "scenario", scenario );
     if ( !scenario.empty() && !req.scenario.empty() && scenario != req.scenario )
-        err = "\"scenario\" '" + scenario + "' of the task differs from --run '" + req.scenario + "'";
+        task.fail( "\"scenario\" '" + scenario + "' of the task differs from --run '" + req.scenario + "'" );
     else if ( !scenario.empty() )
         req.scenario = scenario;
-    params.cmsCaseId = caseId;
-    auto flag = [&err, &task]( const char* name, bool& dst )
-    {
-        const Json::Value& v = ( *task )[name];
-        if ( v.isBool() )
-            dst = v.asBool();
-        else if ( !v.isNull() )
-            err = std::string( "\"" ) + name + "\": expected true or false";
-    };
-    flag( "charge_export", params.chargeExport );
+    task.flag( "charge_export", params.chargeExport );
     // left unset where task does not name them: scenario does as it does by itself
-    for ( const auto& [name, dst] :
-          { std::pair{ "create_cms_case", &params.createCmsCase },
-            std::pair{ "upload_result", &params.uploadResult } } )
-    {
-        if ( ( *task )[name].isNull() )
-            continue;
-        bool value = false;
-        flag( name, value );
-        *dst = value;
-    }
+    task.flag( "create_cms_case", params.createCmsCase );
+    task.flag( "upload_result", params.uploadResult );
     Json::Value droppedConfig( Json::arrayValue );
-    for ( const Json::Value* source : { &*task, &metadata } )
+    for ( const Json::Value* source : { &task.json(), &metadata } )
     {
         if ( source->isNull() )
             continue;
-        text( *source, "patientFirstName", params.patientFirstName );
-        text( *source, "patientLastName", params.patientLastName );
-        text( *source, "caseName", params.caseName );
-        const Json::Value& config = ( *source )["config"];
-        if ( !config.isNull() && !config.isObject() )
-            err = "\"config\": expected an object";
-        else if ( config.isObject() )
-            sAddConfig( run.taskConfig, config, source == &metadata ? &cMetadataConfigKeys : nullptr, droppedConfig );
+        task.text( *source, "patientFirstName", params.patientFirstName );
+        task.text( *source, "patientLastName", params.patientLastName );
+        task.text( *source, "caseName", params.caseName );
+        task.config( *source, run.taskConfig, source == &metadata ? &cMetadataConfigKeys : nullptr, droppedConfig );
     }
-    if ( !err.empty() )
-        return MR::unexpected( err );
+    if ( const auto r = task.result(); !r )
+        return r;
 
     run.report.task = req.scenario;
     run.report.caseName = params.caseName;
     run.report.outputDirectory = params.outputDirectory;
-    if ( const auto unknown = sUnknownMembers( *task, cTaskFields ); !unknown.empty() )
+    if ( const auto unknown = ConsoleTask::unknownMembers( task.json(), cTaskFields ); !unknown.empty() )
         run.report.unknownFields["task"] = unknown;
     if ( metadata.isObject() )
-        if ( const auto unknown = sUnknownMembers( metadata, cMetadataFields ); !unknown.empty() )
+        if ( const auto unknown = ConsoleTask::unknownMembers( metadata, cMetadataFields ); !unknown.empty() )
             run.report.unknownFields["metadata"] = unknown;
     if ( !droppedConfig.empty() )
         run.report.unknownFields["metadata.config"] = droppedConfig;
@@ -551,7 +412,7 @@ public:
         if ( !revisions )
         {
             Logs::warn( "Console run: no viewer preview saved: {}", revisions.error() );
-            sAddReportWarning( "no viewer preview: the case has no setup ready for the viewer" );
+            ConsoleRun::instance().report.addWarning( "no viewer preview: the case has no setup ready for the viewer" );
             return {};
         }
         if ( const auto r = theCase.savePreview( otpsPath, *revisions ); !r )
@@ -745,7 +606,7 @@ public:
             Logs::warn( "Console run: no data returned for case file {}", caseFileName );
             return;
         }
-        ConsoleRun::instance().report.outputUrl = data->front().url;
+        ConsoleRun::instance().report.fields["output_url"] = data->front().url;
     }
 
     void prepareCase(
@@ -818,7 +679,7 @@ public:
                     const std::string warning =
                         "result is in CMS, its copy in output directory failed: " + saved.error();
                     Logs::warn( "Console run: {}", warning );
-                    sAddReportWarning( warning );
+                    ConsoleRun::instance().report.addWarning( warning );
                 }
                 onDone( {} );
             } );
@@ -900,7 +761,7 @@ private:
             return onDone( {} );
 
         const std::string s = input.string();
-        if ( !sIsUrlInput( s ) )
+        if ( !ConsoleTask::isUrl( s ) )
         {
             *out = input;
             return onDone( {} );
@@ -1029,7 +890,7 @@ private:
         onFfDone_ = {};
         // without stop_after target is config's and permissions': caller learns it from report
         if ( result )
-            ConsoleRun::instance().report.stoppedAfter =
+            ConsoleRun::instance().report.fieldsOnSuccess["stopped_after"] =
                 std::string( magic_enum::enum_name( reached.value_or( ffStopAfter_ ) ) );
         cb( std::move( result ) );
     }
@@ -1051,7 +912,8 @@ private:
             Logs::info( "Console run finished OK: {}", message );
         else
             Logs::error( "Console run failed ({}): {}", static_cast<int>( code ), message );
-        ConsoleRun::instance().report.cloudCaseId = cmsCloudId_;
+        if ( !cmsCloudId_.empty() )
+            ConsoleRun::instance().report.fields["case_id"] = cmsCloudId_;
         sWriteReport( code, message );
         // Safety net: release the CMS lock if the run failed before the case was completed in the CMS
         if ( cmsCaseLocked_ && !cmsCloudId_.empty() )
@@ -1344,7 +1206,7 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
         return refuse( "no scenario to run: give --run <scenario> or \"scenario\" in the task." );
     if ( !req.stopAfter.empty() )
     {
-        const auto step = sParseStopAfter( req.stopAfter );
+        const auto step = ConsoleTask::parseStopAfter( req.stopAfter );
         if ( !step )
             return refuse( step.error() );
         req.params.stopAfter = *step;
