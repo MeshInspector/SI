@@ -2,14 +2,28 @@
 
 #include "DataModelUtils/FinalPos/FinalPosTools.h"
 
+#include "DentalGeometry/AutoIPR.h"
+#include "DentalGeometry/IPContactsRedistribution.h"
+#include "DentalGeometry/TeethContacts.h"
 #include "DentalGeometry/TeethPositioning.h"
 
+#include "DataModel/TeethIPRUtils.h"
 #include "DataModel/TeethTransforms.h"
 
 #include "MRViewer/MRAppendHistory.h"
 
 namespace
 {
+
+void logShortContact( const AutoIPR::ShortContact& shortContact )
+{
+    const AutoIPR::MeasuredContact& contact = shortContact.contact;
+    Logs::info(
+        "Auto IPR: teeth {} and {} left short: distance {:.3f} mm with {:.2f} mm planned before, {:.2f} mm needed, "
+        "{:.2f} mm added",
+        contact.toothPair.toothId.fdi(), contact.toothPair.nextToothId.fdi(), contact.distance, contact.plannedIPR,
+        shortContact.needed, shortContact.added );
+}
 
 // history
 class RedistributeActionFinePos : public FinalPosTools::HistoryActionFinePos
@@ -201,6 +215,52 @@ void HistoryActionFinePos::action( Type type )
     DentalBitset changedIds = SI::HistoryActions::TeethFinalXfChanged::action_();
     plugin_.updateAfterHistory( changedIds.empty() ? nullptr : &changedIds );
     PonticStagesChanged::action( type );
+}
+
+AutoIPRSummary autoIPR( const std::vector<JawType>& jawTypes, const bool writeHistory )
+{
+    const auto jawPair = DataModel::getActiveJawPair();
+    const AutoIPR::Limits limits = AutoIPR::configuredLimits();
+    const float step = AutoIPR::iprStep();
+    Logs::info(
+        "Auto IPR limits: {:.2f}..{:.2f} mm per contact, {:.2f} mm per jaw, overlap left uncompensated down to {:.6f} mm, "
+        "step {:.2f} mm",
+        limits.minIprPerContact, limits.maxIprPerContact, limits.maxIprPerJaw, limits.maxUncompensatedOverlap, step );
+
+    std::vector<std::pair<JawType, AutoIPR::Proposal>> proposalByJaw;
+    for ( const JawType jawType : jawTypes )
+    {
+        proposalByJaw.emplace_back(
+            jawType,
+            AutoIPR::propose(
+                AutoIPR::measureFinalContacts( jawPair, jawType ), AutoIPR::plannedIPROnJaw( *jawPair, jawType ),
+                limits, step ) );
+    }
+
+    AutoIPRSummary summary;
+    for ( const auto& [jawType, proposal] : proposalByJaw )
+    {
+        summary.addedTotal += proposal.addedTotal;
+        summary.contactCount += int( proposal.additions.size() );
+        summary.shortOfNeedCount += int( proposal.shortContacts.size() );
+    }
+    if ( writeHistory && summary.contactCount > 0 )
+        MR::AppendHistory<SI::HistoryActions::IPRChanged>();
+
+    for ( const auto& [jawType, proposal] : proposalByJaw )
+    {
+        for ( const AutoIPR::AddedIPR& addition : proposal.additions )
+            Logs::info(
+                "Auto IPR: {:.2f} mm added between teeth {} and {}", addition.value, addition.toothPair.toothId.fdi(),
+                addition.toothPair.nextToothId.fdi() );
+        for ( const AutoIPR::ShortContact& shortContact : proposal.shortContacts )
+            logShortContact( shortContact );
+        AutoIPR::apply( *jawPair, proposal );
+        Logs::info(
+            "Auto IPR on the {} jaw: {:.2f} mm over {} contacts, {} contacts left short of their need",
+            toString( jawType ), proposal.addedTotal, proposal.additions.size(), proposal.shortContacts.size() );
+    }
+    return summary;
 }
 
 } // namespace FinalPosTools

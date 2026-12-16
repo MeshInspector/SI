@@ -98,6 +98,7 @@
     <ClCompile Include="AttachmentAutoPlacementTest.cpp" />
     <ClCompile Include="AttachmentPlacementTest.cpp" />
     <ClCompile Include="AttachmentTest.cpp" />
+    <ClCompile Include="AutoIPRTest.cpp" />
     <ClCompile Include="AttachmentPresetsTest.cpp" />
     <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
     <ClCompile Include="CaseTreeTest.cpp" />

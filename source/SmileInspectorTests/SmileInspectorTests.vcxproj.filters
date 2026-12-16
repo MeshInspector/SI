@@ -10,6 +10,7 @@
     <ClCompile Include="AttachmentAutoPlacementTest.cpp" />
     <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
     <ClCompile Include="AttachmentTest.cpp" />
+    <ClCompile Include="AutoIPRTest.cpp" />
     <ClCompile Include="ExtendPlanByStageTest.cpp" />
     <ClCompile Include="ExportFilesNamingTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
