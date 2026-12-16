@@ -38,7 +38,8 @@ Read on-demand when the area is in scope:
   branches of the shared plugins on that case type - OraCAD runs through those plugins, so removing one breaks it.
   The repository builds our projects from its own solution and CMake tree, which holds this one to three things:
   a `.vcxproj` names the PCH as `$(SmileInspectorSourceDir)Precompiled\Precompiled.h` (`common.props`), never
-  through `$(SolutionDir)`; `thirdparty/CustomMRProps.props` puts MeshLib's output beside ours by its own location; and the
+  through `$(SolutionDir)`; `source/BuildFolder.props` puts the output of every project - MeshLib's too, through `thirdparty/CustomMRProps.props` -
+  under `$(SIBuildDir)`, `build\` of this repository unless an `SIBuildDir.props` above its root names another; and the
   root `CMakeLists.txt` includes the file named by `SI_EXTERNAL_APPLICATION` after our plugins, calls its
   `si_external_application_assets()` where the assets are copied, and makes the targets it lists in
   `SI_EXTERNAL_APPLICATION_TARGETS` wait for the translations; the file sets `SI_EXTERNAL_APPLICATION_SOURCE_DIR` to

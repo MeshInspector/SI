@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- SIBuildDir: the root of the Windows build, ..\build of this repository. A repository that builds this one as its
+       submodule names its own in an SIBuildDir.props, found above this repository's root. -->
+  <PropertyGroup>
+    <_SIBuildDirProps>$([MSBuild]::GetPathOfFileAbove('SIBuildDir.props', '$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))'))</_SIBuildDirProps>
+  </PropertyGroup>
+  <Import Project="$(_SIBuildDirProps)" Condition="'$(_SIBuildDirProps)' != ''" />
+  <PropertyGroup>
+    <SIBuildDir Condition="'$(SIBuildDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\build\'))</SIBuildDir>
+  </PropertyGroup>
+</Project>
