@@ -1,8 +1,9 @@
 #include "AnimationWidget.h"
 
 #include "ColorGingiva.h"
-#include "GingivaUtils.h"
 
+#include "DataModelUtils/Gingiva.h"
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
 
 #include "MRViewer/MRCommandLoop.h"
@@ -481,7 +482,7 @@ void AnimationWidget::setPos_( const float pos, const bool async )
 
 std::vector<GingivaData> AnimationWidget::generateGingivaData_( const TaskParams& params )
 {
-    const bool colorize = Coloring::isColorizeGingiva();
+    const auto colorGumParams = Coloring::gingivaColoring();
     const auto teethPresentedOnStage =
         DataModel::getTeethPresented( jawPair_, params.stageIdx, JawType::Unknown, toothType_ );
     std::vector<GingivaData> gingivaDatas;
@@ -491,7 +492,7 @@ std::vector<GingivaData> AnimationWidget::generateGingivaData_( const TaskParams
             continue;
         auto gingivaData = generateGingivaData(
             jawPair_, jawType, teethPresentedOnStage, params.teethTransforms, preparedRealGingivaDeformers_.get(),
-            colorize, params.remeshAllowed );
+            colorGumParams, params.remeshAllowed );
         if ( gingivaData )
             gingivaDatas.push_back( std::move( *gingivaData ) );
         else
@@ -535,7 +536,7 @@ void AnimationWidget::process_( const TaskParams& params, const bool isAsyncTask
             {
                 {
                     std::lock_guard<std::mutex> lock( status_.mutex_ );
-                    flushGingivaData( *gingivaDatas );
+                    Gingiva::apply( *gingivaDatas );
 
                     task( params );
 
@@ -548,7 +549,7 @@ void AnimationWidget::process_( const TaskParams& params, const bool isAsyncTask
     }
     else
     {
-        flushGingivaDataOnMainThread( generateGingivaData_( params ) );
+        Gingiva::applyOnMainThread( generateGingivaData_( params ), Threading::MainThread::viewer() );
         task( params );
     }
 

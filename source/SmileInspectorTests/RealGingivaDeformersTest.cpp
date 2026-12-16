@@ -1,5 +1,6 @@
 #include "SmileInspectorCommonPlugins/HistoryActions.h"
 
+#include "DentalGeometry/GingivaData.h"
 #include "DentalGeometry/RealGingiva/GingivaDeformers.h"
 
 #include "DataModel/CaseObjects.h"
@@ -156,7 +157,9 @@ TEST( SmileInspectorTests_RealGingivaDeformers, InstalledBuilderLetsDataModelBak
     const auto bakedJawPair = makeUpperJawPair();
     EXPECT_EQ( DataModel::bakeStageGingivas( jawPair, bakedJawPair, false ), 0 );
 
-    RealGingiva::installStageGingivaBuilder( jawPair, std::make_shared<RealGingiva::PreparedDeformers>() );
+    installStageGingivaBuilder(
+        jawPair, DataModel::GingivaType::RealGingiva,
+        { .realPrepared = std::make_shared<RealGingiva::PreparedDeformers>() } );
     EXPECT_GT( DataModel::bakeStageGingivas( jawPair, bakedJawPair, false ), 0 );
 
     const auto bakedStage = DataModel::getStage( bakedJawPair, { .stageIndex = 0, .jawType = JawType::Upper } );

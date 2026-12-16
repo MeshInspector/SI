@@ -137,6 +137,7 @@
     <ClInclude Include="RecognizeFiles.h" />
     <ClInclude Include="MainThread.h" />
     <ClInclude Include="ConsoleTask.h" />
+    <ClInclude Include="Gingiva.h" />
     <ClInclude Include="ProgressStages.h" />
     <ClInclude Include="CaseSummaryJson.h" />
     <ClInclude Include="WebServices\LCSCommunication.h">
@@ -297,6 +298,7 @@
     <ClCompile Include="RecognizeFiles.cpp" />
     <ClCompile Include="MainThread.cpp" />
     <ClCompile Include="ConsoleTask.cpp" />
+    <ClCompile Include="Gingiva.cpp" />
     <ClCompile Include="CaseSummaryJson.cpp" />
     <ClCompile Include="WebServices\LCSCommunication.cpp">
       <Filter>WebServices</Filter>

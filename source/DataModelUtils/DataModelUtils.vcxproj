@@ -119,6 +119,7 @@
     <ClInclude Include="CopyMotionToAnotherTooth.h" />
     <ClInclude Include="ExportApproval.h" />
     <ClInclude Include="ExternalStorage.h" />
+    <ClInclude Include="Gingiva.h" />
     <ClInclude Include="i18n.h" />
     <ClInclude Include="L10nDictionary.h" />
     <ClInclude Include="LoadDLL.h" />
@@ -200,6 +201,7 @@
     <ClCompile Include="DentalMeshObjectUtils.cpp" />
     <ClCompile Include="ExportApproval.cpp" />
     <ClCompile Include="ExternalStorage.cpp" />
+    <ClCompile Include="Gingiva.cpp" />
     <ClCompile Include="L10nDictionary.cpp" />
     <ClCompile Include="LoadDLL.cpp" />
     <ClCompile Include="LocalStorage.cpp" />

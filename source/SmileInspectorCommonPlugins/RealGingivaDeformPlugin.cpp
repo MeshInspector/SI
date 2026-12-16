@@ -9,6 +9,7 @@
 #include "SmileInspectorBasicUtils/GingivaUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
+#include "DataModelUtils/Gingiva.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/Threading.h"
 
@@ -486,7 +487,7 @@ bool RealGingivaDeformPlugin::onSmilePluginEnable_()
     jawPair_ = DataModel::getActiveJawPair();
     deformerParamsEdited_ = false;
     syncEditedDeformerParams_();
-    RealGingiva::installStageGingivaBuilder( jawPair_, preparedDeformers_ );
+    installStageGingivaBuilder( jawPair_, DataModel::GingivaType::RealGingiva, { .realPrepared = preparedDeformers_ } );
     shownTeethTransforms_.clear();
     // shown on the next frame, so a deformer to prepare gets its progress bar
     teethToUpdate_ = DentalBitset::Presets::allTeeth();
@@ -581,7 +582,7 @@ void RealGingivaDeformPlugin::startSettleTask_( const DentalBitset& teethToSettl
     task->colorize = Coloring::isColorizeGingiva();
     task->colorGumParams = Coloring::getColorGumParamsRef();
     task->teeth = teethToSettle;
-    task->sources = collectGingivaSources_( teethToSettle );
+    task->sources = collectGingivaSources_( teethToSettle, Coloring::gingivaColoring() );
     for ( RealGingivaDataSource& source : task->sources )
     {
         source.deformSource.copyToothMeshes();
@@ -593,7 +594,7 @@ void RealGingivaDeformPlugin::startSettleTask_( const DentalBitset& teethToSettl
 
 void RealGingivaDeformPlugin::runSettleTask_( const std::shared_ptr<SettleTask>& task )
 {
-    task->jawGingivas = generateJawGingivas_( task->sources, task->colorize, true, nullptr );
+    task->jawGingivas = generateJawGingivas_( task->sources, true, nullptr );
     MR::CommandLoop::appendCommand(
         [task]
         {
@@ -736,12 +737,13 @@ DentalBitset RealGingivaDeformPlugin::updateGingiva_( const DentalBitset& change
     const bool colorize = Coloring::isColorizeGingiva();
     // a full rebuild does not trust what is shown
     auto jawGingivas = generateJawGingivas_(
-        collectGingivaSources_( changedTeeth ), colorize, remeshAllowed,
+        collectGingivaSources_( changedTeeth, Coloring::gingivaColoring() ), remeshAllowed,
         changedTeeth.empty() ? nullptr : &shownTeethTransforms_ );
     return showJawGingivas_( jawGingivas, colorize );
 }
 
-std::vector<RealGingivaDataSource> RealGingivaDeformPlugin::collectGingivaSources_( const DentalBitset& changedTeeth )
+std::vector<RealGingivaDataSource> RealGingivaDeformPlugin::collectGingivaSources_(
+    const DentalBitset& changedTeeth, const std::optional<ColorGumParams>& colorGumParams )
 {
     const int stageIndex = DataModel::getActiveStageIndex();
     std::vector<RealGingivaDataSource> sources;
@@ -757,8 +759,8 @@ std::vector<RealGingivaDataSource> RealGingivaDeformPlugin::collectGingivaSource
             DataModel::getTeethPresented( jawPair_, stageIndex, jawType, DataModel::ExactToothType::Any );
         const auto teethTransforms =
             DataModel::calcTeethStageOrCurrentTransforms( jawPair_, teeth.index(), std::nullopt );
-        auto source =
-            collectRealGingivaDataSource( jawPair_, jawType, teeth, teethTransforms, preparedDeformers_.get() );
+        auto source = collectRealGingivaDataSource(
+            jawPair_, jawType, teeth, teethTransforms, preparedDeformers_.get(), colorGumParams );
         if ( !source )
         {
             Logs::error( "Real gingiva of the {} jaw: {}", toString( jawType ), source.error() );
@@ -771,7 +773,7 @@ std::vector<RealGingivaDataSource> RealGingivaDeformPlugin::collectGingivaSource
 }
 
 std::vector<RealGingivaDeformPlugin::JawGingiva> RealGingivaDeformPlugin::generateJawGingivas_(
-    const std::vector<RealGingivaDataSource>& sources, const bool colorize, const bool remeshAllowed,
+    const std::vector<RealGingivaDataSource>& sources, const bool remeshAllowed,
     const std::unordered_map<JawType, DentalContainer<MR::AffineXf3f>>* shownTeethTransforms )
 {
     std::vector<JawGingiva> jawGingivas;
@@ -786,7 +788,7 @@ std::vector<RealGingivaDeformPlugin::JawGingiva> RealGingivaDeformPlugin::genera
         jawGingivas.push_back(
             { .jawType = jawType,
               .teethTransforms = source.teethTransforms,
-              .gingivaData = generateRealGingivaData( source, colorize, remeshAllowed, shownTransformsOfJaw ) } );
+              .gingivaData = generateRealGingivaData( source, remeshAllowed, shownTransformsOfJaw ) } );
     }
     return jawGingivas;
 }
@@ -812,7 +814,7 @@ DentalBitset RealGingivaDeformPlugin::showJawGingivas_( std::vector<JawGingiva>&
             remeshPendingTeeth = remeshPendingTeeth | DentalBitset::Presets::jawTeeth( jawType );
         gingivaDatas.push_back( std::move( *jawGingiva.gingivaData ) );
     }
-    flushGingivaData( gingivaDatas );
+    Gingiva::apply( gingivaDatas );
     return remeshPendingTeeth;
 }
 

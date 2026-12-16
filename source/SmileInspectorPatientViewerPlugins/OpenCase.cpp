@@ -8,12 +8,12 @@
 #include "SmileInspectorBasicUtils/CameraUtils.h"
 #include "SmileInspectorBasicUtils/ColorGingiva.h"
 #include "SmileInspectorBasicUtils/DefaultAppearance.h"
-#include "SmileInspectorBasicUtils/GingivaUtils.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagementOpenCase.h"
 #include "DataModelUtils/CaseManagementOpenRequest.h"
+#include "DataModelUtils/Gingiva.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
@@ -57,8 +57,8 @@ void sSetTeethTransforms( const std::shared_ptr<DataModel::JawPair>& jawPair, co
     for ( const auto jawType : { JawType::Upper, JawType::Lower } )
     {
         auto gingivaData = generateGingivaData(
-            jawPair, jawType, DataModel::getTeethPresented( jawPair, INT_MAX, jawType ), teethTransforms, nullptr, true,
-            true );
+            jawPair, jawType, DataModel::getTeethPresented( jawPair, INT_MAX, jawType ), teethTransforms, nullptr,
+            Coloring::getColorGumParamsRef(), true );
         if ( !gingivaData )
         {
             Logs::error( "No gingiva in case: {}", gingivaData.error() );
@@ -66,7 +66,7 @@ void sSetTeethTransforms( const std::shared_ptr<DataModel::JawPair>& jawPair, co
         }
         std::vector<GingivaData> gingivaDatas;
         gingivaDatas.push_back( std::move( *gingivaData ) );
-        flushGingivaDataOnMainThread( std::move( gingivaDatas ) );
+        Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
     }
 }
 

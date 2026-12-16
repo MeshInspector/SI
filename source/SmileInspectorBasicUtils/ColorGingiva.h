@@ -1,7 +1,10 @@
 #pragma once
 #include "exports.h"
 
-struct ColorGumParams;
+#include "DentalGeometry/ColorizeGum.h"
+
+#include <optional>
+
 namespace Coloring
 {
 
@@ -12,6 +15,8 @@ BASICUTILS_API void setColorizeGingiva( const std::shared_ptr<DataModel::JawPair
 
 BASICUTILS_API ColorGumParams& getColorGumParamsRef();
 BASICUTILS_API void resetColorGumParams();
+// What a gingiva built now is coloured with, a copy for a worker to read; none while colouring is off
+BASICUTILS_API std::optional<ColorGumParams> gingivaColoring();
 
 BASICUTILS_API void colorizeGingiva(
     DataModel::DentalMeshObject& gingiva, const JawType jawType,

@@ -107,6 +107,7 @@
     <ClInclude Include="FakeGingivaAdditionalProcessing.h" />
     <ClInclude Include="FillerUtils.h" />
     <ClInclude Include="GenerateGingiva.h" />
+    <ClInclude Include="GingivaData.h" />
     <ClInclude Include="GingivaGeneration.h" />
     <ClInclude Include="GingivaBase.h" />
     <ClInclude Include="IPContactsRedistribution.h" />
@@ -174,6 +175,7 @@
     <ClCompile Include="FakeGingivaAdditionalProcessing.cpp" />
     <ClCompile Include="FillerUtils.cpp" />
     <ClCompile Include="GenerateGingiva.cpp" />
+    <ClCompile Include="GingivaData.cpp" />
     <ClCompile Include="GingivaGeneration.cpp" />
     <ClCompile Include="GingivaBase.cpp" />
     <ClCompile Include="LoadDll.cpp" />
