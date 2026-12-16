@@ -72,4 +72,5 @@ private:
         const std::string& classificationInfo );
 
     bool isReadOnly_() const;
+    int stageForContact_( const DataModel::ToothPairId& toothPairId, int currentStage ) const;
 };
