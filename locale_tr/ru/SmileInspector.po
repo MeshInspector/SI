@@ -11492,6 +11492,19 @@ msgstr "Расширить дугу"
 msgid "Shrink arch"
 msgstr "Сузить дугу"
 
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:769 source/SmileInspectorPlugins/FinalPosPlugin.cpp:863 source/SmileInspectorPlugins/FinalPosPlugin.cpp:1601
+msgid "Auto IPR"
+msgstr "Авто IPR"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:867
+msgid "Add IPR to every overlapping contact of the final position, within the configured limits."
+msgstr "Добавить IPR на все перекрывающиеся контакты финальной позиции в пределах заданных лимитов."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1603
+#, c++-format
+msgid "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand."
+msgstr "Из-за лимитов IPR остались перекрытыми контакты: {}. Проверьте их и поправьте сетап или IPR вручную."
+
 msgid "Manual tools"
 msgstr "Ручные инструменты"
 

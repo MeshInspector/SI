@@ -74,6 +74,18 @@ SMILEINSPECTORPLUGINS_API void expandArch(
     User& plugin, const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const float distance,
     const TeethPositioning::ArchExpansionMode mode, const FinalPosToolsParams& params );
 
+// What Auto IPR added over the jaws it went through
+struct AutoIPRSummary
+{
+    float addedTotal = 0.f; // mm
+    int contactCount = 0; // the contacts IPR was added to
+    int shortOfNeedCount = 0; // the contacts the limits left overlapping
+};
+
+// Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the config limits
+SMILEINSPECTORPLUGINS_API AutoIPRSummary
+autoIPR( const std::vector<JawType>& jawTypes, const bool writeHistory = true );
+
 class HistoryActionFinePos : public SI::HistoryActions::TeethFinalXfChanged
 {
 public:

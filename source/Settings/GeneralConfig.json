@@ -3435,6 +3435,12 @@
         "minDistance": -0.5, // mm, the lower end of the distance slider; negative = overlap
         "maxDistance": 0.5 // mm, the upper end of the distance slider
       },
+      "autoIPR": { // Auto IPR: turns the overlapping IP contacts of the final position into planned IPR, rounded up to the IPR editor step
+        "minIprPerContact": 0.1, // mm, the least IPR a contact is given
+        "maxIprPerContact": 1.0, // mm, the most IPR a contact may carry in all, IPR planned before included
+        "maxIprPerJaw": 5.0, // mm, the most IPR a jaw may carry in all, IPR planned before included; the deepest overlaps are served first
+        "maxUncompensatedOverlap": -0.004999 // mm, signed; an overlap no deeper than this is left without IPR (the default rounds to 0.00)
+      },
       "leveling": { // leveling-tool settings
         "teethLevels": { // per-FDI relative occlusal height (mm) targets used by the leveling tool; key = FDI, value = mm; a diff replaces the whole object
           "11": 0.0, // target relative occlusal level (mm) of this tooth (key = FDI number) for the leveling tool

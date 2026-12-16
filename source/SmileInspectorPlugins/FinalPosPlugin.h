@@ -90,6 +90,8 @@ private:
     void drawQuickArchExpansionButtons_();
     // moves the teeth of the active jaw across the arch; a negative distance shrinks it
     void expandActiveArch_( float distance );
+    // IPR on every overlapping contact of the active jaws; warns of the contacts the limits leave short
+    void applyAutoIPR_();
     // Dev-mode tooth chart of the active jaw that picks the teeth the tools are allowed to move
     // Section of design: chart of picked teeth, count with reset, four presets
     void drawToolsRegionRow_();

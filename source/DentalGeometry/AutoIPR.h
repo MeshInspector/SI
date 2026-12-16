@@ -1,0 +1,79 @@
+#pragma once
+
+#include "exports.h"
+
+#include "DataModel/ToothPairId.h"
+
+#include <memory>
+#include <vector>
+
+namespace DataModel
+{
+class JawPair;
+}
+
+// Turns the overlaps the final position leaves between neighbouring teeth into planned IPR
+namespace AutoIPR
+{
+
+// All in mm
+struct Limits
+{
+    float minIprPerContact = FLT_MAX; // the least IPR a contact is given
+    float maxIprPerContact = FLT_MAX; // the most IPR a contact carries in all, what was planned before included
+    float maxIprPerJaw = FLT_MAX; // the most IPR a jaw carries in all, what was planned before included
+    float maxUncompensatedOverlap = FLT_MAX; // signed: an overlap no deeper than this is left without IPR
+    MLHELPERS_REFLECTED( ( "minIprPerContact", minIprPerContact )( "maxIprPerContact", maxIprPerContact )(
+        "maxIprPerJaw", maxIprPerJaw )( "maxUncompensatedOverlap", maxUncompensatedOverlap ) )
+};
+
+// The limits of the config
+DENTALGEOMETRY_API Limits configuredLimits();
+
+// The step of the IPR editor, which every value Auto IPR adds is a multiple of
+DENTALGEOMETRY_API float iprStep();
+
+// A pair of neighbours as the treatment leaves them, every planned IPR done
+struct MeasuredContact
+{
+    DataModel::ToothPairId toothPair;
+    float distance = 0.f; // signed; an overlap is negative
+    float plannedIPR = 0.f; // planned on the pair over the whole plan
+};
+
+struct AddedIPR
+{
+    DataModel::ToothPairId toothPair;
+    float value = 0.f;
+};
+
+// A contact the limits leave overlapping deeper than maxUncompensatedOverlap
+struct ShortContact
+{
+    MeasuredContact contact;
+    float needed = 0.f;
+    float added = 0.f;
+};
+
+struct Proposal
+{
+    std::vector<AddedIPR> additions;
+    float addedTotal = 0.f;
+    std::vector<ShortContact> shortContacts;
+};
+
+// The IPR that compensates the overlaps of one jaw's @p contacts; when the jaw limit runs out the deepest go first
+DENTALGEOMETRY_API Proposal
+propose( const std::vector<MeasuredContact>& contacts, float plannedOnJaw, const Limits& limits, float step );
+
+// The contacts of the jaw that may carry IPR on stage 0, measured at the final stage; no pontic, no extracted tooth
+DENTALGEOMETRY_API std::vector<MeasuredContact> measureFinalContacts(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, JawType jawType );
+
+// The IPR the jaw carries over the whole plan
+DENTALGEOMETRY_API float plannedIPROnJaw( const DataModel::JawPair& jawPair, JawType jawType );
+
+// Adds the proposal on the first stage, on top of whatever that stage already carries
+DENTALGEOMETRY_API void apply( DataModel::JawPair& jawPair, const Proposal& proposal );
+
+} // namespace AutoIPR

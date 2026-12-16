@@ -117,6 +117,7 @@ constexpr char cSpaceEvenlyIcon[] = "space_evenly.svg";
 constexpr char cContactDistanceIcon[] = "contact_distance.svg";
 constexpr char cExpandArchIcon[] = "expand_arch.svg";
 constexpr char cShrinkArchIcon[] = "shrink_arch.svg";
+constexpr char cAutoIprIcon[] = "staging_show_IPR.svg";
 
 // A slider of the settings, as the design measures it: its caption stands to the right of it, and the
 // rest of the row is what the caption is written in
@@ -760,7 +761,7 @@ void FinalPosPlugin::drawToolsGrid_()
     const auto columnWidths = ImGuiHelpers::calcButtonColumnWidths(
         { sWidestCaption(
               { s_tr( "Translate to arch" ), s_tr( "Redistribute" ), s_tr( "Set contact distance" ),
-                s_tr( "Expand arch" ) } ),
+                s_tr( "Expand arch" ), s_tr( "Auto IPR" ) } ),
           sWidestCaption( { s_tr( "Align rotations" ), s_tr( "Keep midline" ), s_tr( "Shrink arch" ) } ) },
         { iconRoom, iconRoom } );
 
@@ -852,6 +853,14 @@ void FinalPosPlugin::drawToolsGrid_()
              { ImGui::GetContentRegionAvail().x, buttonSize.y },
              _tr( "Move the teeth inwards across the arch in the occlusal plane." ) ) )
         expandActiveArch_( -archExpansionDistance_ );
+
+    ImGui::TableNextColumn();
+    const auto autoIprLabel = s_tr( "Auto IPR" ) + "##FinalPosPlugin";
+    if ( SI::UI::buttonIconicSvg(
+             SI::UI::ButtonType::Tertiary, cAutoIprIcon, SI::UI::buttonIconSize(), autoIprLabel.c_str(),
+             { ImGui::GetContentRegionAvail().x, buttonSize.y },
+             _tr( "Add IPR to every overlapping contact of the final position, within the configured limits." ) ) )
+        applyAutoIPR_();
 
     ImGui::EndTable();
 }
@@ -1468,6 +1477,26 @@ void FinalPosPlugin::expandActiveArch_( const float distance )
     }
     recreateActiveArchShapeWidget_();
     Logs::info( "Arch expansion -- applied" );
+}
+
+void FinalPosPlugin::applyAutoIPR_()
+{
+    SET_BUSY_BLOCK;
+    Logs::info( "Auto IPR -- pressed" );
+    const FinalPosTools::AutoIPRSummary summary = FinalPosTools::autoIPR( activeJawTypes_() );
+    Logs::info(
+        "Auto IPR -- applied: {:.2f} mm over {} contacts, {} contacts left short", summary.addedTotal,
+        summary.contactCount, summary.shortOfNeedCount );
+    if ( summary.shortOfNeedCount == 0 )
+        return;
+
+    HelpersUI::ImGuiShowModalDialog( {
+        .dialogType = HelpersUI::ModalDialogType::Warning,
+        .name = s_tr( "Auto IPR" ),
+        .texts = { fmt::format(
+            f_tr( "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand." ),
+            summary.shortOfNeedCount ) },
+    } );
 }
 
 std::vector<JawType> FinalPosPlugin::activeJawTypes_() const
