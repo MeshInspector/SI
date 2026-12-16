@@ -23,8 +23,13 @@ struct Limits
     float maxIprPerContact = FLT_MAX; // the most IPR a contact carries in all, what was planned before included
     float maxIprPerJaw = FLT_MAX; // the most IPR a jaw carries in all, what was planned before included
     float maxUncompensatedOverlap = FLT_MAX; // signed: an overlap no deeper than this is left without IPR
-    MLHELPERS_REFLECTED( ( "minIprPerContact", minIprPerContact )( "maxIprPerContact", maxIprPerContact )(
-        "maxIprPerJaw", maxIprPerJaw )( "maxUncompensatedOverlap", maxUncompensatedOverlap ) )
+};
+
+// How the IPR an overlap needs is brought onto the step of the IPR editor
+enum class NeedRounding
+{
+    UpToStep, // the overlap left is no deeper than maxUncompensatedOverlap
+    DownToStep, // never more than the overlap: a redistribution after it spreads the rest over the arch
 };
 
 // The limits of the config
@@ -63,8 +68,9 @@ struct Proposal
 };
 
 // The IPR that compensates the overlaps of one jaw's @p contacts; when the jaw limit runs out the deepest go first
-DENTALGEOMETRY_API Proposal
-propose( const std::vector<MeasuredContact>& contacts, float plannedOnJaw, const Limits& limits, float step );
+DENTALGEOMETRY_API Proposal propose(
+    const std::vector<MeasuredContact>& contacts, float plannedOnJaw, const Limits& limits, float step,
+    NeedRounding rounding = NeedRounding::UpToStep );
 
 // The contacts of the jaw that may carry IPR on stage 0, measured at the final stage; no pontic, no extracted tooth
 DENTALGEOMETRY_API std::vector<MeasuredContact> measureFinalContacts(

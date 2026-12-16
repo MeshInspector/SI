@@ -1069,7 +1069,53 @@ void FinalPosPlugin::drawSettingsTab_()
     ImGuiHelpers::setEnabledTooltipIfHovered(
         _tr( "Choose how to calculate spacing: between centers or mesial direction." ) );
 
+    drawAutoIPRSettings_( allowAiFinalPos && !isVeneerCase );
     drawArchExpansionSettings_();
+}
+
+void FinalPosPlugin::drawAutoIPRSettings_( const bool allowAiFinalPos )
+{
+    SI::UI::sectionHeaderInline( _tr( "Auto IPR" ) );
+    if ( !ImGui::BeginTable( "##AutoIPRSettings", 2, ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_NoPadOuterX ) )
+        return;
+
+    ImGui::TableNextColumn();
+    if ( allowAiFinalPos )
+    {
+        const auto withAiLabel = s_tr( "Auto IPR in AI Fin Pos" ) + "##FinalPosPlugin";
+        if ( SI::UI::checkbox( withAiLabel.c_str(), &autoIPRWithAIFinalPos_ ) )
+            Logs::info( "Auto IPR in AI Fin Pos set to {}", autoIPRWithAIFinalPos_ );
+        ImGuiHelpers::setEnabledTooltipIfHovered( _tr( "Run Auto IPR after the AI final position is applied." ) );
+    }
+    ImGui::TableNextColumn();
+    const auto redistributeLabel = s_tr( "Redistribute in Auto IPR" ) + "##FinalPosPlugin";
+    if ( SI::UI::checkbox( redistributeLabel.c_str(), &redistributeAroundAutoIPR_ ) )
+        Logs::info( "Redistribute in Auto IPR set to {}", redistributeAroundAutoIPR_ );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "Redistribute the contacts before and after Auto IPR, in a few passes, so the IPR is not more than the "
+             "redistribution needs." ) );
+
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth( ImGui::GetContentRegionAvail().x * 0.4f );
+    const auto jawLimitLabel = s_tr( "Max IPR per jaw" ) + "##FinalPosPlugin";
+    if ( SI::UI::drag( jawLimitLabel.c_str(), autoIPRLimits_.maxIprPerJaw, 0.1f, 0.f, 20.f, "%.1f mm" ) )
+        autoIPRLimits_.maxIprPerJaw = std::max( autoIPRLimits_.maxIprPerJaw, 0.f );
+    if ( ImGui::IsItemDeactivatedAfterEdit() )
+        Logs::info( "Auto IPR max IPR per jaw set to {}", autoIPRLimits_.maxIprPerJaw );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "The most IPR a jaw may carry in all, the IPR planned before included." ) );
+
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth( ImGui::GetContentRegionAvail().x * 0.4f );
+    const auto overlapLabel = s_tr( "Max overlap left" ) + "##FinalPosPlugin";
+    if ( SI::UI::drag( overlapLabel.c_str(), autoIPRLimits_.maxUncompensatedOverlap, 0.001f, -1.f, 0.f, "%.3f mm" ) )
+        autoIPRLimits_.maxUncompensatedOverlap = std::min( autoIPRLimits_.maxUncompensatedOverlap, 0.f );
+    if ( ImGui::IsItemDeactivatedAfterEdit() )
+        Logs::info( "Auto IPR max overlap left set to {}", autoIPRLimits_.maxUncompensatedOverlap );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "The deepest overlap Auto IPR leaves without IPR, a negative distance." ) );
+
+    ImGui::EndTable();
 }
 
 #ifndef __EMSCRIPTEN__
@@ -1152,6 +1198,9 @@ void FinalPosPlugin::initParamsFromConfig_()
         MLHelpers::getConfig<bool, "technical.FinalPosPlugin.AIPrediction.doPredictFromCurrentToothPosition">();
 
     archExpansionDistance_ = MLHelpers::getConfig<float, "clinical.automationTools.archExpansion.defaultDistance">();
+    autoIPRLimits_ = AutoIPR::configuredLimits();
+    autoIPRWithAIFinalPos_ = MLHelpers::getConfig<bool, "clinical.automationTools.autoIPR.applyWithAIFinalPosition">();
+    redistributeAroundAutoIPR_ = MLHelpers::getConfig<bool, "clinical.automationTools.autoIPR.redistributeAround">();
     // Smart by default: each tooth moves by room its restrictions leave
     archExpansionModeIndex_ = int( TeethPositioning::ArchExpansionMode::Smart );
 }
@@ -1483,19 +1532,49 @@ void FinalPosPlugin::applyAutoIPR_()
 {
     SET_BUSY_BLOCK;
     Logs::info( "Auto IPR -- pressed" );
-    const FinalPosTools::AutoIPRSummary summary = FinalPosTools::autoIPR( activeJawTypes_() );
-    Logs::info(
-        "Auto IPR -- applied: {:.2f} mm over {} contacts, {} contacts left short", summary.addedTotal,
-        summary.contactCount, summary.shortOfNeedCount );
-    if ( summary.shortOfNeedCount == 0 )
-        return;
+    FinalPosTools::AutoIPRSummary summary;
+    {
+        SCOPED_HISTORY( "Auto IPR" ); // the redistributions around it are undone with it
+        summary = runAutoIPR_( activeJawTypes_(), selectedMovableTeeth_() );
+    }
+    recreateActiveArchShapeWidget_();
+    if ( summary.shortOfNeedCount > 0 )
+        showAutoIPRShortWarning_( summary.shortOfNeedCount );
+}
 
+FinalPosTools::AutoIPRSummary FinalPosPlugin::runAutoIPR_(
+    const std::vector<JawType>& jawTypes, const DentalBitset& region )
+{
+    const FinalPosTools::AutoIPRSummary summary = redistributeAroundAutoIPR_
+        ? FinalPosTools::autoIPRWithRedistribution(
+              *this, directionType_, jawTypes, autoIPRLimits_, { .fixMidLine = fixMidLine_, .teethRegion = region } )
+        : FinalPosTools::autoIPR( jawTypes, autoIPRLimits_ );
+    Logs::info(
+        "Auto IPR -- applied: {:.2f} mm over {} contacts, {} contacts left overlapping", summary.addedTotal,
+        summary.contactCount, summary.shortOfNeedCount );
+    return summary;
+}
+
+void FinalPosPlugin::applyAutoIPRAfterAi_( const DentalBitset& region )
+{
+    // a headless batch run has no dialog open and keeps the prediction as it came
+    if ( !isActive() )
+        return;
+    Logs::info( "Auto IPR after AI Final Position" );
+    const FinalPosTools::AutoIPRSummary summary =
+        runAutoIPR_( DataModel::getJawTypes( DataModel::getActiveJawPair() ), region );
+    if ( summary.shortOfNeedCount > 0 )
+        showAutoIPRShortWarning_( summary.shortOfNeedCount );
+}
+
+void FinalPosPlugin::showAutoIPRShortWarning_( const int overlapsLeft )
+{
     HelpersUI::ImGuiShowModalDialog( {
         .dialogType = HelpersUI::ModalDialogType::Warning,
         .name = s_tr( "Auto IPR" ),
         .texts = { fmt::format(
             f_tr( "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand." ),
-            summary.shortOfNeedCount ) },
+            overlapsLeft ) },
     } );
 }
 
@@ -1827,6 +1906,8 @@ void FinalPosPlugin::runAiFinalPositionPrediction_(
                     MR::AppendHistory<FinalPosTools::HistoryActionFinePos>( *this, prediction->changedIds );
                     FinalPos::applyPrediction( jawPair, *prediction );
                     applyAiPostProcessing_( jawPair, region );
+                    if ( autoIPRWithAIFinalPos_ )
+                        applyAutoIPRAfterAi_( region );
                 }
                 else if ( prediction->responseTransformsCount > 0 )
                 {

@@ -147,6 +147,21 @@ TEST( SmileInspectorTests_AutoIPR, SkipsAContactTheJawCanNoLongerGiveItsMinimum 
     EXPECT_EQ( proposal.shortContacts.size(), 1u );
 }
 
+TEST( SmileInspectorTests_AutoIPR, RoundedDownGivesNoMoreThanTheOverlap )
+{
+    const std::vector<AutoIPR::MeasuredContact> contacts{
+        { cCanineLateral, -0.29f, 0.f }, // 0.2, the rest left to the redistribution
+        { cLateralCentral, -0.08f, 0.f }, // under one step: nothing
+    };
+
+    const auto proposal = AutoIPR::propose( contacts, 0.f, makeLimits(), cStep, AutoIPR::NeedRounding::DownToStep );
+
+    ASSERT_EQ( proposal.additions.size(), 1u );
+    EXPECT_EQ( proposal.additions.front().toothPair, cCanineLateral );
+    EXPECT_FLOAT_EQ( proposal.additions.front().value, 0.2f );
+    EXPECT_TRUE( proposal.shortContacts.empty() );
+}
+
 TEST( SmileInspectorTests_AutoIPR, AppliesOnTheFirstStageOnTopOfWhatItCarries )
 {
     DataModel::JawPair jawPair;

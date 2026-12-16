@@ -92,6 +92,13 @@ private:
     void expandActiveArch_( float distance );
     // IPR on every overlapping contact of the active jaws; warns of the contacts the limits leave short
     void applyAutoIPR_();
+    // Auto IPR over the jaws, with the redistributions around it when that is chosen; writes no history scope itself
+    FinalPosTools::AutoIPRSummary runAutoIPR_( const std::vector<JawType>& jawTypes, const DentalBitset& region );
+    // Auto IPR on both jaws over the region the AI prediction moved, in its history scope; only with the dialog open
+    void applyAutoIPRAfterAi_( const DentalBitset& region );
+    static void showAutoIPRShortWarning_( int overlapsLeft );
+    // The Auto IPR block of the Settings tab: two checkboxes and two limits, in two columns
+    void drawAutoIPRSettings_( bool allowAiFinalPos );
     // Dev-mode tooth chart of the active jaw that picks the teeth the tools are allowed to move
     // Section of design: chart of picked teeth, count with reset, four presets
     void drawToolsRegionRow_();
@@ -171,6 +178,11 @@ private:
     bool checkBoxEraseExportData_ = true;
 
     bool predictFromCurrentToothPosition_ = true;
+
+    AutoIPR::Limits
+        autoIPRLimits_; // the config's, with the jaw limit and the overlap left as the Settings tab sets them
+    bool autoIPRWithAIFinalPos_ = false;
+    bool redistributeAroundAutoIPR_ = false;
 
     friend class ArchShapeActionFinePos;
     friend class ArchDesignActionFinePos;

@@ -11505,6 +11505,38 @@ msgstr "Добавить IPR на все перекрывающиеся конт
 msgid "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand."
 msgstr "Из-за лимитов IPR остались перекрытыми контакты: {}. Проверьте их и поправьте сетап или IPR вручную."
 
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1090
+msgid "Auto IPR in AI Fin Pos"
+msgstr "Авто IPR в AI-расчёте"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1093
+msgid "Run Auto IPR after the AI final position is applied."
+msgstr "Запускать Авто IPR после применения AI-расчёта финальной позиции."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1096
+msgid "Redistribute in Auto IPR"
+msgstr "Распределять в Авто IPR"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1100
+msgid "Redistribute the contacts before and after Auto IPR, in a few passes, so the IPR is not more than the redistribution needs."
+msgstr "Распределять контакты до и после Авто IPR в несколько проходов, чтобы IPR было не больше, чем нужно после распределения."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1105
+msgid "Max IPR per jaw"
+msgstr "Макс. IPR на челюсть"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1111
+msgid "The most IPR a jaw may carry in all, the IPR planned before included."
+msgstr "Наибольший суммарный IPR на челюсть, с учётом уже запланированного."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1115
+msgid "Max overlap left"
+msgstr "Макс. оставляемое перекрытие"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1121
+msgid "The deepest overlap Auto IPR leaves without IPR, a negative distance."
+msgstr "Самое глубокое перекрытие, которое Авто IPR оставляет без IPR (отрицательное расстояние)."
+
 msgid "Manual tools"
 msgstr "Ручные инструменты"
 

@@ -3,6 +3,8 @@
 
 #include "SmileInspectorCommonPlugins/HistoryActions.h"
 
+#include "DentalGeometry/AutoIPR.h"
+
 #include "Geometry/ArchFormApproximation.h"
 
 namespace IPContactsRedistribution
@@ -79,12 +81,19 @@ struct AutoIPRSummary
 {
     float addedTotal = 0.f; // mm
     int contactCount = 0; // the contacts IPR was added to
-    int shortOfNeedCount = 0; // the contacts the limits left overlapping
+    int shortOfNeedCount = 0; // the contacts left overlapping deeper than maxUncompensatedOverlap
 };
 
-// Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the config limits
-SMILEINSPECTORPLUGINS_API AutoIPRSummary
-autoIPR( const std::vector<JawType>& jawTypes, const bool writeHistory = true );
+// Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the limits
+SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPR(
+    const std::vector<JawType>& jawTypes, const AutoIPR::Limits& limits,
+    const AutoIPR::NeedRounding rounding = AutoIPR::NeedRounding::UpToStep, const bool writeHistory = true );
+
+// Redistributes the jaws, then repeats Auto IPR and redistribution as many times as the config says; every pass but
+// the last rounds the need down, so the IPR is not overdone before the redistribution spreads what is left
+SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPRWithRedistribution(
+    User& plugin, const IPContactsRedistribution::DirectionType& directionType, const std::vector<JawType>& jawTypes,
+    const AutoIPR::Limits& limits, const FinalPosToolsParams& params );
 
 class HistoryActionFinePos : public SI::HistoryActions::TeethFinalXfChanged
 {
