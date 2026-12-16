@@ -32,11 +32,18 @@ float floorToStep( const float value, const float step )
     return step > 0.f ? std::floor( value / step + cStepGridTolerance ) * step : value;
 }
 
-float neededIPR( const MeasuredContact& contact, const Limits& limits, const float step )
+float compensatingIPR(
+    const MeasuredContact& contact, const Limits& limits, const float step, const NeedRounding rounding )
 {
-    const float compensatingIPR = ceilToStep( limits.maxUncompensatedOverlap - contact.distance, step );
+    const float overlapToCompensate = limits.maxUncompensatedOverlap - contact.distance;
+    return rounding == NeedRounding::UpToStep ? ceilToStep( overlapToCompensate, step )
+                                              : floorToStep( overlapToCompensate, step );
+}
+
+float neededIPR( const float compensating, const MeasuredContact& contact, const Limits& limits, const float step )
+{
     const float minimumTopUp = ceilToStep( limits.minIprPerContact - contact.plannedIPR, step );
-    return std::max( compensatingIPR, minimumTopUp );
+    return std::max( compensating, minimumTopUp );
 }
 
 std::vector<const MeasuredContact*> overlapsDeepestFirst(
@@ -96,7 +103,13 @@ std::optional<MeasuredContact> measurePair(
 
 Limits configuredLimits()
 {
-    return MLHelpers::getConfig<Limits, "clinical.automationTools.autoIPR">();
+    return {
+        .minIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.minIprPerContact">(),
+        .maxIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerContact">(),
+        .maxIprPerJaw = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerJaw">(),
+        .maxUncompensatedOverlap =
+            MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxUncompensatedOverlap">(),
+    };
 }
 
 float iprStep()
@@ -105,13 +118,18 @@ float iprStep()
 }
 
 Proposal propose(
-    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step )
+    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step,
+    const NeedRounding rounding )
 {
     Proposal proposal;
     float jawRoomLeft = limits.maxIprPerJaw - plannedOnJaw;
     for ( const MeasuredContact* contact : overlapsDeepestFirst( contacts, limits.maxUncompensatedOverlap ) )
     {
-        const float needed = neededIPR( *contact, limits, step );
+        const float compensating = compensatingIPR( *contact, limits, step, rounding );
+        // rounded down, an overlap under one step is left for the redistribution to spread
+        if ( compensating <= 0.f )
+            continue;
+        const float needed = neededIPR( compensating, *contact, limits, step );
         const float contactRoom = limits.maxIprPerContact - contact->plannedIPR;
         const float allowed = floorToStep( std::min( contactRoom, jawRoomLeft ), step );
         const float value = std::min( needed, allowed );
