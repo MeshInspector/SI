@@ -2,6 +2,11 @@
 
 #include <string>
 
+namespace Threading
+{
+class MainThread;
+} // namespace Threading
+
 namespace SmileInspectorApp
 {
 
@@ -10,8 +15,8 @@ namespace SmileInspectorApp
 bool consumeImportCasesBatchArgs( int& argc, char** argv, std::string& err );
 bool hasImportCasesBatchRequest();
 
-/// If a batch folder was set by `consumeImportCasesBatchArgs`, queues processing after the window is ready, web preload
-/// finished, and OpenGL is initialized (avoids racing autosave restore / first open).
-void scheduleImportCasesBatchIfNeeded();
+/// If a batch folder was set by `consumeImportCasesBatchArgs`, queues processing on @p mainThread once application is
+/// initialized (avoids racing autosave restore / first open).
+void scheduleImportCasesBatchIfNeeded( const Threading::MainThread& mainThread );
 
 } // namespace SmileInspectorApp

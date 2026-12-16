@@ -2,6 +2,11 @@
 
 #include <string>
 
+namespace Threading
+{
+class MainThread;
+} // namespace Threading
+
 namespace SmileInspectorApp
 {
 
@@ -10,8 +15,7 @@ namespace SmileInspectorApp
 bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err );
 bool hasScreenshotsBatchRequest();
 
-/// Queues processing once the window, web preload (`PreloadPlugin`) and OpenGL are ready (same ordering as
-/// import batch / open-case paths).
-void scheduleScreenshotsBatchIfNeeded();
+/// Queues processing on @p mainThread once application is initialized and OpenGL is ready.
+void scheduleScreenshotsBatchIfNeeded( const Threading::MainThread& mainThread );
 
 } // namespace SmileInspectorApp

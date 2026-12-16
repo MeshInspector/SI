@@ -2,6 +2,11 @@
 
 #include <string>
 
+namespace Threading
+{
+class MainThread;
+} // namespace Threading
+
 namespace SmileInspectorApp
 {
 
@@ -10,9 +15,9 @@ namespace SmileInspectorApp
 bool consumeAlveolarStatsBatchArgs( int& argc, char** argv, std::string& err );
 bool hasAlveolarStatsBatchRequest();
 
-/// Once the window, web preload and GL are ready, for each `*.zip` SI case: open it, measure alveolar discrepancy per
+/// Once application is initialized, for each `*.zip` SI case: open it, measure alveolar discrepancy per
 /// jaw at the INITIAL stage (diagnosis describes the untreated arch), and append to one JSON at
 /// `<folder>/alveolar-stats.json` (or `--out <file>`). Main jaw pair only unless `--all-jaw-pairs`.
-void scheduleAlveolarStatsBatchIfNeeded();
+void scheduleAlveolarStatsBatchIfNeeded( const Threading::MainThread& mainThread );
 
 } // namespace SmileInspectorApp

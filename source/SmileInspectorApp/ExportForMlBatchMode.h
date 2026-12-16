@@ -2,6 +2,11 @@
 
 #include <string>
 
+namespace Threading
+{
+class MainThread;
+} // namespace Threading
+
 namespace SmileInspectorApp
 {
 
@@ -10,9 +15,9 @@ namespace SmileInspectorApp
 bool consumeExportForMlBatchArgs( int& argc, char** argv, std::string& err );
 bool hasExportForMlBatchRequest();
 
-/// Once the window, web preload and GL are ready, for each `*.zip` SI case: open it, run the ML export
+/// Once application is initialized, for each `*.zip` SI case: open it, run the ML export
 /// (`exportForFinalPosModelLearning`) into `<folder>/ml-export/<case-stem>/`, normalised into the ML-model basis,
 /// then close. `--staging-only` writes only the staging JSON; a "no FinalPos signal" case is SKIP, not a failure.
-void scheduleExportForMlBatchIfNeeded();
+void scheduleExportForMlBatchIfNeeded( const Threading::MainThread& mainThread );
 
 } // namespace SmileInspectorApp
