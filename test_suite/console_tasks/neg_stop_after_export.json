@@ -1,0 +1,10 @@
+{
+  "scenario": "fast-forward",
+  "scan_upper": "../scans/Jaw_Upper.ply",
+  "scan_lower": "../scans/Jaw_Lower.ply",
+  "output_directory": "output/neg_stop_after_export",
+  "output_status": "output/neg_stop_after_export/report.json",
+  "stop_after": "Export",
+  "create_cms_case": true,
+  "config": { "technical.Workflow.FastForward.Enabled.Orthodontical": [ "Segmentation", "Export" ] }
+}

@@ -1,0 +1,6 @@
+{
+  "scenario": "screenshots",
+  "cases_root": "screenshots_case",
+  "output_directory": "output/screenshots",
+  "output_status": "output/screenshots/report.json"
+}

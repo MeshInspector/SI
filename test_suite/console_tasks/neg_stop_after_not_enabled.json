@@ -1,0 +1,10 @@
+{
+  "scenario": "fast-forward",
+  "scan_upper": "../scans/Jaw_Upper.ply",
+  "scan_lower": "../scans/Jaw_Lower.ply",
+  "output_directory": "output/neg_stop_after_not_enabled",
+  "output_status": "output/neg_stop_after_not_enabled/report.json",
+  "stop_after": "Staging",
+  "create_cms_case": true,
+  "config": { "technical.Workflow.FastForward.Enabled.Orthodontical": [ "Segmentation" ] }
+}
