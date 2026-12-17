@@ -243,16 +243,16 @@ void HistoryActionFinePos::action( Type type )
 }
 
 AutoIPRSummary autoIPR(
-    const std::vector<JawType>& jawTypes, const AutoIPR::Limits& limits, const AutoIPR::NeedRounding rounding,
+    const std::vector<JawType>& jawTypes, const AutoIPR::Limits& limits, const AutoIPR::Allocation allocation,
     const bool writeHistory )
 {
     const auto jawPair = DataModel::getActiveJawPair();
     const float step = AutoIPR::iprStep();
     Logs::info(
         "Auto IPR limits: {:.2f}..{:.2f} mm per contact, {:.2f} mm per jaw, overlap left uncompensated down to {:.6f} mm, "
-        "step {:.2f} mm, need rounded {}",
+        "step {:.2f} mm, allocation {}",
         limits.minIprPerContact, limits.maxIprPerContact, limits.maxIprPerJaw, limits.maxUncompensatedOverlap, step,
-        magic_enum::enum_name( rounding ) );
+        magic_enum::enum_name( allocation ) );
 
     std::vector<std::pair<JawType, AutoIPR::Proposal>> proposalByJaw;
     for ( const JawType jawType : jawTypes )
@@ -261,7 +261,7 @@ AutoIPRSummary autoIPR(
             jawType,
             AutoIPR::propose(
                 AutoIPR::measureFinalContacts( jawPair, jawType ), AutoIPR::plannedIPROnJaw( *jawPair, jawType ),
-                limits, step, rounding ) );
+                limits, step, allocation ) );
     }
 
     AutoIPRSummary summary;
@@ -292,6 +292,21 @@ AutoIPRSummary autoIPR(
     return summary;
 }
 
+// One pass of Auto IPR, and a redistribution after it when it added anything
+static AutoIPRSummary autoIPRAndRedistribute(
+    User& plugin, const IPContactsRedistribution::DirectionType& directionType, const std::vector<JawType>& jawTypes,
+    const AutoIPR::Limits& limits, const FinalPosToolsParams& params, const AutoIPR::Allocation allocation )
+{
+    const AutoIPRSummary passSummary = autoIPR( jawTypes, limits, allocation, params.writeHistory );
+    Logs::info( "Auto IPR pass, {}: {:.2f} mm added", magic_enum::enum_name( allocation ), passSummary.addedTotal );
+    if ( passSummary.contactCount > 0 )
+    {
+        for ( const JawType jawType : jawTypes )
+            redistribute( directionType, jawType, plugin, DataModel::getActiveJawPair(), params );
+    }
+    return passSummary;
+}
+
 AutoIPRSummary autoIPRWithRedistribution(
     User& plugin, const IPContactsRedistribution::DirectionType& directionType, const std::vector<JawType>& jawTypes,
     const AutoIPR::Limits& limits, const FinalPosToolsParams& params )
@@ -305,18 +320,18 @@ AutoIPRSummary autoIPRWithRedistribution(
     AutoIPRSummary summary;
     for ( int pass = 0; pass < passCount; ++pass )
     {
-        const bool lastPass = pass + 1 == passCount;
-        const auto rounding = lastPass ? AutoIPR::NeedRounding::UpToStep : AutoIPR::NeedRounding::DownToStep;
-        const AutoIPRSummary passSummary = autoIPR( jawTypes, limits, rounding, params.writeHistory );
-        Logs::info( "Auto IPR pass {} of {}: {:.2f} mm added", pass + 1, passCount, passSummary.addedTotal );
+        const AutoIPRSummary passSummary = autoIPRAndRedistribute(
+            plugin, directionType, jawTypes, limits, params, AutoIPR::Allocation::JawOverlapTotal );
         summary.addedTotal += passSummary.addedTotal;
         summary.contactCount += passSummary.contactCount;
-        summary.shortContacts = passSummary.shortContacts;
         if ( passSummary.contactCount == 0 )
-            continue;
-        for ( const JawType jawType : jawTypes )
-            redistribute( directionType, jawType, plugin, jawPair, params );
+            break;
     }
+    const AutoIPRSummary coveringSummary =
+        autoIPRAndRedistribute( plugin, directionType, jawTypes, limits, params, AutoIPR::Allocation::PerContact );
+    summary.addedTotal += coveringSummary.addedTotal;
+    summary.contactCount += coveringSummary.contactCount;
+    summary.shortContacts = coveringSummary.shortContacts;
     summary.shortOfNeedCount = countOverlapsLeft( jawTypes, limits );
     return summary;
 }

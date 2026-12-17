@@ -3439,10 +3439,10 @@
         "minIprPerContact": 0.1, // mm, the least IPR a contact is given
         "maxIprPerContact": 1.0, // mm, the most IPR a contact may carry in all, IPR planned before included
         "maxIprPerJaw": 5.0, // mm, the most IPR a jaw may carry in all, IPR planned before included; the deepest overlaps are served first
-        "maxUncompensatedOverlap": -0.004999, // mm, signed; an overlap no deeper than this is left without IPR (the default rounds to 0.00)
+        "maxUncompensatedOverlap": -0.05, // mm, signed; an overlap no deeper than this is left without IPR
         "applyWithAIFinalPosition": false, // the default of "Auto IPR in AI Fin Pos": Auto IPR runs after the AI final position is applied
-        "redistributeAround": false, // the default of "Redistribute in Auto IPR": the contacts are redistributed before and after every Auto IPR pass
-        "redistributionIterations": 2 // Auto IPR passes with "Redistribute in Auto IPR"; all but the last round the need down, so the IPR is not overdone
+        "redistributeAround": true, // the default of "Redistribute in Auto IPR": the contacts are redistributed before and after every Auto IPR pass
+        "redistributionIterations": 2 // passes with "Redistribute in Auto IPR": each gives a jaw the sum of its overlaps and redistributes; one per-contact pass covers the rest
       },
       "leveling": { // leveling-tool settings
         "teethLevels": { // per-FDI relative occlusal height (mm) targets used by the leveling tool; key = FDI, value = mm; a diff replaces the whole object
