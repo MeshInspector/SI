@@ -16,11 +16,12 @@
 #include "SmileInspectorBasicUtils/AppUtils.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DentalGeometry/TeethContacts.h"
-
 #include "DataModelUtils/DataModelCheckers.h"
 
+#include "DentalGeometry/TeethContacts.h"
+
 #include "DataModel/DataModelUtils.h"
+#include "DataModel/StageController.h"
 #include "DataModel/TeethContact.h"
 #include "DataModel/TeethIPRUtils.h"
 #include "DataModel/ToothPairId.h"
@@ -56,6 +57,16 @@ IPRValuesPluginParams sConfigParams()
         MLHelpers::getConfig<IPRValuesPluginParams, "technical.Plugins.IPRValuesPlugin.IPRValuesPluginParams">();
     params.minIprValue = std::max( params.minIprValue, 0.1f ); // negative values are not supported
     return params;
+}
+
+// The stage whose IPR the tool shows, adds, edits and removes
+int sEditedIPRStage( const IPRValuesPluginParams& params )
+{
+    if ( params.doEditSingleIPR )
+        return 0;
+    const int currentStage = AppUtils::getCurrentStage();
+    // IPR on the final stage strips after the last movement: it goes on stage 0, as Auto IPR and a new plan put it
+    return currentStage == DataModel::StageController::instance().getFinal().index ? 0 : currentStage;
 }
 
 bool checkPairCanHaveIPR(
@@ -532,7 +543,7 @@ void IPRValuesPlugin::drawDeleteButton_(
     const bool hasIpr = singleIpr
         ? TeethIPRUtils::getFirstIPRValue( *jawPair, toothPairId ).has_value()
         : TeethIPRUtils::getIPRForStage(
-              *jawPair, toothPairId, stageForContact_( toothPairId, DataModel::getActiveStageIndex() ) )
+              *jawPair, toothPairId, stageForContact_( toothPairId, sEditedIPRStage( sConfigParams() ) ) )
               .has_value();
 
     if ( hasIpr )
@@ -564,7 +575,7 @@ void IPRValuesPlugin::drawDeleteButton_(
                 TeethIPRUtils::removeAllTeethIPR( *jawPair, toothPairId );
             else
                 TeethIPRUtils::removeTeethIPR(
-                    *jawPair, toothPairId, stageForContact_( toothPairId, DataModel::getActiveStageIndex() ) );
+                    *jawPair, toothPairId, stageForContact_( toothPairId, sEditedIPRStage( sConfigParams() ) ) );
             stopEditing_();
 
             Logs::info(
@@ -580,7 +591,7 @@ void IPRValuesPlugin::drawIPRValueInput_(
     const float menuScaling = MR::UI::scale();
     const auto params = sConfigParams(); // once: this is drawn for every contact on every frame
 
-    int iprStage = params.doEditSingleIPR ? 0 : stageForContact_( toothPairId, AppUtils::getCurrentStage() );
+    const int iprStage = stageForContact_( toothPairId, sEditedIPRStage( params ) );
     const auto mayBeIPR = TeethIPRUtils::getIPRForStage( *jawPair, toothPairId, iprStage );
 
     const bool hasIpr = mayBeIPR.has_value();
@@ -588,7 +599,7 @@ void IPRValuesPlugin::drawIPRValueInput_(
     std::optional<int> totalIPRStage;
     if ( !params.doEditSingleIPR )
     {
-        totalIPRStage = iprStage;
+        totalIPRStage = stageForContact_( toothPairId, AppUtils::getCurrentStage() );
     }
 
     auto maybeTotalIpr = TeethContacts::totalStageIPR( *jawPair, toothPairId, totalIPRStage );
@@ -747,12 +758,9 @@ void IPRValuesPlugin::drawIPRValueInput_(
                 {
                     MR::AppendHistory<SI::HistoryActions::IPRChanged>();
 
-                    int stageToApply = stageForContact_( toothPairId, DataModel::getActiveStageIndex() );
+                    const int stageToApply = stageForContact_( toothPairId, sEditedIPRStage( params ) );
                     if ( params.doEditSingleIPR )
-                    {
                         TeethIPRUtils::mergeTeethIPR( *jawPair, toothPairId, params.maxIprValue );
-                        stageToApply = 0;
-                    }
 
                     const auto mayBeIPRForStage = TeethIPRUtils::getIPRForStage( *jawPair, toothPairId, stageToApply );
 
