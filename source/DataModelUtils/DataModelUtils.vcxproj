@@ -109,6 +109,7 @@
     <ClInclude Include="CaseValidation.h" />
     <ClInclude Include="Workflow\WorkflowStepArticulation.h" />
     <ClInclude Include="Workflow\WorkflowStepAttachments.h" />
+    <ClInclude Include="Workflow\WorkflowStepFinalPosition.h" />
     <ClInclude Include="Workflow\WorkflowStepMatchTeeth.h" />
     <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h" />
     <ClInclude Include="ml\FinalPosMlExport.h" />
@@ -199,6 +200,7 @@
     <ClCompile Include="CaseValidation.cpp" />
     <ClCompile Include="Workflow\WorkflowStepArticulation.cpp" />
     <ClCompile Include="Workflow\WorkflowStepAttachments.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepFinalPosition.cpp" />
     <ClCompile Include="Workflow\WorkflowStepMatchTeeth.cpp" />
     <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp" />
     <ClCompile Include="ml\FinalPosMlExport.cpp" />

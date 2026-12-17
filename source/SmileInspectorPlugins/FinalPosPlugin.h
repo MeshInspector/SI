@@ -48,12 +48,6 @@ public:
 
     void setActiveJaw( const JawType activeJawType );
     JawType getActiveJaw();
-
-    // Headless AI Final Position entry point (no UI dialogs); for batch tooling.
-    // Run the prediction with an explicit model id (empty = server default). onDone fires after the
-    // predicted final transforms are applied on the main thread; onError on any failure.
-    SMILEINSPECTORPLUGINS_API void runAiFinalPositionPredictionHeadless(
-        const std::string& modelId, std::function<void()> onDone, std::function<void( const std::string& )> onError );
 private:
     virtual std::string disableReason_() const override;
     virtual bool onSmilePluginEnable_() override;
@@ -67,7 +61,8 @@ private:
 
     void createDialogStyle_() override;
 
-    // IWorkflowState: Work with hasWork=true and a next-step callback when there is work to do, else hasWork=false.
+    // the dialog of Workflow::FinalPosition::Step, which is the step of the path: what a walk asks it asks the step
+    virtual bool registersAsWorkflowStep() const override { return false; }
     virtual Work hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair ) override;
 
     void initParamsFromConfig_();

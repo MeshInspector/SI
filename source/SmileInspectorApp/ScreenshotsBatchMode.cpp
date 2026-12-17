@@ -3,8 +3,6 @@
 
 #include "ScreenshotsBatchMode.h"
 
-#include "SmileInspectorPlugins/FinalPosPlugin.h"
-
 #include "SmileInspectorCommonPlugins/PreviewScreenshots.h"
 
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
@@ -14,6 +12,7 @@
 #include "DataModelUtils/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/ml/FinalPosAiModels.h"
+#include "DataModelUtils/Workflow/WorkflowStepFinalPosition.h"
 
 #include "DataModel/Case.h"
 #include "DataModel/DataModelUtils.h"
@@ -333,17 +332,6 @@ void sStartScreenshotsBatch(
     }
 
     // --final-pos-model: resolve the model name to an id once, up front; abort the whole batch if it can't be resolved.
-    auto* finalPos = FinalPosPlugin::instance();
-    if ( !finalPos )
-    {
-        Logs::error(
-            "Screenshots batch: --final-pos-model given but the Final Position plugin is unavailable; no cases processed." );
-        gScreenshotsEnd.end( false, "the Final Position plugin is unavailable" );
-        watchdog->disarm();
-        MR::Viewer::instanceRef().stopEventLoop();
-        return;
-    }
-
     const std::string modelName = *finalPosModelName;
     Logs::info( "Screenshots batch: resolving AI Final Position model '{}'...", modelName );
     FinalPosAiModels::resolveModelByName(
@@ -437,34 +425,30 @@ void ScreenshotsBatchRunner::onCaseOpened_( size_t index, const std::filesystem:
         return;
     }
 
-    auto* finalPos = FinalPosPlugin::instance();
-    if ( !finalPos )
-    {
-        Logs::error(
-            "Screenshots batch: Final Position plugin unavailable; cannot run --final-pos-model for {}; skipping.",
-            PathUtils::pathToString( casePath ) );
-        advanceToNext_( index );
-        return;
-    }
-
     Logs::info(
         "Screenshots batch: running AI Final Position (model id '{}') for {}.", finalPosModelId_,
         PathUtils::pathToString( casePath ) );
-    finalPos->runAiFinalPositionPredictionHeadless(
-        finalPosModelId_,
-        [self = shared_from_this(), index, casePath]()
+    // prediction from current position takes initial arrangement as input: clouds are built from tooth xf of the stage
+    auto& stageController = DataModel::StageController::instance();
+    (void)stageController.switchTo( stageController.getInitial() );
+    // batch screenshot runs are not billed
+    Workflow::FinalPosition::predictAndApply(
+        DataModel::getActiveJawPair(),
+        { .modelId = finalPosModelId_, .predictFromCurrent = true, .chargeMeteredAction = false }, mainThread_,
+        [self = shared_from_this(), index, casePath]( const MR::Expected<void> predicted )
         {
+            if ( !predicted )
+            {
+                Logs::error(
+                    "Screenshots batch: AI Final Position failed for {}: {}; skipping case.",
+                    PathUtils::pathToString( casePath ), predicted.error() );
+                gScreenshotsEnd.report.addWarning(
+                    "AI Final Position failed: " + PathUtils::pathToString( casePath.filename() ) );
+                self->advanceToNext_( index );
+                return;
+            }
             // Let what applying the final transforms posted run before capturing.
             self->deferToMainThread_( [self, index, casePath]() { self->captureAndAdvance_( index, casePath ); } );
-        },
-        [self = shared_from_this(), index, casePath]( const std::string& err )
-        {
-            Logs::error(
-                "Screenshots batch: AI Final Position failed for {}: {}; skipping case.",
-                PathUtils::pathToString( casePath ), err );
-            gScreenshotsEnd.report.addWarning(
-                "AI Final Position failed: " + PathUtils::pathToString( casePath.filename() ) );
-            self->advanceToNext_( index );
         } );
 }
 
