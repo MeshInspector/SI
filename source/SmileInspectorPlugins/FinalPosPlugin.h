@@ -96,7 +96,11 @@ private:
     FinalPosTools::AutoIPRSummary runAutoIPR_( const std::vector<JawType>& jawTypes, const DentalBitset& region );
     // Auto IPR on both jaws over the region the AI prediction moved, in its history scope; only with the dialog open
     void applyAutoIPRAfterAi_( const DentalBitset& region );
-    static void showAutoIPRShortWarning_( int overlapsLeft );
+    // Names each contact left short and the limit that kept it so
+    void showAutoIPRShortWarning_( const FinalPosTools::AutoIPRSummary& summary ) const;
+    std::string autoIPRShortText_( const AutoIPR::ShortContact& shortContact ) const;
+    // Removes every planned IPR of the active jaws, as one step to undo
+    void resetIPR_();
     // The Auto IPR block of the Settings tab: two checkboxes and two limits, in two columns
     void drawAutoIPRSettings_( bool allowAiFinalPos );
     // Dev-mode tooth chart of the active jaw that picks the teeth the tools are allowed to move

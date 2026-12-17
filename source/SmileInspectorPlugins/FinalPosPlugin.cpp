@@ -118,6 +118,7 @@ constexpr char cContactDistanceIcon[] = "contact_distance.svg";
 constexpr char cExpandArchIcon[] = "expand_arch.svg";
 constexpr char cShrinkArchIcon[] = "shrink_arch.svg";
 constexpr char cAutoIprIcon[] = "staging_show_IPR.svg";
+constexpr char cResetIprIcon[] = "delete.svg";
 
 // A slider of the settings, as the design measures it: its caption stands to the right of it, and the
 // rest of the row is what the caption is written in
@@ -762,7 +763,8 @@ void FinalPosPlugin::drawToolsGrid_()
         { sWidestCaption(
               { s_tr( "Translate to arch" ), s_tr( "Redistribute" ), s_tr( "Set contact distance" ),
                 s_tr( "Expand arch" ), s_tr( "Auto IPR" ) } ),
-          sWidestCaption( { s_tr( "Align rotations" ), s_tr( "Keep midline" ), s_tr( "Shrink arch" ) } ) },
+          sWidestCaption(
+              { s_tr( "Align rotations" ), s_tr( "Keep midline" ), s_tr( "Shrink arch" ), s_tr( "Reset IPR" ) } ) },
         { iconRoom, iconRoom } );
 
     if ( !ImGui::BeginTable( "##FinalPosTools", 2, ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_NoPadOuterX ) )
@@ -861,6 +863,13 @@ void FinalPosPlugin::drawToolsGrid_()
              { ImGui::GetContentRegionAvail().x, buttonSize.y },
              _tr( "Add IPR to every overlapping contact of the final position, within the configured limits." ) ) )
         applyAutoIPR_();
+    ImGui::TableNextColumn();
+    const auto resetIprLabel = s_tr( "Reset IPR" ) + "##FinalPosPlugin";
+    if ( SI::UI::buttonIconicSvg(
+             SI::UI::ButtonType::Tertiary, cResetIprIcon, SI::UI::buttonIconSize(), resetIprLabel.c_str(),
+             { ImGui::GetContentRegionAvail().x, buttonSize.y },
+             _tr( "Remove every planned IPR of the selected jaws." ) ) )
+        resetIPR_();
 
     ImGui::EndTable();
 }
@@ -1539,7 +1548,15 @@ void FinalPosPlugin::applyAutoIPR_()
     }
     recreateActiveArchShapeWidget_();
     if ( summary.shortOfNeedCount > 0 )
-        showAutoIPRShortWarning_( summary.shortOfNeedCount );
+        showAutoIPRShortWarning_( summary );
+}
+
+void FinalPosPlugin::resetIPR_()
+{
+    SET_BUSY_BLOCK;
+    Logs::info( "Reset IPR -- pressed" );
+    const float removedTotal = FinalPosTools::resetIPR( activeJawTypes_() );
+    Logs::info( "Reset IPR -- applied: {:.2f} mm removed", removedTotal );
 }
 
 FinalPosTools::AutoIPRSummary FinalPosPlugin::runAutoIPR_(
@@ -1561,21 +1578,55 @@ void FinalPosPlugin::applyAutoIPRAfterAi_( const DentalBitset& region )
     if ( !isActive() )
         return;
     Logs::info( "Auto IPR after AI Final Position" );
-    const FinalPosTools::AutoIPRSummary summary =
-        runAutoIPR_( DataModel::getJawTypes( DataModel::getActiveJawPair() ), region );
+    const FinalPosTools::AutoIPRSummary summary = runAutoIPR_( activeJawTypes_(), region );
     if ( summary.shortOfNeedCount > 0 )
-        showAutoIPRShortWarning_( summary.shortOfNeedCount );
+        showAutoIPRShortWarning_( summary );
 }
 
-void FinalPosPlugin::showAutoIPRShortWarning_( const int overlapsLeft )
+void FinalPosPlugin::showAutoIPRShortWarning_( const FinalPosTools::AutoIPRSummary& summary ) const
 {
+    std::vector<std::string> texts{ fmt::format(
+        f_tr( "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand." ),
+        summary.shortOfNeedCount ) };
+    for ( const AutoIPR::ShortContact& shortContact : summary.shortContacts )
+        texts.push_back( autoIPRShortText_( shortContact ) );
+    if ( summary.shortContacts.empty() )
+        texts.push_back(
+            s_tr( "The last redistribution left them overlapping: press Auto IPR again or adjust the setup." ) );
+
     HelpersUI::ImGuiShowModalDialog( {
         .dialogType = HelpersUI::ModalDialogType::Warning,
         .name = s_tr( "Auto IPR" ),
-        .texts = { fmt::format(
-            f_tr( "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand." ),
-            overlapsLeft ) },
+        .texts = std::move( texts ),
     } );
+}
+
+std::string FinalPosPlugin::autoIPRShortText_( const AutoIPR::ShortContact& shortContact ) const
+{
+    const AutoIPR::MeasuredContact& contact = shortContact.contact;
+    const int toothFdi = contact.toothPair.toothId.fdi();
+    const int nextToothFdi = contact.toothPair.nextToothId.fdi();
+    switch ( shortContact.reason )
+    {
+    case AutoIPR::ShortReason::ContactLimit:
+        return fmt::format(
+            f_tr(
+                "Teeth {} and {}: {:.2f} mm needed, {:.2f} mm added. The limit per contact is {:.2f} mm, and {:.2f} mm "
+                "was planned on the contact before." ),
+            toothFdi, nextToothFdi, shortContact.needed, shortContact.added, autoIPRLimits_.maxIprPerContact,
+            contact.plannedIPR );
+    case AutoIPR::ShortReason::JawLimit:
+        return fmt::format(
+            f_tr( "Teeth {} and {}: {:.2f} mm needed, {:.2f} mm added. The limit per jaw of {:.2f} mm is used up." ),
+            toothFdi, nextToothFdi, shortContact.needed, shortContact.added, autoIPRLimits_.maxIprPerJaw );
+    case AutoIPR::ShortReason::MinimumAboveRoom:
+        return fmt::format(
+            f_tr(
+                "Teeth {} and {}: {:.2f} mm needed, nothing added. The limits leave {:.2f} mm, less than the minimum "
+                "per contact of {:.2f} mm." ),
+            toothFdi, nextToothFdi, shortContact.needed, shortContact.roomLeft, autoIPRLimits_.minIprPerContact );
+    }
+    MLHelpers::fatalError( "Auto IPR: unknown short reason" );
 }
 
 std::vector<JawType> FinalPosPlugin::activeJawTypes_() const

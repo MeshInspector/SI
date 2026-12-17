@@ -46,6 +46,13 @@ float neededIPR( const float compensating, const MeasuredContact& contact, const
     return std::max( compensating, minimumTopUp );
 }
 
+ShortReason shortReason( const bool accepted, const float allowed, const bool contactLimitBinds )
+{
+    if ( !accepted && allowed > 0.f )
+        return ShortReason::MinimumAboveRoom;
+    return contactLimitBinds ? ShortReason::ContactLimit : ShortReason::JawLimit;
+}
+
 std::vector<const MeasuredContact*> overlapsDeepestFirst(
     const std::vector<MeasuredContact>& contacts, const float maxUncompensatedOverlap )
 {
@@ -131,6 +138,7 @@ Proposal propose(
             continue;
         const float needed = neededIPR( compensating, *contact, limits, step );
         const float contactRoom = limits.maxIprPerContact - contact->plannedIPR;
+        const bool contactLimitBinds = contactRoom <= jawRoomLeft;
         const float allowed = floorToStep( std::min( contactRoom, jawRoomLeft ), step );
         const float value = std::min( needed, allowed );
         const float leastAccepted = limits.minIprPerContact - contact->plannedIPR;
@@ -142,7 +150,11 @@ Proposal propose(
             jawRoomLeft -= value;
         }
         if ( value < needed )
-            proposal.shortContacts.push_back( { *contact, needed, accepted ? value : 0.f } );
+        {
+            proposal.shortContacts.push_back(
+                { *contact, needed, accepted ? value : 0.f, shortReason( accepted, allowed, contactLimitBinds ),
+                  std::max( allowed, 0.f ) } );
+        }
     }
     return proposal;
 }

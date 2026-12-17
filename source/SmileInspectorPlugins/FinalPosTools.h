@@ -82,6 +82,7 @@ struct AutoIPRSummary
     float addedTotal = 0.f; // mm
     int contactCount = 0; // the contacts IPR was added to
     int shortOfNeedCount = 0; // the contacts left overlapping deeper than maxUncompensatedOverlap
+    std::vector<AutoIPR::ShortContact> shortContacts; // of the last pass, with the limit that kept each one short
 };
 
 // Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the limits
@@ -94,6 +95,9 @@ SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPR(
 SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPRWithRedistribution(
     User& plugin, const IPContactsRedistribution::DirectionType& directionType, const std::vector<JawType>& jawTypes,
     const AutoIPR::Limits& limits, const FinalPosToolsParams& params );
+
+// Removes every planned IPR of the jaws, on every stage; returns how much was removed, mm
+SMILEINSPECTORPLUGINS_API float resetIPR( const std::vector<JawType>& jawTypes, const bool writeHistory = true );
 
 class HistoryActionFinePos : public SI::HistoryActions::TeethFinalXfChanged
 {

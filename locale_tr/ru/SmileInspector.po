@@ -11496,46 +11496,73 @@ msgstr "Сузить дугу"
 msgid "Auto IPR"
 msgstr "Авто IPR"
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:867
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:869
 msgid "Add IPR to every overlapping contact of the final position, within the configured limits."
 msgstr "Добавить IPR на все перекрывающиеся контакты финальной позиции в пределах заданных лимитов."
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1603
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1695
 #, c++-format
 msgid "The IPR limits leave {} contacts overlapping. Check them and adjust the setup or the IPR by hand."
 msgstr "Из-за лимитов IPR остались перекрытыми контакты: {}. Проверьте их и поправьте сетап или IPR вручную."
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1090
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1099
 msgid "Auto IPR in AI Fin Pos"
 msgstr "Авто IPR в AI-расчёте"
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1093
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1102
 msgid "Run Auto IPR after the AI final position is applied."
 msgstr "Запускать Авто IPR после применения AI-расчёта финальной позиции."
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1096
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1105
 msgid "Redistribute in Auto IPR"
 msgstr "Распределять в Авто IPR"
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1100
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1109
 msgid "Redistribute the contacts before and after Auto IPR, in a few passes, so the IPR is not more than the redistribution needs."
 msgstr "Распределять контакты до и после Авто IPR в несколько проходов, чтобы IPR было не больше, чем нужно после распределения."
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1105
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1114
 msgid "Max IPR per jaw"
 msgstr "Макс. IPR на челюсть"
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1111
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1120
 msgid "The most IPR a jaw may carry in all, the IPR planned before included."
 msgstr "Наибольший суммарный IPR на челюсть, с учётом уже запланированного."
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1115
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1124
 msgid "Max overlap left"
 msgstr "Макс. оставляемое перекрытие"
 
-#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1121
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1130
 msgid "The deepest overlap Auto IPR leaves without IPR, a negative distance."
 msgstr "Самое глубокое перекрытие, которое Авто IPR оставляет без IPR (отрицательное расстояние)."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:772 source/SmileInspectorPlugins/FinalPosPlugin.cpp:872
+msgid "Reset IPR"
+msgstr "Сбросить IPR"
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:876
+msgid "Remove every planned IPR of the selected jaws."
+msgstr "Удалить весь запланированный IPR на выбранных челюстях."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1701
+msgid "The last redistribution left them overlapping: press Auto IPR again or adjust the setup."
+msgstr "Их оставило перекрытыми последнее распределение: нажмите Авто IPR ещё раз или поправьте сетап."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1720
+#, c++-format
+msgid "Teeth {} and {}: {:.2f} mm needed, {:.2f} mm added. The limit per contact is {:.2f} mm, and {:.2f} mm was planned on the contact before."
+msgstr "Зубы {} и {}: нужно {:.2f} мм, добавлено {:.2f} мм. Лимит на контакт {:.2f} мм, а на контакте уже было запланировано {:.2f} мм."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1726
+#, c++-format
+msgid "Teeth {} and {}: {:.2f} mm needed, {:.2f} mm added. The limit per jaw of {:.2f} mm is used up."
+msgstr "Зубы {} и {}: нужно {:.2f} мм, добавлено {:.2f} мм. Лимит на челюсть {:.2f} мм исчерпан."
+
+#: source/SmileInspectorPlugins/FinalPosPlugin.cpp:1731
+#, c++-format
+msgid "Teeth {} and {}: {:.2f} mm needed, nothing added. The limits leave {:.2f} mm, less than the minimum per contact of {:.2f} mm."
+msgstr "Зубы {} и {}: нужно {:.2f} мм, ничего не добавлено. Лимиты оставляют {:.2f} мм — меньше минимума на контакт {:.2f} мм."
 
 msgid "Manual tools"
 msgstr "Ручные инструменты"

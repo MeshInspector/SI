@@ -109,6 +109,7 @@ TEST( SmileInspectorTests_AutoIPR, AddsNothingToAContactAtItsLimit )
     EXPECT_EQ( proposal.shortContacts.front().contact.toothPair, cCanineLateral );
     EXPECT_FLOAT_EQ( proposal.shortContacts.front().needed, 0.2f );
     EXPECT_FLOAT_EQ( proposal.shortContacts.front().added, 0.f );
+    EXPECT_EQ( proposal.shortContacts.front().reason, AutoIPR::ShortReason::ContactLimit );
 }
 
 TEST( SmileInspectorTests_AutoIPR, ServesTheDeepestOverlapsFirstWhenTheJawLimitRunsOut )
@@ -127,7 +128,8 @@ TEST( SmileInspectorTests_AutoIPR, ServesTheDeepestOverlapsFirstWhenTheJawLimitR
     EXPECT_FLOAT_EQ( *addedTo( proposal, cCentralCentral ), 0.3f );
     EXPECT_FLOAT_EQ( *addedTo( proposal, cCanineLateral ), 0.1f );
     EXPECT_NEAR( proposal.addedTotal, 0.8f, 1e-5f );
-    EXPECT_EQ( proposal.shortContacts.size(), 1u );
+    ASSERT_EQ( proposal.shortContacts.size(), 1u );
+    EXPECT_EQ( proposal.shortContacts.front().reason, AutoIPR::ShortReason::JawLimit );
 }
 
 TEST( SmileInspectorTests_AutoIPR, SkipsAContactTheJawCanNoLongerGiveItsMinimum )
@@ -144,7 +146,9 @@ TEST( SmileInspectorTests_AutoIPR, SkipsAContactTheJawCanNoLongerGiveItsMinimum 
 
     ASSERT_EQ( proposal.additions.size(), 1u );
     EXPECT_EQ( proposal.additions.front().toothPair, cCanineLateral );
-    EXPECT_EQ( proposal.shortContacts.size(), 1u );
+    ASSERT_EQ( proposal.shortContacts.size(), 1u );
+    EXPECT_EQ( proposal.shortContacts.front().reason, AutoIPR::ShortReason::MinimumAboveRoom );
+    EXPECT_FLOAT_EQ( proposal.shortContacts.front().roomLeft, 0.1f );
 }
 
 TEST( SmileInspectorTests_AutoIPR, RoundedDownGivesNoMoreThanTheOverlap )
