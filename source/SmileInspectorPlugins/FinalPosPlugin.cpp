@@ -31,6 +31,7 @@
 #include "DataModelUtils/FinalPos/FinalPosTools.h"
 #include "DataModelUtils/ml/FinalPosMlExport.h"
 #include "DataModelUtils/ToothChartUtils.h"
+#include "DataModelUtils/Workflow/WorkflowStepFinalPosition.h"
 
 #include "DentalGeometry/CreateArch.h"
 #include "DentalGeometry/IPContactsRedistribution.h"
@@ -312,6 +313,12 @@ std::string sWidestCaption( const std::vector<std::string>& captions )
     return widest;
 }
 
+// the step of the path this dialog serves while open
+Workflow::FinalPosition::Step* sStep()
+{
+    return dynamic_cast<Workflow::FinalPosition::Step*>( Workflow::getStep( WorkflowType::FinalPos ) );
+}
+
 } // namespace
 
 class ArchDesignActionFinePos : public FinalPosTools::HistoryActionFinePos
@@ -460,6 +467,9 @@ bool FinalPosPlugin::onSmilePluginEnable_()
 
     initParamsFromConfig_();
     setupMRS_();
+    // while open, the step a walk tells to work does what this dialog would
+    if ( const auto step = sStep() )
+        step->setStartWork( [this]() { startAiFinalPositionPrediction_(); } );
 
     // enable animation mode in staging player
     if ( const auto stagePlayerPlugin = StagePlayerPlugin::instance() )
@@ -470,6 +480,8 @@ bool FinalPosPlugin::onSmilePluginEnable_()
 
 bool FinalPosPlugin::onSmilePluginDisable_()
 {
+    if ( const auto step = sStep() )
+        step->setStartWork( std::nullopt );
     AppState::resetWorkflowMode();
 
     // disable animation mode in staging player
@@ -1115,41 +1127,8 @@ void FinalPosPlugin::articulateForMakeToothInCenter( const ToothID& tid, bool fi
 
 Workflow::IWorkflowState::Work FinalPosPlugin::hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    Workflow::IWorkflowState::Work work;
-    if ( isAvailable() ) // check if plugin is available
-    {
-        if ( jawPair )
-        {
-            work.hasWork = true;
-            const int finalStageIndex = DataModel::StageController::instance().getFinal().index;
-            for ( const auto id : DataModel::getTeethIdsPresented( jawPair, finalStageIndex ) )
-            {
-                if ( DataModel::calcToothStageTransform(
-                         jawPair, id, DataModel::StageController::instance().getFinal().index ) !=
-                     DataModel::calcToothStageTransform(
-                         jawPair, id,
-                         DataModel::StageController::instance().getInitial().index ) ) // has not initial
-                // transform
-                {
-                    work.hasWork = false;
-                    break;
-                }
-            }
-
-            // Fast-forward: callback set only when already active (two-pass pattern like
-            // SegmentationPlugin::hasWork()). Watchout: the AI step schedules work async and modal errors can cycle
-            // until MAX_WORKS_PER_PLUGIN.
-            if ( work.hasWork && isActive() && permissionDisabledReason().empty() )
-            {
-                work.callback = [this]()
-                {
-                    startAiFinalPositionPrediction_();
-                };
-                work.callbackDefinition = "Run AI Final Position.";
-            }
-        }
-    }
-    return work;
+    const auto step = sStep();
+    return step && isAvailable() ? step->hasWork( jawPair ) : IWorkflowState::Work{};
 }
 
 void FinalPosPlugin::initParamsFromConfig_()
@@ -1419,24 +1398,6 @@ void FinalPosPlugin::startAiFinalPositionPrediction_()
         aiModelsService_.selectedModelId(), selectedMovableTeeth_(), predictFromCurrentToothPosition_,
         chargeMeteredAction,
         /*onDone=*/nullptr, onError );
-}
-
-void FinalPosPlugin::runAiFinalPositionPredictionHeadless(
-    const std::string& modelId, std::function<void()> onDone, std::function<void( const std::string& )> onError )
-{
-    // Force initial stage + predict-from-current so the model's input frame is the initial arrangement
-    // (predict-from-current builds clouds from tooth->xf() at the current stage, so the stage must be initial).
-    switchToInitialStage();
-
-    // No dialog stands behind this one, so there is no pick to narrow the prediction to: what it may move
-    // is what the data model calls movable in final position. jawPair_ belongs to an open dialog and is
-    // empty here, which is why the pair is asked for rather than kept
-    const auto region = DataModel::getTeethIdsMovableInFinePos( DataModel::getActiveJawPair() );
-
-    // batch screenshot runs are not billed, so the metered action is deliberately skipped here
-    runAiFinalPositionPrediction_(
-        modelId, region, /*predictFromCurrent=*/true, /*chargeMeteredAction=*/false, std::move( onDone ),
-        std::move( onError ) );
 }
 
 void FinalPosPlugin::drawArchExpansionSettings_()
@@ -1801,8 +1762,7 @@ void FinalPosPlugin::runAiFinalPositionPrediction_(
             onError( msg );
     };
 
-    auto request =
-        FinalPos::makePredictionRequest(
+    auto request = FinalPos::makePredictionRequest(
         jawPair_, region,
         { .modelId = modelId, .predictFromCurrent = predictFromCurrent, .chargeMeteredAction = chargeMeteredAction } );
     if ( !request )

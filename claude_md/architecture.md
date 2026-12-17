@@ -227,9 +227,9 @@ nothing above them - not `SmileInspectorBasicUtils`, not `SmileInspectorCommonPl
   of the application does, on a queue of its own it drains (`ConsoleTask::Loop`, `startSignInWithConfiguration`,
   then `Application::whenInitialized` starts the work); the others stay on the local config files.
 - **The exception today is the fast-forward run.** `ConsoleRunMode` walks the steps that are below the plugins
-  already - Occlusal/Facial, Segmentation, Articulation - through `Workflow::runSteps`, and hands the rest of the
-  path to `FastForwardPlugin`, because MatchTeeth, RealGingiva and FinalPos are still plugins. It goes away once
-  they are steps too; see the plan below. No new exception is added meanwhile.
+  already - Occlusal/Facial, Segmentation, Articulation, MatchTeeth, Final Position, Staging, Attachments - through
+  `Workflow::runSteps`, and hands the rest of the path to `FastForwardPlugin`, because RealGingiva is still a plugin.
+  It goes away once that one is a step too; see the plan below. No new exception is added meanwhile.
 - **`--run` moves into `SmileInspectorConsole` once it no longer needs a window.** Besides the plugin, it still
   rests on the loop of `MR::Viewer`: its `HeadlessRun::mainThread` is `Threading::MainThread::viewer()`, which
   posts through `CommandLoop::appendCommand` - a console hands down `MainThread::ownQueue()` instead and drains
@@ -301,7 +301,7 @@ gone. `XfTestAssertions.h`, the gtest helper that used to sit in Geometry, lives
 |---|---|---|
 | Picking the active setup below the plugins | DentalGeometry: 8 `getActiveJawPair()` in 5 files, 23 `Case::instance()` in 3 files (2026-11-12) | take the `JawPair` as a parameter, one file at a time, the caller passing `getActiveJawPair()` where it did so before |
 | History actions defined below the plugins | DataModelUtils: `Workflow/WorkflowStepArticulation.cpp` defines `ChangeXfToCBCTAction` and `ChangeJawArticulationAction` and fills a vector of MRMesh actions the caller passes to `applyAiArticulation`, `pushJawXfActions` and `bakeArticulationIntoScan`; only `ArticulationPlugin` appends them | the functions say what they will change, and `ArticulationPlugin` builds the actions, the two classes moving to `SI::HistoryActions` |
-| A console including a plugin | `SmileInspectorApp/ConsoleRunMode.cpp` includes `SmileInspectorPlugins/FastForwardPlugin.h` | MatchTeeth, RealGingiva and FinalPos become steps below the plugins, the run goes through `Workflow::runSteps` and the include goes |
+| A console including a plugin | `SmileInspectorApp/ConsoleRunMode.cpp` includes `SmileInspectorPlugins/FastForwardPlugin.h` | RealGingiva becomes a step below the plugins - MatchTeeth and Final Position are already - the run goes through `Workflow::runSteps` alone and the include goes |
 | Main loop asked and woken through the viewer hard-wired | DataModelUtils (2026-11-27): `WebAuthorization` and `WebRequestFuture` ask `MainThread::viewer().isLoopRunning()`, `WebRequestFuture` wakes through `MainThread::viewer().wake()`, and `CMSCommunication` posts by `MainThread::viewer().postOwn()` - a request has no `MainThread` handed to it | a request is given the `MainThread` of whoever sends it, as the services are; for an asynchronous `MR::WebRequest` the viewer's stays right, its response comes back through `MR::CommandLoop` |
 | Main thread reached through the viewer's loop of its own accord, not through a `MainThread` it is handed | DataModelUtils (2026-11-27): `ExternalStorage` (`sRunOnMainThreadAndWait`) and `CommentsService` (`pollComments_`) post to `Threading::MainThread::viewer()` hard-wired - no longer to `MR::CommandLoop` directly, so the loop is called from `MainThread.cpp` alone, but still not to a `MainThread` the application hands them: neither has a `setMainThread` yet. `ExternalStorage` cannot use `MainThread::runAndWait`: its deadline counts from when the loop starts the command, not from when it is queued (a background tab of the browser runs the loop once a minute). `TaskManager`, the libraries, `ConfigServiceManager`, `WebLogService` and `WebAuthorization` are done: they post through the `MainThread` the application sets right after start (`TaskManager::setMainThread`, `Libraries::setMainThread`, `WebLogService::setMainThread`, `WebAuthorization::setMainThread`); when nobody set it, `WebAuthorization` posts to the viewer's loop, the others do it in place; `WebAuthorization::signOut` is for the main thread only and says so with `fatalError` | each service is given the `MainThread` once, where the application sets it up, and posts through it; in `SmileInspectorConsole` an `appendCommand` is dropped, so until then those services do not answer a console |
 
@@ -338,11 +338,11 @@ nodes with `setAncillary`, swapped the fake gingiva mesh, and attached the Print
 ## Plan: a workflow walked without the plugins
 
 Where we are going: a console runs a case from the scans to the export without linking
-`SmileInspectorPlugins` or `SmileInspectorCommonPlugins` at all. Half of the way is done: Occlusal/Facial,
-Segmentation and Articulation are steps below the plugins (`DataModelUtils/Workflow/WorkflowStep*.cpp`), and a
-run walks them with `Workflow::runSteps` and no dialog. MatchTeeth, RealGingiva and FinalPos are still plugins,
-so `ConsoleRunMode` opens a real window and hands them to `FastForwardPlugin`, and `SmileInspectorConsole`,
-which links no plugin project, cannot get past them.
+`SmileInspectorPlugins` or `SmileInspectorCommonPlugins` at all. Most of the way is done: Occlusal/Facial,
+Segmentation, Articulation, MatchTeeth, Final Position, Staging and Attachments are steps below the plugins
+(`DataModelUtils/Workflow/WorkflowStep*.cpp`), and a run walks them with `Workflow::runSteps` and no dialog.
+RealGingiva is still a plugin, so `ConsoleRunMode` opens a real window and hands it to `FastForwardPlugin`, and
+`SmileInspectorConsole`, which links no plugin project, cannot get past it.
 
 A step of the workflow is a step and not a stage: a stage is what a treatment is broken into, and the
 two would read as one. The vocabulary is already in the right place - `Workflow::IWorkflowState` in
@@ -390,7 +390,7 @@ What does not move by itself is the two-pass habit of a step: `hasWork()` report
 callback only once `isActive()`, and the caller opens the dialog to make that true - see
 `SegmentationPlugin::hasWork`. A step that has no dialog has nothing to activate, so each workflow plugin
 has to be cut in two, the step (the algorithm and the model, no ImGui) and the dialog that drives it -
-the same cut as "algorithms return geometry, DataModel makes the object". The three steps cut so far show the
+the same cut as "algorithms return geometry, DataModel makes the object". The steps cut so far show the
 shape: the step runs `runHeadless` through the `HeadlessRun` it is given, and the plugin is its dialog.
 
 The rest of the way, shortest first: the export permission is the one still read inside a plugin
