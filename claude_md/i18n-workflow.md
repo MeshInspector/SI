@@ -36,10 +36,10 @@ Why this matters: a MeshLib-authored **ribbon button** is translated by *us* bec
 
 **Rule of thumb — "who renders the string decides the domain":**
 
-- If SI has its **own copy/fork** of the UI (its own `.cpp` that includes `DataModelUtils/i18n.h`, or a string in `*Items.json`), the string routes through **SmileInspector / SmileInspectorPlugins** and its translation lives in our main catalogs — no `MeshLib.po` needed.
+- If SI has its **own copy/fork** of the UI (its own `.cpp`, where `DataModelUtils/i18n.h` comes with the PCH, or a string in `*Items.json`), the string routes through **SmileInspector / SmileInspectorPlugins** and its translation lives in our main catalogs — no `MeshLib.po` needed.
 - If the string is rendered by **unmodified MeshLib code** (base `_tr`), it uses the **MeshLib** domain and needs an entry in `MeshLib.po`.
 
-Concrete example: the Settings menu is richly translated even though MeshLib also has a Settings plugin — because SI **forked** it into `source/SmileInspectorCommonPlugins/ViewerSettingsPlugin.cpp` (includes `DataModelUtils/i18n.h`), so e.g. `_tr( "Multisample anti-aliasing (MSAA):" )` there is extracted into `SmileInspector.po`. The same English string also exists in upstream `MeshLib.po`, but SI never uses that copy. Contrast `MRProgressBar.cpp`'s "Cancel", which stays in MeshLib code → MeshLib domain → had to be added to `MeshLib.po`.
+Concrete example: the Settings menu is richly translated even though MeshLib also has a Settings plugin — because SI **forked** it into `source/SmileInspectorCommonPlugins/ViewerSettingsPlugin.cpp` (where the PCH brings `DataModelUtils/i18n.h`), so e.g. `_tr( "Multisample anti-aliasing (MSAA):" )` there is extracted into `SmileInspector.po`. The same English string also exists in upstream `MeshLib.po`, but SI never uses that copy. Contrast `MRProgressBar.cpp`'s "Cancel", which stays in MeshLib code → MeshLib domain → had to be added to `MeshLib.po`.
 
 So before adding a MeshLib string to `MeshLib.po`, first check whether SI already renders it from its own code/JSON (grep SI `source/` for the literal): if so, translate it in `SmileInspector`/`SmileInspectorPlugins` instead.
 
@@ -92,7 +92,7 @@ Three consequences for everyday work:
 | `f_tr( "..." )` | Format string for `fmt::format(...)` | Wraps in `fmt::runtime(...)` |
 | `_t( "..." )` | Compile-time **marker only** for strings stored now, rendered later (history scope names, static arrays of names) | No-op at runtime; xgettext extracts it |
 
-`_t` comes from `MRMesh/MRMeshFwd.h` (transitively included everywhere). `_tr`/`s_tr`/`f_tr` come from `DataModelUtils/i18n.h` and are redefined to route to the SmileInspector domain — **always include `DataModelUtils/i18n.h`** in any `.cpp` that uses them. They call MRViewer, so DataModel and the layers below it do not translate: they return `_t`-marked msgids, and the caller showing the error passes it through `translateError` (cancellation passes untouched).
+`_t` comes from `MRMesh/MRMeshFwd.h` (transitively included everywhere). `_tr`/`s_tr`/`f_tr` come from `DataModelUtils/i18n.h` and are redefined to route to the SmileInspector domain. The header is in the PCH, so a `.cpp` needs no include for it; an explicit one in older files is redundant and goes when a change touches the file. They call MRViewer, so DataModel and the layers below it do not translate: they return `_t`-marked msgids, and the caller showing the error passes it through `translateError` (cancellation passes untouched).
 
 ### The dictionary, and the `_FMT` suffix
 
@@ -204,11 +204,6 @@ Agents work on **disjoint file sets** and can run in parallel (same Agent call, 
 
 ### Post-pass verification
 ```bash
-# Files using macros but missing the include
-for f in $(grep -lE "_tr\(|s_tr\(|f_tr\(" *.cpp **/*.cpp); do
-  grep -q "i18n.h" "$f" || echo "MISSING INCLUDE: $f"
-done
-
 # ImGui::Text( _tr ) violations
 grep -nE "ImGui::Text\s*\(\s*_tr\s*\(" *.cpp
 
