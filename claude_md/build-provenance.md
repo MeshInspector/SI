@@ -115,8 +115,9 @@ otool -L SmileInspector.app/Contents/libs/*.dylib
 
 ## Not yet done
 
-* **Windows and Linux.** Both take their libraries from vcpkg at a pinned baseline, so the versions are
-  already in the repository — but the toolchain and the resolved port versions are not, and
-  `vcpkg list` would record them. Worth adding when someone touches those workflows.
+* **Windows** has its record in another form: an SPDX SBOM of the installed vcpkg tree, attached to the
+  release as `SmileInspector_windows_<version>.spdx.json` (`scripts/sbom/README.md`). It names every port
+  and its resolved version, though not the toolchain.
+* **Linux** has none yet. Worth adding when someone touches that workflow.
 * **The installers.** The file reaches a user who installs the `.app`; whether the MSI and the web build
   should carry one too is an open question.
