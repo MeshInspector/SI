@@ -22,7 +22,8 @@ if(MR_EMSCRIPTEN)
     OpenCTM
     draco
 #    lazperf_s
-#    tinyxml2
+    # the svg ribbon icons of MRViewer's RibbonIcons parse through it, though this viewer draws none
+    tinyxml2
     spdlog
     fmt
     -Wl,--whole-archive
