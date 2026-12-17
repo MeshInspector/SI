@@ -5,6 +5,7 @@
 #include "DataModel/ToothPairId.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace DataModel
@@ -84,9 +85,14 @@ DENTALGEOMETRY_API Proposal propose(
     const std::vector<MeasuredContact>& contacts, float plannedOnJaw, const Limits& limits, float step,
     Allocation allocation = Allocation::PerContact );
 
-// The contacts of the jaw that may carry IPR on stage 0, measured at the final stage; no pontic, no extracted tooth
+// The final contacts of the jaw that may carry IPR on stage 0: no pontic, no extracted tooth, a tooth in the region
 DENTALGEOMETRY_API std::vector<MeasuredContact> measureFinalContacts(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, JawType jawType );
+    const std::shared_ptr<DataModel::JawPair>& jawPair, JawType jawType,
+    const std::optional<DentalBitset>& teethRegion = std::nullopt );
+
+// Whether a tool working on @p teethRegion may give the pair IPR: no region, or one of its teeth in it
+DENTALGEOMETRY_API bool pairInRegion(
+    const DataModel::ToothPairId& toothPair, const std::optional<DentalBitset>& teethRegion );
 
 // The IPR the jaw carries over the whole plan
 DENTALGEOMETRY_API float plannedIPROnJaw( const DataModel::JawPair& jawPair, JawType jawType );
