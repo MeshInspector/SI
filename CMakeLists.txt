@@ -522,29 +522,24 @@ else()
       endforeach()
     endif()
 
-    # Packs icon folders of given resource dirs into resource/icons-<APP_NAME>.zip: MR::RibbonIcons reads only zips once
-    # any is there (MeshLib's own are). Later dir's icons are written over earlier's. The icons go only in the zip: every
-    # copy of a resource dir below leaves its icons folder out, and the pictures code opens by path lie in resource/png
+    # Packs the icons of given resource dirs into resource/icons-<APP_NAME>.zip with scripts/pack_si_icons.py, which the
+    # Windows build runs too (source/PackIconsWithApp.targets): png and svg, a later dir's icon over an earlier's of the
+    # same name. MR::RibbonIcons reads only zips once any is there (MeshLib's own are), so the icons go only in the zip:
+    # every copy of a resource dir below leaves its icons folder out, and the pictures code opens by path lie in
+    # resource/png
     function(si_pack_icons APP_NAME)
       cmake_parse_arguments(PARSE_ARGV 1 PACK "" "" "")
-      set(FOLDERS icons object_icons)
-      set(STAGE_DIR "${CMAKE_BINARY_DIR}/icons_${APP_NAME}")
-      file(REMOVE_RECURSE "${STAGE_DIR}")
+      set(RESOURCE_DIRS)
       foreach(RESOURCE_DIR ${PACK_UNPARSED_ARGUMENTS})
         get_filename_component(RESOURCE_DIR "${RESOURCE_DIR}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
-        foreach(FOLDER ${FOLDERS})
-          file(GLOB_RECURSE ICON_FILES RELATIVE "${RESOURCE_DIR}" "${RESOURCE_DIR}/${FOLDER}/*.png")
-          foreach(ICON_FILE ${ICON_FILES})
-            configure_file("${RESOURCE_DIR}/${ICON_FILE}" "${STAGE_DIR}/${ICON_FILE}" COPYONLY)
-          endforeach()
-        endforeach()
+        list(APPEND RESOURCE_DIRS "${RESOURCE_DIR}")
       endforeach()
       if(NOT Python_EXECUTABLE)
         find_package(Python REQUIRED COMPONENTS Interpreter)
       endif()
       set(ZIP_FILE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/icons-${APP_NAME}.zip")
       execute_process(
-        COMMAND "${Python_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/thirdparty/MeshLib/scripts/pack_icons.py" "${ZIP_FILE}" "${STAGE_DIR}"
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/pack_si_icons.py" "${ZIP_FILE}" ${RESOURCE_DIRS}
         RESULT_VARIABLE PACK_RESULT)
       if(NOT PACK_RESULT EQUAL 0)
         message(FATAL_ERROR "Cannot pack icons into ${ZIP_FILE}")
