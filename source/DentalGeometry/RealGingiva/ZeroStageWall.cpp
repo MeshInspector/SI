@@ -624,7 +624,7 @@ void coarsenWall(
     const int wallFaceCount = int( wall.wall.count() );
     MR::DecimateSettings settings;
     settings.maxError = params.decimationMaxError;
-    settings.maxEdgeLen = params.edgeLengthRatio * scanEdgeLength;
+    settings.maxEdgeLenAfterCollapse = params.edgeLengthRatio * scanEdgeLength;
     settings.region = &wall.wall;
     // the edge of the region is no boundary to the decimation unless named: without this it eats the base ring
     MR::VertBitSet seamVerts = MR::getIncidentVerts( mesh.topology, wall.wall ) &
@@ -635,7 +635,7 @@ void coarsenWall(
     packWall( mesh, wall );
     Logs::info(
         "Zero stage gingiva: the wall decimated from {} to {} faces, edges up to {:.2f} mm", wallFaceCount,
-        wall.wall.count(), settings.maxEdgeLen );
+        wall.wall.count(), settings.maxEdgeLenAfterCollapse );
 }
 
 // The curve and the smoothing of a wall standing next to a low one still dip a little under the base ring.

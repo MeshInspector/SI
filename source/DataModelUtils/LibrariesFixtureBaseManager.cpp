@@ -344,7 +344,7 @@ MR::Expected<MR::Mesh> sLoadMesh( const std::filesystem::path& pathToMesh, const
         MR::DecimateSettings decimParams;
         decimParams.maxError = 1.e-3f; // very small value, since some parts have to be flat
         decimParams.stabilizer = 1.e-6f; // very small value, since some parts have to be flat
-        decimParams.maxEdgeLen = params.decimateMaxEdgeLen;
+        decimParams.maxEdgeLenAfterCollapse = params.decimateMaxEdgeLen;
         MR::decimateMesh( fixtureMesh, decimParams );
 
         fixtureMesh.invalidateCaches();
