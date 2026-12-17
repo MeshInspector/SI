@@ -52,12 +52,22 @@ struct AddedIPR
     float value = 0.f;
 };
 
+// Which limit kept a contact from the IPR it needs
+enum class ShortReason
+{
+    ContactLimit, // maxIprPerContact, with the IPR planned on the contact before
+    JawLimit, // maxIprPerJaw, with the IPR planned on the jaw before and added to deeper overlaps
+    MinimumAboveRoom, // what the limits left is less than minIprPerContact, so nothing was added
+};
+
 // A contact the limits leave overlapping deeper than maxUncompensatedOverlap
 struct ShortContact
 {
     MeasuredContact contact;
     float needed = 0.f;
     float added = 0.f;
+    ShortReason reason = ShortReason::ContactLimit;
+    float roomLeft = 0.f; // what the binding limit still allowed on this contact, mm
 };
 
 struct Proposal

@@ -45,9 +45,9 @@ void logShortContact( const AutoIPR::ShortContact& shortContact )
     const AutoIPR::MeasuredContact& contact = shortContact.contact;
     Logs::info(
         "Auto IPR: teeth {} and {} left short: distance {:.3f} mm with {:.2f} mm planned before, {:.2f} mm needed, "
-        "{:.2f} mm added",
+        "{:.2f} mm added, {} left {:.2f} mm",
         contact.toothPair.toothId.fdi(), contact.toothPair.nextToothId.fdi(), contact.distance, contact.plannedIPR,
-        shortContact.needed, shortContact.added );
+        shortContact.needed, shortContact.added, magic_enum::enum_name( shortContact.reason ), shortContact.roomLeft );
 }
 
 // history
@@ -270,6 +270,8 @@ AutoIPRSummary autoIPR(
         summary.addedTotal += proposal.addedTotal;
         summary.contactCount += int( proposal.additions.size() );
         summary.shortOfNeedCount += int( proposal.shortContacts.size() );
+        summary.shortContacts.insert(
+            summary.shortContacts.end(), proposal.shortContacts.begin(), proposal.shortContacts.end() );
     }
     if ( writeHistory && summary.contactCount > 0 )
         MR::AppendHistory<SI::HistoryActions::IPRChanged>();
@@ -309,6 +311,7 @@ AutoIPRSummary autoIPRWithRedistribution(
         Logs::info( "Auto IPR pass {} of {}: {:.2f} mm added", pass + 1, passCount, passSummary.addedTotal );
         summary.addedTotal += passSummary.addedTotal;
         summary.contactCount += passSummary.contactCount;
+        summary.shortContacts = passSummary.shortContacts;
         if ( passSummary.contactCount == 0 )
             continue;
         for ( const JawType jawType : jawTypes )
@@ -316,6 +319,32 @@ AutoIPRSummary autoIPRWithRedistribution(
     }
     summary.shortOfNeedCount = countOverlapsLeft( jawTypes, limits );
     return summary;
+}
+
+float resetIPR( const std::vector<JawType>& jawTypes, const bool writeHistory )
+{
+    const auto jawPair = DataModel::getActiveJawPair();
+    float removedTotal = 0.f;
+    for ( const JawType jawType : jawTypes )
+        removedTotal += AutoIPR::plannedIPROnJaw( *jawPair, jawType );
+    if ( removedTotal <= 0.f )
+    {
+        Logs::info( "Reset IPR: the jaws carry no IPR" );
+        return 0.f;
+    }
+
+    if ( writeHistory )
+        MR::AppendHistory<SI::HistoryActions::IPRChanged>();
+    for ( const JawType jawType : jawTypes )
+    {
+        const auto iprByPair = TeethIPRUtils::getIPRForJaw( *jawPair, jawType );
+        Logs::info(
+            "Reset IPR: {:.2f} mm removed from the {} jaw over {} contacts",
+            AutoIPR::plannedIPROnJaw( *jawPair, jawType ), toString( jawType ), iprByPair.size() );
+        for ( const auto& [toothPair, iprByStage] : iprByPair )
+            TeethIPRUtils::removeAllTeethIPR( *jawPair, toothPair );
+    }
+    return removedTotal;
 }
 
 } // namespace FinalPosTools
