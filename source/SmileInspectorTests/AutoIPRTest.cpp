@@ -151,19 +151,34 @@ TEST( SmileInspectorTests_AutoIPR, SkipsAContactTheJawCanNoLongerGiveItsMinimum 
     EXPECT_FLOAT_EQ( proposal.shortContacts.front().roomLeft, 0.1f );
 }
 
-TEST( SmileInspectorTests_AutoIPR, RoundedDownGivesNoMoreThanTheOverlap )
+TEST( SmileInspectorTests_AutoIPR, JawOverlapTotalGivesOneStepForTheShallowOverlapsTheRedistributionLeft )
 {
-    const std::vector<AutoIPR::MeasuredContact> contacts{
-        { cCanineLateral, -0.29f, 0.f }, // 0.2, the rest left to the redistribution
-        { cLateralCentral, -0.08f, 0.f }, // under one step: nothing
-    };
+    auto limits = makeLimits();
+    limits.maxUncompensatedOverlap = -0.05f;
+    // contacts the redistribution left 0.005 mm too deep: 0.015 mm in all, one step covers it once shared out
+    std::vector<AutoIPR::MeasuredContact> contacts;
+    for ( const auto& toothPair : { cCanineLateral, cLateralCentral, cCentralCentral } )
+        contacts.push_back( { toothPair, -0.055f, 0.f } );
 
-    const auto proposal = AutoIPR::propose( contacts, 0.f, makeLimits(), cStep, AutoIPR::NeedRounding::DownToStep );
+    const auto proposal = AutoIPR::propose( contacts, 0.f, limits, cStep, AutoIPR::Allocation::JawOverlapTotal );
 
     ASSERT_EQ( proposal.additions.size(), 1u );
-    EXPECT_EQ( proposal.additions.front().toothPair, cCanineLateral );
-    EXPECT_FLOAT_EQ( proposal.additions.front().value, 0.2f );
-    EXPECT_TRUE( proposal.shortContacts.empty() );
+    EXPECT_FLOAT_EQ( proposal.addedTotal, 0.1f );
+}
+
+TEST( SmileInspectorTests_AutoIPR, JawOverlapTotalSharesTheRoundedSumAStepAtATimeDeepestFirst )
+{
+    const std::vector<AutoIPR::MeasuredContact> contacts{
+        { cCanineLateral, -0.25f, 0.f },
+        { cLateralCentral, -0.3f, 0.f },
+    };
+
+    // 0.245 + 0.295 = 0.54, rounded up to 0.6
+    const auto proposal = AutoIPR::propose( contacts, 0.f, makeLimits(), cStep, AutoIPR::Allocation::JawOverlapTotal );
+
+    EXPECT_NEAR( *addedTo( proposal, cLateralCentral ), 0.3f, 1e-5f );
+    EXPECT_NEAR( *addedTo( proposal, cCanineLateral ), 0.3f, 1e-5f );
+    EXPECT_NEAR( proposal.addedTotal, 0.6f, 1e-5f );
 }
 
 TEST( SmileInspectorTests_AutoIPR, AppliesOnTheFirstStageOnTopOfWhatItCarries )

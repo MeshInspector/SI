@@ -32,18 +32,19 @@ float floorToStep( const float value, const float step )
     return step > 0.f ? std::floor( value / step + cStepGridTolerance ) * step : value;
 }
 
-float compensatingIPR(
-    const MeasuredContact& contact, const Limits& limits, const float step, const NeedRounding rounding )
+float neededIPR( const MeasuredContact& contact, const Limits& limits, const float step )
 {
-    const float overlapToCompensate = limits.maxUncompensatedOverlap - contact.distance;
-    return rounding == NeedRounding::UpToStep ? ceilToStep( overlapToCompensate, step )
-                                              : floorToStep( overlapToCompensate, step );
+    const float compensatingIPR = ceilToStep( limits.maxUncompensatedOverlap - contact.distance, step );
+    const float minimumTopUp = ceilToStep( limits.minIprPerContact - contact.plannedIPR, step );
+    return std::max( compensatingIPR, minimumTopUp );
 }
 
-float neededIPR( const float compensating, const MeasuredContact& contact, const Limits& limits, const float step )
+// The first portion a contact gets brings it up to the minimum per contact, every later one is a step
+float nextPortion( const MeasuredContact& contact, const float addedSoFar, const Limits& limits, const float step )
 {
-    const float minimumTopUp = ceilToStep( limits.minIprPerContact - contact.plannedIPR, step );
-    return std::max( compensating, minimumTopUp );
+    if ( addedSoFar > 0.f )
+        return step;
+    return std::max( step, ceilToStep( limits.minIprPerContact - contact.plannedIPR, step ) );
 }
 
 ShortReason shortReason( const bool accepted, const float allowed, const bool contactLimitBinds )
@@ -106,37 +107,14 @@ std::optional<MeasuredContact> measurePair(
         TeethContacts::plannedIPRBetween( *jawPair, toothPair.toothId, toothPair.nextToothId ) };
 }
 
-} // namespace
-
-Limits configuredLimits()
-{
-    return {
-        .minIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.minIprPerContact">(),
-        .maxIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerContact">(),
-        .maxIprPerJaw = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerJaw">(),
-        .maxUncompensatedOverlap =
-            MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxUncompensatedOverlap">(),
-    };
-}
-
-float iprStep()
-{
-    return MLHelpers::getConfig<float, "technical.Plugins.IPRValuesPlugin.IPRValuesPluginParams.incrementStep">();
-}
-
-Proposal propose(
-    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step,
-    const NeedRounding rounding )
+Proposal proposePerContact(
+    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step )
 {
     Proposal proposal;
     float jawRoomLeft = limits.maxIprPerJaw - plannedOnJaw;
     for ( const MeasuredContact* contact : overlapsDeepestFirst( contacts, limits.maxUncompensatedOverlap ) )
     {
-        const float compensating = compensatingIPR( *contact, limits, step, rounding );
-        // rounded down, an overlap under one step is left for the redistribution to spread
-        if ( compensating <= 0.f )
-            continue;
-        const float needed = neededIPR( compensating, *contact, limits, step );
+        const float needed = neededIPR( *contact, limits, step );
         const float contactRoom = limits.maxIprPerContact - contact->plannedIPR;
         const bool contactLimitBinds = contactRoom <= jawRoomLeft;
         const float allowed = floorToStep( std::min( contactRoom, jawRoomLeft ), step );
@@ -157,6 +135,73 @@ Proposal propose(
         }
     }
     return proposal;
+}
+
+Proposal proposeJawOverlapTotal(
+    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step )
+{
+    const auto overlaps = overlapsDeepestFirst( contacts, limits.maxUncompensatedOverlap );
+    float overlapTotal = 0.f;
+    for ( const MeasuredContact* contact : overlaps )
+        overlapTotal += limits.maxUncompensatedOverlap - contact->distance;
+
+    const float tolerance = cStepGridTolerance * step;
+    float budget = ceilToStep( overlapTotal, step );
+    float jawRoomLeft = limits.maxIprPerJaw - plannedOnJaw;
+    std::vector<float> addedByContact( overlaps.size(), 0.f );
+    bool gaveInThisRound = true;
+    while ( budget > tolerance && gaveInThisRound )
+    {
+        gaveInThisRound = false;
+        for ( size_t i = 0; i < overlaps.size() && budget > tolerance; ++i )
+        {
+            const float portion = nextPortion( *overlaps[i], addedByContact[i], limits, step );
+            const float contactRoom = limits.maxIprPerContact - overlaps[i]->plannedIPR - addedByContact[i];
+            if ( portion > std::min( contactRoom, jawRoomLeft ) + tolerance )
+                continue;
+            addedByContact[i] += portion;
+            budget -= portion;
+            jawRoomLeft -= portion;
+            gaveInThisRound = true;
+        }
+    }
+
+    Proposal proposal;
+    for ( size_t i = 0; i < overlaps.size(); ++i )
+    {
+        if ( addedByContact[i] <= 0.f )
+            continue;
+        proposal.additions.push_back( { overlaps[i]->toothPair, addedByContact[i] } );
+        proposal.addedTotal += addedByContact[i];
+    }
+    return proposal;
+}
+
+} // namespace
+
+Limits configuredLimits()
+{
+    return {
+        .minIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.minIprPerContact">(),
+        .maxIprPerContact = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerContact">(),
+        .maxIprPerJaw = MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxIprPerJaw">(),
+        .maxUncompensatedOverlap =
+            MLHelpers::getConfig<float, "clinical.automationTools.autoIPR.maxUncompensatedOverlap">(),
+    };
+}
+
+float iprStep()
+{
+    return MLHelpers::getConfig<float, "technical.Plugins.IPRValuesPlugin.IPRValuesPluginParams.incrementStep">();
+}
+
+Proposal propose(
+    const std::vector<MeasuredContact>& contacts, const float plannedOnJaw, const Limits& limits, const float step,
+    const Allocation allocation )
+{
+    if ( allocation == Allocation::JawOverlapTotal )
+        return proposeJawOverlapTotal( contacts, plannedOnJaw, limits, step );
+    return proposePerContact( contacts, plannedOnJaw, limits, step );
 }
 
 std::vector<MeasuredContact> measureFinalContacts(

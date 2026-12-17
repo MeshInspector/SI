@@ -88,10 +88,10 @@ struct AutoIPRSummary
 // Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the limits
 SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPR(
     const std::vector<JawType>& jawTypes, const AutoIPR::Limits& limits,
-    const AutoIPR::NeedRounding rounding = AutoIPR::NeedRounding::UpToStep, const bool writeHistory = true );
+    const AutoIPR::Allocation allocation = AutoIPR::Allocation::PerContact, const bool writeHistory = true );
 
-// Redistributes the jaws, then repeats Auto IPR and redistribution as many times as the config says; every pass but
-// the last rounds the need down, so the IPR is not overdone before the redistribution spreads what is left
+// Redistributes the jaws, then gives each the sum of its overlaps and redistributes again, as many times as the config
+// says, so the IPR is no more than the redistribution needs; a last pass per contact covers what is left
 SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPRWithRedistribution(
     User& plugin, const IPContactsRedistribution::DirectionType& directionType, const std::vector<JawType>& jawTypes,
     const AutoIPR::Limits& limits, const FinalPosToolsParams& params );
