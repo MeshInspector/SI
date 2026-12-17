@@ -203,7 +203,7 @@ if(MR_EMSCRIPTEN)
       set(WASM_MEMORY_FLAGS "${WASM_MEMORY_FLAGS} -s MAXIMUM_MEMORY=4GB -sASYNCIFY_STACK_SIZE=1048576")
     endif()
 
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -g2 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -DMLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS -fexperimental-library")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -DMLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS -fexperimental-library")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-limited-postlink-optimizations -s USE_FREETYPE=1 -s USE_BOOST_HEADERS=1 ")
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-limited-postlink-optimizations -s USE_BOOST_HEADERS=1 -s USE_FREETYPE=1 ")
 
@@ -245,6 +245,9 @@ if(MR_EMSCRIPTEN)
   set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D_DEBUG -DDEBUG -sASSERTIONS=2")
   set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -sASSERTIONS=2")
   set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} -O0 -sASSERTIONS=2")
+  # The names of the functions are a third of a .wasm kept with -g2: they go to <app>.js.symbols beside it
+  # instead, where a stack of wasm-function[N] frames is read back from
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --emit-symbol-map")
 elseif(UNIX AND NOT APPLE)
   # hold linux-only code to the same warning level and standard conformance as the
   # wasm build, which is the only place these sources are checked otherwise
