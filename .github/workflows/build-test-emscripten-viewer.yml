@@ -91,6 +91,12 @@ jobs:
       - name: Set safe directory for Git
         run: git config --global --add safe.directory '*'
 
+      # The workspace of a self-hosted runner is kept between runs: a checkout cut off half-way - a canceled run - leaves its
+      # .lock files in .git, and every checkout after it fails on them. One job at a time runs here, so none is live
+      - name: Remove stale git locks
+        shell: bash
+        run: find "${GITHUB_WORKSPACE}/.git" -name '*.lock' -type f -print -delete 2>/dev/null || true
+
       # TODO: setup smileinspector-bot account and use its token
       - name: Checkout
         uses: actions/checkout@v7
