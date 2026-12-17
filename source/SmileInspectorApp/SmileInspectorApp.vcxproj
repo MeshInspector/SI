@@ -193,7 +193,7 @@
     <None Include="SmileInspectorWasmConfig.json" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Import Project="$(MeshLibDir)source\PackIcons.targets" />
+  <Import Project="..\PackIconsWithApp.targets" />
   <PropertyGroup>
     <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
   </PropertyGroup>
