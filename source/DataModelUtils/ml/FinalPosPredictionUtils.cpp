@@ -4,6 +4,7 @@
 #include "Geometry/QuatUtils.h"
 
 #include "Utils/FloatUtils.h"
+#include "Utils/StringHelpers.h"
 
 #include "MRMesh/MRQuaternion.h"
 #include "MRMesh/MRRegionBoundary.h"
@@ -111,48 +112,34 @@ std::optional<ValidatedPredictPayload> validatePredictResponse(
     return ValidatedPredictPayload{ .teethNode = &payload["teeth"], .rotationMode = rotationMode };
 }
 
-ToothID parseToothIdFromKey( const std::string& toothKey )
+MR::Expected<ToothID> parseToothIdFromKey( const std::string& toothKey )
 {
-    int universal = 0;
-    try
+    const auto universal = MLHelpers::Strings::toNumber<int>( toothKey );
+    if ( !universal )
     {
-        size_t parsedLen = 0;
-        universal = std::stoi( toothKey, &parsedLen );
-        if ( parsedLen != toothKey.size() )
-        {
-            Logs::error( "AI Final Position: invalid tooth key '{}'.", toothKey );
-            return ToothID{};
-        }
-    }
-    catch ( const std::exception& )
-    {
-        Logs::error( "AI Final Position: invalid tooth key '{}'.", toothKey );
-        return ToothID{};
+        return MR::unexpected( fmt::format( "AI Final Position: invalid tooth key '{}'.", toothKey ) );
     }
 
-    const ToothID tid = ToothID::fromUniversal( universal );
+    const ToothID tid = ToothID::fromUniversal( *universal );
     if ( !tid.isValid() )
     {
-        Logs::error( "AI Final Position: universal tooth id '{}' out of 1..32.", universal );
-        return ToothID{};
+        return MR::unexpected( fmt::format( "AI Final Position: universal tooth id '{}' out of 1..32.", *universal ) );
     }
     return tid;
 }
 
-std::optional<MR::AffineXf3f> parseQuatXf( const Json::Value& xfNode, const std::string& toothKey )
+MR::Expected<MR::AffineXf3f> parseQuatXf( const Json::Value& xfNode, const std::string& toothKey )
 {
     if ( !xfNode.isMember( "quat" ) || !xfNode["quat"].isObject() || !xfNode.isMember( "translation" ) ||
          !xfNode["translation"].isObject() )
     {
-        Logs::error( "AI Final Position: expected quat+translation for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected( fmt::format( "AI Final Position: expected quat+translation for key '{}'.", toothKey ) );
     }
     const Json::Value& qj = xfNode["quat"];
     if ( !qj.isMember( "a" ) || !qj["a"].isNumeric() || !qj.isMember( "b" ) || !qj["b"].isNumeric() ||
          !qj.isMember( "c" ) || !qj["c"].isNumeric() || !qj.isMember( "d" ) || !qj["d"].isNumeric() )
     {
-        Logs::error( "AI Final Position: invalid quaternion json for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected( fmt::format( "AI Final Position: invalid quaternion json for key '{}'.", toothKey ) );
     }
 
     auto quat = MR::Quaternionf( qj["a"].asFloat(), qj["b"].asFloat(), qj["c"].asFloat(), qj["d"].asFloat() );
@@ -161,22 +148,20 @@ std::optional<MR::AffineXf3f> parseQuatXf( const Json::Value& xfNode, const std:
          !xfNode["translation"].isMember( "y" ) || !xfNode["translation"]["y"].isNumeric() ||
          !xfNode["translation"].isMember( "z" ) || !xfNode["translation"]["z"].isNumeric() )
     {
-        Logs::error( "AI Final Position: invalid translation json for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected( fmt::format( "AI Final Position: invalid translation json for key '{}'.", toothKey ) );
     }
     MR::Vector3f translation;
     MR::deserializeFromJson( xfNode["translation"], translation );
 
     if ( !Utils::Float::isFinite( quat ) || !Utils::Float::isFinite( translation ) )
     {
-        Logs::error( "AI Final Position: non-finite quat/translation for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected(
+            fmt::format( "AI Final Position: non-finite quat/translation for key '{}'.", toothKey ) );
     }
 
     if ( QuatUtils::isDegenerateNorm( quat ) )
     {
-        Logs::error( "AI Final Position: zero-length quaternion for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected( fmt::format( "AI Final Position: zero-length quaternion for key '{}'.", toothKey ) );
     }
     quat = quat.normalized();
 
@@ -186,30 +171,22 @@ std::optional<MR::AffineXf3f> parseQuatXf( const Json::Value& xfNode, const std:
     return finalXf;
 }
 
-std::optional<MR::AffineXf3f> parseMatrixXf( const Json::Value& xfNode, const std::string& toothKey )
+MR::Expected<MR::AffineXf3f> parseMatrixXf( const Json::Value& xfNode, const std::string& toothKey )
 {
     if ( !xfNode.isMember( "XF" ) || !xfNode["XF"].isObject() )
     {
-        Logs::error( "AI Final Position: expected MeshLib XF object for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected( fmt::format( "AI Final Position: expected MeshLib XF object for key '{}'.", toothKey ) );
     }
 
     MR::AffineXf3f finalXf;
     const Json::Value& xfOnlyNode = xfNode["XF"];
-    try
-    {
-        MR::deserializeFromJson( xfOnlyNode, finalXf );
-    }
-    catch ( ... )
-    {
-        Logs::error( "AI Final Position: failed to deserialize MeshLib XF for key '{}'.", toothKey );
-        return std::nullopt;
-    }
+    // no throw: it reads an object, checked above, and checks types of its members itself
+    MR::deserializeFromJson( xfOnlyNode, finalXf );
 
     if ( !Utils::Float::isFinite( finalXf ) )
     {
-        Logs::error( "AI Final Position: non-finite MeshLib XF transform for key '{}'.", toothKey );
-        return std::nullopt;
+        return MR::unexpected(
+            fmt::format( "AI Final Position: non-finite MeshLib XF transform for key '{}'.", toothKey ) );
     }
 
     // Guards against the server returning a matrix with shear/reflection/scale that would
@@ -221,26 +198,20 @@ std::optional<MR::AffineXf3f> parseMatrixXf( const Json::Value& xfNode, const st
     // either relax the eps in XfUtils::isOrthonormal or restore a local check.
     if ( !XfUtils::isOrthonormal( finalXf.A ) )
     {
-        Logs::error(
-            "AI Final Position: non-orthonormal rotation for key '{}' (det = {:.4f}).", toothKey, finalXf.A.det() );
-        return std::nullopt;
+        return MR::unexpected(
+            fmt::format(
+                "AI Final Position: non-orthonormal rotation for key '{}' (det = {:.4f}).", toothKey,
+                finalXf.A.det() ) );
     }
 
     return finalXf;
 }
 
-std::optional<std::vector<ToothWork>> prepareToothWorks(
+std::vector<ToothWork> prepareToothWorks(
     const DentalContainer<std::shared_ptr<DataModel::Tooth>>& teeth, const DataModel::ToMlBasisXfs& toMlXfs,
-    bool predictFromCurrent, const DentalContainer<MR::AffineXf3f>& currentToothXfSnapshot, std::string& outErr )
+    bool predictFromCurrent, const DentalContainer<MR::AffineXf3f>& currentToothXfSnapshot,
+    const size_t fpsSampleCount )
 {
-    const int fpsSampleCountCfg = MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.fpsSampleCount">();
-    if ( fpsSampleCountCfg <= 0 )
-    {
-        outErr = fmt::format( "AI Final Position: configured fpsSampleCount must be > 0, got {}.", fpsSampleCountCfg );
-        return std::nullopt;
-    }
-    const size_t fpsSampleCount = static_cast<size_t>( fpsSampleCountCfg );
-
     std::vector<ToothWork> toothWorks;
     toothWorks.reserve( static_cast<size_t>( teeth.count() ) );
     for ( const auto& tooth : teeth )

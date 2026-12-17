@@ -31,6 +31,7 @@
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/TaskManager.h"
+#include "DataModelUtils/TeethXf.h"
 #include "DataModelUtils/WebServices/LCSCommunication.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
@@ -499,6 +500,20 @@ void sApplyXfToJaws()
 AppStatePlugin::AppStatePlugin()
 {
     sInstance = this;
+    // xf set by whatever layer comes as one change, not as many of single objects
+    TeethXf::setWatching(
+        { .pause =
+              []()
+          {
+              if ( auto* const plugin = instance() )
+                  plugin->stopMonitoringChangesXf();
+          },
+          .resume =
+              []()
+          {
+              if ( auto* const plugin = instance() )
+                  plugin->startMonitoringChangesXf();
+          } } );
 }
 
 AppStatePlugin::~AppStatePlugin()
@@ -1165,51 +1180,11 @@ MRVIEWER_PLUGIN_REGISTRATION( AppStatePlugin )
 namespace AppState
 {
 
-static void changeCrownXf( const std::shared_ptr<DataModel::Tooth>& tooth, const MR::AffineXf3f& xf )
-{
-    const auto jawPair = DataModel::getJawPairFromChild( tooth );
-    if ( const auto crown = DataModel::getCrown( jawPair, tooth->getToothID() ) )
-        crown->setXf( xf );
-}
-
 DentalBitset changeTeethXfWithGroupingXfSignals(
     const DentalContainer<std::shared_ptr<DataModel::Tooth>>& teeth, const DentalContainer<MR::AffineXf3f>& transforms,
     const bool sendSignal )
 {
-    const auto appStatePlugin = AppStatePlugin::instance();
-    if ( appStatePlugin )
-        appStatePlugin->stopMonitoringChangesXf();
-
-    const bool doTransformCrowns = MLHelpers::getConfig<bool, "technical.DoTransformCrownsAccordingToStages">();
-
-    DentalBitset changedIdsXf;
-    for ( const std::shared_ptr<DataModel::Tooth>& tooth : teeth )
-    {
-        const auto tid = tooth->getToothID();
-        if ( transforms.index()[tid] )
-        {
-            const MR::AffineXf3f& xf = transforms[tid];
-            if ( tooth->xf() != xf )
-            {
-                tooth->setXf( xf );
-                changedIdsXf.insert( tid );
-
-                if ( doTransformCrowns )
-                    changeCrownXf( tooth, xf );
-            }
-        }
-    }
-
-    // restart sending change xf signals for plugins
-    if ( appStatePlugin )
-        appStatePlugin->startMonitoringChangesXf();
-
-    if ( sendSignal && !changedIdsXf.empty() )
-    {
-        EventDataTeethChanged eventData{ changedIdsXf };
-        DataModel::signal()( { Event::Type::TeethXfChanged, &eventData } );
-    }
-    return changedIdsXf;
+    return TeethXf::setTeethXf( teeth, transforms, sendSignal );
 }
 
 DentalBitset changePonticsXfWithGroupingXfSignals(

@@ -2,7 +2,6 @@
 
 #include "CustomMRVolumeRenderingPlugin.h"
 #include "ExportLazyPlugin.h"
-#include "FinalPosPredictionUtils.h"
 #include "TeethArchShapeWidget.h"
 
 #include "SmileInspectorCommonPlugins/AnimationPlugin.h"
@@ -28,12 +27,10 @@
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
+#include "DataModelUtils/FinalPos/FinalPosPredictor.h"
+#include "DataModelUtils/FinalPos/FinalPosTools.h"
 #include "DataModelUtils/ml/FinalPosMlExport.h"
 #include "DataModelUtils/ToothChartUtils.h"
-#include "DataModelUtils/WebServices/WebAuthorization.h"
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
-#include "DataModelUtils/WebServices/WebSettings.h"
 
 #include "DentalGeometry/CreateArch.h"
 #include "DentalGeometry/IPContactsRedistribution.h"
@@ -51,33 +48,19 @@
 #include "Geometry/ArchFormOffset.h"
 #include "Geometry/DentalMeshGeometryUtils.h"
 
-#include "Utils/FileIO.h"
-#include "Utils/RandomUtils.h"
-#include "Utils/SensitiveLogger.h"
-
-#include "MRMesh/MRBase64.h"
 #include "MRMesh/MRCombinedHistoryAction.h"
-#include "MRMesh/MRPointsSave.h"
 #include "MRMesh/MRStringConvert.h"
-#include "MRMesh/MRUniqueTemporaryFolder.h"
-#include "MRMesh/MRZip.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRFileDialog.h"
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonSchema.h"
-#include "MRViewer/MRWebRequest.h"
 
 #include <fmt/format.h>
 #include <fmt/ranges.h>
-#include <json/value.h>
-#include <json/writer.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <filesystem>
-#include <fstream>
-#include <thread>
 
 namespace
 {
@@ -579,7 +562,7 @@ void FinalPosPlugin::updateGlowHighlight_()
 
     DentalBitset teeth;
     if ( teethGlow.enabled && inputs.region )
-        teeth = FinalPosTools::movableTeeth( activeJawType_, { .teethRegion = inputs.region } );
+        teeth = FinalPos::movableTeeth( jawPair_, activeJawType_, { .teethRegion = inputs.region } );
     for ( const auto& toothIt : DataModel::getTeeth( jawPair ) )
     {
         const auto& tooth = toothIt.value();
@@ -801,8 +784,8 @@ void FinalPosPlugin::drawToolsGrid_()
             {
                 if ( fixMidLine_ &&
                      MLHelpers::getConfig<bool, "clinical.automationTools.closeDiastemaFirstOnRedistribute">() )
-                    closeDiastema( jawType, *this, params );
-                redistribute( directionType_, jawType, *this, params );
+                    closeDiastema( jawType, *this, jawPair_, params );
+                redistribute( directionType_, jawType, *this, jawPair_, params );
             }
         }
         Logs::info( "Redistribute IP contacts -- applied" );
@@ -1382,7 +1365,7 @@ void FinalPosPlugin::redesignArchForm_()
             .missedToothThreshold = missedToothThreshold,
             .measureContact = TeethContacts::ContactMeasurer::atTreatmentEnd( *jawPair_ ) };
 
-        const auto movable = FinalPosTools::movableTeeth( jawType, { .teethRegion = selectedMovableTeeth_() } );
+        const auto movable = FinalPos::movableTeeth( jawPair_, jawType, { .teethRegion = selectedMovableTeeth_() } );
 
         const auto redesignedTeeth = RedesignArch::buildNewArch( jawPair_, jawType, params, transforms, movable );
         for ( const auto& xf : redesignedTeeth.transforms )
@@ -1454,56 +1437,6 @@ void FinalPosPlugin::runAiFinalPositionPredictionHeadless(
     runAiFinalPositionPrediction_(
         modelId, region, /*predictFromCurrent=*/true, /*chargeMeteredAction=*/false, std::move( onDone ),
         std::move( onError ) );
-}
-
-void FinalPosPlugin::resolveAiModelByName(
-    const std::string& modelName, std::function<void( const std::string& )> onResolved,
-    std::function<void( const std::string& )> onError )
-{
-    aiModelsService_.fetchModels(
-        [modelName, onResolved, onError]( const std::vector<FinalPosAiModelsService::ModelInfo>& models )
-        {
-            std::string matchedId;
-            int matches = 0;
-            std::string available;
-            for ( const auto& m : models )
-            {
-                if ( !available.empty() )
-                    available += ", ";
-                available += m.name;
-                if ( m.name == modelName )
-                {
-                    ++matches;
-                    matchedId = m.modelId;
-                }
-            }
-            if ( matches == 1 )
-            {
-                if ( onResolved )
-                    onResolved( matchedId );
-            }
-            else if ( matches == 0 )
-            {
-                if ( onError )
-                    onError(
-                        fmt::format(
-                            "AI Final Position model '{}' not found. Available models: [{}]", modelName,
-                            available.empty() ? std::string( "none" ) : available ) );
-            }
-            else
-            {
-                if ( onError )
-                    onError(
-                        fmt::format(
-                            "AI Final Position model name '{}' is ambiguous ({} models share it); cannot select by name.",
-                            modelName, matches ) );
-            }
-        },
-        [onError]( const std::string& err )
-        {
-            if ( onError )
-                onError( fmt::format( "failed to fetch AI Final Position models: {}", err ) );
-        } );
 }
 
 void FinalPosPlugin::drawArchExpansionSettings_()
@@ -1837,15 +1770,16 @@ void FinalPosPlugin::drawToolsRegionChart_()
     chart->drawTeethRow( JawType::Lower, chartWidth, ImGui::GetCursorPos(), behavior );
 }
 
-void FinalPosPlugin::applyAiPostProcessing_( const DentalBitset& region, const bool writeHistory )
+void FinalPosPlugin::applyAiPostProcessing_(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const DentalBitset& region, const bool writeHistory )
 {
     if ( MLHelpers::getConfig<bool, "technical.FinalPosPlugin.AIPrediction.applyFinalPosAIPostProcessing">() )
     {
         // SP:: we apply post processing for both jaws since AI must be applied for both
         const FinalPosTools::FinalPosToolsParams params{ .writeHistory = writeHistory, .teethRegion = region };
-        FinalPosTools::levelingCentralIncisors( *this, params );
-        FinalPosTools::closeDiastema( *this, params );
-        FinalPosTools::redistribute( directionType_, *this, params );
+        FinalPosTools::levelingCentralIncisors( *this, jawPair, params );
+        FinalPosTools::closeDiastema( *this, jawPair, params );
+        FinalPosTools::redistribute( directionType_, *this, jawPair, params );
     }
 }
 
@@ -1867,553 +1801,56 @@ void FinalPosPlugin::runAiFinalPositionPrediction_(
             onError( msg );
     };
 
-    const auto& jawPair = DataModel::getActiveJawPair();
-    if ( !jawPair )
+    auto request =
+        FinalPos::makePredictionRequest(
+        jawPair_, region,
+        { .modelId = modelId, .predictFromCurrent = predictFromCurrent, .chargeMeteredAction = chargeMeteredAction } );
+    if ( !request )
     {
-        reportError( "AI Final Position: no active jaw pair." );
+        reportError( request.error() );
         return;
     }
 
-    const int finalStageIndex = DataModel::StageController::instance().getFinal().index;
-
-    // Pass non-movable teeth as `locked_teeth`. Extracted teeth aren't returned by getTeethPresented.
-    DentalContainer<std::shared_ptr<DataModel::Tooth>> teeth;
-    std::vector<std::string> lockedTeethUniversalIds;
-    for ( const auto& toothIt : DataModel::getTeethPresented( jawPair, finalStageIndex, JawType::Unknown ) )
-    {
-        if ( !toothIt.value() )
-            continue;
-        const ToothID tid = toothIt.id();
-        teeth[tid] = toothIt.value();
-        // a tooth outside the region keeps its status; the model is only told it may not move
-        if ( !DataModel::isToothMovable( jawPair, tid ) || !region[tid] )
-            lockedTeethUniversalIds.push_back( fmt::format( "{:02d}", tid.universal() ) );
-    }
-    if ( teeth.empty() )
-    {
-        reportError( "AI Final Position: no teeth to export." );
-        return;
-    }
-
-    // EK: TODO: maybe send request 2-3 times "from current position" to improve the entire result
-    // first "cold" run is ~10 seconds, then 3-4 seconds (without necessity to prepare an archive)
-
-    // Snapshot FinePos-movable teeth on the main thread; the worker uses this bitset (not the live model)
-    // to decide which response transforms to apply. Bail early if nothing is movable.
-    DentalBitset movableTids;
-    for ( const auto& tooth : teeth )
-    {
-        if ( tooth.value() && DataModel::isToothMovableInFinePos( jawPair, tooth.id() ) )
-            movableTids.insert( tooth.id() );
-    }
-    movableTids = movableTids & region;
-    if ( movableTids.count() == 0 )
-    {
-        reportError( "AI Final Position: no tooth of the region is movable in final position." );
-        return;
-    }
-
-    // TODO: get rid of preXf by using the ML-prediction service in SI default basis
-    // Crown is stored in basis of its own jaw, and upper jaw carries articulation: without it that arch
-    // reaches model in pose it stood in before bite was found
-    const auto maybeToMlXfs = DataModel::buildJawsToMlBasisXfs( jawPair, DataModel::getMlBasisDirections() );
-    if ( !maybeToMlXfs )
-    {
-        reportError( "AI Final Position: " + maybeToMlXfs.error() );
-        return;
-    }
-    const DataModel::ToMlBasisXfs& toMlXfs = *maybeToMlXfs;
-
-    const std::string sentCaseId = DataModel::Case::instance().getCaseName();
-
-    // Snapshot per-tooth state (and model id / predictFromCurrent) on the main thread so the worker never
-    // touches the live model: currentToothXfSnapshot = current positions the prediction is a delta on top of;
-    // currentFinalXfSnapshot = previous final xf, used at apply time to skip unchanged teeth.
-    const std::string sentModelId = modelId;
-    DentalContainer<MR::AffineXf3f> currentToothXfSnapshot;
-    DentalContainer<MR::AffineXf3f> currentFinalXfSnapshot;
-    for ( const auto& tooth : teeth )
-    {
-        if ( !tooth.value() )
-            continue;
-        const ToothID tid = tooth.id();
-        currentFinalXfSnapshot[tid] = tooth.value()->getStages().getFinalXf();
-        if ( predictFromCurrent )
-            currentToothXfSnapshot[tid] = tooth.value()->xf();
-    }
-
-    // Run preparation / network I/O in the progress-bar worker thread so the main thread stays responsive.
-    // The returned post-processing lambda updates the data model (history, transforms, UI) on the main thread.
+    // Preparation and network I/O on the progress-bar worker, so the main thread stays responsive; the returned
+    // post-processing updates the data model (history, transforms, UI) on the main thread
     MR::ProgressBar::orderWithMainThreadPostProcessing(
         _tr( "AI Final Position" ),
-        [this, progressHolder, jawPair, teeth, region, movableTids, toMlXfs, sentCaseId, sentModelId,
-         predictFromCurrent, chargeMeteredAction, currentToothXfSnapshot, currentFinalXfSnapshot,
-         lockedTeethUniversalIds, reportError, onDone]() -> std::function<void()>
+        [this, progressHolder, jawPair = jawPair_, request = std::move( *request ), region, reportError,
+         onDone]() -> std::function<void()>
         {
-            try
+            MR::ProgressBar::nextTask( _tr( "AI Final Position" ) );
+            auto prediction = FinalPos::predict( request, MR::ProgressBar::callBackSetProgress );
+            if ( !prediction && prediction.error() == MR::stringOperationCanceled() )
+                cancelProgress_();
+            // applied to the pair it was asked for, the dialog closed meanwhile or not: it is paid for
+            return [this, progressHolder, jawPair, prediction = std::move( prediction ), region, reportError, onDone]()
             {
-                MR::ProgressBar::nextTask( _tr( "AI Final Position" ) );
-                MR::ProgressBar::callBackSetProgress( 0.02f );
-
-                // Instrument the two logical phases separately: local archive preparation (tooth sampling,
-                // XYZ/zip/base64) and the remote service call (token refresh + POST + long-polling).
-                const auto archivePrepStart = std::chrono::steady_clock::now();
-
-                struct ScopedZipCleanup
+                if ( !prediction )
                 {
-                    std::filesystem::path requestZip;
-                    ~ScopedZipCleanup()
-                    {
-                        std::error_code cleanupEc;
-                        if ( !requestZip.empty() )
-                            std::filesystem::remove( requestZip, cleanupEc );
-                    }
-                };
-
-                // Worker-local result fields, captured by value into the post-processing lambda (the ProgressBar
-                // contract guarantees the worker completes before the post-process runs).
-                std::string error; // non-empty -> show modal on main thread
-                DentalContainer<MR::AffineXf3f> newTeethXf; // transforms to apply on main thread
-                DentalBitset changedIds; // ids for history action
-                int applied = 0; // number of transforms above identity threshold
-                size_t responseTransformsCount = 0; // for warning if none were applied
-                size_t preparedTeethCount = 0; // for info log
-                std::string tempRootStr; // for info log
-
-                // Builds the main-thread post-processing lambda, snapshotting worker-local state at the point
-                // of return; each early-exit returns makePostProcess().
-                auto makePostProcess = [&]() -> std::function<void()>
-                {
-                    return [this, progressHolder, error, region, newTeethXf, changedIds, applied,
-                            responseTransformsCount, preparedTeethCount, tempRootStr, reportError, onDone]()
-                    {
-                        if ( !error.empty() )
-                        {
-                            reportError( error );
-                            return;
-                        }
-
-                        // STEP 9: notify model/UI after final transform updates (runs on main thread).
-                        if ( applied > 0 )
-                        {
-                            SCOPED_HISTORY( "AI Final Position" );
-                            MR::AppendHistory<FinalPosTools::HistoryActionFinePos>( *this, changedIds );
-                            TeethTransforms::updateTeethFinalTransformsInDataModel(
-                                DataModel::getActiveJawPair(), newTeethXf );
-                            FinalPosTools::updateTeethXf();
-                            applyAiPostProcessing_( region );
-                        }
-                        else if ( responseTransformsCount > 0 )
-                        {
-                            Logs::warn(
-                                "AI Final Position: response had {} transform entries, but none were applied.",
-                                responseTransformsCount );
-                        }
-                        Logs::info(
-                            "AI Final Position: prepared {} tooth clouds in {} and applied {} transforms.",
-                            preparedTeethCount, tempRootStr, applied );
-                        if ( onDone )
-                            onDone();
-                    };
-                };
-
-                // STEP 0: charge the metered action. Done here, on the worker thread, because the request is
-                // synchronous and would freeze the UI if issued from the caller; see AI Articulation.
-                if ( chargeMeteredAction )
-                {
-                    const auto& cloudId = DataModel::Case::instance().getCloudCMSId();
-                    const auto charged =
-                        WebServices::chargeMeteredAction( cloudId, WebServices::MeteredAction::AI_FINAL_POSITION );
-                    if ( !charged )
-                    {
-                        error = charged.error();
-                        return makePostProcess();
-                    }
+                    reportError( prediction.error() );
+                    return;
                 }
 
-                // STEP 1: create temporary working folder for request payload.
-                const auto tempFolder = MR::UniqueTemporaryFolder();
-                const std::filesystem::path tempRoot = tempFolder;
-                tempRootStr = MR::utf8string( tempRoot );
-                ScopedZipCleanup cleanup;
-
-                Json::Value basesRoot( Json::objectValue );
-                std::vector<ToothID> preparedTids;
-
-                // STEPS 2-3: filter teeth, then run FPS sampling and bases.json entry build in parallel.
-                auto toothWorksOpt = FinalPosPredictionUtils::prepareToothWorks(
-                    teeth, toMlXfs, predictFromCurrent, currentToothXfSnapshot, error );
-                if ( !toothWorksOpt )
-                    return makePostProcess();
-                std::vector<FinalPosPredictionUtils::ToothWork> toothWorks = std::move( *toothWorksOpt );
-                MR::ProgressBar::callBackSetProgress( 0.06f );
-
-                // STEP 4 (serial): write Crown_##.xyz files and merge basesRoot / preparedTids.
-                // Serial keeps the merge order stable across runs and avoids unsafe concurrent FS writes in WASM.
-                preparedTids.reserve( toothWorks.size() );
-                const size_t sampledCount = std::count_if(
-                    toothWorks.begin(), toothWorks.end(),
-                    []( const FinalPosPredictionUtils::ToothWork& w ) { return w.sampled; } );
-                size_t savedCount = 0;
-                for ( auto& w : toothWorks )
+                // notify model/UI after final transform updates
+                if ( prediction->applied > 0 )
                 {
-                    if ( !w.sampled )
-                        continue;
-                    const std::filesystem::path cloudPath = tempRoot / fmt::format( "Crown_{}.xyz", w.toothKey );
-                    if ( const auto saved = MR::PointsSave::toXyz( w.cloud, cloudPath ); !saved.has_value() )
-                    {
-                        Logs::warn(
-                            "AI Final Position: failed to write cloud for tooth {}: {}", w.tid.fdi(), saved.error() );
-                        continue;
-                    }
-                    w.ok = true;
-                    basesRoot[w.toothKey] = std::move( w.perTooth );
-                    preparedTids.push_back( w.tid );
-                    ++savedCount;
-                    MR::ProgressBar::callBackSetProgress( 0.06f + 0.04f * float( savedCount ) / float( sampledCount ) );
+                    SCOPED_HISTORY( "AI Final Position" );
+                    MR::AppendHistory<FinalPosTools::HistoryActionFinePos>( *this, prediction->changedIds );
+                    FinalPos::applyPrediction( jawPair, *prediction );
+                    applyAiPostProcessing_( jawPair, region );
                 }
-                MR::ProgressBar::callBackSetProgress( 0.10f );
-
-                if ( preparedTids.empty() )
+                else if ( prediction->responseTransformsCount > 0 )
                 {
-                    error = "AI Final Position: no crowns were prepared for request.";
-                    return makePostProcess();
+                    Logs::warn(
+                        "AI Final Position: response had {} transform entries, but none were applied.",
+                        prediction->responseTransformsCount );
                 }
-                preparedTeethCount = preparedTids.size();
-
-                if ( !Utils::FileIO::saveUTF8JsonToFile( basesRoot, tempRoot / "bases.json" ) )
-                {
-                    error = "AI Final Position: failed to write bases.json.";
-                    return makePostProcess();
-                }
-                MR::ProgressBar::callBackSetProgress( 0.15f );
-
-                // STEP 5: archive tempRoot. Archive contains exactly: Crown_##.xyz and bases.json in zip root.
-                cleanup.requestZip = tempRoot.parent_path() / fmt::format( "{}.zip", tempRoot.filename().string() );
-                const std::filesystem::path& requestZip = cleanup.requestZip;
-                if ( const auto zipRes = MR::compressZip( requestZip, tempRoot, MR::CompressZipSettings{} ); !zipRes )
-                {
-                    error = fmt::format( "AI Final Position: failed to create request zip: {}", zipRes.error() );
-                    return makePostProcess();
-                }
-
-                // STEP 6: read zip bytes and build request JSON body { "zip_bytes_b64": <base64> }.
-                std::ifstream zipStream( requestZip, std::ios::binary );
-                if ( !zipStream )
-                {
-                    error = "AI Final Position: failed to open request zip for reading.";
-                    return makePostProcess();
-                }
-                std::vector<std::uint8_t> zipBytes(
-                    ( std::istreambuf_iterator<char>( zipStream ) ), std::istreambuf_iterator<char>() );
-
-                // Server-side MAX_UPLOAD_BYTES guards the decoded zip; reject early with a specific message
-                // instead of letting the request fail with zip_too_large.
-                const int maxRequestZipBytesCfg =
-                    MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.maxRequestZipBytes">();
-                if ( maxRequestZipBytesCfg <= 0 )
-                {
-                    error = fmt::format(
-                        "AI Final Position: configured maxRequestZipBytes must be > 0, got {}.",
-                        maxRequestZipBytesCfg );
-                    return makePostProcess();
-                }
-                const std::size_t maxRequestZipBytes = static_cast<std::size_t>( maxRequestZipBytesCfg );
-                if ( zipBytes.size() > maxRequestZipBytes )
-                {
-                    error = fmt::format(
-                        "AI Final Position: request zip is {} bytes, exceeds server limit of {} bytes.",
-                        zipBytes.size(), maxRequestZipBytes );
-                    return makePostProcess();
-                }
-
-                // Fresh per click; stable across this call's 202-PROCESSING retries so the server dedupes.
-                // (Could derive from an input checksum to cache repeats - see final-pos-ml.md TODO.)
-                const std::string idempotencyKey = Utils::Random::generateUuidStr();
-                Json::Value requestBody( Json::objectValue );
-                requestBody["idempotency_key"] = idempotencyKey;
-                requestBody["case_id"] = sentCaseId;
-                requestBody["zip_bytes_b64"] = MR::encode64( zipBytes.data(), zipBytes.size() );
-                // Omit model_id when the user hasn't picked a specific model: server-side default applies.
-                if ( !sentModelId.empty() )
-                    requestBody["model_id"] = sentModelId;
-                // Always send `locked_teeth` (empty array when nothing is locked) per the API contract.
-                Json::Value lockedTeethJson( Json::arrayValue );
-                for ( const auto& uniId : lockedTeethUniversalIds )
-                    lockedTeethJson.append( uniId );
-                requestBody["locked_teeth"] = std::move( lockedTeethJson );
-
-                Json::StreamWriterBuilder writerBuilder;
-                writerBuilder["indentation"] = "";
-                const std::string requestBodyStr = Json::writeString( writerBuilder, requestBody );
-
-                // case_id and the base64 zip payload are treated as PII -> Sensitive sink for sanitization.
-                Logs::Sensitive::info( "AI Final Position: /predict request: {}", requestBodyStr );
-                // Raw bytes are now redundantly held in requestBody as base64 - free them to halve peak memory
-                // (matters on memory-constrained WASM builds).
-                zipBytes.clear();
-                zipBytes.shrink_to_fit();
-
-                const auto archivePrepDurationMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                       std::chrono::steady_clock::now() - archivePrepStart )
-                                                       .count();
-                Logs::info( "AI Final Position: archive preparation took {} ms.", archivePrepDurationMs );
-                MR::ProgressBar::callBackSetProgress( 0.25f );
-
-                // STEP 7: POST to /predict with long-polling (200 = done, 202 = retry).
-                // Fetch a fresh bearer token once; its TTL outlives the retry budget.
-                const auto serviceStart = std::chrono::steady_clock::now();
-                const auto accessToken = WebServices::WebAuthorization::instance().getAccessTokenRefreshIfNeeded();
-                if ( !accessToken )
-                {
-                    error = fmt::format( "AI Final Position: failed to obtain access token: {}", accessToken.error() );
-                    return makePostProcess();
-                }
-
-                const std::string authHeader = "Bearer " + accessToken.value();
-
-                const std::string aiFinalPosPredictPath =
-                    MLHelpers::getConfig<std::string, "technical.FinalPosPlugin.AIPrediction.predictPath">();
-                const std::string predictUrl =
-                    WebServices::getEnvironment().webConfigurationServiceUrl + aiFinalPosPredictPath;
-
-                // Retry loop: 200 -> break, 202 -> wait + retry with the same idempotency_key, errors -> report.
-                // Backend typically completes within ~10 s; the timeout budget gives ~3x margin.
-                const std::chrono::milliseconds PREDICT_POLL_INTERVAL{
-                    MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.predictPollIntervalMs">() };
-                const std::chrono::milliseconds PREDICT_TIMEOUT{
-                    MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.predictTimeoutMs">() };
-                const std::chrono::milliseconds PREDICT_CANCEL_POLL_INTERVAL{
-                    MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.predictCancelPollIntervalMs">() };
-                const int httpSessionTimeoutMs =
-                    MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.httpSessionTimeoutMs">();
-                if ( PREDICT_POLL_INTERVAL.count() <= 0 || PREDICT_TIMEOUT.count() <= 0 ||
-                     PREDICT_CANCEL_POLL_INTERVAL.count() <= 0 || httpSessionTimeoutMs <= 0 )
-                {
-                    error = fmt::format(
-                        "AI Final Position: invalid polling config (pollIntervalMs={}, timeoutMs={}, cancelPollIntervalMs={}, httpSessionTimeoutMs={}); all must be > 0.",
-                        PREDICT_POLL_INTERVAL.count(), PREDICT_TIMEOUT.count(), PREDICT_CANCEL_POLL_INTERVAL.count(),
-                        httpSessionTimeoutMs );
-                    return makePostProcess();
-                }
-
-                // Pseudo-progress while polling: interpolate start..end over elapsed/timeout so the bar isn't
-                // stuck while waiting for inference. Final 0.95-1.0 is reserved for response parsing.
-                const float kPollProgressStart = 0.25f;
-                const float kPollProgressEnd = 0.95f;
-                const auto pollProgressBaseTime = std::chrono::steady_clock::now();
-                const auto reportPollProgress = [&]()
-                {
-                    const auto elapsed = std::chrono::steady_clock::now() - pollProgressBaseTime;
-                    const float frac = std::clamp(
-                        std::chrono::duration<float>( elapsed ).count() /
-                            std::chrono::duration<float>( PREDICT_TIMEOUT ).count(),
-                        0.0f, 1.0f );
-                    MR::ProgressBar::callBackSetProgress(
-                        kPollProgressStart + frac * ( kPollProgressEnd - kPollProgressStart ) );
-                };
-
-                Json::Value predictResponse;
-                const auto pollDeadline = pollProgressBaseTime + PREDICT_TIMEOUT;
-                static const std::vector<int> kPredictAcceptedCodes{ 200, 202 };
-                for ( int attempt = 1;; ++attempt )
-                {
-                    if ( MR::ProgressBar::isCanceled() )
-                    {
-                        cancelProgress_();
-                        error = MR::stringOperationCanceled();
-                        return makePostProcess();
-                    }
-                    reportPollProgress();
-
-                    MR::WebRequest req( predictUrl );
-                    req.setMethod( MR::WebRequest::Method::Post );
-                    req.setHeaders( {
-                        { "Content-Type", "application/json" },
-                        { "Authorization", authHeader },
-                    } );
-                    req.setBody( requestBodyStr );
-                    req.setLogName( "AI Final Position /predict" );
-                    // waited for on this task's thread: a synchronous request would run as a synchronous XHR on the
-                    // browser's thread in wasm, deaf to Cancel, and hang for good when the network drops
-                    const auto rawResp = WebServices::sendRequestAndWait(
-                        std::move( req ),
-                        { .timeoutMs = httpSessionTimeoutMs,
-                          .isCanceled = [] { return MR::ProgressBar::isCanceled(); } } );
-                    if ( MR::ProgressBar::isCanceled() )
-                    {
-                        cancelProgress_();
-                        error = MR::stringOperationCanceled();
-                        return makePostProcess();
-                    }
-
-                    // parseResponseWithRequiredCodes rejects transport errors (code == 0), 4xx, 5xx, and anything
-                    // not in { 200, 202 } with an already-formatted error message.
-                    const auto parseRes = WebServices::parseResponseWithRequiredCodes( rawResp, kPredictAcceptedCodes );
-                    if ( !parseRes )
-                    {
-                        error = fmt::format( "AI Final Position: /predict failed: {}", parseRes.error() );
-                        return makePostProcess();
-                    }
-
-                    const int httpCode = rawResp["code"].asInt();
-                    Json::Value body = FinalPosPredictionUtils::extractWebRequestBody( rawResp );
-
-                    if ( httpCode == 200 )
-                    {
-                        const auto serviceDurationMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                           std::chrono::steady_clock::now() - serviceStart )
-                                                           .count();
-                        Logs::info(
-                            "AI Final Position: /predict service call took {} ms ({} polling attempts).",
-                            serviceDurationMs, attempt );
-                        // Response is small (transforms only, no payload). Log via Sensitive sink because
-                        // the body echoes case_id and the prediction id.
-                        Logs::Sensitive::info( "AI Final Position: /predict 200 response: {}", body.toStyledString() );
-                        predictResponse = std::move( body );
-                        break;
-                    }
-                    else if ( httpCode != 202 )
-                    {
-                        // parseResponseWithRequiredCodes already restricted to {200, 202}; this branch
-                        // should be unreachable. Fail loudly if the invariant is ever broken.
-                        error = fmt::format( "AI Final Position: unexpected HTTP code {} from /predict.", httpCode );
-                        return makePostProcess();
-                    }
-
-                    // httpCode == 202 PROCESSING
-                    const std::string status =
-                        ( body.isObject() && body.isMember( "status" ) && body["status"].isString() )
-                        ? body["status"].asString()
-                        : std::string{};
-                    Logs::info(
-                        "AI Final Position: /predict 202 (status='{}'), attempt {}, retry in {} ms.",
-                        status.empty() ? "<empty>" : status, attempt, PREDICT_POLL_INTERVAL.count() );
-
-                    if ( std::chrono::steady_clock::now() >= pollDeadline )
-                    {
-                        error = fmt::format(
-                            "AI Final Position: /predict still PROCESSING after {} ms; try again later.",
-                            PREDICT_TIMEOUT.count() );
-                        return makePostProcess();
-                    }
-
-                    // Sleep in short slices so the user can cancel without waiting the full interval.
-                    const auto sleepUntil = std::chrono::steady_clock::now() + PREDICT_POLL_INTERVAL;
-                    while ( std::chrono::steady_clock::now() < sleepUntil )
-                    {
-                        if ( MR::ProgressBar::isCanceled() )
-                        {
-                            cancelProgress_();
-                            error = MR::stringOperationCanceled();
-                            return makePostProcess();
-                        }
-                        reportPollProgress();
-                        std::this_thread::sleep_for(
-                            std::min<std::chrono::milliseconds>(
-                                PREDICT_CANCEL_POLL_INTERVAL,
-                                std::chrono::duration_cast<std::chrono::milliseconds>(
-                                    sleepUntil - std::chrono::steady_clock::now() ) ) );
-                    }
-                }
-                MR::ProgressBar::callBackSetProgress( kPollProgressEnd );
-
-                // STEP 8: validate the /predict response and extract teeth + rotation mode.
-                const auto validatedResponse = FinalPosPredictionUtils::validatePredictResponse(
-                    predictResponse, idempotencyKey, sentCaseId, error );
-                if ( !validatedResponse )
-                    return makePostProcess();
-                const std::string& rotationMode = validatedResponse->rotationMode;
-                const Json::Value& teethNode = *validatedResponse->teethNode;
-                const auto toothKeys = teethNode.getMemberNames();
-                responseTransformsCount = toothKeys.size();
-
-                for ( const auto& toothKey : toothKeys )
-                {
-                    const Json::Value& xfNode = teethNode[toothKey];
-                    if ( !xfNode.isObject() )
-                    {
-                        Logs::error( "AI Final Position: invalid transform node for key '{}'.", toothKey );
-                        continue;
-                    }
-
-                    const ToothID tid = FinalPosPredictionUtils::parseToothIdFromKey( toothKey );
-                    if ( !tid.isValid() )
-                        continue;
-
-                    if ( !movableTids[tid] )
-                    {
-                        Logs::warn(
-                            "AI Final Position: response includes tooth {} that this run may not move (locked in fine position or outside the region); skipping.",
-                            tid.fdi() );
-                        continue;
-                    }
-
-                    std::optional<MR::AffineXf3f> parsedXf;
-                    if ( rotationMode == "quat" )
-                        parsedXf = FinalPosPredictionUtils::parseQuatXf( xfNode, toothKey );
-                    else if ( rotationMode == "matrix" )
-                        parsedXf = FinalPosPredictionUtils::parseMatrixXf( xfNode, toothKey );
-                    else
-                    {
-                        // validatePredictResponse already rejects unsupported modes, so this branch
-                        // should be unreachable; fail loudly if invariant is ever broken.
-                        Logs::error(
-                            "AI Final Position: unexpected output_rotation_mode '{}' for key '{}'.", rotationMode,
-                            toothKey );
-                        continue;
-                    }
-                    if ( !parsedXf )
-                        continue;
-                    MR::AffineXf3f finalXf = *parsedXf;
-
-                    // Back out of the ML basis of this tooth's own jaw: XF_jaw = M^-1 * XF_ml * M.
-                    // Predict-from-current returns a delta on currentToothXf, so compose it with the snapshot below.
-                    const MR::AffineXf3f& toMl = toMlXfs( tid );
-                    finalXf = toMl.inverse() * finalXf * toMl;
-                    if ( predictFromCurrent )
-                    {
-                        if ( !currentToothXfSnapshot.index()[tid] )
-                        {
-                            Logs::warn(
-                                "AI Final Position: response includes tooth {} not in current-position snapshot; skipping.",
-                                tid.fdi() );
-                            continue;
-                        }
-                        finalXf = finalXf * currentToothXfSnapshot[tid];
-                    }
-
-                    // Compare against snapshot of previous final xf rather than reading the live data model
-                    // from this worker thread. If the tooth wasn't in the snapshot at all, treat it as changed.
-                    const bool unchanged =
-                        currentFinalXfSnapshot.index()[tid] && currentFinalXfSnapshot[tid] == finalXf;
-                    if ( !unchanged )
-                    {
-                        newTeethXf[tid] = finalXf;
-                        changedIds.insert( tid );
-                        ++applied;
-                    }
-                }
-
-                MR::ProgressBar::callBackSetProgress( 1.0f );
-                return makePostProcess();
-            }
-            catch ( const std::exception& e )
-            {
-                // A throw must not escape: ProgressBarImpl::tryRun_ would drop our post-process so onDone/onError
-                // never fire (headless batch hangs). Convert to an onError post-process so the caller gets a callback.
-                return [reportError, progressHolder, msg = std::string( e.what() )]()
-                {
-                    reportError( fmt::format( "AI Final Position: unexpected error: {}", msg ) );
-                };
-            }
-            catch ( ... )
-            {
-                return [reportError, progressHolder]()
-                {
-                    reportError( std::string( "AI Final Position: unknown error during prediction." ) );
-                };
-            }
+                Logs::info(
+                    "AI Final Position: prepared {} tooth clouds in {} and applied {} transforms.",
+                    prediction->preparedTeethCount, prediction->tempRootStr, prediction->applied );
+                if ( onDone )
+                    onDone();
+            };
         },
         1 );
 }
@@ -2518,7 +1955,7 @@ void FinalPosPlugin::switchToFinalStage() const
 
 void FinalPosPlugin::autoLeveling_( ToothID id, bool writeHistory )
 {
-    FinalPosTools::leveling( *this, id, { .writeHistory = writeHistory } );
+    FinalPosTools::leveling( *this, jawPair_, id, { .writeHistory = writeHistory } );
 }
 
 std::unique_ptr<ArchShapeWidgetMenuData> FinalPosPlugin::makeArchShapeWidgetMenuData_()
@@ -2569,7 +2006,7 @@ std::unique_ptr<ArchShapeWidgetMenuData> FinalPosPlugin::makeArchShapeWidgetMenu
 
     const auto getMovableIds = [this]( const JawType jawType )
     {
-        return FinalPosTools::movableTeeth( jawType, { .teethRegion = selectedMovableTeeth_() } );
+        return FinalPos::movableTeeth( jawPair_, jawType, { .teethRegion = selectedMovableTeeth_() } );
     };
 
     const auto placeTeethByArch = [this](
@@ -2585,8 +2022,8 @@ std::unique_ptr<ArchShapeWidgetMenuData> FinalPosPlugin::makeArchShapeWidgetMenu
         .teethGetter = teethGetter,
         .changesApplyCallback = changesApplyCallback,
         .onDestroy = onDestroy,
-        .getTeethXf = FinalPosTools::finalTransforms,
-        .getInitialTeethXf = FinalPosTools::initialTransforms,
+        .getTeethXf = FinalPos::finalTransforms,
+        .getInitialTeethXf = FinalPos::initialTransforms,
         .getMovable = getMovableIds,
         .placeTeethByArch = placeTeethByArch,
         .archType = archType_,

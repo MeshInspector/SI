@@ -49,11 +49,7 @@ public:
     void setActiveJaw( const JawType activeJawType );
     JawType getActiveJaw();
 
-    // Headless AI Final Position entry points (no UI dialogs); for batch tooling.
-    // Resolve maps a display name to a model id: onResolved on a UNIQUE match, else onError (with available names).
-    SMILEINSPECTORPLUGINS_API void resolveAiModelByName(
-        const std::string& modelName, std::function<void( const std::string& modelId )> onResolved,
-        std::function<void( const std::string& error )> onError );
+    // Headless AI Final Position entry point (no UI dialogs); for batch tooling.
     // Run the prediction with an explicit model id (empty = server default). onDone fires after the
     // predicted final transforms are applied on the main thread; onError on any failure.
     SMILEINSPECTORPLUGINS_API void runAiFinalPositionPredictionHeadless(
@@ -237,5 +233,7 @@ private:
 #endif
 
     // `region` is the one the prediction was given, so what it tidies up is what it moved
-    void applyAiPostProcessing_( const DentalBitset& region, const bool writeHistory = true );
+    void applyAiPostProcessing_(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const DentalBitset& region,
+        const bool writeHistory = true );
 };

@@ -87,6 +87,18 @@
     <ClInclude Include="ml\FinalPosMlExport.h">
       <Filter>ml</Filter>
     </ClInclude>
+    <ClInclude Include="FinalPos\FinalPosPredictor.h">
+      <Filter>FinalPos</Filter>
+    </ClInclude>
+    <ClInclude Include="FinalPos\FinalPosTools.h">
+      <Filter>FinalPos</Filter>
+    </ClInclude>
+    <ClInclude Include="ml\FinalPosAiModels.h">
+      <Filter>ml</Filter>
+    </ClInclude>
+    <ClInclude Include="ml\FinalPosPredictionUtils.h">
+      <Filter>ml</Filter>
+    </ClInclude>
     <ClInclude Include="DataModelCheckers.h" />
     <ClInclude Include="Workflow\WorkflowAvailability.h">
       <Filter>Workflow</Filter>
@@ -141,6 +153,7 @@
     <ClInclude Include="MainThread.h" />
     <ClInclude Include="ConsoleTask.h" />
     <ClInclude Include="Gingiva.h" />
+    <ClInclude Include="TeethXf.h" />
     <ClInclude Include="ProgressStages.h" />
     <ClInclude Include="CaseSummaryJson.h" />
     <ClInclude Include="WebServices\LCSCommunication.h">
@@ -251,6 +264,18 @@
     <ClCompile Include="ml\FinalPosMlExport.cpp">
       <Filter>ml</Filter>
     </ClCompile>
+    <ClCompile Include="FinalPos\FinalPosPredictor.cpp">
+      <Filter>FinalPos</Filter>
+    </ClCompile>
+    <ClCompile Include="FinalPos\FinalPosTools.cpp">
+      <Filter>FinalPos</Filter>
+    </ClCompile>
+    <ClCompile Include="ml\FinalPosAiModels.cpp">
+      <Filter>ml</Filter>
+    </ClCompile>
+    <ClCompile Include="ml\FinalPosPredictionUtils.cpp">
+      <Filter>ml</Filter>
+    </ClCompile>
     <ClCompile Include="DataModelCheckers.cpp" />
     <ClCompile Include="Workflow\WorkflowAvailability.cpp">
       <Filter>Workflow</Filter>
@@ -305,6 +330,7 @@
     <ClCompile Include="MainThread.cpp" />
     <ClCompile Include="ConsoleTask.cpp" />
     <ClCompile Include="Gingiva.cpp" />
+    <ClCompile Include="TeethXf.cpp" />
     <ClCompile Include="CaseSummaryJson.cpp" />
     <ClCompile Include="WebServices\LCSCommunication.cpp">
       <Filter>WebServices</Filter>
@@ -331,6 +357,9 @@
   <ItemGroup>
     <Filter Include="WebServices">
       <UniqueIdentifier>{341a4015-1799-422c-87e9-4dcc34fd753b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="FinalPos">
+      <UniqueIdentifier>{663012a2-5bf6-4eea-acf1-eb080219ddf7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Workflow">
       <UniqueIdentifier>{64fdf9fb-3038-42e3-98e6-b70dde6e7a21}</UniqueIdentifier>

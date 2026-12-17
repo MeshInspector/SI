@@ -200,7 +200,6 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClCompile Include="FinalPosPlugin.cpp" />
     <ClCompile Include="InactiveJawHighlight.cpp" />
     <ClCompile Include="FinalPosTools.cpp" />
-    <ClCompile Include="FinalPosPredictionUtils.cpp" />
     <ClCompile Include="LibraryEditorPlugin.cpp" />
     <ClCompile Include="LibrarySelector.cpp" />
     <ClCompile Include="LoadCBCTFolderPlugin.cpp" />
@@ -312,7 +311,6 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClInclude Include="FinalPosPlugin.h" />
     <ClInclude Include="InactiveJawHighlight.h" />
     <ClInclude Include="FinalPosTools.h" />
-    <ClInclude Include="FinalPosPredictionUtils.h" />
     <ClInclude Include="LibraryEditorPlugin.h" />
     <ClInclude Include="LibrarySelector.h" />
     <ClInclude Include="LoadCBCTFolderPlugin.h" />

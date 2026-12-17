@@ -112,6 +112,10 @@
     <ClInclude Include="Workflow\WorkflowStepMatchTeeth.h" />
     <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h" />
     <ClInclude Include="ml\FinalPosMlExport.h" />
+    <ClInclude Include="FinalPos\FinalPosPredictor.h" />
+    <ClInclude Include="FinalPos\FinalPosTools.h" />
+    <ClInclude Include="ml\FinalPosAiModels.h" />
+    <ClInclude Include="ml\FinalPosPredictionUtils.h" />
     <ClInclude Include="Workflow\WorkflowStepSegmentation.h" />
     <ClInclude Include="Workflow\WorkflowStepStaging.h" />
     <ClInclude Include="DataModelCheckers.h" />
@@ -176,6 +180,7 @@
     <ClInclude Include="CasePrefetch.h" />
     <ClInclude Include="TaskWithOutcome.h" />
     <ClInclude Include="TaskManager.h" />
+    <ClInclude Include="TeethXf.h" />
     <ClInclude Include="VirtualBiteUtils.h" />
     <ClInclude Include="Workflow\WorkflowAvailability.h" />
     <ClInclude Include="Workflow\WorkflowState.h" />
@@ -197,6 +202,10 @@
     <ClCompile Include="Workflow\WorkflowStepMatchTeeth.cpp" />
     <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp" />
     <ClCompile Include="ml\FinalPosMlExport.cpp" />
+    <ClCompile Include="FinalPos\FinalPosPredictor.cpp" />
+    <ClCompile Include="FinalPos\FinalPosTools.cpp" />
+    <ClCompile Include="ml\FinalPosAiModels.cpp" />
+    <ClCompile Include="ml\FinalPosPredictionUtils.cpp" />
     <ClCompile Include="Workflow\WorkflowStepSegmentation.cpp" />
     <ClCompile Include="Workflow\WorkflowStepStaging.cpp" />
     <ClCompile Include="DataModelCheckers.cpp" />
@@ -256,6 +265,7 @@
     <ClCompile Include="TaskDownload.cpp" />
     <ClCompile Include="CasePrefetch.cpp" />
     <ClCompile Include="TaskManager.cpp" />
+    <ClCompile Include="TeethXf.cpp" />
     <ClCompile Include="VirtualBiteUtils.cpp" />
     <ClCompile Include="Workflow\WorkflowAvailability.cpp" />
     <ClCompile Include="Workflow\WorkflowState.cpp" />

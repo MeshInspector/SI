@@ -13,6 +13,7 @@
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
+#include "DataModelUtils/ml/FinalPosAiModels.h"
 
 #include "DataModel/Case.h"
 #include "DataModel/DataModelUtils.h"
@@ -345,7 +346,7 @@ void sStartScreenshotsBatch(
 
     const std::string modelName = *finalPosModelName;
     Logs::info( "Screenshots batch: resolving AI Final Position model '{}'...", modelName );
-    finalPos->resolveAiModelByName(
+    FinalPosAiModels::resolveModelByName(
         modelName,
         [mainThread, root = std::move( root ), outDir = std::move( outDir ),
          watchdog]( const std::string& modelId ) mutable

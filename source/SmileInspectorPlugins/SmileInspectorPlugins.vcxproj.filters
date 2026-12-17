@@ -98,7 +98,6 @@
     <ClCompile Include="FinalPosAiModelsService.cpp" />
     <ClCompile Include="FinalPosPlugin.cpp" />
     <ClCompile Include="InactiveJawHighlight.cpp" />
-    <ClCompile Include="FinalPosPredictionUtils.cpp" />
     <ClCompile Include="SaveCasePlugin.cpp" />
     <ClCompile Include="TeethArchShapeWidget.cpp" />
     <ClCompile Include="TeethRangeSelector.cpp" />
@@ -258,7 +257,6 @@
     <ClInclude Include="FinalPosAiModelsService.h" />
     <ClInclude Include="FinalPosPlugin.h" />
     <ClInclude Include="InactiveJawHighlight.h" />
-    <ClInclude Include="FinalPosPredictionUtils.h" />
     <ClInclude Include="SaveCasePlugin.h" />
     <ClInclude Include="TeethArchShapeWidget.h" />
     <ClInclude Include="TeethRangeSelector.h" />
