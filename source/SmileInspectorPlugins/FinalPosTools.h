@@ -85,9 +85,10 @@ struct AutoIPRSummary
     std::vector<AutoIPR::ShortContact> shortContacts; // of the last pass, with the limit that kept each one short
 };
 
-// Adds IPR on stage 0 to every overlapping contact of the jaws at the final stage, within the limits
+// Adds IPR on stage 0 to every overlapping final contact with a tooth in the region, within the limits
 SMILEINSPECTORPLUGINS_API AutoIPRSummary autoIPR(
     const std::vector<JawType>& jawTypes, const AutoIPR::Limits& limits,
+    const std::optional<DentalBitset>& teethRegion = std::nullopt,
     const AutoIPR::Allocation allocation = AutoIPR::Allocation::PerContact, const bool writeHistory = true );
 
 // Redistributes the jaws, then gives each the sum of its overlaps and redistributes again, as many times as the config

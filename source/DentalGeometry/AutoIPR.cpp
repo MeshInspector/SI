@@ -47,9 +47,9 @@ float nextPortion( const MeasuredContact& contact, const float addedSoFar, const
     return std::max( step, ceilToStep( limits.minIprPerContact - contact.plannedIPR, step ) );
 }
 
-ShortReason shortReason( const bool accepted, const float allowed, const bool contactLimitBinds )
+ShortReason shortReason( const bool accepted, const float iprAllowed, const bool contactLimitBinds )
 {
-    if ( !accepted && allowed > 0.f )
+    if ( !accepted && iprAllowed > 0.f )
         return ShortReason::MinimumAboveRoom;
     return contactLimitBinds ? ShortReason::ContactLimit : ShortReason::JawLimit;
 }
@@ -114,24 +114,24 @@ Proposal proposePerContact(
     float jawRoomLeft = limits.maxIprPerJaw - plannedOnJaw;
     for ( const MeasuredContact* contact : overlapsDeepestFirst( contacts, limits.maxUncompensatedOverlap ) )
     {
-        const float needed = neededIPR( *contact, limits, step );
+        const float iprNeeded = neededIPR( *contact, limits, step );
         const float contactRoom = limits.maxIprPerContact - contact->plannedIPR;
         const bool contactLimitBinds = contactRoom <= jawRoomLeft;
-        const float allowed = floorToStep( std::min( contactRoom, jawRoomLeft ), step );
-        const float value = std::min( needed, allowed );
+        const float iprAllowed = floorToStep( std::min( contactRoom, jawRoomLeft ), step );
+        const float iprToAdd = std::min( iprNeeded, iprAllowed );
         const float leastAccepted = limits.minIprPerContact - contact->plannedIPR;
-        const bool accepted = value > 0.f && value >= leastAccepted - cStepGridTolerance;
+        const bool accepted = iprToAdd > 0.f && iprToAdd >= leastAccepted - cStepGridTolerance;
         if ( accepted )
         {
-            proposal.additions.push_back( { contact->toothPair, value } );
-            proposal.addedTotal += value;
-            jawRoomLeft -= value;
+            proposal.additions.push_back( { contact->toothPair, iprToAdd } );
+            proposal.addedTotal += iprToAdd;
+            jawRoomLeft -= iprToAdd;
         }
-        if ( value < needed )
+        if ( iprToAdd < iprNeeded )
         {
             proposal.shortContacts.push_back(
-                { *contact, needed, accepted ? value : 0.f, shortReason( accepted, allowed, contactLimitBinds ),
-                  std::max( allowed, 0.f ) } );
+                { *contact, iprNeeded, accepted ? iprToAdd : 0.f,
+                  shortReason( accepted, iprAllowed, contactLimitBinds ), std::max( iprAllowed, 0.f ) } );
         }
     }
     return proposal;
@@ -204,10 +204,19 @@ Proposal propose(
     return proposePerContact( contacts, plannedOnJaw, limits, step );
 }
 
-std::vector<MeasuredContact> measureFinalContacts(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
+bool pairInRegion( const DataModel::ToothPairId& toothPair, const std::optional<DentalBitset>& teethRegion )
 {
-    const std::vector<DataModel::ToothPairId> pairs = pairsThatMayCarryIPR( jawPair, jawType );
+    return !teethRegion || ( *teethRegion )[toothPair.toothId] || ( *teethRegion )[toothPair.nextToothId];
+}
+
+std::vector<MeasuredContact> measureFinalContacts(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
+    const std::optional<DentalBitset>& teethRegion )
+{
+    std::vector<DataModel::ToothPairId> pairs = pairsThatMayCarryIPR( jawPair, jawType );
+    std::erase_if(
+        pairs,
+        [&teethRegion]( const DataModel::ToothPairId& toothPair ) { return !pairInRegion( toothPair, teethRegion ); } );
     const auto measureContact = TeethContacts::ContactMeasurer::atTreatmentEnd( *jawPair );
 
     std::vector<std::optional<MeasuredContact>> measuredByPair( pairs.size() );

@@ -9,9 +9,6 @@
 #include <optional>
 #include <vector>
 
-// Auto IPR turns the overlaps of the final position into IPR on the 0.1 mm grid of the IPR editor, so that what is
-// left of each overlap is no deeper than the configured tolerance, and never past the limits of a contact or a jaw.
-
 namespace
 {
 
@@ -47,7 +44,7 @@ TEST( SmileInspectorTests_AutoIPR, LeavesContactsWithinTheToleranceAlone )
     const std::vector<AutoIPR::MeasuredContact> contacts{
         { cCanineLateral, 0.12f, 0.f },
         { cLateralCentral, 0.f, 0.f },
-        { cCentralCentral, -0.004f, 0.f }, // rounds to 0.00 on the label
+        { cCentralCentral, -0.004f, 0.f },
     };
 
     const auto proposal = AutoIPR::propose( contacts, 0.f, makeLimits(), cStep );
@@ -59,8 +56,8 @@ TEST( SmileInspectorTests_AutoIPR, LeavesContactsWithinTheToleranceAlone )
 TEST( SmileInspectorTests_AutoIPR, RoundsTheNeedUpToTheStepLeavingNoMoreThanTheTolerance )
 {
     const std::vector<AutoIPR::MeasuredContact> contacts{
-        { cCanineLateral, -0.104f, 0.f }, // 0.1 leaves -0.004, within the tolerance
-        { cLateralCentral, -0.106f, 0.f }, // 0.1 would leave -0.006, so 0.2
+        { cCanineLateral, -0.104f, 0.f },
+        { cLateralCentral, -0.106f, 0.f },
         { cCentralCentral, -0.03f, 0.f },
     };
 
@@ -117,12 +114,12 @@ TEST( SmileInspectorTests_AutoIPR, ServesTheDeepestOverlapsFirstWhenTheJawLimitR
     auto limits = makeLimits();
     limits.maxIprPerJaw = 1.f;
     const std::vector<AutoIPR::MeasuredContact> contacts{
-        { cCanineLateral, -0.15f, 0.f }, // 0.2
-        { cLateralCentral, -0.38f, 0.f }, // 0.4, the deepest
-        { cCentralCentral, -0.28f, 0.f }, // 0.3
+        { cCanineLateral, -0.15f, 0.f },
+        { cLateralCentral, -0.38f, 0.f },
+        { cCentralCentral, -0.28f, 0.f },
     };
 
-    const auto proposal = AutoIPR::propose( contacts, 0.2f, limits, cStep ); // 0.8 mm of room left on the jaw
+    const auto proposal = AutoIPR::propose( contacts, 0.2f, limits, cStep );
 
     EXPECT_FLOAT_EQ( *addedTo( proposal, cLateralCentral ), 0.4f );
     EXPECT_FLOAT_EQ( *addedTo( proposal, cCentralCentral ), 0.3f );
@@ -138,8 +135,8 @@ TEST( SmileInspectorTests_AutoIPR, SkipsAContactTheJawCanNoLongerGiveItsMinimum 
     limits.minIprPerContact = 0.2f;
     limits.maxIprPerJaw = 0.5f;
     const std::vector<AutoIPR::MeasuredContact> contacts{
-        { cCanineLateral, -0.38f, 0.f }, // 0.4
-        { cLateralCentral, -0.05f, 0.f }, // 0.2 by the minimum, but only 0.1 is left on the jaw
+        { cCanineLateral, -0.38f, 0.f },
+        { cLateralCentral, -0.05f, 0.f },
     };
 
     const auto proposal = AutoIPR::propose( contacts, 0.f, limits, cStep );
@@ -173,12 +170,23 @@ TEST( SmileInspectorTests_AutoIPR, JawOverlapTotalSharesTheRoundedSumAStepAtATim
         { cLateralCentral, -0.3f, 0.f },
     };
 
-    // 0.245 + 0.295 = 0.54, rounded up to 0.6
     const auto proposal = AutoIPR::propose( contacts, 0.f, makeLimits(), cStep, AutoIPR::Allocation::JawOverlapTotal );
 
     EXPECT_NEAR( *addedTo( proposal, cLateralCentral ), 0.3f, 1e-5f );
     EXPECT_NEAR( *addedTo( proposal, cCanineLateral ), 0.3f, 1e-5f );
     EXPECT_NEAR( proposal.addedTotal, 0.6f, 1e-5f );
+}
+
+TEST( SmileInspectorTests_AutoIPR, LeavesOutAPairWithBothTeethOutsideTheRegion )
+{
+    DentalBitset anteriorRegion;
+    anteriorRegion.insert( ToothID::fromFdi( 11 ) );
+    anteriorRegion.insert( ToothID::fromFdi( 12 ) );
+
+    EXPECT_TRUE( AutoIPR::pairInRegion( cLateralCentral, anteriorRegion ) );
+    EXPECT_TRUE( AutoIPR::pairInRegion( cCanineLateral, anteriorRegion ) );
+    EXPECT_FALSE( AutoIPR::pairInRegion( { ToothID::fromFdi( 16 ), ToothID::fromFdi( 15 ) }, anteriorRegion ) );
+    EXPECT_TRUE( AutoIPR::pairInRegion( { ToothID::fromFdi( 16 ), ToothID::fromFdi( 15 ) }, std::nullopt ) );
 }
 
 TEST( SmileInspectorTests_AutoIPR, AppliesOnTheFirstStageOnTopOfWhatItCarries )

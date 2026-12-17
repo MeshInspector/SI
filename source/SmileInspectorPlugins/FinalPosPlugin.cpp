@@ -1565,7 +1565,7 @@ FinalPosTools::AutoIPRSummary FinalPosPlugin::runAutoIPR_(
     const FinalPosTools::AutoIPRSummary summary = redistributeAroundAutoIPR_
         ? FinalPosTools::autoIPRWithRedistribution(
               *this, directionType_, jawTypes, autoIPRLimits_, { .fixMidLine = fixMidLine_, .teethRegion = region } )
-        : FinalPosTools::autoIPR( jawTypes, autoIPRLimits_ );
+        : FinalPosTools::autoIPR( jawTypes, autoIPRLimits_, region );
     Logs::info(
         "Auto IPR -- applied: {:.2f} mm over {} contacts, {} contacts left overlapping", summary.addedTotal,
         summary.contactCount, summary.shortOfNeedCount );
