@@ -531,7 +531,9 @@ void IPRValuesPlugin::drawDeleteButton_(
     const bool singleIpr = sConfigParams().doEditSingleIPR;
     const bool hasIpr = singleIpr
         ? TeethIPRUtils::getFirstIPRValue( *jawPair, toothPairId ).has_value()
-        : TeethIPRUtils::getIPRForStage( *jawPair, toothPairId, DataModel::getActiveStageIndex() ).has_value();
+        : TeethIPRUtils::getIPRForStage(
+              *jawPair, toothPairId, stageForContact_( toothPairId, DataModel::getActiveStageIndex() ) )
+              .has_value();
 
     if ( hasIpr )
     {
@@ -561,7 +563,8 @@ void IPRValuesPlugin::drawDeleteButton_(
             if ( singleIpr )
                 TeethIPRUtils::removeAllTeethIPR( *jawPair, toothPairId );
             else
-                TeethIPRUtils::removeTeethIPR( *jawPair, toothPairId, DataModel::getActiveStageIndex() );
+                TeethIPRUtils::removeTeethIPR(
+                    *jawPair, toothPairId, stageForContact_( toothPairId, DataModel::getActiveStageIndex() ) );
             stopEditing_();
 
             Logs::info(
@@ -577,7 +580,7 @@ void IPRValuesPlugin::drawIPRValueInput_(
     const float menuScaling = MR::UI::scale();
     const auto params = sConfigParams(); // once: this is drawn for every contact on every frame
 
-    int iprStage = params.doEditSingleIPR ? 0 : AppUtils::getCurrentStage();
+    int iprStage = params.doEditSingleIPR ? 0 : stageForContact_( toothPairId, AppUtils::getCurrentStage() );
     const auto mayBeIPR = TeethIPRUtils::getIPRForStage( *jawPair, toothPairId, iprStage );
 
     const bool hasIpr = mayBeIPR.has_value();
@@ -744,7 +747,7 @@ void IPRValuesPlugin::drawIPRValueInput_(
                 {
                     MR::AppendHistory<SI::HistoryActions::IPRChanged>();
 
-                    int stageToApply = DataModel::getActiveStageIndex();
+                    int stageToApply = stageForContact_( toothPairId, DataModel::getActiveStageIndex() );
                     if ( params.doEditSingleIPR )
                     {
                         TeethIPRUtils::mergeTeethIPR( *jawPair, toothPairId, params.maxIprValue );
@@ -796,6 +799,11 @@ void IPRValuesPlugin::drawIPRValueText_(
     const ImVec2 textPos = MR::ImGuiMath::round( position - textSize / 2.f + menuScaling * style()->textOffset() );
 
     drawlist.AddText( textPos, textColor.getUInt32(), textValue.c_str() );
+}
+
+int IPRValuesPlugin::stageForContact_( const DataModel::ToothPairId& toothPairId, int currentStage ) const
+{
+    return std::min( currentStage, DataModel::lastStageOf( toothPairId.toothId.jawType() ) );
 }
 
 void IPRValuesPlugin::stopEditing_()
