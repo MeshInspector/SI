@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <optional>
 #include <string>
 
 // MLHELPERS_FMT need to be used over `fmt::format` to ensure format string validation during compile-time.
@@ -67,16 +68,10 @@ std::string_view adl_getEnumeratorName( T value )
     return magic_enum::enum_name( value );
 }
 
-// Converts a string to a number. Throws on failure.
-// No whitespace is allowed. No trailing junk is allowed.
+// Converts string to number, enum by its name; nullopt on failure. No whitespace, no trailing junk
 template <typename T>
-[[nodiscard]] T toNumber( std::string_view string )
+[[nodiscard]] std::optional<T> toNumber( std::string_view string )
 {
-    auto fail = [&]
-    {
-        throw std::runtime_error( fmt::format( "Can't parse `{}` as `{}`.", string, typeid( T ).name() ) );
-    };
-
     if constexpr ( std::is_enum_v<T> )
     {
         for ( auto thisValue : magic_enum::enum_values<T>() )
@@ -84,8 +79,7 @@ template <typename T>
             if ( adl_getEnumeratorName( thisValue ) == string )
                 return thisValue;
         }
-        fail();
-        return {}; // Unreachable.
+        return std::nullopt;
     }
     else
     {
@@ -98,23 +92,32 @@ template <typename T>
             // Otherwise try to parse as an integer.
         }
 
-        if ( std::any_of( string.begin(), string.end(), []( unsigned char ch ) { return std::isspace( ch ); } ) )
-            fail();
+        if ( string.empty() ||
+             std::any_of( string.begin(), string.end(), []( unsigned char ch ) { return std::isspace( ch ); } ) )
+            return std::nullopt;
 
         T ret{};
-        char* end = nullptr;
-
-        if constexpr ( std::is_same_v<T, float> )
-            ret = std::strtof( &*string.begin(), &end );
-        else if constexpr ( std::is_same_v<T, double> )
-            ret = std::strtod( &*string.begin(), &end );
-        else if constexpr ( std::is_same_v<T, long double> )
-            ret = std::strtold( &*string.begin(), &end );
+        if constexpr ( std::is_floating_point_v<T> )
+        {
+            // strto* read up to NUL, which a string_view need not have; from_chars of floats libc++ (macOS) lacks
+            const std::string terminated( string );
+            char* end = nullptr;
+            if constexpr ( std::is_same_v<T, float> )
+                ret = std::strtof( terminated.c_str(), &end );
+            else if constexpr ( std::is_same_v<T, double> )
+                ret = std::strtod( terminated.c_str(), &end );
+            else
+                ret = std::strtold( terminated.c_str(), &end );
+            if ( end != terminated.c_str() + terminated.size() )
+                return std::nullopt;
+        }
         else
-            end = const_cast<char*>( std::from_chars( string.data(), string.data() + string.size(), ret ).ptr );
-
-        if ( end != string.data() + string.size() )
-            fail();
+        {
+            const auto [ptr, error] = std::from_chars( string.data(), string.data() + string.size(), ret );
+            // out of range moves ptr to end and leaves value unset
+            if ( error != std::errc{} || ptr != string.data() + string.size() )
+                return std::nullopt;
+        }
         return ret;
     }
 }

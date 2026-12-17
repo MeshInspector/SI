@@ -36,32 +36,26 @@ struct FinalPosToolsParams
     std::optional<DentalBitset> teethRegion; // only these teeth move; in redistribute the rest bound the intervals
 };
 
-// The teeth of the jaw a tool may move: the movable ones of the setup, cut down to the region when there is one
-SMILEINSPECTORPLUGINS_API DentalBitset movableTeeth( JawType jawType, const FinalPosToolsParams& params );
-
-// The final stage xf of every tooth
-SMILEINSPECTORPLUGINS_API DentalContainer<MR::AffineXf3f> finalTransforms(
-    const DentalContainer<std::shared_ptr<DataModel::Tooth>>& teeth );
-// The initial stage xf of every tooth
-SMILEINSPECTORPLUGINS_API DentalContainer<MR::AffineXf3f> initialTransforms(
-    const DentalContainer<std::shared_ptr<DataModel::Tooth>>& teeth );
-
-// Redistribute teeth overlaping between teeth to make it same as possible
+// Tools of DataModelUtils/FinalPos/FinalPosTools, with history written when params ask for it
 SMILEINSPECTORPLUGINS_API void redistribute(
     const IPContactsRedistribution::DirectionType& directionType, const JawType jawType, User& plugin,
-    const FinalPosToolsParams& params = {} );
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPosToolsParams& params = {} );
 SMILEINSPECTORPLUGINS_API void redistribute(
     const IPContactsRedistribution::DirectionType& directionType, User& plugin,
-    const FinalPosToolsParams& params = {} );
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPosToolsParams& params = {} );
 
 SMILEINSPECTORPLUGINS_API void closeDiastema(
-    const JawType jawType, User& plugin, const FinalPosToolsParams& params = {} );
-SMILEINSPECTORPLUGINS_API void closeDiastema( User& plugin, const FinalPosToolsParams& params = {} );
+    const JawType jawType, User& plugin, const std::shared_ptr<DataModel::JawPair>& jawPair,
+    const FinalPosToolsParams& params = {} );
+SMILEINSPECTORPLUGINS_API void closeDiastema(
+    User& plugin, const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPosToolsParams& params = {} );
 
-SMILEINSPECTORPLUGINS_API void levelingCentralIncisors( User& plugin, const FinalPosToolsParams& params );
+SMILEINSPECTORPLUGINS_API void levelingCentralIncisors(
+    User& plugin, const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPosToolsParams& params );
 
 // Maintain height position of teeth using "clinical.automationTools.leveling.teethLevels" parameters in config
-SMILEINSPECTORPLUGINS_API void leveling( User& plugin, ToothID id, const FinalPosToolsParams& params );
+SMILEINSPECTORPLUGINS_API void leveling(
+    User& plugin, const std::shared_ptr<DataModel::JawPair>& jawPair, ToothID id, const FinalPosToolsParams& params );
 
 // Arch tools
 // Depending on movement type moves teeth to archwire and set on it
@@ -90,8 +84,5 @@ public:
 protected:
     FinalPosTools::User& plugin_;
 };
-
-// update teeth xf ( it do not change data model )
-SMILEINSPECTORPLUGINS_API void updateTeethXf();
 
 } // namespace FinalPosTools

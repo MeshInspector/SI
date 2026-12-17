@@ -4090,7 +4090,8 @@
           "Url": "https://api.dev.meshlib.io/v1/jobs", // url for AI segmentation, AI articulation
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
-          "ArticulationApi": "workflowJobs" // articulation API flavor; enum: jobs | workflowJobs
+          "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.dev.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; URL of the web (wasm) application
         "WebViewerUrl": "https://viewer.dev.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url
@@ -4133,7 +4134,8 @@
           "Url": "https://api.qa.meshlib.io/v1/jobs", // url for AI segmentation, AI articulation
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
-          "ArticulationApi": "workflowJobs" // articulation API flavor; enum: jobs | workflowJobs
+          "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.qa.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; web application url
         "WebViewerUrl": "https://viewer.qa.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url
@@ -4176,7 +4178,8 @@
           "Url": "https://api.meshlib.io/v1/jobs", // url for AI segmentation, AI articulation
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
-          "ArticulationApi": "workflowJobs" // articulation API flavor; enum: jobs | workflowJobs
+          "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; web application url
         "WebViewerUrl": "https://viewer.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url

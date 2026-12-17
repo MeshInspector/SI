@@ -35,13 +35,20 @@ enum class ArticulationApiType
     workflowJobs
 };
 
+enum class FinalPosApiType
+{
+    jobs,
+    workflowJobs
+};
+
 struct WebJobsParams
 {
     std::string url;
     int timeout;
     SegmentationApiType segmentationApi = SegmentationApiType::jobs;
     ArticulationApiType articulationApi = ArticulationApiType::jobs;
-    MLHELPERS_REFLECTED(("Url", url) ("HttpSessionTimeout", timeout) ("SegmentationApi", segmentationApi) ("ArticulationApi", articulationApi))
+    FinalPosApiType finalPosApi = FinalPosApiType::jobs;
+    MLHELPERS_REFLECTED(("Url", url) ("HttpSessionTimeout", timeout) ("SegmentationApi", segmentationApi) ("ArticulationApi", articulationApi) ("FinalPosApi", finalPosApi))
 };
 
 struct WebLogServiceSettings
