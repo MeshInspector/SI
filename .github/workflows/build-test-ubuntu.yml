@@ -74,6 +74,9 @@ jobs:
   ubuntu-build:
     timeout-minutes: 240
     runs-on: [ self-hosted, X64, Linux, smileinspector, georgia ]
+    # write: the SBOM goes to the release of the tag
+    permissions:
+      contents: write
     container:
       image: ubuntu:24.04
     env:
@@ -209,6 +212,38 @@ jobs:
             echo "ERROR: missing shared libraries (see above)" >&2
             exit 1
           fi
+
+      # What the console image ships: the executable, what it loads of bin/ and of Ubuntu, read with ldd as the image picks
+      # it, and the data it reads; see scripts/sbom/README.md. Here, not in the docker job: the generator needs the
+      # repository and the packages the build installed, the runtime ones of the image among them.
+      - name: Generate the SBOM of the console
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        working-directory: ${{ env.SI_SRC_DIR }}
+        env:
+          SBOM_VERSION: ${{ inputs.app_version != '' && inputs.app_version || github.sha }}
+        run: |
+          python3 scripts/sbom/generate_sbom_linux.py --bin "${SI_BIN_DIR}" --executable SmileInspectorConsole \
+            --data GeneralConfig.json SmileInspectorConsoleConfig.json locale \
+            --version "${SBOM_VERSION}" --output "SmileInspectorConsole_ubuntu24_${SBOM_VERSION}.spdx.json"
+
+      - name: Upload the SBOM of the console
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmileInspectorConsole-ubuntu24-sbom
+          path: ${{ env.SI_SRC_DIR }}/SmileInspectorConsole_ubuntu24_*.spdx.json
+          retention-days: 7
+
+      # the image has no gh: it comes from universe
+      - name: Attach the SBOM of the console to the release
+        if: ${{ inputs.UPLOAD_ARTIFACTS && inputs.tag != '' }}
+        working-directory: ${{ env.SI_SRC_DIR }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          apt-get install -y --no-install-recommends gh
+          gh release upload --clobber "${{ inputs.tag }}" "SmileInspectorConsole_ubuntu24_${{ inputs.app_version }}.spdx.json"
 
       - name: Upload build logs
         if: ${{ failure() }}

@@ -151,6 +151,21 @@ jobs:
       - name: Build Release
         run: py -3.12 scripts\build_script.py Release
 
+      - name: Generate SBOM
+        if: ${{ matrix.config == 'Release' }}
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ inputs.app_version || 'dev' }}
+        run: |
+          $root = Split-Path (Get-Command vcpkg).Source
+          $triplet = if ($env:VCPKG_DEFAULT_TRIPLET) { $env:VCPKG_DEFAULT_TRIPLET } else { 'x64-windows-meshlib' }
+          py -3.12 scripts\sbom\generate_sbom.py `
+            --installed "$root\installed" `
+            --triplet $triplet `
+            --version $env:APP_VERSION.TrimStart('v') `
+            --shipped build\Release_x64 `
+            --output "SmileInspector_windows_$($env:APP_VERSION).spdx.json"
+
       - name: Distribute
         if: ${{ inputs.UPLOAD_ARTIFACTS && matrix.config == 'Release' }}
         run: |
@@ -228,6 +243,8 @@ jobs:
                             SmileInspectorDist_${{inputs.app_version}}.zip
           gh release upload --clobber ${{inputs.tag}} `
                            SmileInspectorInstaller_${{inputs.app_version}}.exe
+          gh release upload --clobber ${{inputs.tag}} `
+                           SmileInspector_windows_${{inputs.app_version}}.spdx.json
 
       - name: Run Tests
         if: ${{ matrix.config == 'Release' && (env.RUN_TESTS == 'true' || env.RUN_TESTS == true) }}

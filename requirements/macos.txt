@@ -1,0 +1,5 @@
+catch2
+cmake
+nlohmann-json
+python@3.12
+tl-expected
