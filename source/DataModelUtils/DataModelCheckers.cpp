@@ -155,7 +155,13 @@ MR::Expected<void> checkScansFacialOcclusalAdjusted()
     if ( !hasJawPairs() )
         return MR::unexpected( s_tr( NO_SETUP_IN_CASE ) );
 
-    const auto& jawPair = getActiveJawPair();
+    return checkScansFacialOcclusalAdjusted( getActiveJawPair() );
+}
+
+MR::Expected<void> checkScansFacialOcclusalAdjusted( const std::shared_ptr<JawPair>& jawPair )
+{
+    if ( !jawPair )
+        return MR::unexpected( s_tr( NO_SETUP_IN_CASE ) );
     if ( !jawPair->getGlobalFacialDirection() || !jawPair->getGlobalOcclusalDirection() )
     {
         return MR::unexpected(

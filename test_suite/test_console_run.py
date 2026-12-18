@@ -208,6 +208,27 @@ def test_fast_forward_up_to_attachments(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
+def test_fast_forward_builds_real_gingiva(si_exe_path, tmp_path):
+    # technical.Gingiva.AllowRealGingiva puts Real Gingiva on the path: the run builds it after Matching, with no dialog
+    process, report = run_task(si_exe_path, tmp_path, example_task("fast_forward_real_gingiva.json"))
+    output = output_text(process)
+    assert process.returncode == SUCCESS, output
+    assert report is not None
+    check.equal(report.get("status"), "ok", report.get("error"))
+    check.equal(report.get("stopped_after"), "Attachments")
+    steps = [line.split("Workflow run: step ", 1)[1].strip() for line in output.splitlines()
+             if "Workflow run: step " in line]
+    check.is_in("Real Gingiva", steps)
+    if "Real Gingiva" in steps:
+        index = steps.index("Real Gingiva")
+        check.equal(steps[index - 1], "Matching")
+        check.equal(steps[index + 1], "Final Position")
+    check.is_not_in("Real Gingiva Create plugin enable", output)
+    assert_case_saved(tmp_path, report)
+
+
+@online
+@pytest.mark.timeout(RUN_TIMEOUT)
 def test_matching_service_without_upload(si_exe_path, tmp_path):
     # the run of the matching service, tried locally: up to MatchTeeth, the result kept in output_directory, the
     # cloud articulation left out of the path
