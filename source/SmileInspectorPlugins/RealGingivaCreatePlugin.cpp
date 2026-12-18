@@ -31,45 +31,6 @@
 namespace
 {
 
-std::vector<JawType> sJawsNeedingZeroStage( const std::shared_ptr<DataModel::JawPair>& jawPair )
-{
-    std::vector<JawType> jawTypes;
-    for ( const JawType jawType : DataModel::getActiveJawTypes() )
-        if ( RealGingiva::needsZeroStage( jawPair, jawType ) )
-            jawTypes.push_back( jawType );
-    return jawTypes;
-}
-
-std::map<JawType, DataModel::RealGingivaTrimline> sCollectSavedTrimlines(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes )
-{
-    std::map<JawType, DataModel::RealGingivaTrimline> savedTrimlines;
-    for ( const JawType jawType : jawTypes )
-        if ( auto savedTrimline = DataModel::getRealGingivaTrimline( jawPair, jawType ) )
-            savedTrimlines.emplace( jawType, std::move( *savedTrimline ) );
-    return savedTrimlines;
-}
-
-MR::Expected<RealGingiva::InitialTrimline> sLayOutLine(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const DataModel::RealGingivaTrimline* savedTrimline, const RealGingiva::InitialTrimlineParams& lineParams )
-{
-    return savedTrimline ? RealGingiva::restoreTrimline( jawPair, jawType, *savedTrimline )
-                         : RealGingiva::buildInitialTrimline( jawPair, jawType, lineParams );
-}
-
-MR::Expected<RealGingiva::InitialTrimline> sLineToBuildAlong(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const std::map<JawType, RealGingiva::InitialTrimline>& editedTrimlines,
-    const std::map<JawType, DataModel::RealGingivaTrimline>& savedTrimlines,
-    const RealGingiva::InitialTrimlineParams& lineParams )
-{
-    if ( const auto editedIt = editedTrimlines.find( jawType ); editedIt != editedTrimlines.end() )
-        return editedIt->second;
-    const auto savedIt = savedTrimlines.find( jawType );
-    return sLayOutLine( jawPair, jawType, savedIt != savedTrimlines.end() ? &savedIt->second : nullptr, lineParams );
-}
-
 enum class MarginSmoothingMethod
 {
     Off,
@@ -289,7 +250,7 @@ void RealGingivaCreatePlugin::layOutLine_(
          lineParams = params_.initialTrimline]() -> std::function<void()>
         {
             auto trimline = std::make_shared<MR::Expected<RealGingiva::InitialTrimline>>(
-                sLayOutLine( jawPair, jawType, savedTrimline ? &*savedTrimline : nullptr, lineParams ) );
+                RealGingiva::layOutLine( jawPair, jawType, savedTrimline ? &*savedTrimline : nullptr, lineParams ) );
             return [this, jawType, trimline]()
             {
                 onLineLaidOut_( jawType, std::move( *trimline ), false );
@@ -962,23 +923,13 @@ void RealGingivaCreatePlugin::buildZeroStages_(
         [this, jawPair = jawPair_, jawTypes,
          editedTrimlines = layOutLinesAnew ? std::map<JawType, RealGingiva::InitialTrimline>{} : jawTrimlines_,
          savedTrimlines = layOutLinesAnew ? std::map<JawType, DataModel::RealGingivaTrimline>{}
-                                          : sCollectSavedTrimlines( jawPair_, jawTypes ),
+                                          : RealGingiva::collectSavedTrimlines( jawPair_, jawTypes ),
          lineParams = params_.initialTrimline, zeroStageParams = params_.zeroStage, progressHolder,
          onApplied = std::move( onApplied )]() -> std::function<void()>
         {
-            auto builtJaws = std::make_shared<std::vector<BuiltJaw>>();
-            const float jawShare = 1.f / float( jawTypes.size() );
-            for ( size_t i = 0; i < jawTypes.size(); ++i )
-            {
-                const MR::ProgressCallback jawProgress = MR::subprogress(
-                    MR::ProgressBar::callBackSetProgress, float( i ) * jawShare, float( i + 1 ) * jawShare );
-                builtJaws->push_back( buildJaw_(
-                    jawPair, jawTypes[i],
-                    sLineToBuildAlong( jawPair, jawTypes[i], editedTrimlines, savedTrimlines, lineParams ),
-                    zeroStageParams, jawProgress ) );
-                if ( MR::ProgressBar::isCanceled() )
-                    break;
-            }
+            auto builtJaws = std::make_shared<std::vector<RealGingiva::BuiltJaw>>( RealGingiva::buildZeroStages(
+                jawPair, jawTypes, editedTrimlines, savedTrimlines, lineParams, zeroStageParams,
+                MR::ProgressBar::callBackSetProgress ) );
             return [this, jawPair, builtJaws, progressHolder, onApplied]()
             {
                 onApplied( applyZeroStages_( jawPair, *builtJaws ) );
@@ -986,27 +937,8 @@ void RealGingivaCreatePlugin::buildZeroStages_(
         } );
 }
 
-RealGingivaCreatePlugin::BuiltJaw RealGingivaCreatePlugin::buildJaw_(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    MR::Expected<RealGingiva::InitialTrimline> trimline, const RealGingiva::ZeroStageParams& zeroStageParams,
-    const MR::ProgressCallback& progress )
-{
-    BuiltJaw builtJaw{ .jawType = jawType };
-    if ( trimline )
-    {
-        builtJaw.geometry =
-            RealGingiva::buildZeroStageGingiva( jawPair, jawType, *trimline, zeroStageParams, progress );
-        builtJaw.trimline = std::move( *trimline );
-    }
-    else
-    {
-        builtJaw.geometry = MR::unexpected( std::move( trimline.error() ) );
-    }
-    return builtJaw;
-}
-
 MR::Expected<void> RealGingivaCreatePlugin::applyZeroStages_(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<BuiltJaw>& builtJaws )
+    const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<RealGingiva::BuiltJaw>& builtJaws )
 {
     if ( jawPair != jawPair_ )
     {
@@ -1017,7 +949,7 @@ MR::Expected<void> RealGingivaCreatePlugin::applyZeroStages_(
     MR::ScopeHistory historyScope( _t( "Build the real gingiva" ) );
     std::string errors;
     bool canceled = false;
-    for ( BuiltJaw& builtJaw : builtJaws )
+    for ( RealGingiva::BuiltJaw& builtJaw : builtJaws )
     {
         if ( !builtJaw.geometry && builtJaw.geometry.error() == MR::stringOperationCanceled() )
         {
@@ -1110,7 +1042,7 @@ void RealGingivaCreatePlugin::onZeroStageSettingChanged_()
 
 void RealGingivaCreatePlugin::buildJawsNeedingZeroStage_()
 {
-    const std::vector<JawType> jawTypes = sJawsNeedingZeroStage( jawPair_ );
+    const std::vector<JawType> jawTypes = RealGingiva::jawsNeedingZeroStage( jawPair_ );
     if ( jawTypes.empty() )
     {
         Logs::warn( "Real gingiva: no jaw needs its real gingiva built" );
@@ -1291,7 +1223,7 @@ RealGingivaCreatePlugin::Work RealGingivaCreatePlugin::hasWork( const std::share
         }
         return work;
     }
-    if ( sJawsNeedingZeroStage( jawPair ).empty() )
+    if ( RealGingiva::jawsNeedingZeroStage( jawPair ).empty() )
         return work;
 
     work.hasWork = true;

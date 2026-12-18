@@ -135,23 +135,13 @@ private:
     void followLineSetting_( const bool changed );
     bool hasCuttingLine_( const JawType jawType ) const;
 
-    struct BuiltJaw
-    {
-        JawType jawType = JawType::Unknown;
-        MR::Expected<DataModel::RealGingivaGeometry> geometry;
-        RealGingiva::InitialTrimline trimline;
-    };
-    static BuiltJaw buildJaw_(
-        const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-        MR::Expected<RealGingiva::InitialTrimline> trimline, const RealGingiva::ZeroStageParams& zeroStageParams,
-        const MR::ProgressCallback& progress );
     // Builds each jaw on a worker along its edited or saved line, or one laid out anew; onApplied once it is applied.
     void buildZeroStages_(
         const std::vector<JawType>& jawTypes, std::function<void( const MR::Expected<void>& )> onApplied,
         const bool layOutLinesAnew = false );
     // Puts the jaws built into the case as one step of the history; the error names the jaws that failed.
     MR::Expected<void> applyZeroStages_(
-        const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<BuiltJaw>& builtJaws );
+        const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<RealGingiva::BuiltJaw>& builtJaws );
     // Replaces the jaw's real gingiva and sets the jaw to it, each change recorded for undo.
     bool putIntoCase_( const JawType jawType, const std::shared_ptr<DataModel::RealGingiva>& realGingiva );
     // The jaw has a gingiva scan and no zero stage, or its line or settings changed since it was built, in this plugin
