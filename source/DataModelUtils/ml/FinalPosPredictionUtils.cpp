@@ -88,9 +88,13 @@ std::optional<ValidatedPredictPayload> validatePredictResponse(
         return std::nullopt;
     }
 
-    const Json::Value& payload = predictResponse["result"];
-    if ( !payload.isMember( "output_rotation_mode" ) || !payload["output_rotation_mode"].isString() ||
-         !payload.isMember( "teeth" ) || !payload["teeth"].isObject() )
+    return validatePredictResult( predictResponse["result"], outErr );
+}
+
+std::optional<ValidatedPredictPayload> validatePredictResult( const Json::Value& payload, std::string& outErr )
+{
+    if ( !payload.isObject() || !payload.isMember( "output_rotation_mode" ) ||
+         !payload["output_rotation_mode"].isString() || !payload.isMember( "teeth" ) || !payload["teeth"].isObject() )
     {
         outErr = "AI Final Position: 'result' is missing required fields (output_rotation_mode, teeth).";
         return std::nullopt;
@@ -103,11 +107,13 @@ std::optional<ValidatedPredictPayload> validatePredictResponse(
         return std::nullopt;
     }
 
-    const std::string modelId = readStringField( payload, "model_id" );
-    const std::string adapter = readStringField( payload, "adapter" );
+    const auto readStringField = [&payload]( const char* key )
+    {
+        return payload[key].isString() ? payload[key].asString() : std::string( "<empty>" );
+    };
     Logs::info(
-        "AI Final Position: model_id='{}', adapter='{}', output_rotation_mode='{}'.",
-        modelId.empty() ? "<empty>" : modelId, adapter.empty() ? "<empty>" : adapter, rotationMode );
+        "AI Final Position: model_id='{}', adapter='{}', output_rotation_mode='{}'.", readStringField( "model_id" ),
+        readStringField( "adapter" ), rotationMode );
 
     return ValidatedPredictPayload{ .teethNode = &payload["teeth"], .rotationMode = rotationMode };
 }

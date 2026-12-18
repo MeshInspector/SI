@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-// AI Final Position models the configuration service offers: their list and lookup by name, without UI
+// AI Final Position models the service of FinalPosApi offers: their list and lookup by name, without UI
 namespace FinalPosAiModels
 {
 

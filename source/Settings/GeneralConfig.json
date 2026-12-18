@@ -4100,7 +4100,7 @@
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
           "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
-          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "workflowJobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.dev.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; URL of the web (wasm) application
         "WebViewerUrl": "https://viewer.dev.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url
@@ -4944,6 +4944,7 @@
         "predictPollIntervalMs": 1000, // poll interval (ms) while waiting for a prediction result
         "predictTimeoutMs": 30000, // timeout (ms) for a prediction to complete
         "predictCancelPollIntervalMs": 200, // poll interval (ms) while waiting for a cancel to take effect
+        "workflowJobTimeoutMs": 300000, // timeout (ms) for a final position job to end when FinalPosApi=workflowJobs; a cold model takes about a minute
         "mlOcclusalDirection": [ 0.0, 1.0, 0.0 ], // occlusal (up) axis assumed by the ML model basis
         "mlFacialDirection": [ 0.0, 0.0, 1.0 ], // facial (front) axis assumed by the ML model basis
         "doPredictFromCurrentToothPosition": true, // predict starting from current tooth positions vs from scratch
