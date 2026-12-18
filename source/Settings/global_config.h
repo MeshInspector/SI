@@ -284,6 +284,8 @@ template <typename T, ConstexprString Name>
 [[nodiscard]] const T& getConfig() noexcept(
     ( void( ValueTag<&impl::Config::RegisterItem<T, Name>::dummy>{} ), false ) )
 {
+    static const void* const volatile registration = &impl::Config::RegisterItem<T, Name>::dummy;
+    static_cast<void>( registration );
     static const T& value = impl::Config::getItemState( Name.str ).template getValue<T>();
     return value;
 }
