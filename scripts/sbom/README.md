@@ -155,14 +155,16 @@ then, so the command ninja ran cannot be asked for.
 
 | On the link | Package | Relationship |
 |---|---|---|
-| a static library of our build | by `Catalogue`, as on macOS | `GENERATES` or `CONTAINS` |
+| a static library of our build, by path or by `-l` | by `Catalogue`, as on macOS | `GENERATES` or `CONTAINS` |
 | a library of the emsdk's sysroot named after a port (`libz.a`, `libfreetype-mt.a`), or `-sUSE_<PORT>` with a port of that name | the port, as `tools/ports/<port>.py` of the emsdk fetches it: version, URL, its SHA-512 | `STATIC_LINK` |
 | always | emscripten, at the version of the emsdk, with `wasm.emscripten_patches` | `STATIC_LINK` |
 
-The files are the `.wasm`, `.js` and `.data` of the archive, named as the versioning script renamed them. Libraries
-the link names by `-l` are listed in the log and not followed: emscripten's own JavaScript libraries are such. A
-library of the link its name assigns to nothing is a warning of the step and a package with nothing known, as on
-macOS; read the log after a change to the thirdparty or to what the application links.
+The files are the `.wasm`, `.js` and `.data` of the archive, named as the versioning script renamed them. A
+library the link names by `-l` - most of MeshLib's thirdparty is linked so - is looked for as `lib<name>.a` in the
+folders of `-L`, as the linker does, and traced the same way; one found in none of them is the emsdk's, a port
+(`-lfreetype`) or a library of its own (`-lGL`). A library of the link its name assigns to nothing is a warning of
+the step and a package with nothing known, as on macOS; read the log after a change to the thirdparty or to what the
+application links.
 
 The viewer packs one build twice, plain and embedded, and gets a document per archive. The script runs where the
 build ran, with the emsdk at `$EMSDK` (`/emsdk` in the container):

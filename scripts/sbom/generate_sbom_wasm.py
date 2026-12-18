@@ -144,22 +144,34 @@ def main():
     # The ports: each -sUSE_<PORT> with a port of that name, and each library of the sysroot named after one.
     ports = {key[4:].lower() for key, value in settings(words).items()
              if key.startswith("USE_") and value != "0" and (ports_dir / f"{key[4:].lower()}.py").is_file()}
+    def port_of(name):
+        """The port a library of the emsdk is built by: libz.a is zlib, libfreetype-mt.a freetype."""
+        base = re.sub(r"^lib|[-.].*$", "", name)
+        port = {"z": "zlib"}.get(base, base)
+        return port if (ports_dir / f"{port}.py").is_file() else None
+
+    # The libraries of the link: archives named by path, and -l<name> found as lib<name>.a in a folder of -L, as the
+    # linker finds it. A -l found in no folder of -L is the emsdk's: a port (-lfreetype) or a library of its own.
+    search = [Path(w[2:] or words[i + 1]) for i, w in enumerate(words) if w.startswith("-L") and (w[2:] or i + 1 < len(words))]
+    search = [d if d.is_absolute() else args.build_dir / d for d in search]
     owners, unresolved, system = {}, [], set()
-    flags = sorted({w for w in words if w.startswith("-l") and not w.endswith(".js")})
     for w in dict.fromkeys(words):
-        if not w.endswith(".a") or w.startswith("-"):
+        if w.startswith("-l") and not w.endswith(".js"):
+            name = f"lib{w[2:]}.a"
+            path = next((d / name for d in search if (d / name).is_file()), None)
+        elif w.endswith(".a") and not w.startswith("-"):
+            path = Path(w) if Path(w).is_absolute() else args.build_dir / w
+            name = path.name
+        else:
             continue
-        path = Path(w) if Path(w).is_absolute() else (args.build_dir / w)
-        name = path.name
-        if sysroot in path.resolve().parents:
-            base = re.sub(r"^lib|[-.].*$", "", name)
-            port = {"z": "zlib"}.get(base, base)
-            if (ports_dir / f"{port}.py").is_file():
+        if path is None or sysroot in path.resolve().parents:
+            if port := port_of(name):
                 ports.add(port)
+            elif path is None and (pid := catalogue.classify(name)):
+                owners.setdefault(pid, []).append(name)
             else:
                 system.add(name)
-            continue
-        if pid := catalogue.classify(name):
+        elif pid := catalogue.classify(name):
             owners.setdefault(pid, []).append(name)
         else:
             unresolved.append(name)
@@ -196,7 +208,6 @@ def main():
     for pid, names in sorted(owners.items()):
         print(f"SBOM: {pid}: {', '.join(sorted(set(names)))}")
     print(f"SBOM: emscripten ports: {', '.join(sorted(ports)) or 'none'}; its own libraries on the link: {', '.join(sorted(system)) or 'none'}")
-    print(f"SBOM: libraries the link names by -l, which the SBOM does not follow: {', '.join(flags) or 'none'}")
     print(f"SBOM: compiled in: {', '.join(catalogue.compiled_in())}; {len(set(unresolved))} unresolved")
 
     write_document(args.output, args.version, f"wasm-{args.product}", ["Tool: SmileInspector-generate_sbom_wasm.py"],
