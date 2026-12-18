@@ -123,6 +123,8 @@ otool -L SmileInspector.app/Contents/libs/*.dylib
   SBOM what went into the `.app` - so neither replaces the other.
 * **wasm** has an SPDX SBOM per release archive, read off the link of the application: every library it
   takes and the emsdk with its ports, at their versions.
-* **Linux** has none yet. Worth adding when someone touches that workflow.
+* **Linux** has the SPDX SBOM of the console image, `SmileInspectorConsole_ubuntu24_<version>.spdx.json`: what the
+  executable loads, read with `ldd` as the image picks it, Ubuntu's packages at the versions dpkg gives. The full
+  image has none.
 * **The installers.** The file reaches a user who installs the `.app`; whether the MSI and the web build
   should carry one too is an open question.

@@ -6,19 +6,19 @@
       "id": "magic_enum",
       "license": "MIT",
       "upstream": "https://github.com/Neargye/magic_enum",
-      "builds": ["windows", "macos", "wasm"]
+      "builds": ["windows", "macos", "wasm", "linux"]
     },
     "thirdparty/inja": {
       "id": "inja",
       "license": "MIT",
       "upstream": "https://github.com/pantor/inja",
-      "builds": ["windows", "macos", "wasm"]
+      "builds": ["windows", "macos", "wasm", "linux"]
     },
     "thirdparty/nlohmann": {
       "id": "nlohmann-json",
       "license": "MIT",
       "upstream": "https://github.com/nlohmann/json",
-      "builds": ["windows", "macos", "wasm"]
+      "builds": ["windows", "macos", "wasm", "linux"]
     },
     "thirdparty/MeshLib/thirdparty/parallel-hashmap": {
       "id": "parallel-hashmap",
@@ -47,6 +47,7 @@
     "libblosc": "c-blosc",
     "libboost_*": "Boost",
     "libclip": "clip",
+    "libcpr": "cpr",
     "libdraco": "Draco",
     "libfmt": "fmt",
     "libgdcm*": "GDCM",
@@ -56,6 +57,7 @@
     "libjsoncpp": "jsoncpp",
     "liblazperf": "LAZperf",
     "libmbed*": "MbedTLS",
+    "libmimalloc": "mimalloc",
     "libopenvdb": "OpenVDB",
     "libsocketxx": "GDCM",
     "libspdlog": "spdlog",
@@ -74,5 +76,9 @@
   "wasm": {
     "meshlib_compiled_in": ["Eigen", "expected", "parallel-hashmap", "miniply", "FontAwesome", "NotoSans"],
     "emscripten_patches": ["thirdparty/MeshLib/docker/patches/emscripten-26582.patch"]
+  },
+  "linux": {
+    "meshlib_compiled_in": ["parallel-hashmap", "miniply"],
+    "deb_compiled_in": ["libeigen3-dev", "libexpected-dev"]
   }
 }

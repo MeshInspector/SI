@@ -192,6 +192,22 @@ class Catalogue:
         comp = self.components[cid]
         if comp["source"]["type"] in ("submodule", "hash"):
             return self.meshlib.in_tree_package(comp, self.meshlib.submodule_urls())
+        # the Linux build fetches some with CPM, at the version MeshLib's package lock pins
+        lock = (REPO_ROOT / MESHLIB / "thirdparty" / "cpm" / "package-lock.cmake").read_text(encoding="utf-8")
+        if pin := re.search(rf"set\(MESHLIB_PACKAGE_{re.escape(cid)}\s+GIT_REPOSITORY\s+(\S+)\s+GIT_TAG\s+(\S+)", lock):
+            url, tag = pin[1], pin[2]
+            return {
+                "name": cid,
+                "SPDXID": f"SPDXRef-component-{cid}",
+                "versionInfo": tag.lstrip("v"),
+                "downloadLocation": f"git+{url}@{tag}",
+                "homepage": comp["upstream"],
+                "sourceInfo": "fetched with CPM as thirdparty/cpm/package-lock.cmake of MeshLib pins it",
+                "filesAnalyzed": False,
+                "licenseConcluded": comp["license"],
+                "licenseDeclared": comp["license"],
+                "copyrightText": "NOASSERTION",
+            }
         if cid == "Boost":
             # vcpkg's on Windows; the wasm build of the thirdparty downloads the release MeshLib's script names
             script = (REPO_ROOT / MESHLIB / "scripts" / "thirdparty" / "boost-libs-download.sh").read_text(encoding="utf-8")

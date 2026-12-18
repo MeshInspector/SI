@@ -1,17 +1,17 @@
-# SBOMs of the Windows, macOS and wasm builds
+# SBOMs of the Windows, macOS, wasm and Linux builds
 
 A generator per platform writes an SPDX 2.3 JSON SBOM of what a build ships, because what ships is found in a
-different place on each: the vcpkg tree on Windows, the bundle on macOS, the link of the application in wasm. The
-Linux build has none yet.
+different place on each: the vcpkg tree on Windows, the bundle on macOS, the link of the application in wasm, what the
+executable loads on Linux.
 
-| | Windows | macOS | wasm |
-|---|---|---|---|
-| script | `generate_sbom.py` | `generate_sbom_macos.py` | `generate_sbom_wasm.py` |
-| read from | the vcpkg tree, narrowed to the DLLs of `build\Release_x64` | the bundle, `SmileInspector.app` | the link of the application in `build.ninja`, and the emsdk |
-| runs | after every Release build | with `UPLOAD_ARTIFACTS`, after `create .App` | with `UPLOAD_ARTIFACTS`, once per release archive |
-| on the release as | `SmileInspector_windows_<version>.spdx.json` | `SmileInspector_mac_<version>.spdx.json` | the name of its archive, `.spdx.json` for `.zip` |
+| | Windows | macOS | wasm | Linux |
+|---|---|---|---|---|
+| script | `generate_sbom.py` | `generate_sbom_macos.py` | `generate_sbom_wasm.py` | `generate_sbom_linux.py` |
+| read from | the vcpkg tree, narrowed to the DLLs of `build\Release_x64` | the bundle, `SmileInspector.app` | the link of the application in `build.ninja`, and the emsdk | `ldd` of the executable, and dpkg |
+| runs | after every Release build | with `UPLOAD_ARTIFACTS`, after `create .App` | with `UPLOAD_ARTIFACTS`, once per release archive | with `UPLOAD_ARTIFACTS`, after the build, in its container |
+| on the release as | `SmileInspector_windows_<version>.spdx.json` | `SmileInspector_mac_<version>.spdx.json` | the name of its archive, `.spdx.json` for `.zip` | `SmileInspectorConsole_ubuntu24_<version>.spdx.json`, and an artifact of the run |
 
-No file is put into the installer, the zip, the bundle or a wasm archive, for the reason `bom.txt` is kept out of the
+No file is put into the installer, the zip, the bundle, a wasm archive or a docker image, for the reason `bom.txt` is kept out of the
 bundle (`claude_md/build-provenance.md`): a list of every library and its version tells whoever holds a copy which
 CVEs to look up. MeshLib, an SDK, ships its SBOM inside its packages; we hand ours to whoever asks.
 
@@ -24,10 +24,10 @@ compiled in. A file is hashed as it is before codesigning, which changes the byt
 `sbom_common.py` holds the git tree, the parts of a document and `Catalogue`: what a library our build made is part
 of, by its name - a project of `source/` (or the executable) is SmileInspector, `libMR*` of MeshLib's `source/` is
 MeshLib, a name of `meshlib_libraries` is that component of MeshLib, one of the `libraries` of a submodule is that
-submodule of ours - and the packages of what was found, with what the build compiles in besides. macOS and wasm see
-the libraries of the build one by one and hand each to it; Windows takes MeshLib's document instead. A generator of
-the Linux build would be the macOS one with ELF build-ids and dpkg in place of Mach-O UUIDs and Homebrew, and the same
-catalogue.
+submodule of ours - and the packages of what was found, with what the build compiles in besides. macOS, wasm and
+Linux see the libraries of the build one by one and hand each to it; Windows takes MeshLib's document instead. A
+component of MeshLib comes from its submodule, from the pin of MeshLib's `thirdparty/cpm/package-lock.cmake` (mimalloc
+on Linux), or for Boost from MeshLib's `boost-libs-download.sh`.
 
 ## sources.json
 
@@ -38,7 +38,7 @@ build what leaves no library behind to be found.
 cannot go unrecorded. An entry is `"meshlib"`, or `{ "id", "license", "upstream", "builds" }`. A submodule that
 builds libraries names them in `libraries`, by their name without the version, and is in a document when one of them
 is found. A header-only one is in when its `builds` - `"windows"`, through the include path `source/common.props` puts
-ahead of vcpkg's, `"macos"`, `"wasm"` - name the build. Windows reads `builds` alone: lunasvg and xz are built from
+ahead of vcpkg's, `"macos"`, `"wasm"`, `"linux"` - name the build. Windows reads `builds` alone: lunasvg and xz are built from
 source by CMake only, and Windows takes lunasvg from vcpkg. A key under `thirdparty/MeshLib/` names a submodule of
 MeshLib that we put in-tree ourselves - parallel-hashmap, which `scripts/clone_submodules_windows.ps1` clones for
 `common.props`; it is not checked against `.gitmodules`.
@@ -55,6 +55,8 @@ Per build:
 | `macos.brew_compiled_in` | formulas whose headers are compiled in: they install no dylib the bundle could show |
 | `macos.brew_not_shipped` | formulas of the requirement lists that serve only the build or tests |
 | `wasm.emscripten_patches` | the patches the build applies to the emsdk, written into the emscripten package |
+| `linux.meshlib_compiled_in` | as on macOS and wasm |
+| `linux.deb_compiled_in` | Ubuntu packages whose headers are compiled in: Eigen and tl-expected come from apt, and leave no library `ldd` could show |
 
 ## Windows
 
@@ -167,4 +169,31 @@ build ran, with the emsdk at `$EMSDK` (`/emsdk` in the container):
 
 ```
 python3 scripts/sbom/generate_sbom_wasm.py --build-dir build/WebViewer --product SmileInspector --dist RSI --version dev --output si.spdx.json
+```
+
+## Linux
+
+`generate_sbom_linux.py` describes one executable of the Ubuntu build, `SmileInspectorConsole` on CI: the docker
+image of the console is that executable, the libraries of `bin/` it loads - picked by `ldd`, under the name the
+executable asks for - its json and `locale/`, on top of Ubuntu. The script reads the same `ldd`, with `bin/` on the
+library path as in the image:
+
+| What `ldd` resolves to | Package | Relationship |
+|---|---|---|
+| a library of `bin/` | by `Catalogue`, as on macOS | `GENERATES` or `CONTAINS` |
+| a file of the system | the Ubuntu package `dpkg -S` names, at the version `dpkg-query` gives, with its purl `pkg:deb/ubuntu/<name>@<version>?arch=…&distro=ubuntu-24.04` | `DYNAMIC_LINK` |
+| a package of `linux.deb_compiled_in` | the same, from the installed headers | `CONTAINS` |
+
+It runs in the build container, after the build: that has the repository, and the runtime packages the image installs
+came with the `-dev` ones. Both take them from the archive of the same day, so the versions are those of the image
+unless an update lands between the two jobs. The licenses of Ubuntu packages are `NOASSERTION`, with the copyright file
+of the package named: Debian's copyright files are not SPDX expressions. What the image carries without the console
+loading it - the base of Ubuntu, the libraries `install_runtime_viewer.sh` adds - is not in the document; a scanner of
+the image, not of the product, lists those.
+
+The job uploads the document as an artifact of the run and, with a tag, attaches it to the release, which takes the
+`contents: write` the caller grants it. To run it by hand, in an Ubuntu where the build ran:
+
+```
+python3 scripts/sbom/generate_sbom_linux.py --bin build/linux-si-x64/Release/bin --executable SmileInspectorConsole --data GeneralConfig.json SmileInspectorConsoleConfig.json locale --version dev --output console.spdx.json
 ```
