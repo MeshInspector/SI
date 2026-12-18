@@ -11,13 +11,14 @@
 #include "DataModel/TeethTransforms.h"
 #include "DataModel/ToothStagesUtils.h"
 
-#include "Utils/FatalErrors.h"
 #include "Utils/FileIO.h"
 #include "Utils/RandomUtils.h"
 #include "Utils/SensitiveLogger.h"
+#include "Utils/StringHelpers.h"
 
 #include "MRMesh/MRBase64.h"
 #include "MRMesh/MRPointsSave.h"
+#include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRStringConvert.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 #include "MRMesh/MRZip.h"
@@ -31,6 +32,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <thread>
 #include <utility>
 
@@ -66,6 +68,43 @@ struct PredictAnswer
     Json::Value teeth;
     std::string rotationMode;
 };
+
+// Progress while the server works: 0.25..0.95; 0.95-1.0 is left for reading the answer
+constexpr float cPollProgressStart = 0.25f;
+constexpr float cPollProgressEnd = 0.95f;
+
+// Reports pseudo-progress over @p timeout from now, so the bar is not stuck while the server works; false once canceled
+std::function<bool()> sPollProgress( const MR::ProgressCallback& progressCb, const std::chrono::milliseconds timeout )
+{
+    return [progressCb, timeout, start = std::chrono::steady_clock::now()]()
+    {
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        const float frac = std::clamp(
+            std::chrono::duration<float>( elapsed ).count() / std::chrono::duration<float>( timeout ).count(), 0.0f,
+            1.0f );
+        return MR::reportProgress( progressCb, cPollProgressStart + frac * ( cPollProgressEnd - cPollProgressStart ) );
+    };
+}
+
+// Waits @p duration in slices of cancelPollInterval of @p request, so the user can cancel without waiting it out;
+// false once @p reportProgress says canceled
+bool sSleepCancelable(
+    const FinalPos::PredictionRequest& request, const std::chrono::milliseconds duration,
+    const std::function<bool()>& reportProgress )
+{
+    const auto sleepUntil = std::chrono::steady_clock::now() + duration;
+    while ( std::chrono::steady_clock::now() < sleepUntil )
+    {
+        if ( !reportProgress() )
+            return false;
+        std::this_thread::sleep_for(
+            std::min<std::chrono::milliseconds>(
+                request.cancelPollInterval,
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    sleepUntil - std::chrono::steady_clock::now() ) ) );
+    }
+    return true;
+}
 
 // Body of POST /predict in one line: idempotency_key, case_id, zip_bytes_b64, model_id when picked, locked_teeth
 std::string sPredictRequestBody(
@@ -132,21 +171,7 @@ MR::Expected<Json::Value> sPostUntilAnswered(
     const FinalPos::PredictionRequest& request, const std::string& body, const MR::ProgressCallback& progressCb )
 {
     const auto serviceStart = std::chrono::steady_clock::now();
-
-    // Pseudo-progress while polling: interpolate start..end over elapsed/timeout so the bar isn't
-    // stuck while waiting for inference. Final 0.95-1.0 is reserved for response parsing.
-    // Returns false once canceled.
-    constexpr float cPollProgressStart = 0.25f;
-    constexpr float cPollProgressEnd = 0.95f;
-    const auto pollProgressBaseTime = std::chrono::steady_clock::now();
-    const auto reportPollProgress = [&]()
-    {
-        const auto elapsed = std::chrono::steady_clock::now() - pollProgressBaseTime;
-        const float frac = std::clamp(
-            std::chrono::duration<float>( elapsed ).count() / std::chrono::duration<float>( request.timeout ).count(),
-            0.0f, 1.0f );
-        return MR::reportProgress( progressCb, cPollProgressStart + frac * ( cPollProgressEnd - cPollProgressStart ) );
-    };
+    const auto reportPollProgress = sPollProgress( progressCb, request.timeout );
 
     // Charged once the request is sure to go: what failed locally before, or was canceled, costs nothing. On the
     // worker thread, because the request is synchronous
@@ -161,7 +186,7 @@ MR::Expected<Json::Value> sPostUntilAnswered(
     }
 
     // Retry loop: 200 -> answer, 202 -> wait + retry with the same idempotency_key, errors -> report
-    const auto pollDeadline = pollProgressBaseTime + request.timeout;
+    const auto pollDeadline = serviceStart + request.timeout;
     static const std::vector<int> cPredictAcceptedCodes{ 200, 202 };
     for ( int attempt = 1;; ++attempt )
     {
@@ -222,18 +247,8 @@ MR::Expected<Json::Value> sPostUntilAnswered(
                     "AI Final Position: /predict still PROCESSING after {} ms; try again later.",
                     request.timeout.count() ) );
 
-        // Sleep in short slices so the user can cancel without waiting the full interval.
-        const auto sleepUntil = std::chrono::steady_clock::now() + request.pollInterval;
-        while ( std::chrono::steady_clock::now() < sleepUntil )
-        {
-            if ( !reportPollProgress() )
-                return MR::unexpectedOperationCanceled();
-            std::this_thread::sleep_for(
-                std::min<std::chrono::milliseconds>(
-                    request.cancelPollInterval,
-                    std::chrono::duration_cast<std::chrono::milliseconds>(
-                        sleepUntil - std::chrono::steady_clock::now() ) ) );
-        }
+        if ( !sSleepCancelable( request, request.pollInterval, reportPollProgress ) )
+            return MR::unexpectedOperationCanceled();
     }
 }
 
@@ -323,6 +338,158 @@ MR::Expected<PredictAnswer> sAskPredict(
     std::string error;
     const auto validated =
         FinalPosPredictionUtils::validatePredictResponse( *response, idempotencyKey, request.caseId, error );
+    if ( !validated )
+        return MR::unexpected( error );
+    return PredictAnswer{ .teeth = *validated->teethNode, .rotationMode = validated->rotationMode };
+}
+
+constexpr const char* cJobArchiveName = "final-position-request.zip";
+constexpr const char* cJobResultName = "output.json";
+
+// Id of a new job on the case of @p request and the url its archive is uploaded to
+MR::Expected<std::pair<std::string, std::string>> sCreateJob( const FinalPos::PredictionRequest& request )
+{
+    Json::Value file( Json::objectValue );
+    file["name"] = cJobArchiveName;
+    Json::Value body( Json::objectValue );
+    body["caseCode"] = request.cloudCaseId;
+    body["files"].append( std::move( file ) );
+
+    auto req = WebServices::makeAuthorizedRequest( request.jobsUrl, request.httpSessionTimeoutMs );
+    req.request.setBody( WebServices::serializeJson( body ) );
+    req.request.setLogName( "AI Final Position job create" );
+    const auto created = WebServices::parseResponsePayloadWithRequiredCode( req.post(), 201 );
+    if ( !created )
+        return MR::unexpected( fmt::format( "AI Final Position: failed to create the job: {}", created.error() ) );
+
+    const Json::Value& job = *created;
+    if ( !job["id"].isString() || job["files"].size() != 1 || !job["files"][0]["uploadUrl"].isString() )
+        return MR::unexpected(
+            std::string( "AI Final Position: the job was created without an id or an upload url." ) );
+    return std::pair{ job["id"].asString(), job["files"][0]["uploadUrl"].asString() };
+}
+
+// Starts job @p jobId with the model and the locked teeth of @p request
+MR::Expected<void> sStartJob( const FinalPos::PredictionRequest& request, const std::string& jobId )
+{
+    Json::Value body( Json::objectValue );
+    // empty - the service's default
+    if ( !request.options.modelId.empty() )
+        body["modelId"] = request.options.modelId;
+    Json::Value lockedTeeth( Json::arrayValue );
+    for ( const auto& uniId : request.lockedTeethUniversalIds )
+    {
+        if ( const auto number = MLHelpers::Strings::toNumber<int>( uniId ) )
+            lockedTeeth.append( *number );
+    }
+    body["lockedTeeth"] = std::move( lockedTeeth );
+
+    // the job id as the key: a start sent again after a lost answer is replayed instead of refused
+    auto req = WebServices::makeAuthorizedRequest(
+        request.jobsUrl + "/" + jobId + "/start", request.httpSessionTimeoutMs, { { "Idempotency-Key", jobId } } );
+    req.request.setBody( WebServices::serializeJson( body ) );
+    req.request.setLogName( "AI Final Position job start" );
+    Logs::Sensitive::info( "AI Final Position: start of job {}: {}", jobId, body.toStyledString() );
+    if ( const auto started = WebServices::parseResponseWithRequiredCode( req.post() ); !started )
+        return MR::unexpected( fmt::format( "AI Final Position: failed to start job {}: {}", jobId, started.error() ) );
+    return {};
+}
+
+// Url of output.json once job @p jobId is Completed; error when it failed or did not end within jobTimeout
+MR::Expected<std::string> sWaitJobResult(
+    const FinalPos::PredictionRequest& request, const std::string& jobId, const std::function<bool()>& reportProgress )
+{
+    const auto deadline = std::chrono::steady_clock::now() + request.jobTimeout;
+    for ( ;; )
+    {
+        if ( !reportProgress() )
+            return MR::unexpectedOperationCanceled();
+
+        auto req = WebServices::makeAuthorizedRequest( request.jobsUrl + "/" + jobId, request.httpSessionTimeoutMs );
+        req.request.setLogName( "AI Final Position job read" );
+        const auto job = WebServices::parseResponsePayloadWithRequiredCode( req.get() );
+        if ( !job )
+            return MR::unexpected( fmt::format( "AI Final Position: failed to read job {}: {}", jobId, job.error() ) );
+
+        const std::string status = ( *job )["status"].asString();
+        if ( status == "Failed" )
+            return MR::unexpected(
+                fmt::format( "AI Final Position: job {} failed: {}", jobId, ( *job )["error"].asString() ) );
+        if ( status == "Completed" )
+        {
+            for ( const auto& output : ( *job )["output"] )
+            {
+                if ( output["name"].asString().ends_with( cJobResultName ) && output["downloadUrl"].isString() )
+                    return output["downloadUrl"].asString();
+            }
+            return MR::unexpected(
+                fmt::format( "AI Final Position: job {} completed without {}.", jobId, cJobResultName ) );
+        }
+
+        if ( std::chrono::steady_clock::now() >= deadline )
+            return MR::unexpected(
+                fmt::format(
+                    "AI Final Position: job {} is still {} after {} ms; try again later.", jobId, status,
+                    request.jobTimeout.count() ) );
+        if ( !sSleepCancelable( request, request.pollInterval, reportProgress ) )
+            return MR::unexpectedOperationCanceled();
+    }
+}
+
+// Prediction as a job of workflow-jobs-service on the case: archive at @p zipPath uploaded, the model run there, its
+// answer read back from output.json; the service charges the case itself. Progress 0.25..0.95
+MR::Expected<PredictAnswer> sAskJob(
+    const FinalPos::PredictionRequest& request, const std::filesystem::path& zipPath,
+    const MR::ProgressCallback& progressCb )
+{
+    std::error_code ec;
+    const auto zipBytes = std::filesystem::file_size( zipPath, ec );
+    if ( ec )
+        return MR::unexpected( std::string( "AI Final Position: failed to open request zip for reading." ) );
+    if ( zipBytes > request.maxRequestZipBytes )
+        return MR::unexpected(
+            fmt::format(
+                "AI Final Position: request zip is {} bytes, exceeds server limit of {} bytes.", zipBytes,
+                request.maxRequestZipBytes ) );
+
+    const auto reportProgress = sPollProgress( progressCb, request.jobTimeout );
+    if ( !reportProgress() )
+        return MR::unexpectedOperationCanceled();
+
+    const auto job = sCreateJob( request );
+    if ( !job )
+        return MR::unexpected( job.error() );
+    const auto& [jobId, uploadUrl] = *job;
+    Logs::info( "AI Final Position: job {} created.", jobId );
+
+    if ( const auto uploaded = WebServices::uploadFile( zipPath, uploadUrl ); !uploaded )
+        return MR::unexpected(
+            fmt::format( "AI Final Position: failed to upload the archive of job {}: {}", jobId, uploaded.error() ) );
+    if ( const auto started = sStartJob( request, jobId ); !started )
+        return MR::unexpected( started.error() );
+
+    const auto resultUrl = sWaitJobResult( request, jobId, reportProgress );
+    if ( !resultUrl )
+        return MR::unexpected( resultUrl.error() );
+
+    const auto tempFolder = MR::UniqueTemporaryFolder();
+    const std::filesystem::path resultPath = std::filesystem::path( tempFolder ) / cJobResultName;
+    if ( const auto downloaded =
+             WebServices::downloadFile( *resultUrl, resultPath, {}, {}, request.httpSessionTimeoutMs );
+         !downloaded )
+        return MR::unexpected(
+            fmt::format(
+                "AI Final Position: failed to download {} of job {}: {}", cJobResultName, jobId, downloaded.error() ) );
+
+    const auto result = MR::deserializeJsonValue( resultPath );
+    if ( !result )
+        return MR::unexpected(
+            fmt::format( "AI Final Position: {} of job {} is not json: {}", cJobResultName, jobId, result.error() ) );
+    Logs::Sensitive::info( "AI Final Position: {} of job {}: {}", cJobResultName, jobId, result->toStyledString() );
+    MR::reportProgress( progressCb, cPollProgressEnd );
+
+    std::string error;
+    const auto validated = FinalPosPredictionUtils::validatePredictResult( *result, error );
     if ( !validated )
         return MR::unexpected( error );
     return PredictAnswer{ .teeth = *validated->teethNode, .rotationMode = validated->rotationMode };
@@ -459,13 +626,18 @@ MR::Expected<PredictionRequest> makePredictionRequest(
     const auto& theCase = DataModel::Case::instance();
     request.caseId = theCase.getCaseName();
     request.cloudCaseId = theCase.getCloudCMSId();
-    // no workflow-jobs service of final position yet: remove this check once the service supports it
-    if ( WebServices::getWebJobsParams().finalPosApi == WebServices::FinalPosApiType::workflowJobs )
-        MLHelpers::fatalError( "AI Final Position: FinalPosApi workflowJobs has no service yet, configure jobs" );
+    request.workflowJobs = WebServices::getWebJobsParams().finalPosApi == WebServices::FinalPosApiType::workflowJobs;
+    if ( request.workflowJobs )
+    {
+        // the job keeps its archive and its answer in the case
+        const auto caseCode = WebServices::caseCodeForAiJob();
+        if ( !caseCode )
+            return MR::unexpected( "AI Final Position: " + caseCode.error() );
+        request.cloudCaseId = *caseCode;
+    }
     request.options = options;
     // workflow-jobs service charges job of its own
-    request.options.chargeMeteredAction = options.chargeMeteredAction &&
-        WebServices::getWebJobsParams().finalPosApi != WebServices::FinalPosApiType::workflowJobs;
+    request.options.chargeMeteredAction = options.chargeMeteredAction && !request.workflowJobs;
 
     // currentToothXf = current positions the prediction is a delta on top of;
     // currentFinalXf = previous final xf, used at apply time to skip unchanged teeth
@@ -506,13 +678,16 @@ MR::Expected<PredictionRequest> makePredictionRequest(
         MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.predictCancelPollIntervalMs">() );
     request.httpSessionTimeoutMs =
         MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.httpSessionTimeoutMs">();
+    request.jobsUrl = WebServices::getEnvironment().webApiUrl + "/final-position";
+    request.jobTimeout = std::chrono::milliseconds(
+        MLHelpers::getConfig<int, "technical.FinalPosPlugin.AIPrediction.workflowJobTimeoutMs">() );
     if ( request.pollInterval.count() <= 0 || request.timeout.count() <= 0 || request.cancelPollInterval.count() <= 0 ||
-         request.httpSessionTimeoutMs <= 0 )
+         request.httpSessionTimeoutMs <= 0 || request.jobTimeout.count() <= 0 )
         return MR::unexpected(
             fmt::format(
-                "AI Final Position: invalid polling config (pollIntervalMs={}, timeoutMs={}, cancelPollIntervalMs={}, httpSessionTimeoutMs={}); all must be > 0.",
+                "AI Final Position: invalid polling config (pollIntervalMs={}, timeoutMs={}, cancelPollIntervalMs={}, httpSessionTimeoutMs={}, workflowJobTimeoutMs={}); all must be > 0.",
                 request.pollInterval.count(), request.timeout.count(), request.cancelPollInterval.count(),
-                request.httpSessionTimeoutMs ) );
+                request.httpSessionTimeoutMs, request.jobTimeout.count() ) );
     return request;
 }
 
@@ -523,7 +698,8 @@ MR::Expected<Prediction> predict( const PredictionRequest& request, const MR::Pr
     if ( !archive )
         return MR::unexpected( archive.error() );
 
-    const auto answer = sAskPredict( request, archive->zip, progressCb );
+    const auto answer = request.workflowJobs ? sAskJob( request, archive->zip, progressCb )
+                                             : sAskPredict( request, archive->zip, progressCb );
     if ( !answer )
         return MR::unexpected( answer.error() );
 

@@ -41,7 +41,7 @@ struct PredictionRequest
     DentalBitset movableTids; // only their transforms of answer are taken
     DataModel::ToMlBasisXfs toMlXfs;
     std::string caseId;
-    std::string cloudCaseId; // case billed when options.chargeMeteredAction
+    std::string cloudCaseId; // case billed when options.chargeMeteredAction; the job's case with workflowJobs
     PredictionOptions options; // chargeMeteredAction there is whether the application charges, FinalPosApi weighed
     DentalContainer<MR::AffineXf3f> currentToothXf; // prediction from current is delta on top of these
     DentalContainer<MR::AffineXf3f> currentFinalXf; // tooth whose final xf stays is not changed
@@ -54,6 +54,10 @@ struct PredictionRequest
     std::chrono::milliseconds timeout{};
     std::chrono::milliseconds cancelPollInterval{};
     int httpSessionTimeoutMs = 0;
+    // FinalPosApi workflowJobs: a job of workflow-jobs-service at jobsUrl instead of POST predictUrl
+    bool workflowJobs = false;
+    std::string jobsUrl;
+    std::chrono::milliseconds jobTimeout{};
 };
 
 // Snapshot of @p jawPair for teeth of @p region and settings of prediction; error in English when there is nothing
@@ -71,7 +75,8 @@ struct Prediction
     std::string tempRootStr;
 };
 
-// On worker: charge when asked, archive of crowns, POST /predict until answered, transforms back in case basis.
+// On worker: charge when asked, archive of crowns, POST /predict until answered - or a workflow-jobs job run to its
+// end -, transforms back in case basis.
 // Error in English; cancel by @p progressCb gives MR::stringOperationCanceled()
 DATAMODELUTILS_API MR::Expected<Prediction> predict(
     const PredictionRequest& request, const MR::ProgressCallback& progressCb );

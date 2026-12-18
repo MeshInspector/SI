@@ -19,12 +19,18 @@ int sModelsTimeoutMs()
     return timeoutMs > 0 ? timeoutMs : 10000;
 }
 
-// GET /models of configuration service, without way it is sent
+bool sWorkflowJobs()
+{
+    return WebServices::getWebJobsParams().finalPosApi == WebServices::FinalPosApiType::workflowJobs;
+}
+
+// GET /models of the service FinalPosApi names, without way it is sent
 MR::WebRequest sModelsRequest( const std::string& accessToken )
 {
-    const std::string modelsPath =
-        MLHelpers::getConfig<std::string, "technical.FinalPosPlugin.AIPrediction.modelsPath">();
-    MR::WebRequest req( WebServices::getEnvironment().webConfigurationServiceUrl + modelsPath );
+    const std::string url = sWorkflowJobs() ? WebServices::getEnvironment().webApiUrl + "/final-position/models"
+                                            : WebServices::getEnvironment().webConfigurationServiceUrl +
+            MLHelpers::getConfig<std::string, "technical.FinalPosPlugin.AIPrediction.modelsPath">();
+    MR::WebRequest req( url );
     req.setMethod( MR::WebRequest::Method::Get );
     req.setHeaders( {
         { "Content-Type", "application/json" },
@@ -46,14 +52,16 @@ FinalPosAiModels::Models sParseModels( const Json::Value& rawResp )
     if ( !modelsArr.isArray() )
         return MR::unexpected( "malformed response: 'models' field is missing or not an array" );
 
+    // workflow-jobs-service names a model `id`, as for every job type
+    const char* idField = sWorkflowJobs() ? "id" : "model_id";
     std::vector<FinalPosAiModels::ModelInfo> models;
     models.reserve( modelsArr.size() );
     for ( const auto& m : modelsArr )
     {
-        if ( !m.isObject() || !m["model_id"].isString() )
+        if ( !m.isObject() || !m[idField].isString() )
             continue;
         FinalPosAiModels::ModelInfo info;
-        info.modelId = m["model_id"].asString();
+        info.modelId = m[idField].asString();
         info.name = m["name"].isString() ? m["name"].asString() : info.modelId;
         info.description = m["description"].isString() ? m["description"].asString() : std::string{};
         info.deprecated = m["deprecated"].isBool() && m["deprecated"].asBool();

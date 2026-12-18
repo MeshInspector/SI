@@ -58,6 +58,11 @@ DATAMODELUTILS_API std::optional<ValidatedPredictPayload> validatePredictRespons
     const Json::Value& predictResponse, const std::string& sentIdempotencyKey, const std::string& sentCaseId,
     std::string& outErr );
 
+// Validate the model's answer alone - "result" of the /predict response, the whole output.json of a workflow-jobs
+// job: output_rotation_mode and teeth. Same outcome and outErr as validatePredictResponse
+DATAMODELUTILS_API std::optional<ValidatedPredictPayload> validatePredictResult(
+    const Json::Value& payload, std::string& outErr );
+
 // Tooth of key of /predict response (e.g. "07") in Universal numbering; error, in English, when key is not a number
 // or out of 1..32
 DATAMODELUTILS_API MR::Expected<ToothID> parseToothIdFromKey( const std::string& toothKey );
