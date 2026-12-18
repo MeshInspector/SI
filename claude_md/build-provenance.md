@@ -118,6 +118,9 @@ otool -L SmileInspector.app/Contents/libs/*.dylib
 * **Windows** has its record in another form: an SPDX SBOM of the installed vcpkg tree, attached to the
   release as `SmileInspector_windows_<version>.spdx.json` (`scripts/sbom/README.md`). It names every port
   and its resolved version, though not the toolchain.
+* **macOS** has the SPDX SBOM too, beside this file: `SmileInspector_mac_<version>.spdx.json`, read off the
+  bundle. The two answer different questions - `bom.txt` what the machine offered, toolchain included, the
+  SBOM what went into the `.app` - so neither replaces the other.
 * **Linux** has none yet. Worth adding when someone touches that workflow.
 * **The installers.** The file reaches a user who installs the `.app`; whether the MSI and the web build
   should carry one too is an open question.
