@@ -1,0 +1,78 @@
+{
+  "_comment": "What the SBOM generators cannot read from a build: where each submodule comes from, which component of MeshLib a library is built from, and per build what leaves no library of its own. See scripts/sbom/README.md.",
+  "submodules": {
+    "thirdparty/MeshLib": "meshlib",
+    "thirdparty/magic_enum": {
+      "id": "magic_enum",
+      "license": "MIT",
+      "upstream": "https://github.com/Neargye/magic_enum",
+      "builds": ["windows", "macos", "wasm"]
+    },
+    "thirdparty/inja": {
+      "id": "inja",
+      "license": "MIT",
+      "upstream": "https://github.com/pantor/inja",
+      "builds": ["windows", "macos", "wasm"]
+    },
+    "thirdparty/nlohmann": {
+      "id": "nlohmann-json",
+      "license": "MIT",
+      "upstream": "https://github.com/nlohmann/json",
+      "builds": ["windows", "macos", "wasm"]
+    },
+    "thirdparty/MeshLib/thirdparty/parallel-hashmap": {
+      "id": "parallel-hashmap",
+      "license": "Apache-2.0",
+      "upstream": "https://github.com/greg7mdp/parallel-hashmap",
+      "builds": ["windows"]
+    },
+    "thirdparty/lunasvg": {
+      "id": "lunasvg",
+      "license": "MIT",
+      "upstream": "https://github.com/sammycage/lunasvg",
+      "builds": ["macos", "wasm"],
+      "libraries": ["liblunasvg", "libplutovg"]
+    },
+    "thirdparty/xz": {
+      "id": "xz",
+      "license": "0BSD",
+      "upstream": "https://github.com/tukaani-project/xz",
+      "builds": ["macos", "wasm"],
+      "libraries": ["liblzma"]
+    }
+  },
+  "meshlib_libraries": {
+    "libOpenCTM": "OpenCTM",
+    "libE57Format": "libE57Format",
+    "libblosc": "c-blosc",
+    "libboost_*": "Boost",
+    "libclip": "clip",
+    "libdraco": "Draco",
+    "libfmt": "fmt",
+    "libgdcm*": "GDCM",
+    "libglad": "glad",
+    "libimgui": "DearImGui",
+    "libjpeg": "libjpeg-turbo",
+    "libjsoncpp": "jsoncpp",
+    "liblazperf": "LAZperf",
+    "libmbed*": "MbedTLS",
+    "libopenvdb": "OpenVDB",
+    "libsocketxx": "GDCM",
+    "libspdlog": "spdlog",
+    "libtbb*": "oneTBB",
+    "libtinygltf": "tinygltf",
+    "libtinyxml2": "tinyxml2",
+    "libturbojpeg": "libjpeg-turbo",
+    "libz-ng": "zlib-ng",
+    "libzip": "libzip"
+  },
+  "macos": {
+    "meshlib_compiled_in": ["tinygltf", "miniply", "FontAwesome", "NotoSans"],
+    "brew_compiled_in": ["cpp-httplib", "eigen", "nlohmann-json", "parallel-hashmap", "tl-expected"],
+    "brew_not_shipped": ["catch2", "cmake", "googletest", "mimalloc", "ninja", "opencascade", "pkgconfig", "python@3.12", "zlib"]
+  },
+  "wasm": {
+    "meshlib_compiled_in": ["Eigen", "expected", "parallel-hashmap", "miniply", "FontAwesome", "NotoSans"],
+    "emscripten_patches": ["thirdparty/MeshLib/docker/patches/emscripten-26582.patch"]
+  }
+}

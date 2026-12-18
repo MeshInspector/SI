@@ -214,6 +214,13 @@ jobs:
           version="${version:1}"
           sed -i "s/undefined/${version}/" ./${{matrix.aws-dir}}/version.js
 
+      # What the link of the application took, as build.ninja names it; see scripts/sbom/README.md.
+      - name: Generate SBOM
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          python3 scripts/sbom/generate_sbom_wasm.py --build-dir build/WebViewer --product SmileInspectorPatientViewer \
+            --dist ./${{ matrix.aws-dir }} --version '${{ inputs.app_version }}' --output ${{matrix.archive-name}}_${{matrix.release-postfix}}${{inputs.app_version}}.spdx.json
+
       - name: Archive files # https://github.com/actions/download-artifact#maintaining-file-permissions-and-case-sensitive-files
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
         run: tar -cvf Emscripten${{matrix.config}}.tar ./${{ matrix.aws-dir }}
@@ -228,7 +235,8 @@ jobs:
           gh release upload \
                   ${{inputs.tag}} \
                   --clobber \
-                  ${{matrix.archive-name}}_${{matrix.release-postfix}}${{inputs.app_version}}.zip
+                  ${{matrix.archive-name}}_${{matrix.release-postfix}}${{inputs.app_version}}.zip \
+                  ${{matrix.archive-name}}_${{matrix.release-postfix}}${{inputs.app_version}}.spdx.json
 
       # The container runs as root, the workspace and the temp folder (HOME is in it) of a self-hosted runner outlive the
       # job: what the job made is given back to the runner's user, or a job of a branch still on the old image, which runs
