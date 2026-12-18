@@ -605,6 +605,11 @@ void runDeepLinkListener( std::function<void()> afterObtainRefreshToken, std::fu
         sTakeCaseCommand( afterTakeCaseRequest );
 }
 
+void stopDeepLinkListener()
+{
+    deepLink_.reset();
+}
+
 } // namespace WebServices
 
 #endif
