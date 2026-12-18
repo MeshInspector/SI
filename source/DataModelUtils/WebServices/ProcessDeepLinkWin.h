@@ -37,6 +37,9 @@ DATAMODELUTILS_API void unmarkOpenCase();
 DATAMODELUTILS_API void runDeepLinkListener(
     std::function<void()> afterObtainRefreshToken, std::function<void()> afterTakeCaseRequest );
 
+// Stops listener and joins its thread; called before main returns: at static destruction Boost.Interprocess is gone
+DATAMODELUTILS_API void stopDeepLinkListener();
+
 } // namespace WebServices
 
 #endif

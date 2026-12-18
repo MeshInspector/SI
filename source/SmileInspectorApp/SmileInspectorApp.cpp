@@ -170,6 +170,7 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         SmileInspectorApp::ViewerSetup(
             applicationVersion, applicationCodeOrigin, argc, argv.data(),
             !SmileInspectorApp::hasConsoleRunRequest() ) );
+    WebServices::stopDeepLinkListener();
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
