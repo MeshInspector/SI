@@ -1,45 +1,60 @@
-# SBOMs of the Windows and macOS builds
+# SBOMs of the Windows, macOS and wasm builds
 
-Two generators write an SPDX 2.3 JSON SBOM of what a build ships, one per platform, because the libraries come from
-different places: vcpkg on Windows, Homebrew and our own build on macOS. What they share - the git tree, the
-document, `sources.json` - is in `sbom_common.py`. The Linux and wasm builds have none.
+A generator per platform writes an SPDX 2.3 JSON SBOM of what a build ships, because what ships is found in a
+different place on each: the vcpkg tree on Windows, the bundle on macOS, the link of the application in wasm. The
+Linux build has none yet.
 
-| | Windows | macOS |
-|---|---|---|
-| script | `generate_sbom.py` | `generate_sbom_macos.py` |
-| read from | the vcpkg tree, narrowed to the DLLs of `build\Release_x64` | the bundle, `SmileInspector.app` |
-| runs | after every Release build | with `UPLOAD_ARTIFACTS`, after `create .App` |
-| on the release as | `SmileInspector_windows_<version>.spdx.json` | `SmileInspector_mac_<version>.spdx.json` |
+| | Windows | macOS | wasm |
+|---|---|---|---|
+| script | `generate_sbom.py` | `generate_sbom_macos.py` | `generate_sbom_wasm.py` |
+| read from | the vcpkg tree, narrowed to the DLLs of `build\Release_x64` | the bundle, `SmileInspector.app` | the link of the application in `build.ninja`, and the emsdk |
+| runs | after every Release build | with `UPLOAD_ARTIFACTS`, after `create .App` | with `UPLOAD_ARTIFACTS`, once per release archive |
+| on the release as | `SmileInspector_windows_<version>.spdx.json` | `SmileInspector_mac_<version>.spdx.json` | the name of its archive, `.spdx.json` for `.zip` |
 
-Neither file is put into the installer, the zip or the bundle, for the reason `bom.txt` is kept out of the bundle
-(`claude_md/build-provenance.md`): a list of every library and its version tells whoever holds a copy which CVEs to
-look up. MeshLib, an SDK, ships its SBOM inside its packages; we hand ours to whoever asks.
+No file is put into the installer, the zip, the bundle or a wasm archive, for the reason `bom.txt` is kept out of the
+bundle (`claude_md/build-provenance.md`): a list of every library and its version tells whoever holds a copy which
+CVEs to look up. MeshLib, an SDK, ships its SBOM inside its packages; we hand ours to whoever asks.
 
-Both documents describe `SmileInspector` (`--version`, the `HEAD` commit, `LicenseRef-SmileInspector` - the
+Every document describes the application (`--version`, the `HEAD` commit, `LicenseRef-SmileInspector` - the
 agreement the installer shows), which `DEPENDS_ON` MeshLib at its submodule commit and `CONTAINS` the submodules
 compiled in. A file is hashed as it is before codesigning, which changes the bytes of what we sign.
 
+## What the generators share
+
+`sbom_common.py` holds the git tree, the parts of a document and `Catalogue`: what a library our build made is part
+of, by its name - a project of `source/` (or the executable) is SmileInspector, `libMR*` of MeshLib's `source/` is
+MeshLib, a name of `meshlib_libraries` is that component of MeshLib, one of the `libraries` of a submodule is that
+submodule of ours - and the packages of what was found, with what the build compiles in besides. macOS and wasm see
+the libraries of the build one by one and hand each to it; Windows takes MeshLib's document instead. A generator of
+the Linux build would be the macOS one with ELF build-ids and dpkg in place of Mach-O UUIDs and Homebrew, and the same
+catalogue.
+
 ## sources.json
 
-What no build can tell: where each submodule comes from, and on macOS what the bundle does not show.
+What no build can tell: where each submodule comes from, which component of MeshLib a library is built from, and per
+build what leaves no library behind to be found.
 
-`submodules` has one entry per submodule of `.gitmodules`; both scripts fail when the two differ, so a new submodule
-cannot go unrecorded. An entry is `"meshlib"`, or `{ "id", "license", "upstream", "builds" }`: the builds that
-compile the submodule into SmileInspector, `"windows"` - through the include path `source/common.props` puts ahead of
-vcpkg's - and `"macos"`. An entry with no build is not used: lunasvg and xz are built from source by CMake only,
-Windows takes lunasvg from vcpkg. `libraries` names the dylibs a submodule builds on macOS, by their name without the
-version. A key under `thirdparty/MeshLib/` names a submodule of MeshLib that we put in-tree ourselves -
-parallel-hashmap, which `scripts/clone_submodules_windows.ps1` clones for `common.props`; it is not checked against
-`.gitmodules`.
+`submodules` has one entry per submodule of `.gitmodules`; every script fails when the two differ, so a new submodule
+cannot go unrecorded. An entry is `"meshlib"`, or `{ "id", "license", "upstream", "builds" }`. A submodule that
+builds libraries names them in `libraries`, by their name without the version, and is in a document when one of them
+is found. A header-only one is in when its `builds` - `"windows"`, through the include path `source/common.props` puts
+ahead of vcpkg's, `"macos"`, `"wasm"` - name the build. Windows reads `builds` alone: lunasvg and xz are built from
+source by CMake only, and Windows takes lunasvg from vcpkg. A key under `thirdparty/MeshLib/` names a submodule of
+MeshLib that we put in-tree ourselves - parallel-hashmap, which `scripts/clone_submodules_windows.ps1` clones for
+`common.props`; it is not checked against `.gitmodules`.
 
-`macos` is read by the macOS script alone:
+`meshlib_libraries` maps a library name - a dylib, a static library - to the component of MeshLib's
+`thirdparty/licenses/manifest.json` it is built from; a name ending in `*` is a prefix (`libgdcm*`). Boost is the
+one component the manifest gives as vcpkg's: in wasm it is the release MeshLib's `boost-libs-download.sh` fetches.
+
+Per build:
 
 | Key | Meaning |
 |---|---|
-| `meshlib_libraries` | dylib name -> the component of MeshLib's `thirdparty/licenses/manifest.json` it is built from |
-| `meshlib_compiled_in` | components of MeshLib compiled or embedded with no dylib of their own: tinygltf is linked statically, the fonts are resources |
-| `brew_compiled_in` | formulas whose headers are compiled in: they install no dylib the bundle could show |
-| `brew_not_shipped` | formulas of the requirement lists that serve only the build or tests |
+| `macos.meshlib_compiled_in`, `wasm.meshlib_compiled_in` | components of MeshLib compiled or embedded with no library of their own: headers, tinygltf linked statically into a dylib, the fonts as resources |
+| `macos.brew_compiled_in` | formulas whose headers are compiled in: they install no dylib the bundle could show |
+| `macos.brew_not_shipped` | formulas of the requirement lists that serve only the build or tests |
+| `wasm.emscripten_patches` | the patches the build applies to the emsdk, written into the emscripten package |
 
 ## Windows
 
@@ -126,4 +141,30 @@ root of the repository.
 
 ```
 python3 scripts/sbom/generate_sbom_macos.py --app SmileInspector.app --version dev --output si.spdx.json
+```
+
+## wasm
+
+`generate_sbom_wasm.py` reads a wasm build of SmileInspector, its viewer or its patient viewer. Everything is linked
+statically into one `.wasm`, so what ships is what the link of the application takes. The script finds that link in
+`build.ninja` of the CMake build folder (`build/WebViewer` on CI) - the build statement of `<product>.js` - and reads
+its inputs and its `FLAGS`, `LINK_FLAGS` and `LINK_LIBRARIES`; the response file emscripten links through is gone by
+then, so the command ninja ran cannot be asked for.
+
+| On the link | Package | Relationship |
+|---|---|---|
+| a static library of our build | by `Catalogue`, as on macOS | `GENERATES` or `CONTAINS` |
+| a library of the emsdk's sysroot named after a port (`libz.a`, `libfreetype-mt.a`), or `-sUSE_<PORT>` with a port of that name | the port, as `tools/ports/<port>.py` of the emsdk fetches it: version, URL, its SHA-512 | `STATIC_LINK` |
+| always | emscripten, at the version of the emsdk, with `wasm.emscripten_patches` | `STATIC_LINK` |
+
+The files are the `.wasm`, `.js` and `.data` of the archive, named as the versioning script renamed them. Libraries
+the link names by `-l` are listed in the log and not followed: emscripten's own JavaScript libraries are such. A
+library of the link its name assigns to nothing is a warning of the step and a package with nothing known, as on
+macOS; read the log after a change to the thirdparty or to what the application links.
+
+The viewer packs one build twice, plain and embedded, and gets a document per archive. The script runs where the
+build ran, with the emsdk at `$EMSDK` (`/emsdk` in the container):
+
+```
+python3 scripts/sbom/generate_sbom_wasm.py --build-dir build/WebViewer --product SmileInspector --dist RSI --version dev --output si.spdx.json
 ```

@@ -15,8 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sbom_common import (MESHLIB, MESHLIB_ROOT, REPO_ROOT, ROOT, file_entry, git, in_tree_package, load_sources,
-                         meshlib_generator, relationship, root_license, root_package, write_document)
+from sbom_common import (MESHLIB, MESHLIB_ROOT, REPO_ROOT, ROOT, Catalogue, file_entry, relationship, root_license,
+                         root_package, warn, write_document)
 
 BUILD_DIRS = ["build", "thirdparty/MeshLib/lib", "lib"]  # the search paths of dylibbundler in distribution_apple.sh
 REQUIREMENTS = [REPO_ROOT / MESHLIB / "requirements" / "macos.txt", REPO_ROOT / "requirements" / "macos.txt"]
@@ -29,11 +29,6 @@ def parse_args():
     ap.add_argument("--version", required=True, help="SmileInspector version")
     ap.add_argument("--output", required=True, type=Path)
     return ap.parse_args()
-
-
-def warn(message):
-    # A GitHub annotation: the step runs on the way to a release, which an SBOM that is not exact should not stop.
-    print(f"::warning::SBOM: {message}")
 
 
 def macho_uuids(path):
@@ -131,11 +126,6 @@ def origin(path, uuids, built, brewed, kegs):
     return None
 
 
-def stem(name):
-    """libOpenCTM.1.2.dylib -> libOpenCTM"""
-    return name.split(".")[0]
-
-
 def brew_info(formulas):
     out = subprocess.run(["brew", "info", "--json=v2", "--formula", *sorted(formulas)],
                          capture_output=True, text=True, check=True).stdout
@@ -168,8 +158,8 @@ def brew_package(formula, keg, info):
 
 def main():
     args = parse_args()
-    sources, in_tree = load_sources("macos")
-    mac = sources["macos"]
+    catalogue = Catalogue("macos")
+    mac = catalogue.sources["macos"]
     app = args.app.resolve()
     prefix = Path(subprocess.run(["brew", "--prefix"], capture_output=True, text=True, check=True).stdout.strip())
     kegs, aliases = linked_kegs(prefix)
@@ -181,31 +171,19 @@ def main():
     brewed = index_by_name(kegs.values(), names)
     built = index_by_name([REPO_ROOT / d for d in BUILD_DIRS if (REPO_ROOT / d).is_dir()], names)
 
-    meshlib = meshlib_generator()
-    meshlib_components = {c["id"]: c for c in json.loads(meshlib.MANIFEST.read_text(encoding="utf-8"))["components"]}
-    our_libraries = {lib: path for path, comp in in_tree.items() for lib in comp.get("libraries", [])}
-
     owner = {}  # bundle file -> SPDXID of the package that generates it
-    formulas, ml_used, unresolved = {}, set(), []
+    formulas, unresolved = {}, []
     for path, uuids in sorted(binaries.items()):
         rel = path.relative_to(app)
         found = origin(path, uuids, built, brewed, kegs)
         if found and found[0] == "brew":
             formulas.setdefault(found[1], []).append(path)
             continue
-        s = stem(path.name)
-        if rel.parts[:2] == ("Contents", "MacOS") or (REPO_ROOT / "source" / s[3:]).is_dir():
-            owner[path] = ROOT
-        elif s.startswith("libMR") and (REPO_ROOT / MESHLIB / "source" / s[3:]).is_dir():
-            owner[path] = MESHLIB_ROOT
-        elif s in mac["meshlib_libraries"]:
-            ml_used.add(mac["meshlib_libraries"][s])
-            owner[path] = f"SPDXRef-component-{mac['meshlib_libraries'][s]}"
-        elif s in our_libraries:
-            owner[path] = f"SPDXRef-si-component-{in_tree[our_libraries[s]]['id']}"
-        else:
+        pid = catalogue.classify(path.name, executable=rel.parts[:2] == ("Contents", "MacOS"))
+        if not pid:
             unresolved.append(path)
             continue
+        owner[path] = pid
         if not found:
             warn(f"{rel}: no file of the build has its UUID; taken as {owner[path]} by its name")
 
@@ -228,34 +206,10 @@ def main():
         warn(f"{f} is required but nothing of it ships: add it to brew_compiled_in or brew_not_shipped of sources.json")
 
     info = brew_info(formulas.keys() | set(compiled_in))
-    packages = [root_package(args.version), {
-        "name": "MeshLib",
-        "SPDXID": MESHLIB_ROOT,
-        "versionInfo": git(MESHLIB, "rev-parse", "HEAD"),
-        "downloadLocation": f"git+https://github.com/MeshInspector/MeshLib@{git(MESHLIB, 'rev-parse', 'HEAD')}",
-        "homepage": "https://meshlib.io",
-        "filesAnalyzed": False,
-        "licenseConcluded": "LicenseRef-MeshLib",
-        "licenseDeclared": "LicenseRef-MeshLib",
-        "copyrightText": "NOASSERTION",
-    }]
-    licenses = [root_license(), {
-        "licenseId": "LicenseRef-MeshLib",
-        "name": "MeshLib License",
-        "extractedText": (REPO_ROOT / MESHLIB / "LICENSE").read_text(encoding="utf-8"),
-    }]
-    relationships = [relationship("SPDXRef-DOCUMENT", "DESCRIBES", ROOT),
-                     relationship(ROOT, "DEPENDS_ON", MESHLIB_ROOT)]
-
-    urls = meshlib.submodule_urls()
-    for cid in sorted(ml_used | set(mac["meshlib_compiled_in"])):
-        if cid not in meshlib_components:
-            sys.exit(f"{cid} of sources.json is not a component of MeshLib's thirdparty/licenses/manifest.json")
-        packages.append(meshlib.in_tree_package(meshlib_components[cid], urls))
-        relationships.append(relationship(MESHLIB_ROOT, "CONTAINS", f"SPDXRef-component-{cid}"))
-    for path, comp in in_tree.items():
-        packages.append(in_tree_package(path, comp))
-        relationships.append(relationship(ROOT, "CONTAINS", f"SPDXRef-si-component-{comp['id']}"))
+    packages, relationships, licenses = catalogue.packages()
+    packages.insert(0, root_package(args.version))
+    licenses.insert(0, root_license())
+    relationships.insert(0, relationship("SPDXRef-DOCUMENT", "DESCRIBES", ROOT))
 
     pythons = [f for f in formulas if f.startswith("python@")]
     for f in sorted(formulas.keys() | set(compiled_in)):
@@ -294,7 +248,7 @@ def main():
     print(f"SBOM: {len(binaries)} Mach-O files: {counts.get(ROOT, 0)} ours, {counts.get(MESHLIB_ROOT, 0)} MeshLib's, "
           f"{counts.get('brew', 0)} from {len(formulas)} formulas, {len(unresolved)} unresolved")
     print(f"SBOM: formulas shipped: {', '.join(f'{f} {kegs[f].name}' for f in sorted(formulas))}")
-    print(f"SBOM: compiled in: {', '.join(sorted(compiled_in + sorted(ml_used | set(mac['meshlib_compiled_in'])) + [c['id'] for c in in_tree.values()]))}")
+    print(f"SBOM: compiled in: {', '.join(compiled_in + catalogue.compiled_in())}")
 
     write_document(args.output, args.version, "macos-" + os.uname().machine,
                    ["Tool: SmileInspector-generate_sbom_macos.py"], packages, files, relationships, licenses)

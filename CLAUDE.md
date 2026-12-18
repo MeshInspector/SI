@@ -18,7 +18,7 @@ Read on-demand when the area is in scope:
 | clang-format, the ignore list, the CI gate, JSON / .editorconfig | [claude_md/formatting.md](claude_md/formatting.md) |
 | Asyncify, the wasm async function list, ADVISE | [claude_md/asyncify.md](claude_md/asyncify.md) |
 | Translations / i18n macros / .po editing | [claude_md/i18n-workflow.md](claude_md/i18n-workflow.md) |
-| `bom.txt`, the SPDX SBOM of Windows (`scripts/sbom/`), which library versions a build actually used | [claude_md/build-provenance.md](claude_md/build-provenance.md) |
+| `bom.txt`, the SPDX SBOMs of Windows, macOS and wasm (`scripts/sbom/`), which library versions a build actually used | [claude_md/build-provenance.md](claude_md/build-provenance.md) |
 | The MSI installers: what goes in, why `Assembly.wxs` is never edited | [claude_md/installer.md](claude_md/installer.md) |
 | Attachment presets: the table, its round trip, the profiles | [claude_md/attachment-presets.md](claude_md/attachment-presets.md) |
 | The Configuration Service: what an account's files bend, the manifest, checksums, caching | [claude_md/config-service.md](claude_md/config-service.md) |
