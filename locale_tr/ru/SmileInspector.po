@@ -2926,6 +2926,10 @@ msgstr ""
 msgid "Switch the jaw anyway?"
 msgstr "Всё равно переключить челюсть?"
 
+#: source/SmileInspectorPlugins/SegmentationPlugin.cpp:1714
+msgid "Apply segmentation?"
+msgstr "Применить сегментацию?"
+
 #: source/SmileInspectorCommonPlugins/TeethMovementTableWidget.cpp:168
 msgid "Offset values only can be edited in final position or staging"
 msgstr ""
