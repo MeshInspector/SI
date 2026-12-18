@@ -112,6 +112,7 @@
     <ClInclude Include="Workflow\WorkflowStepFinalPosition.h" />
     <ClInclude Include="Workflow\WorkflowStepMatchTeeth.h" />
     <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h" />
+    <ClInclude Include="Workflow\WorkflowStepRealGingivaGenerator.h" />
     <ClInclude Include="ml\FinalPosMlExport.h" />
     <ClInclude Include="FinalPos\FinalPosPredictor.h" />
     <ClInclude Include="FinalPos\FinalPosTools.h" />
@@ -203,6 +204,7 @@
     <ClCompile Include="Workflow\WorkflowStepFinalPosition.cpp" />
     <ClCompile Include="Workflow\WorkflowStepMatchTeeth.cpp" />
     <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp" />
+    <ClCompile Include="Workflow\WorkflowStepRealGingivaGenerator.cpp" />
     <ClCompile Include="ml\FinalPosMlExport.cpp" />
     <ClCompile Include="FinalPos\FinalPosPredictor.cpp" />
     <ClCompile Include="FinalPos\FinalPosTools.cpp" />

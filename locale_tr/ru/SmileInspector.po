@@ -12911,6 +12911,18 @@ msgstr "Построить"
 msgid "Switch without building"
 msgstr "Перейти без построения"
 
+msgid "It is not built yet, or not along its current cutting line and settings. Leave without building it?"
+msgstr "Она ещё не построена или построена не по текущей линии отреза и настройкам. Выйти, не строя её?"
+
+msgid "Go on without building"
+msgstr "Продолжить без построения"
+
+msgid "Leave without building"
+msgstr "Выйти без построения"
+
+msgid "It is not built yet, or not along its current cutting line and settings. Build it before going on?"
+msgstr "Она ещё не построена или построена не по текущей линии отреза и настройкам. Построить её перед тем, как идти дальше?"
+
 #: source/SmileInspectorPlugins/RealGingivaCreatePlugin.cpp
 msgid "Remove the real gingiva of both jaws, their zero stages included, and lay the automatic cutting lines out again with the default settings"
 msgstr "Удалить реальную десну обеих челюстей вместе с их нулевыми этапами и заново построить автоматические линии отреза с настройками по умолчанию"

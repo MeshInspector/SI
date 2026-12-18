@@ -25,6 +25,7 @@ DATAMODELUTILS_API MR::Expected<void> checkCaseOpenedAndEditable();
 DATAMODELUTILS_API MR::Expected<void> checkRevisionEditable( const std::shared_ptr<JawPair>& jawPair );
 DATAMODELUTILS_API MR::Expected<void> checkRevisionCanBeUnlocked( const std::shared_ptr<JawPair>& jawPair );
 DATAMODELUTILS_API MR::Expected<void> checkScansFacialOcclusalAdjusted();
+DATAMODELUTILS_API MR::Expected<void> checkScansFacialOcclusalAdjusted( const std::shared_ptr<JawPair>& jawPair );
 DATAMODELUTILS_API MR::Expected<void> checkJawPairsExists();
 DATAMODELUTILS_API MR::Expected<void> checkJawExists( const std::shared_ptr<JawPair>& jawPair, JawType jawType );
 // Upper and lower alike: what works on the bite between them has nothing to do with one jaw

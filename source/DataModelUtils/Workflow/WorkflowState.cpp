@@ -6,6 +6,7 @@
 #include "WorkflowStepFinalPosition.h"
 #include "WorkflowStepMatchTeeth.h"
 #include "WorkflowStepOcclusalFacial.h"
+#include "WorkflowStepRealGingivaGenerator.h"
 #include "WorkflowStepSegmentation.h"
 #include "WorkflowStepStaging.h"
 
@@ -23,7 +24,7 @@ size_t sGetCountOfJaws( const std::shared_ptr<DataModel::JawPair>& jawPair )
     return availableJaws.size();
 }
 
-std::vector<Workflow::IWorkflowState*> sSteps;
+std::vector<Workflow::IWorkflowState*> gSteps;
 
 // built once from the scan, so it needs a step of its own: after the teeth are placed, before staging asks for meshes
 void sInsertRealGingivaAfterMatchTeeth( std::vector<WorkflowType>& path )
@@ -135,7 +136,7 @@ void registerStep( IWorkflowState* const step )
         return;
     }
 
-    sSteps.push_back( step );
+    gSteps.push_back( step );
     Logs::info( "Workflow step registered; step: {}", step->stepName() );
 }
 
@@ -150,6 +151,7 @@ void registerDefaultSteps()
     steps.push_back( std::make_unique<FinalPosition::Step>() );
     steps.push_back( std::make_unique<MatchTeeth::Step>() );
     steps.push_back( std::make_unique<OcclusalFacial::Step>() );
+    steps.push_back( std::make_unique<RealGingivaGenerator::Step>() );
     steps.push_back( std::make_unique<Segmentation::Step>() );
     steps.push_back( std::make_unique<Staging::Step>() );
     for ( const auto& step : steps )
@@ -162,9 +164,9 @@ IWorkflowState* getStep( const WorkflowType workflowType )
         return nullptr;
 
     const auto it = std::find_if(
-        sSteps.begin(), sSteps.end(),
+        gSteps.begin(), gSteps.end(),
         [workflowType]( const IWorkflowState* step ) { return step->getWorkflowType() == workflowType; } );
-    return it != sSteps.end() ? *it : nullptr;
+    return it != gSteps.end() ? *it : nullptr;
 }
 
 std::vector<WorkflowType> getWorkflowPath(

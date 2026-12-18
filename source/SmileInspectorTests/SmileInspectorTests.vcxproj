@@ -120,6 +120,7 @@
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />
     <ClCompile Include="WorkflowStepFinalPositionTest.cpp" />
     <ClCompile Include="WorkflowStepMatchTeethTest.cpp" />
+    <ClCompile Include="WorkflowStepRealGingivaGeneratorTest.cpp" />
     <ClCompile Include="WorkflowStepStagingTest.cpp" />
     <ClCompile Include="FillerUtilsTest.cpp" />
     <ClCompile Include="GingivaBaseMigrationTest.cpp" />

@@ -81,6 +81,9 @@
     <ClInclude Include="Workflow\WorkflowStepOcclusalFacial.h">
       <Filter>Workflow\Steps</Filter>
     </ClInclude>
+    <ClInclude Include="Workflow\WorkflowStepRealGingivaGenerator.h">
+      <Filter>Workflow\Steps</Filter>
+    </ClInclude>
     <ClInclude Include="Workflow\WorkflowStepSegmentation.h">
       <Filter>Workflow\Steps</Filter>
     </ClInclude>
@@ -259,6 +262,9 @@
       <Filter>Workflow\Steps</Filter>
     </ClCompile>
     <ClCompile Include="Workflow\WorkflowStepOcclusalFacial.cpp">
+      <Filter>Workflow\Steps</Filter>
+    </ClCompile>
+    <ClCompile Include="Workflow\WorkflowStepRealGingivaGenerator.cpp">
       <Filter>Workflow\Steps</Filter>
     </ClCompile>
     <ClCompile Include="Workflow\WorkflowStepSegmentation.cpp">

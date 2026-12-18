@@ -96,10 +96,14 @@ MR::Expected<void> checkFinalPos( const std::shared_ptr<DataModel::JawPair>& jaw
     }
     return {};
 }
-// the gingiva is built around the teeth the matching made, as Final Position works on them
+// gingiva is built around teeth matching made, in basis of pair's axes and along its arch
 MR::Expected<void> checkRealGingiva( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    return checkFinalPos( jawPair );
+    if ( const auto check = checkFinalPos( jawPair ); !check )
+        return check;
+    if ( const auto check = DataModel::checkScansFacialOcclusalAdjusted( jawPair ); !check )
+        return check;
+    return DataModel::checkArchExists( jawPair );
 }
 MR::Expected<void> checkStaging( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
@@ -170,7 +174,8 @@ MR::Expected<void> checkWorkflowTypeAvailable(
     const Utils::CaseType caseType, const WorkflowType workFlowType,
     const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    if ( caseType == Utils::CaseType::Veneer )
+    // real gingiva built alike in every case type, its dialog opens in any
+    if ( caseType == Utils::CaseType::Veneer && workFlowType != WorkflowType::RealGingiva )
         return checkWorkflowVeneerTypeAvailableImpl( workFlowType, jawPair );
 
     return checkWorkflowTypeAvailableImpl( workFlowType, jawPair );
