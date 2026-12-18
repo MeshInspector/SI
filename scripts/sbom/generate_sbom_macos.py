@@ -20,6 +20,9 @@ from sbom_common import (MESHLIB, MESHLIB_ROOT, REPO_ROOT, ROOT, Catalogue, file
 
 BUILD_DIRS = ["build", "thirdparty/MeshLib/lib", "lib"]  # the search paths of dylibbundler in distribution_apple.sh
 REQUIREMENTS = [REPO_ROOT / MESHLIB / "requirements" / "macos.txt", REPO_ROOT / "requirements" / "macos.txt"]
+# distribution_apple.sh freezes the embedded python with the PyInstaller of this venv; its executable is the bootloader
+PYINSTALLER_VENV = "venv"
+PYINSTALLER_EXE = ("Contents", "python", "python")
 LC_UUID = 0x1B
 
 
@@ -102,14 +105,40 @@ def linked_kegs(prefix):
 
 
 def index_by_name(roots, names):
-    """file name -> paths under `roots` of the files with a name among `names`, symlinks aside."""
+    """file name -> files under `roots` with a name among `names`, a symlink as the file it points at.
+
+    A library is often found by its symlink alone: the keg of mpdecimal has libmpdec.4.dylib -> libmpdec.4.0.1.dylib,
+    and the bundle takes the name the executables ask for, the symlink's."""
     found = {}
     for root in roots:
         for dirpath, _, files in os.walk(root):
             for name in files:
-                if name in names and not (path := Path(dirpath) / name).is_symlink():
-                    found.setdefault(name, []).append(path)
+                if name in names and (path := (Path(dirpath) / name).resolve()).is_file():
+                    if path not in found.setdefault(name, []):
+                        found[name].append(path)
     return found
+
+
+def pyinstaller_package():
+    """PyInstaller, whose bootloader is the executable of the bundled python: the version the build installed."""
+    meta = sorted(REPO_ROOT.glob(PYINSTALLER_VENV + "/lib/python*/site-packages/pyinstaller-*.dist-info"))
+    version = meta[-1].name.removesuffix(".dist-info").split("-", 1)[1] if meta else "NOASSERTION"
+    if not meta:
+        warn(f"no PyInstaller in {PYINSTALLER_VENV}: the version of its bootloader is unknown")
+    return {
+        "name": "PyInstaller",
+        "SPDXID": "SPDXRef-pypi-pyinstaller",
+        "versionInfo": version,
+        "downloadLocation": f"https://pypi.org/project/pyinstaller/{version}/" if meta else "NOASSERTION",
+        "homepage": "https://pyinstaller.org",
+        "filesAnalyzed": False,
+        "licenseConcluded": "GPL-2.0-or-later WITH Bootloader-exception",
+        "licenseDeclared": "GPL-2.0-or-later WITH Bootloader-exception",
+        "licenseComments": "The bootloader exception allows the bootloader to be distributed with a program it runs.",
+        "copyrightText": "NOASSERTION",
+        "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl",
+                          "referenceLocator": f"pkg:pypi/pyinstaller@{version}"}] if meta else [],
+    }
 
 
 def origin(path, uuids, built, brewed, kegs):
@@ -175,6 +204,9 @@ def main():
     formulas, unresolved = {}, []
     for path, uuids in sorted(binaries.items()):
         rel = path.relative_to(app)
+        if rel.parts == PYINSTALLER_EXE:  # PyInstaller rewrites the UUID of its bootloader: nothing can match it
+            owner[path] = "SPDXRef-pypi-pyinstaller"
+            continue
         found = origin(path, uuids, built, brewed, kegs)
         if found and found[0] == "brew":
             formulas.setdefault(found[1], []).append(path)
@@ -234,6 +266,10 @@ def main():
                          "copyrightText": "NOASSERTION"})
         relationships.append(relationship(ROOT, "DEPENDS_ON", pid))
         owner[path] = pid
+
+    if "SPDXRef-pypi-pyinstaller" in owner.values():
+        packages.append(pyinstaller_package())
+        relationships.append(relationship(ROOT, "DEPENDS_ON", "SPDXRef-pypi-pyinstaller"))
 
     files = []
     for n, path in enumerate(sorted(owner)):

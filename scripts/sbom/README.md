@@ -113,8 +113,9 @@ An installed tree older than the MeshLib submodule fails on the first port MeshL
 executable, the dylibs dylibbundler gathered into `Contents/libs`, the Python pyinstaller put into
 `Contents/python` - is traced to where it came from by its `LC_UUID`, which `install_name_tool` leaves as it was:
 the script looks for a file of the same name and UUID in the linked Homebrew kegs, then in the build folders
-dylibbundler searches (`build`, `thirdparty/MeshLib/lib`, `lib`). A name alone would not do: `liblzma.5.dylib`
-is both our xz and Homebrew's.
+dylibbundler searches (`build`, `thirdparty/MeshLib/lib`, `lib`), a symlink there taken as the file it points at
+(`libmpdec.4.dylib` of mpdecimal is one). A name alone would not do: `liblzma.5.dylib` is both our xz and
+Homebrew's.
 
 | A file found | Package | Relationship |
 |---|---|---|
@@ -123,6 +124,7 @@ is both our xz and Homebrew's.
 | in the build, `libMR*` of `thirdparty/MeshLib/source/` | MeshLib | `GENERATES` |
 | in the build, in `meshlib_libraries` | the component of MeshLib, as its own generator describes it | `MeshLib CONTAINS` |
 | in the build, among the `libraries` of a submodule | our component | `SmileInspector CONTAINS` |
+| `Contents/python/python`, which PyInstaller gives a UUID of its own | PyInstaller, at the version of `venv/` that `distribution_apple.sh` froze the Python with | `SmileInspector DEPENDS_ON` |
 
 Besides the files: the formulas of `brew_compiled_in`, the components of `meshlib_compiled_in`, the submodules of
 `sources.json` with `"macos"`, and a formula whose `share/` data the bundle carries (`glib-2.0` of glib).
