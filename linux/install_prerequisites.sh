@@ -32,6 +32,9 @@ export MESHLIB_THIRDPARTY_BUILD_DIR
 export MESHLIB_THIRDPARTY_ROOT_DIR
 # Skip interactive emscripten prompt - we always build native Linux here.
 export MR_EMSCRIPTEN=OFF
+# Nothing is written into the submodule: the glad generator runs from its sources there and would leave its
+# __pycache__ beside them.
+export PYTHONDONTWRITEBYTECODE=1
 
 pushd ../thirdparty/MeshLib
 bash ./scripts/build_thirdparty.sh
@@ -45,9 +48,16 @@ popd
 # ------------------------------------------------------------------
 if ! find "${MESHLIB_THIRDPARTY_ROOT_DIR}" -name 'mimalloc-config.cmake' | grep -q . ; then
   echo "=== Building mimalloc ==="
-  pushd ../thirdparty/MeshLib
-  eval "$(bash ./scripts/fetch_cpm_thirdparty.sh mimalloc)"
-  popd
+  # What MeshLib's scripts/fetch_cpm_thirdparty.sh does, but in our build/: that script configures into
+  # the submodule's build/thirdparty_fetch and downloads into its thirdparty_sources, neither of which it
+  # lets the caller move. Both go into the thirdparty build dir, which build_thirdparty.sh starts afresh.
+  MIMALLOC_FETCH_DIR="${MESHLIB_THIRDPARTY_BUILD_DIR}/cpm_fetch"
+  cmake -S "${SOLUTION_SOURCE_DIR_ABS}/thirdparty/MeshLib/thirdparty/cpm/fetch" -B "${MIMALLOC_FETCH_DIR}" \
+    -D CPM_SOURCE_CACHE="${MIMALLOC_FETCH_DIR}/sources" \
+    -D MESHLIB_FETCH_PACKAGES=mimalloc \
+    -D MESHLIB_FETCH_OUTPUT="${MIMALLOC_FETCH_DIR}/thirdparty_sources.sh"
+  # sets SRC_mimalloc
+  source "${MIMALLOC_FETCH_DIR}/thirdparty_sources.sh"
 
   # a thirdparty of MeshLib, so it builds among them and goes away when they are deleted
   MIMALLOC_BUILD_DIR="${MESHLIB_THIRDPARTY_BUILD_DIR}/mimalloc"

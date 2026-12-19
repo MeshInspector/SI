@@ -290,8 +290,12 @@ build/
   linux-si-x64/Release/bin/        SmileInspector, all .so, assets
 ```
 
-The `thirdparty/MeshLib` submodule stays clean on disk: no build
-artifacts are written inside it.
+The scripts write nothing into the `thirdparty/MeshLib` submodule: the
+thirdparty build cache, the mimalloc sources fetched by CPM and its build
+all go under `build/linux-meshlib-thirdparty-build/`. One exception is not
+ours to remove: MeshLib's own CMake configures its
+`source/<library>/config_cmake.h` into its source tree, as every MeshLib
+build does (they are ignored by MeshLib's `.gitignore`).
 
 ## Notes
 
