@@ -23,13 +23,16 @@ sudo ./install_buildtime.sh
 ```
 
 This installs (among others):
+- everything in `thirdparty/MeshLib/requirements/ubuntu.txt`, read from that
+  file: the list MeshLib's own apt check demands (see the note under Build).
+  Not all of it is used: OpenCASCADE (`libocct-data-exchange-dev`,
+  `occt-misc`) is not, MeshLib being configured with `MRIOEXTRAS_NO_STEP=ON`,
+  and neither is `libgtest-dev`: MeshLib's tests are off and SI builds with
+  `MRMESH_NO_GTEST`
 - `clang-17` (compiles MeshLib and SI), `lld-17`, `patchelf`
 - `gcc-13` / `g++-13` (provide libstdc++ for clang, and build the MeshLib
-  thirdparties), `cmake`, `ninja-build`, `pkg-config`
-- `libfmt-dev`, `libspdlog-dev`, `libexpected-dev`, `libfreetype-dev`,
-  `libzstd-dev`
-- libgdcm, libglfw3, libtbb, OpenSSL, Boost, etc. (no OpenCASCADE: MeshLib is
-  configured with `MRIOEXTRAS_NO_STEP=ON`, and STEP is its only consumer)
+  thirdparties), `ninja-build`
+- the X11/Wayland headers for GLFW, `gettext` (msgfmt for the translations)
 
 Run **once per machine**.
 
@@ -64,9 +67,12 @@ cd linux
 ```
 
 > Run the steps in order. `install_buildtime.sh` installs every apt package
-> MeshLib needs. The apt check that runs deeper in the chain (MeshLib's own
-> `build_thirdparty.sh` invokes `install_apt_requirements.sh`) then finds all
-> packages already present, so `install_prerequisites.sh` does not require sudo.
+> MeshLib's `requirements/ubuntu.txt` lists. The apt check that runs deeper in
+> the chain (MeshLib's own `build_thirdparty.sh` invokes
+> `install_apt_requirements.sh`) then finds all packages already present, so
+> `install_prerequisites.sh` does not require sudo. After a MeshLib update that
+> adds a package to that list, run `install_buildtime.sh` again: otherwise the
+> check stops at a sudo password prompt.
 
 ### Step 1 - MeshLib thirdparties
 
