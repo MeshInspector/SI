@@ -13,59 +13,40 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 echo "=== Installing build-time dependencies for Ubuntu 24.04 ==="
+
+# A fresh system, or one whose package lists are old, has no lists to install from, or lists naming versions the
+# mirrors no longer hold: apt-get install then fails with "Unable to fetch some archives".
+sudo apt-get update
+
+# Everything MeshLib's own apt check demands, read from its list so the two never drift apart.
+# install_prerequisites.sh runs MeshLib's build_thirdparty.sh, which first runs install_apt_requirements.sh:
+# that installs whatever of requirements/ubuntu.txt is missing with sudo, and outside a container sudo asks
+# for a password the build cannot give. With the whole list here, it finds every package present and goes on.
+# Not all of it is used by SI: OpenCASCADE (libocct-data-exchange-dev, occt-misc) is not, since
+# build_source_ubuntu.sh configures MeshLib with MRIOEXTRAS_NO_STEP=ON, and neither is libgtest-dev, which MeshLib
+# takes for its tests: those are off (BUILD_TESTING=OFF), and SI builds with MRMESH_NO_GTEST and links no gtest.
+# They are installed only so that the check passes.
+# The lists below hold only what MeshLib's does not.
+sudo apt-get install -y $(tr -d '\r' < "${SCRIPT_DIR}/../thirdparty/MeshLib/requirements/ubuntu.txt")
 
 # Compiler and build tools.
 # NOTE: both gcc-13 and clang-17 are required:
 #   - clang-17 (below) is the actual compiler for MeshLib and SmileInspector;
 #   - gcc-13/g++-13 provide libstdc++, which clang links against on Linux.
 sudo apt-get install -y \
-    build-essential \
-    cmake \
     ninja-build \
     git \
-    pkg-config \
-    python3 \
-    python3-dev \
     gcc-13 \
     g++-13
 
 # MeshLib thirdparty deps (headers + libs)
 sudo apt-get install -y \
-    libtbb-dev \
-    libboost-all-dev \
-    libblosc-dev \
-    libssl-dev \
-    libcurl4-openssl-dev \
-    libtinyxml2-dev \
     libxcb1-dev \
-    nlohmann-json3-dev
-
-# MeshLib deps including fmt 9, spdlog 1.12, tl-expected from apt.
-# These match MeshLib's required versions on Ubuntu 24.04
-# (see thirdparty/MeshLib/requirements/ubuntu.txt)
-sudo apt-get install -y \
-    libdraco-dev \
-    libeigen3-dev \
-    libjsoncpp-dev \
-    libzip-dev \
-    libtiff-dev \
-    libpng-dev \
-    libfmt-dev \
-    libspdlog-dev \
-    libexpected-dev
-
-# No OpenCASCADE: build_source_ubuntu.sh configures MeshLib with MRIOEXTRAS_NO_STEP=ON,
-# so find_package(OpenCASCADE) never runs.
-
-# Other MeshLib deps
-sudo apt-get install -y \
-    libgdcm-dev \
-    libglfw3-dev \
-    libhidapi-dev \
-    libgtk-3-dev \
-    libturbojpeg0-dev \
-    libhpdf-dev
+    nlohmann-json3-dev \
+    libpng-dev
 
 # X11/Wayland for GLFW
 sudo apt-get install -y \
@@ -78,12 +59,8 @@ sudo apt-get install -y \
     libxkbcommon-dev \
     libwayland-dev
 
-
-# --- Missing MeshLib deps (present in MeshLib/requirements/ubuntu.txt) ---
+# msgfmt: the translations are compiled at build time, and the build fails without it.
 sudo apt-get install -y \
-    libfreetype-dev \
-    libzstd-dev \
-    python3-venv \
     gettext
 
 # --- Linux desktop SI toolchain ---
