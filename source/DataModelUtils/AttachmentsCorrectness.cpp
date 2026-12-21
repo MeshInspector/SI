@@ -358,16 +358,11 @@ struct StageContext
     }
 };
 
-void sCheckAttachmentPairs( StageContext& context, const Settings& settings )
+void sCheckAttachmentCollisions( StageContext& context )
 {
     for ( size_t i = 0; i + 1 < context.available.size(); ++i )
     {
         const auto& [entryA, meshA] = context.available[i];
-        DentalBitset neighborIdsOfA;
-        if ( settings.checkCloseToNeighbor )
-            neighborIdsOfA = DataModel::getNeighborTeethIds(
-                context.jawPair, entryA->tid, context.stage, DataModel::OppositeNeighborsToInclude::None );
-
         for ( size_t j = i + 1; j < context.available.size(); ++j )
         {
             const auto& [entryB, meshB] = context.available[j];
@@ -375,31 +370,16 @@ void sCheckAttachmentPairs( StageContext& context, const Settings& settings )
                 continue;
             if ( context.wasReported( entryA->attachment.get(), entryB->attachment.get() ) )
                 continue;
+            if ( !sMeshesIntersect( meshA, meshB ) )
+                continue;
 
-            if ( settings.checkOtherAttachments && sMeshesIntersect( meshA, meshB ) )
-            {
-                context.alreadyReported( entryA->attachment.get(), entryB->attachment.get() );
-                sPushProblem(
-                    context.problems, AttachmentsCorrectness::ProblemType::AttachmentCollision, *entryA, context.stage,
-                    fmt::format(
-                        f_tr( "{} intersects {} {}." ), sAttachmentTitle( *entryA ), sAttachmentTitle( *entryB ),
-                        context.stageText() ),
-                    entryB->attachment );
-            }
-            else if (
-                settings.checkCloseToNeighbor && neighborIdsOfA[entryB->tid] &&
-                !context.wasReported( entryB->attachment.get(), entryA->attachment.get() ) &&
-                sMeshesCloserThan( meshA, meshB, settings.closeToNeighborDistance ) )
-            {
-                context.alreadyReported( entryB->attachment.get(), entryA->attachment.get() );
-                sPushProblem(
-                    context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entryA, context.stage,
-                    fmt::format(
-                        f_tr( "Attachments {} and {} are closer than {} mm to each other {}." ),
-                        sAttachmentTitle( *entryA ), sAttachmentTitle( *entryB ), settings.closeToNeighborDistance,
-                        context.stageText() ),
-                    entryB->attachment, entryB->tid );
-            }
+            context.alreadyReported( entryA->attachment.get(), entryB->attachment.get() );
+            sPushProblem(
+                context.problems, AttachmentsCorrectness::ProblemType::AttachmentCollision, *entryA, context.stage,
+                fmt::format(
+                    f_tr( "{} intersects {} {}." ), sAttachmentTitle( *entryA ), sAttachmentTitle( *entryB ),
+                    context.stageText() ),
+                entryB->attachment );
         }
     }
 }
@@ -533,14 +513,70 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
     }
 }
 
+struct NeighborTooth
+{
+    ToothID tid;
+    PositionedMesh mesh;
+};
+
+// An attachment of the neighbor close to `entry` is reported for both of them, in a text that names them both
+void sCheckCloseToNeighborAttachments(
+    StageContext& context, const AttachmentEntry& entry, const PositionedMesh& attachMesh,
+    const NeighborTooth& neighbor, const float threshold )
+{
+    for ( const auto& [otherEntry, otherMesh] : context.available )
+    {
+        if ( otherEntry->tid != neighbor.tid || !otherMesh.mesh )
+            continue;
+        if ( context.wasReported( entry.attachment.get(), otherEntry->attachment.get() ) ||
+             context.wasReported( otherEntry->attachment.get(), entry.attachment.get() ) ||
+             context.wasReported( otherEntry->attachment.get(), attachMesh.mesh ) )
+            continue;
+        if ( !sMeshesCloserThan( attachMesh, otherMesh, threshold ) )
+            continue;
+
+        context.alreadyReported( entry.attachment.get(), neighbor.mesh.mesh );
+        // keyed by the other's mesh, not the attachment, so a collision of the two on a later stage is still reported
+        context.alreadyReported( entry.attachment.get(), otherMesh.mesh );
+        sPushProblem(
+            context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment, entry, context.stage,
+            fmt::format(
+                f_tr( "Attachments {} and {} are closer than {} mm to each other {}." ), sAttachmentTitle( entry ),
+                sAttachmentTitle( *otherEntry ), threshold, context.stageText() ),
+            otherEntry->attachment, neighbor.tid );
+        return;
+    }
+}
+
+void sCheckCloseToOneNeighbor(
+    StageContext& context, const AttachmentEntry& entry, const PositionedMesh& attachMesh,
+    const NeighborTooth& neighbor, const float threshold )
+{
+    if ( context.wasReported( entry.attachment.get(), neighbor.mesh.mesh ) )
+        return;
+
+    if ( sMeshesCloserThan( attachMesh, neighbor.mesh, threshold ) )
+    {
+        context.alreadyReported( entry.attachment.get(), neighbor.mesh.mesh );
+        sPushProblem(
+            context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, entry, context.stage,
+            fmt::format(
+                f_tr( "{} is closer than {} mm to the neighboring tooth {} {}." ), sAttachmentTitle( entry ),
+                threshold, toString( neighbor.tid ), context.stageText() ),
+            {}, neighbor.tid );
+    }
+    else
+        sCheckCloseToNeighborAttachments( context, entry, attachMesh, neighbor, threshold );
+}
+
 void sCheckCloseToNeighbor( StageContext& context, const float threshold )
 {
     for ( const auto jawType : { JawType::Upper, JawType::Lower } )
     {
-        std::vector<std::pair<ToothID, PositionedMesh>> teethOfJaw;
+        std::vector<NeighborTooth> teethOfJaw;
         for ( const auto& tooth : DataModel::getTeethPresented( context.jawPair, context.stage, jawType ) )
-            teethOfJaw.emplace_back(
-                tooth.id(), sMakePositionedMesh( tooth.value()->meshPtr(), context.toothXf( tooth.value() ) ) );
+            teethOfJaw.push_back(
+                { tooth.id(), sMakePositionedMesh( tooth.value()->meshPtr(), context.toothXf( tooth.value() ) ) } );
 
         for ( const auto& [entry, attachMesh] : context.available )
         {
@@ -549,31 +585,17 @@ void sCheckCloseToNeighbor( StageContext& context, const float threshold )
 
             const DentalBitset neighborIds = DataModel::getNeighborTeethIds(
                 context.jawPair, entry->tid, context.stage, DataModel::OppositeNeighborsToInclude::None );
-
-            for ( const auto& [neighborId, neighborMesh] : teethOfJaw )
-            {
-                if ( !neighborIds[neighborId] || !neighborMesh.mesh )
-                    continue;
-                if ( context.wasReported( entry->attachment.get(), neighborMesh.mesh ) )
-                    continue;
-                if ( !sMeshesCloserThan( attachMesh, neighborMesh, threshold ) )
-                    continue;
-                context.alreadyReported( entry->attachment.get(), neighborMesh.mesh );
-                sPushProblem(
-                    context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entry, context.stage,
-                    fmt::format(
-                        f_tr( "{} is closer than {} mm to the neighboring tooth {} {}." ),
-                        sAttachmentTitle( *entry ), threshold, toString( neighborId ), context.stageText() ),
-                    {}, neighborId );
-            }
+            for ( const auto& neighbor : teethOfJaw )
+                if ( neighborIds[neighbor.tid] && neighbor.mesh.mesh )
+                    sCheckCloseToOneNeighbor( context, *entry, attachMesh, neighbor, threshold );
         }
     }
 }
 
 void sCheckOneStage( StageContext& context, const Settings& settings )
 {
-    if ( settings.checkOtherAttachments || settings.checkCloseToNeighbor )
-        sCheckAttachmentPairs( context, settings );
+    if ( settings.checkOtherAttachments )
+        sCheckAttachmentCollisions( context );
     if ( settings.checkOppositeJawTeeth )
         sCheckOppositeJawTeeth( context );
     if ( settings.checkGingiva || settings.checkCloseToGum )
@@ -837,7 +859,8 @@ std::string shortProblemText(
 
     for ( const auto& problem : problems )
     {
-        if ( problem.attachment.lock() != attachment && problem.otherAttachment.lock() != attachment )
+        const bool ownProblem = problem.attachment.lock() == attachment;
+        if ( !ownProblem && problem.otherAttachment.lock() != attachment )
             continue;
 
         switch ( problem.type )
@@ -857,7 +880,11 @@ std::string shortProblemText(
         case ProblemType::CloseToGum:
             return fmt::format( f_tr( "Close to gum (st. {})" ), problem.stageIndex );
         case ProblemType::CloseToNeighborTooth:
-            return fmt::format( f_tr( "Close to neighbor (st. {})" ), problem.stageIndex );
+            return fmt::format( f_tr( "Close to tooth {} (st. {})" ), toString( problem.otherTid ), problem.stageIndex );
+        case ProblemType::CloseToNeighborAttachment:
+            return fmt::format(
+                f_tr( "Close to attachment of {} (st. {})" ), toString( ownProblem ? problem.otherTid : problem.tid ),
+                problem.stageIndex );
         }
     }
 

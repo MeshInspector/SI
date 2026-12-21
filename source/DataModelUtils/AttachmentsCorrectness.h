@@ -51,7 +51,9 @@ enum class ProblemType
     NoToothContact,
     SunkIntoTooth,
     CloseToGum,
+    // one problem per attachment and neighboring tooth: the tooth itself, or failing that one of its attachments
     CloseToNeighborTooth,
+    CloseToNeighborAttachment,
 };
 
 struct Problem
@@ -59,8 +61,8 @@ struct Problem
     ProblemType type = ProblemType::DegenerateRange;
     ToothID tid;
     std::weak_ptr<DataModel::Attachment> attachment;
-    std::weak_ptr<DataModel::Attachment> otherAttachment; // AttachmentCollision only
-    ToothID otherTid; // OppositeJawCollision only
+    std::weak_ptr<DataModel::Attachment> otherAttachment; // AttachmentCollision, CloseToNeighborAttachment
+    ToothID otherTid; // the tooth of the opposite jaw, or the neighboring tooth
     int stageIndex = -1; // first stage the problem shows up on; -1 if not bound to a stage
     std::string text; // localized one-liner, ready to be shown
 };

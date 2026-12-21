@@ -1609,14 +1609,14 @@ void PlaceAttachmentsPlugin::applyProblemColors_()
         for ( const auto& problem : problems_ )
         {
             if ( problem.type != AttachmentsCorrectness::ProblemType::CloseToGum &&
-                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborTooth )
+                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborTooth &&
+                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment )
                 continue;
             tooCloseProblems.push_back( problem );
             if ( const auto attachment = problem.attachment.lock() )
                 nowTooClose.insert( attachment );
-            if ( problem.type == AttachmentsCorrectness::ProblemType::CloseToNeighborTooth )
-                if ( const auto otherAttachment = problem.otherAttachment.lock() )
-                    nowTooClose.insert( otherAttachment );
+            if ( const auto otherAttachment = problem.otherAttachment.lock() )
+                nowTooClose.insert( otherAttachment );
         }
     }
 
