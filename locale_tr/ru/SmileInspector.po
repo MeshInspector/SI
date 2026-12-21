@@ -10509,8 +10509,11 @@ msgstr "Десна (эт. {})"
 msgid "Close to gum (st. {})"
 msgstr "Близко к десне (эт. {})"
 
-msgid "Close to neighbor (st. {})"
-msgstr "Близко к соседу (эт. {})"
+msgid "Close to tooth {} (st. {})"
+msgstr "Близко к зубу {} (эт. {})"
+
+msgid "Close to attachment of {} (st. {})"
+msgstr "Близко к аттачменту зуба {} (эт. {})"
 
 msgid "No contact"
 msgstr "Нет контакта"
