@@ -7680,6 +7680,27 @@
         "modifier": "SHIFT", // modifier(s): null/none, or one or an array of CONTROL, SHIFT, ALT, SUPER (macOS remaps CONTROL to Cmd)
         "userName": "Movements table: Real / Current axes", // display name of the shortcut in the shortcuts list
         "order": 33 // position of this shortcut inside its category in the shortcuts window; ties are sorted by key
+      },
+      "SetToothAxesOriginCenter": { // Dental Object Control origin: set to tooth center
+        "category": "Movements",
+        "key": "1",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Tooth center",
+        "order": 34
+      },
+      "SetToothAxesOriginCrown": { // Dental Object Control origin: set to crown top
+        "category": "Movements",
+        "key": "2",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Crown top",
+        "order": 35
+      },
+      "SetToothAxesOriginRoot": { // Dental Object Control origin: set to root bottom
+        "category": "Movements",
+        "key": "3",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Root bottom",
+        "order": 36
       }
     }
   }

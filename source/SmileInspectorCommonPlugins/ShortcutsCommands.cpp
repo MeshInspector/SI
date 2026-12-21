@@ -16,6 +16,7 @@
 #include "StageNavigation.h"
 #include "StagePlayerPlugin.h"
 #include "TeethMovementTableWidget.h"
+#include "ViewerSettingsPlugin.h"
 #include "VirtualBitePlugin.h"
 #include "VisibilityWidget.h"
 
@@ -570,6 +571,18 @@ void registerDefaultShortcutCommands()
                 if ( auto* table = TeethMovementTableWidget::instance(); table && table->canSwitchAxes() )
                     table->setClinicalAxes( !table->clinicalAxes() );
             } );
+
+        registerShortcutCommand(
+            "SetToothAxesOriginCenter",
+            []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Center ); } );
+
+        registerShortcutCommand(
+            "SetToothAxesOriginCrown",
+            []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Crown ); } );
+
+        registerShortcutCommand(
+            "SetToothAxesOriginRoot",
+            []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Root ); } );
 
         // Anatomical Basis plugin lives in a layer above this one, so it is reached as its ribbon item
         registerShortcutCommand(

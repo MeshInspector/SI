@@ -3,6 +3,8 @@
 
 #include "GingivaBaseEditor.h"
 
+#include "DataModel/TeethTransforms.h"
+
 #include "MRCommonPlugins/exports.h"
 
 #include "MRMesh/MRVector4.h"
@@ -232,5 +234,7 @@ COREPLUGINS_API void applyStoredToothAxes();
 
 // Drops the user's choice of them and goes back to the general config default
 COREPLUGINS_API void resetStoredToothAxes();
+
+COREPLUGINS_API void setToothAxesOrigin( const TeethTransforms::ToothMovementBasisOrigin origin );
 
 } // namespace ViewerSettings
