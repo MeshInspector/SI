@@ -114,7 +114,8 @@ jobs:
         run: |
           export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
           echo $PATH
-          brew install cmake tl-expected nlohmann-json catch2 python@3.12
+          # read by scripts/sbom/generate_sbom_macos.py too
+          brew install $(cat requirements/macos.txt)
           ./scripts/build_thirdparty.sh
 
       - name: report the Boost, OpenVDB and OpenSSL the build will see
@@ -173,13 +174,22 @@ jobs:
           APP_VERSION='${{ inputs.app_version }}' \
             ./scripts/write_bom.sh SmileInspector_mac_${{inputs.app_version}}_bom.txt
 
+      - name: Generate SBOM
+        if: ${{ inputs.UPLOAD_ARTIFACTS }}
+        run: |
+          python3 scripts/sbom/generate_sbom_macos.py \
+            --app SmileInspector.app \
+            --version '${{ inputs.app_version }}' \
+            --output SmileInspector_mac_${{inputs.app_version}}.spdx.json
+
       # Onto the release, which outlives any artifact, and stays as private as the repository itself.
       - name: Upload the bill of materials to the release
         if: ${{ inputs.UPLOAD_ARTIFACTS && inputs.tag != '' }}
         run: |
           echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
           gh release upload --clobber ${{inputs.tag}} \
-                            SmileInspector_mac_${{inputs.app_version}}_bom.txt
+                            SmileInspector_mac_${{inputs.app_version}}_bom.txt \
+                            SmileInspector_mac_${{inputs.app_version}}.spdx.json
           # gh says nothing on success when stdout is not a terminal; this is the proof it landed.
           gh release view ${{inputs.tag}} --json assets --jq '.assets[].name'
 
