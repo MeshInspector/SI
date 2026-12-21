@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DataModelUtils/ConsoleTask.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "Utils/Logs.h"
@@ -81,7 +81,7 @@ struct Args
 // What a run of a mode ends with: code of process, and why it is not 0
 struct RunResult
 {
-    int code = 0;
+    ConsoleTask::ExitCode code = ConsoleTask::ExitCode::Success;
     std::string message;
     // work that hangs is still in the background: the process ends without waiting for it, nor for any teardown
     bool abandonWork = false;
@@ -91,7 +91,7 @@ struct RunResult
 inline RunResult failure( const std::string& message )
 {
     Logs::error( "{}", message );
-    return { 1, message };
+    return { ConsoleTask::ExitCode::Failure, message };
 }
 
 } // namespace SmileInspectorConsole

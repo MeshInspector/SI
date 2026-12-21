@@ -102,6 +102,7 @@
     <ClCompile Include="AttachmentPresetsTest.cpp" />
     <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
     <ClCompile Include="CaseTreeTest.cpp" />
+    <ClCompile Include="ConsoleTaskTest.cpp" />
     <ClCompile Include="ContainerUtilsTest.cpp" />
     <ClCompile Include="CutRootsByGingivaTest.cpp" />
     <ClCompile Include="DentalBitsetTest.cpp" />

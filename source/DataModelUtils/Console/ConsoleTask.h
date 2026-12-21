@@ -1,11 +1,11 @@
 #pragma once
-#include "exports.h"
+#include "../exports.h"
 
 // Desktop only: wasm has no command line to give a task
 #ifndef __EMSCRIPTEN__
 
-#include "MainThread.h"
-#include "Workflow/WorkflowState.h"
+#include "DataModelUtils/MainThread.h"
+#include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "Utils/PathUtils.h"
 
@@ -72,6 +72,18 @@ DATAMODELUTILS_API bool matchesFlag( std::string_view arg, std::string_view flag
 
 // Value of @p flag at argv[i]: of "--flag=value", or the next argument, @p i stepping over it
 DATAMODELUTILS_API MR::Expected<std::string> takeFlagValue( int argc, char** argv, int& i, std::string_view flag );
+
+// Exit code of console run, same in every application that runs one
+enum class ExitCode : int
+{
+    Success = 0,
+    Failure = 1,
+    // bad flags or task, scenario application does not have
+    WrongArguments = 2,
+    AuthorizationFailed = 3,
+    // run asked for but never ended: crash or abnormal exit
+    NotCompleted = 4,
+};
 
 // Option of a run: --flag on command line (--flag value or --flag=value), "key" in task.json. One of the setters
 // takes it; a switch (on, onOptional) has no value
@@ -151,6 +163,53 @@ void readOptions( Reader& task, const std::vector<Option<Args>>& options, Args& 
     }
 }
 
+// @p options and flags of session into Args::session, never read from task: --email, --refresh-token, --accessToken,
+// --service-token
+template <typename Args>
+std::vector<Option<Args>> withSessionOptions( std::vector<Option<Args>> options )
+{
+    options.push_back(
+        { .flag = "--email",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.email = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--refresh-token",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.refreshToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--accessToken",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.accessToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--service-token",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.serviceToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    return options;
+}
+
+// Refresh token and email go together: alone, either signs in with saved session of GUI, maybe of other account
+DATAMODELUTILS_API MR::Expected<void> checkSession( const WebServices::StartupSession& session );
+
 // Names of @p object not in @p known, as json array
 DATAMODELUTILS_API Json::Value unknownMembers( const Json::Value& object, const std::vector<std::string>& known );
 
@@ -205,6 +264,12 @@ private:
 DATAMODELUTILS_API void startSignInWithConfiguration(
     const WebServices::StartupSession& session, Loop& loop,
     std::function<void( const std::string& error )> onRequiredFailed );
+
+// Application::whenInitialized for console run: @p onReady once configuration and rights of account came; @p onFailed
+// once sign-in is refused or they did not come in 5 min. Waiting ends early once @p keepWaiting turns false
+DATAMODELUTILS_API void whenAccountReady(
+    const Threading::MainThread& mainThread, std::function<void()> onReady,
+    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting = {} );
 
 // Ends background work of startSignInWithConfiguration - authorization task, downloads - and waits for it, then sends
 // the logs collected, before exit; @p loop runs meanwhile, so that a worker handing something to the main thread is not

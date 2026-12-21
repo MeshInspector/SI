@@ -2,7 +2,6 @@
 
 #include "CaseConsoleOps.h"
 
-#include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
@@ -19,8 +18,6 @@ namespace SmileInspectorConsole
 // them - so that what workers hand to the main thread runs between them; ids of created cases and counts go to report
 RunResult importCases( Args& args )
 {
-    // as --run, which the application ends with on such a refusal
-    constexpr int cAuthorizationFailed = 3;
     // a case that shows no progress for so long ends the run: an upload that hangs would hold it forever
     constexpr auto cCaseTimeout = std::chrono::minutes( 10 );
     std::vector<std::filesystem::path> cases;
@@ -132,8 +129,9 @@ RunResult importCases( Args& args )
         if ( next >= cases.size() )
         {
             Logs::info( "Import cases: OK={} SKIP={} FAIL={} (of {})", ok, skipped, failed, cases.size() );
-            result =
-                failed > 0 ? RunResult{ 1, fmt::format( "{} of {} cases failed", failed, cases.size() ) } : RunResult{};
+            result = failed > 0
+                ? RunResult{ ConsoleTask::ExitCode::Failure, fmt::format( "{} of {} cases failed", failed, cases.size() ) }
+                : RunResult{};
             return;
         }
         const auto casePath = cases[next++];
@@ -155,12 +153,12 @@ RunResult importCases( Args& args )
     {
         // the configuration was applied once the import started: a late failure of a file ends nothing
         if ( !result && !importing )
-            result = RunResult{ 1, "the configuration of the account could not be fetched: " + error };
+            result = RunResult{
+                ConsoleTask::ExitCode::Failure, "the configuration of the account could not be fetched: " + error };
     };
     ConsoleTask::startSignInWithConfiguration( args.session, loop, onRequiredFailed );
     // as the start of the application: the work begins once the account's configuration is applied
-    const auto waitStart = std::chrono::steady_clock::now();
-    Application::whenInitialized(
+    ConsoleTask::whenAccountReady(
         mainThread,
         [&]()
         {
@@ -170,32 +168,14 @@ RunResult importCases( Args& args )
             importing = true;
             importNext();
         },
-        [&]()
-        {
-            constexpr auto cInitTimeout = std::chrono::minutes( 5 );
-            const bool authorized = WebServices::WebAuthorization::instance().isAuthorized();
-            if ( const auto refused = ConsoleTask::signInRefusedReason(); !refused.empty() )
-                result = RunResult{ cAuthorizationFailed, "authorization failed: " + refused };
-            else if ( std::chrono::steady_clock::now() - waitStart > cInitTimeout )
-                result = RunResult{
-                    authorized ? 1 : cAuthorizationFailed,
-                    fmt::format(
-                        "the configuration of the account did not come in {} min{}", cInitTimeout.count(),
-                        authorized ? "" : ", no session was obtained" ) };
-            return !result;
-        },
-        // the configuration may come from the cache before the rights of the account: the work waits for both
-        []()
-        {
-            return !WebServices::isWebAuthorizationEnabled() ||
-                WebServices::WebAuthorization::instance().isAuthorized();
-        } );
+        [&]( const ConsoleTask::ExitCode code, const std::string& message ) { result = RunResult{ code, message }; },
+        [&]() { return !result; } );
     (void)loop.runUntil(
         [&]()
         {
             if ( !result && importing && std::chrono::steady_clock::now() - lastProgress > cCaseTimeout )
                 result = RunResult{
-                    .code = 1,
+                    .code = ConsoleTask::ExitCode::Failure,
                     .message = fmt::format( "no progress in {} min at {}", cCaseTimeout.count(), current ),
                     .abandonWork = true };
             return result.has_value();
@@ -203,7 +183,7 @@ RunResult importCases( Args& args )
     // the work that hangs would be waited for forever: the process ends without it
     if ( !result->abandonWork )
         ConsoleTask::stopBackground( loop );
-    if ( result->code != 0 )
+    if ( result->code != ConsoleTask::ExitCode::Success )
         Logs::error( "{}", result->message );
     return *result;
 }

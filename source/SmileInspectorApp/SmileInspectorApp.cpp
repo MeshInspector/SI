@@ -12,6 +12,7 @@
 #endif
 
 #include "DataModelUtils/Application.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/WebLogService.h"
@@ -180,7 +181,7 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( SmileInspectorApp::hasConsoleRunRequest() )
-        return static_cast<int>( SmileInspectorApp::ConsoleRunExitCode::NotCompleted );
+        return static_cast<int>( ConsoleTask::ExitCode::NotCompleted );
     return viewerRc;
 }
 #else // Unix
@@ -276,7 +277,7 @@ int main( int argc, char** argv )
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( consoleRun )
-        return static_cast<int>( SmileInspectorApp::ConsoleRunExitCode::NotCompleted );
+        return static_cast<int>( ConsoleTask::ExitCode::NotCompleted );
 #endif
     return viewerRc;
 }

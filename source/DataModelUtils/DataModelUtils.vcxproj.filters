@@ -157,7 +157,15 @@
     </ClInclude>
     <ClInclude Include="RecognizeFiles.h" />
     <ClInclude Include="MainThread.h" />
-    <ClInclude Include="ConsoleTask.h" />
+    <ClInclude Include="Console\ConsoleRun.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\ConsoleScenario.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\ConsoleTask.h">
+      <Filter>Console</Filter>
+    </ClInclude>
     <ClInclude Include="Gingiva.h" />
     <ClInclude Include="TeethXf.h" />
     <ClInclude Include="ProgressStages.h" />
@@ -340,7 +348,18 @@
     </ClCompile>
     <ClCompile Include="RecognizeFiles.cpp" />
     <ClCompile Include="MainThread.cpp" />
-    <ClCompile Include="ConsoleTask.cpp" />
+    <ClCompile Include="Console\ConsoleRun.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\ConsoleScenario.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\ConsoleTask.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\FastForwardScenario.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
     <ClCompile Include="Gingiva.cpp" />
     <ClCompile Include="TeethXf.cpp" />
     <ClCompile Include="CaseSummaryJson.cpp" />
@@ -384,6 +403,9 @@
     </Filter>
     <Filter Include="ml">
       <UniqueIdentifier>{0760cfa4-408a-402f-874e-5d57c3d52127}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Console">
+      <UniqueIdentifier>{6ba6c6c3-3aaf-46ff-8f7a-1467f86d904b}</UniqueIdentifier>
     </Filter>
     <Filter Include="CaseManagement">
       <UniqueIdentifier>{14a42033-9cb0-4203-ba9d-141d2c36245a}</UniqueIdentifier>

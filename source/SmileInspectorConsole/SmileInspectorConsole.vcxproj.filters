@@ -5,6 +5,7 @@
     <ClCompile Include="CaseConsoleOps.cpp" />
     <ClCompile Include="ImportCasesMode.cpp" />
     <ClCompile Include="MlExportMode.cpp" />
+    <ClCompile Include="RunScenarioMode.cpp" />
     <ClCompile Include="SmileInspectorConsoleMain.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -13,6 +14,7 @@
     <ClInclude Include="ConsoleArgs.h" />
     <ClInclude Include="ImportCasesMode.h" />
     <ClInclude Include="MlExportMode.h" />
+    <ClInclude Include="RunScenarioMode.h" />
     <ClInclude Include="SmileInspectorConsoleVersion.h" />
   </ItemGroup>
   <ItemGroup>

@@ -1,4 +1,4 @@
-// Desktop only: wasm has no command line to ask for a run
+// Desktop only: wasm has no command line to ask for run
 #ifndef __EMSCRIPTEN__
 
 #include "ConsoleScenario.h"
@@ -13,15 +13,12 @@
 #include <map>
 #include <utility>
 
-namespace SmileInspectorApp
-{
-
 namespace
 {
-// Function-local static so registration from other translation units' static initializers is order-safe.
-std::map<std::string, std::unique_ptr<IConsoleScenario>>& registry()
+
+std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>>& sRegistry()
 {
-    static std::map<std::string, std::unique_ptr<IConsoleScenario>> instance;
+    static std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>> instance;
     return instance;
 }
 
@@ -66,7 +63,9 @@ MR::Expected<void> sCheckTargetIsAutomatic( const std::optional<WorkflowType> re
     return {};
 }
 
-void sStoreResult( ConsoleScenarioContext& ctx, const ConsoleCaseStorage& storage, const WorkflowType stopAfter )
+void sStoreResult(
+    ConsoleTask::ConsoleScenarioContext& ctx, const ConsoleTask::ConsoleCaseStorage& storage,
+    const WorkflowType stopAfter )
 {
     ctx.storeResult(
         storage,
@@ -84,7 +83,9 @@ void sStoreResult( ConsoleScenarioContext& ctx, const ConsoleCaseStorage& storag
         } );
 }
 
-void sRunToTarget( ConsoleScenarioContext& ctx, const ConsoleCaseStorage& storage, const WorkflowType stopAfter )
+void sRunToTarget(
+    ConsoleTask::ConsoleScenarioContext& ctx, const ConsoleTask::ConsoleCaseStorage& storage,
+    const WorkflowType stopAfter )
 {
     Logs::info( "Console run: target step {}.", magic_enum::enum_name( stopAfter ) );
     ctx.runFastForwardUntil(
@@ -96,7 +97,11 @@ void sRunToTarget( ConsoleScenarioContext& ctx, const ConsoleCaseStorage& storag
             sStoreResult( ctx, storage, stopAfter );
         } );
 }
+
 } // namespace
+
+namespace ConsoleTask
+{
 
 ConsoleCaseStorage caseStorage( const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault )
 {
@@ -153,24 +158,24 @@ void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario )
     if ( !scenario )
         return;
     auto name = scenario->name();
-    registry()[std::move( name )] = std::move( scenario );
+    sRegistry()[std::move( name )] = std::move( scenario );
 }
 
 IConsoleScenario* findConsoleScenario( const std::string& name )
 {
-    const auto it = registry().find( name );
-    return it == registry().end() ? nullptr : it->second.get();
+    const auto it = sRegistry().find( name );
+    return it == sRegistry().end() ? nullptr : it->second.get();
 }
 
 std::vector<std::string> consoleScenarioNames()
 {
     std::vector<std::string> names;
-    names.reserve( registry().size() );
-    for ( const auto& [name, scenario] : registry() )
+    names.reserve( sRegistry().size() );
+    for ( const auto& [name, scenario] : sRegistry() )
         names.push_back( name );
     return names;
 }
 
-} // namespace SmileInspectorApp
+} // namespace ConsoleTask
 
 #endif // !__EMSCRIPTEN__

@@ -3,17 +3,19 @@
 #include "ConsoleArgs.h"
 #include "ImportCasesMode.h"
 #include "MlExportMode.h"
+#include "RunScenarioMode.h"
 #include "SmileInspectorConsoleVersion.h"
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
-#include "DataModelUtils/ConsoleTask.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/Threading.h"
 
 #include "Settings/AppConfig.h"
 
 #include "MRMesh/MRSystem.h"
 
+#include <fmt/ranges.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
@@ -121,6 +123,18 @@ Mode 7 - import cases into the CMS of the account (signs in, as the application 
   locked case is skipped, a case that fails does not stop the others, the run fails if any did; a refused sign-in
   ends the run with code 3. Tokens are flags only, never keys of a task.
 
+Mode 8 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
+  SmileInspectorConsole --run fast-forward|matching-service \
+    (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both | --case-id <cms id>) [--stop-after <step>] \
+    [--outputDirectory <dir>] [--scan-format <ext>] [--create-cms-case] [--upload-result] \
+    [--patient-first-name <str>] [--patient-last-name <str>] [--case-name <str>] \
+    [--email <email> --refresh-token <token> | --accessToken <token> | --service-token <token>]
+  or SmileInspectorConsole --task <task.json> whose "scenario" is one of them (keys of DgmlService: scan_upper,
+  case_id, stop_after, output_directory, output_status, ...). fast-forward walks the steps of
+  technical.Workflow.FastForward.Enabled that run on their own up to stop_after; matching-service stops after
+  MatchTeeth and keeps the result in the CMS. No window: every step runs below the plugins. Codes: 0 done, 1 failed,
+  2 wrong arguments, 3 authorization failed.
+
 Optional: --log-level trace|debug|info|warn|error (default warn). info says what a run did, debug says why it
 chose what it chose, trace follows every step of a search. Logs go to the console and to MRLog_*.txt under the
 system temp Logs/ folder.
@@ -221,7 +235,8 @@ std::string sSetLogLevel( SmileInspectorConsole::Args& args, const std::string& 
 
 const std::vector<ConsoleTask::Option<SmileInspectorConsole::Args>>& sOptions()
 {
-    static const std::vector<ConsoleTask::Option<SmileInspectorConsole::Args>> options = {
+    static const std::vector<ConsoleTask::Option<SmileInspectorConsole::Args>> options =
+        ConsoleTask::withSessionOptions<SmileInspectorConsole::Args>( {
         { .flag = "--resolve", .key = "resolve", .on = &SmileInspectorConsole::Args::resolveCollisions },
         { .flag = "--best-of-both", .key = "best_of_both", .on = &SmileInspectorConsole::Args::bestOfBoth },
         { .flag = "--constructive", .key = "constructive", .on = &SmileInspectorConsole::Args::constructive },
@@ -339,49 +354,13 @@ const std::vector<ConsoleTask::Option<SmileInspectorConsole::Args>>& sOptions()
         { .flag = "--cases-root",
           .key = "cases_root",
           .path = []( SmileInspectorConsole::Args& a, const std::filesystem::path& v ) { a.casesRoot = v; } },
-        { .flag = "--email",
-          .key = "email",
-          .text =
-              []( SmileInspectorConsole::Args& a, const std::string& v )
-          {
-              a.session.email = v;
-              return std::string{};
-          },
-          .flagOnly = true },
-        { .flag = "--refresh-token",
-          .key = "refresh_token",
-          .text =
-              []( SmileInspectorConsole::Args& a, const std::string& v )
-          {
-              a.session.refreshToken = v;
-              return std::string{};
-          },
-          .flagOnly = true },
-        { .flag = "--accessToken",
-          .key = "access_token",
-          .text =
-              []( SmileInspectorConsole::Args& a, const std::string& v )
-          {
-              a.session.accessToken = v;
-              return std::string{};
-          },
-          .flagOnly = true },
-        { .flag = "--service-token",
-          .key = "service_token",
-          .text =
-              []( SmileInspectorConsole::Args& a, const std::string& v )
-          {
-              a.session.serviceToken = v;
-              return std::string{};
-          },
-          .flagOnly = true },
         { .flag = "--out-file",
           .key = "out_file",
           .path = []( SmileInspectorConsole::Args& a, const std::filesystem::path& v ) { a.outFile = v; } },
         { .flag = "--export-folder",
           .key = "export_folder",
           .path = []( SmileInspectorConsole::Args& a, const std::filesystem::path& v ) { a.exportFolder = v; } },
-    };
+    } );
     return options;
 }
 
@@ -400,8 +379,10 @@ MR::Expected<void> sLoadTask( SmileInspectorConsole::Args& args )
     if ( mode == std::end( cModes ) )
         task.fail(
             ( scenario.empty() ? "no \"scenario\" in the task"
-                               : "scenario '" + scenario + "' is not in this application" ) +
-            std::string( ": new, open, reset, save, collisions, alveolar-stats or import-cases" ) );
+                               : "Unknown scenario '" + scenario + "': this application does not run it" ) +
+            fmt::format(
+                ". Modes: new, open, reset, save, collisions, alveolar-stats, import-cases; workflow: {}.",
+                fmt::join( ConsoleTask::consoleScenarioNames(), ", " ) ) );
     else
         args.mode = mode->mode;
     std::vector<std::string> known = { "scenario", "config", "output_status" };
@@ -419,7 +400,7 @@ MR::Expected<void> sLoadTask( SmileInspectorConsole::Args& args )
 SmileInspectorConsole::RunResult sUsageError( const std::string& message )
 {
     std::cerr << message << "\n" << cUsage;
-    return { 2, message };
+    return { ConsoleTask::ExitCode::WrongArguments, message };
 }
 
 bool sParseArgs( int argc, char** argv, SmileInspectorConsole::Args& out, std::string& error )
@@ -491,7 +472,7 @@ SmileInspectorConsole::RunResult sValidateAndRun( SmileInspectorConsole::Args& a
     if ( args.mode == SmileInspectorConsole::Args::Mode::None )
     {
         std::cerr << cUsage;
-        return { 2, "no mode given" };
+        return { ConsoleTask::ExitCode::WrongArguments, "no mode given" };
     }
     if ( args.mode != SmileInspectorConsole::Args::Mode::AlveolarStats &&
          ( !args.outFile.empty() || args.allJawPairs ) )
@@ -500,12 +481,9 @@ SmileInspectorConsole::RunResult sValidateAndRun( SmileInspectorConsole::Args& a
     if ( args.mode != SmileInspectorConsole::Args::Mode::ImportCases &&
          !( session.email.empty() && session.refreshToken.empty() && session.accessToken.empty() &&
             session.serviceToken.empty() ) )
-        return sUsageError( "--email and the tokens belong to -import-cases." );
-    if ( !session.refreshToken.empty() && session.email.empty() )
-        return sUsageError( "--refresh-token also requires --email." );
-    // alone it signs in with nothing: the session the GUI saved, maybe of another account
-    if ( !session.email.empty() && session.refreshToken.empty() )
-        return sUsageError( "--email also requires --refresh-token." );
+        return sUsageError( "--email and the tokens belong to -import-cases and --run." );
+    if ( const auto checked = ConsoleTask::checkSession( session ); !checked )
+        return sUsageError( checked.error() );
 
     if ( args.mode == SmileInspectorConsole::Args::Mode::New )
     {
@@ -658,7 +636,64 @@ SmileInspectorConsole::RunResult sValidateAndRun( SmileInspectorConsole::Args& a
         return SmileInspectorConsole::importCases( args );
     }
 
-    return { 2, "no mode given" };
+    return { ConsoleTask::ExitCode::WrongArguments, "no mode given" };
+}
+
+// Whether command line asks for scenario of workflow: --run, or --task whose "scenario" is one
+bool sAsksForScenario( const int argc, char** argv )
+{
+    for ( int i = 1; i < argc; ++i )
+    {
+        if ( ConsoleTask::matchesFlag( argv[i], "--run" ) )
+            return true;
+        if ( !ConsoleTask::matchesFlag( argv[i], "--task" ) )
+            continue;
+        const auto path = ConsoleTask::takeFlagValue( argc, argv, i, "--task" );
+        if ( !path )
+            return false;
+        // task that does not read is told by its mode
+        const auto task = ConsoleTask::Reader::load( PathUtils::stringToPath( *path ) );
+        const Json::Value& scenario = task ? task->json()["scenario"] : Json::Value::nullSingleton();
+        return scenario.isString() && ConsoleTask::findConsoleScenario( scenario.asString() );
+    }
+    return false;
+}
+
+// Scenario of workflow: flags of run, beside them only -config.<path> <value>, --log-level and --config-dir
+int sRunScenario( const int argc, char** argv )
+{
+    ConsoleTask::RunArgs runArgs;
+    SmileInspectorConsole::Args args;
+    for ( int i = 1; i < argc; ++i )
+    {
+        const std::string a = argv[i];
+        if ( a.starts_with( "-config." ) )
+        {
+            // value follows; both are read by setConfigFromCommandLine
+            ++i;
+            continue;
+        }
+        const auto taken = ConsoleTask::takeRunArg( argc, argv, i, runArgs );
+        if ( !taken )
+            return static_cast<int>( sUsageError( taken.error() ).code );
+        if ( *taken )
+            continue;
+        if ( ConsoleTask::matchesFlag( a, "--log-level" ) || ConsoleTask::matchesFlag( a, "--config-dir" ) )
+        {
+            const auto option = ConsoleTask::takeOption( argc, argv, i, sOptions(), args );
+            if ( !option )
+                return static_cast<int>( sUsageError( option.error() ).code );
+            continue;
+        }
+        return static_cast<int>( sUsageError( "Unknown argument beside a scenario of workflow: " + a ).code );
+    }
+    if ( const auto finished = ConsoleTask::finishRunArgs( runArgs ); !finished )
+    {
+        std::cerr << finished.error() << "\n";
+        return static_cast<int>( ConsoleTask::ExitCode::WrongArguments );
+    }
+    sSetupConsoleEnvironment( argc, argv, args.configDir, args.logLevel, ConsoleTask::runConfig() );
+    return static_cast<int>( SmileInspectorConsole::runScenario( std::move( runArgs.request ) ) );
 }
 
 } // namespace
@@ -679,12 +714,16 @@ int main( int argc, char** argv )
     }
 #endif
 
+    SmileInspectorConsole::registerScenarios();
+    if ( sAsksForScenario( argc, argv ) )
+        return sRunScenario( argc, argv );
+
     SmileInspectorConsole::Args args;
     std::string parseError;
     if ( !sParseArgs( argc, argv, args, parseError ) )
     {
         std::cerr << parseError << "\n" << cUsage;
-        return 2;
+        return static_cast<int>( ConsoleTask::ExitCode::WrongArguments );
     }
     if ( !args.taskPath.empty() )
     {
@@ -692,7 +731,7 @@ int main( int argc, char** argv )
         {
             std::cerr << r.error() << "\n";
             args.report.write( false, r.error() );
-            return 2;
+            return static_cast<int>( ConsoleTask::ExitCode::WrongArguments );
         }
     }
 
@@ -706,7 +745,7 @@ int main( int argc, char** argv )
         args.report.outputDirectory =
             args.mode == SmileInspectorConsole::Args::Mode::New ? args.outDir : args.exportFolder;
     // before teardown, which may crash after good run
-    args.report.write( result.code == 0, result.message );
+    args.report.write( result.code == ConsoleTask::ExitCode::Success, result.message );
     if ( result.abandonWork )
     {
         // as --run ends: nothing waits for the work that hangs, neither the teardown nor the statics
@@ -714,10 +753,10 @@ int main( int argc, char** argv )
 #ifdef _WIN32
         TerminateProcess( GetCurrentProcess(), static_cast<UINT>( result.code ) );
 #endif
-        std::_Exit( result.code );
+        std::_Exit( static_cast<int>( result.code ) );
     }
     // Tear down case meshes while LinksMeshesCounter/Case singletons are still alive (as CloseCasePlugin /
     // Viewer::launchShut do), else ~DentalMeshObject may run after static destruction took LinksMeshesCounter.
     CaseManagement::closeCase( true );
-    return result.code;
+    return static_cast<int>( result.code );
 }

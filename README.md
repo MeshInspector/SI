@@ -407,7 +407,7 @@ cases in `case-folders` included.
 
 # Headless console run (`--run`)
 
-Headless automation of a SmileInspector workflow, driven from the same Viewer the GUI uses (launched as a hidden window with a real GL context; on Linux run under Xvfb + software GL). Exit code is `0` only on explicit success; any error is non-zero.
+Headless automation of a SmileInspector workflow. `SmileInspectorConsole` runs it with no window, no display and no GL; `SmileInspector` takes the same arguments and runs it with a hidden window (on Linux under Xvfb + software GL). Both run the same steps, all of them below the plugins. Exit code is `0` only on explicit success; any error is non-zero.
 
 <details>
 <summary>Usage, scenarios, auth and config overrides</summary>
@@ -418,6 +418,9 @@ SmileInspector --run <scenario> --upper-scan <mesh-or-url> --lower-scan <mesh-or
     [--window-mode hide|show] [auth] [-config.<key> <value> ...]
 
 SmileInspector --task <task.json> [--run <scenario>] [--window-mode hide|show] [auth] [-config.<key> <value> ...]
+
+SmileInspectorConsole --run <scenario> ... | --task <task.json>   # the same, without --window-mode;
+    # beside them only [--log-level <level>] [--config-dir <dir>]
 ```
 
 ### Task file (`--task`)
