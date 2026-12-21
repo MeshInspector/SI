@@ -11,9 +11,12 @@
 #   console - SmileInspectorConsole alone, no xvfb, no GL, and of
 #             bin/ only what it loads: the .so ldd finds for it, its JSON -
 #             GeneralConfig and SmileInspectorConsoleConfig - and
-#             locale/; no plugins, fonts or libraries of teeth. Its modes: -new, -open, -reset, -save, -collisions. Not
-#             small yet: the console still links MRViewer, so the system
-#             libraries it loads with it (install_runtime_viewer.sh) are there.
+#             locale/; no plugins, fonts or libraries of teeth. Its modes: -new, -open, -reset, -save, -collisions,
+#             and the scenarios of the workflow, --run / --task fast-forward
+#             and matching-service, which sign in and fetch the libraries of
+#             the account themselves. Not small yet: the console still links
+#             MRViewer, so the system libraries it loads with it
+#             (install_runtime_viewer.sh) are there.
 #
 # Build context must be the repository root so the prebuilt bin/ is reachable:
 #
@@ -32,11 +35,12 @@
 #   docker run --rm smileinspector:latest
 #   docker run --rm smileinspector-console:latest
 #
-# Run the MatchingService console workflow (mount your data in/out):
+# Run the MatchingService workflow (mount your data in/out). The console image
+# runs it with no display; the full image runs the same under xvfb:
 #
 #   docker run --rm \
 #       -v "$PWD/data:/data" \
-#       smileinspector:latest \
+#       smileinspector-console:latest \
 #       --run fast-forward --stop-after MatchTeeth \
 #       --upper-scan /data/upper.stl --lower-scan /data/lower.stl \
 #       --outputDirectory /data/out \

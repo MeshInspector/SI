@@ -155,7 +155,7 @@ RunResult alveolarStats( Args& args )
     args.report.fields["cases"]["failed"] = Json::UInt64( failed );
     args.report.fields["out_file"] = PathUtils::pathToString( outFile );
     if ( failed > 0 )
-        return { 1, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+        return { ConsoleTask::ExitCode::Failure, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
     return {};
 }
 

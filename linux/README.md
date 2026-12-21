@@ -185,7 +185,9 @@ xvfb-run -a env MR_LOCAL_RESOURCES=1 ./SmileInspector -tryHidden -noEventLoop
 
 ### Console run (MatchingService)
 
-Run the matching workflow headless: create a case from two scans, run
+`SmileInspectorConsole` runs it with no display, no xvfb and no GL; `SmileInspector`
+takes the same arguments and runs it under xvfb with a hidden window. Run the
+matching workflow headless: create a case from two scans, run
 OcclusalFacialSetup -> Articulation -> Segmentation -> MatchTeeth (stop after
 matching) and save to `--outputDirectory` as an editable case (`.zip`) plus a
 viewer preview (`.otps`). Articulation/Segmentation are cloud stages, so
@@ -194,7 +196,7 @@ or `--accessToken`).
 
 ```sh
 cd build/linux-si-x64/Release/bin/
-xvfb-run -a env MR_LOCAL_RESOURCES=1 ./SmileInspector \
+./SmileInspectorConsole \
     --run fast-forward --stop-after MatchTeeth \
     --upper-scan /data/upper.stl --lower-scan /data/lower.stl \
     --outputDirectory /data/out \
@@ -253,6 +255,8 @@ ldd SmileInspector SmileInspectorConsole *.so | grep "not found"   # should prin
 - `console` - `SmileInspectorConsole` alone, without xvfb or GL, and
   with only what it loads of `bin/`: the `.so` `ldd` finds for it,
   `GeneralConfig.json`, `SmileInspectorConsoleConfig.json` and `locale/`.
+  It runs the MatchingService run too (`--run` / `--task`), fetching the
+  libraries of the account itself.
 
 ```sh
 docker build -f linux/docker/Dockerfile -t smileinspector:latest .

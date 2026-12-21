@@ -3,11 +3,11 @@
 
 #include "ConsoleTask.h"
 
-#include "Application.h"
-#include "ConfigServiceSync.h"
-#include "TaskManager.h"
-#include "WebServices/WebAuthorization.h"
-#include "WebServices/WebLogService.h"
+#include "DataModelUtils/Application.h"
+#include "DataModelUtils/ConfigServiceSync.h"
+#include "DataModelUtils/TaskManager.h"
+#include "DataModelUtils/WebServices/WebAuthorization.h"
+#include "DataModelUtils/WebServices/WebLogService.h"
 
 #include "Utils/JsonUtils.h"
 #include "Utils/PlatformDepended.h"
@@ -20,6 +20,9 @@
 
 namespace
 {
+
+// console run waits so long for configuration and rights of account
+constexpr auto cAccountTimeout = std::chrono::minutes( 5 );
 
 void sAddConfig(
     Json::Value& tree, const Json::Value& config, const std::vector<std::string>* allowedKeys, Json::Value& dropped,
@@ -37,6 +40,11 @@ void sAddConfig(
         else
             JsonUtils::getOrAddJsonSubtree( tree, key ) = config[name];
     }
+}
+
+bool sAuthorizedOrNotRequired()
+{
+    return !WebServices::isWebAuthorizationEnabled() || WebServices::WebAuthorization::instance().isAuthorized();
 }
 
 } // namespace
@@ -174,6 +182,15 @@ MR::Expected<WorkflowType> parseStopAfter( const std::string& name )
     return MR::unexpected( "unknown stop_after step '" + name + "'. Steps: " + steps + "." );
 }
 
+MR::Expected<void> checkSession( const WebServices::StartupSession& session )
+{
+    if ( !session.refreshToken.empty() && session.email.empty() )
+        return MR::unexpected( std::string( "--refresh-token also requires --email." ) );
+    if ( !session.email.empty() && session.refreshToken.empty() )
+        return MR::unexpected( std::string( "--email also requires --refresh-token." ) );
+    return {};
+}
+
 void Report::addWarning( const std::string& text )
 {
     warning += ( warning.empty() ? "" : "; " ) + text;
@@ -273,6 +290,35 @@ void startSignInWithConfiguration(
     // what the start of the application does with its viewer, on this loop; no look is fetched
     // the task of the start signs in at once, on a worker: a sign-in of this thread beside it would send a second one
     Application::startServices( mainThread );
+}
+
+void whenAccountReady(
+    const Threading::MainThread& mainThread, std::function<void()> onReady,
+    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting )
+{
+    Application::whenInitialized(
+        mainThread, std::move( onReady ),
+        [onFailed = std::move( onFailed ), keepWaiting = std::move( keepWaiting ),
+         waitStart = std::chrono::steady_clock::now()]()
+        {
+            const bool waiting = !keepWaiting || keepWaiting();
+            const std::string refused = waiting ? signInRefusedReason() : std::string{};
+            const bool timedOut = waiting && std::chrono::steady_clock::now() - waitStart > cAccountTimeout;
+            if ( !refused.empty() )
+                onFailed( ExitCode::AuthorizationFailed, "authorization failed: " + refused );
+            else if ( timedOut )
+            {
+                const bool authorized = sAuthorizedOrNotRequired();
+                onFailed(
+                    authorized ? ExitCode::Failure : ExitCode::AuthorizationFailed,
+                    fmt::format(
+                        "the configuration of the account did not come in {} min{}", cAccountTimeout.count(),
+                        authorized ? "" : ", no session was obtained" ) );
+            }
+            return waiting && refused.empty() && !timedOut;
+        },
+        // configuration may come from cache before rights of account: work waits for both
+        sAuthorizedOrNotRequired );
 }
 
 void stopBackground( Loop& loop )

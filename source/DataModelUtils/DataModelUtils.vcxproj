@@ -168,7 +168,9 @@
     <ClInclude Include="WebServices\SegmentationApiWorkflow.h" />
     <ClInclude Include="WebServices\SegmentationProcessor.h" />
     <ClInclude Include="Application.h" />
-    <ClInclude Include="ConsoleTask.h" />
+    <ClInclude Include="Console\ConsoleRun.h" />
+    <ClInclude Include="Console\ConsoleScenario.h" />
+    <ClInclude Include="Console\ConsoleTask.h" />
     <ClInclude Include="AttachmentPresetsText.h" />
     <ClInclude Include="AttachmentsCorrectness.h" />
     <ClInclude Include="CommentsService.h" />
@@ -256,7 +258,10 @@
     <ClCompile Include="WebServices\SegmentationApiWorkflow.cpp" />
     <ClCompile Include="WebServices\SegmentationProcessor.cpp" />
     <ClCompile Include="Application.cpp" />
-    <ClCompile Include="ConsoleTask.cpp" />
+    <ClCompile Include="Console\ConsoleRun.cpp" />
+    <ClCompile Include="Console\ConsoleScenario.cpp" />
+    <ClCompile Include="Console\ConsoleTask.cpp" />
+    <ClCompile Include="Console\FastForwardScenario.cpp" />
     <ClCompile Include="AttachmentPresetsText.cpp" />
     <ClCompile Include="AttachmentsCorrectness.cpp" />
     <ClCompile Include="CommentsService.cpp" />

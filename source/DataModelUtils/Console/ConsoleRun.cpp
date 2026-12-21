@@ -1,0 +1,970 @@
+// Desktop only: wasm has no command line to ask for run
+#ifndef __EMSCRIPTEN__
+
+#include "ConsoleRun.h"
+
+#include "DataModelUtils/CaseManagement.h"
+#include "DataModelUtils/DataModelCheckers.h"
+#include "DataModelUtils/WebServices/CMSCommunication.h"
+#include "DataModelUtils/Workflow/WorkflowAvailability.h"
+#include "DataModelUtils/Workflow/WorkflowState.h"
+
+#include "DataModel/Case.h"
+#include "DataModel/DataModelUtils.h"
+#include "DataModel/Event.h"
+#include "DataModel/JawPair.h"
+#include "DataModel/ToothChart.h"
+#include "DataModel/TreatmentPlanStrategy.h"
+
+#include "Settings/global_config.h"
+#include "Utils/CaseType.h"
+#include "Utils/FatalErrors.h"
+#include "Utils/Logs.h"
+#include "Utils/PathUtils.h"
+#include "Utils/TaskLoopTimer.h"
+
+#include "MRMesh/MRUniqueTemporaryFolder.h"
+
+#include <fmt/ranges.h>
+#include <magic_enum/magic_enum.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <memory>
+#include <string_view>
+
+namespace
+{
+
+// Period of timer that asks again whether libraries have come
+constexpr int cLibrariesPollPeriodMs = 1000;
+
+// named as in task.json of DgmlService
+const std::vector<std::string> cTaskFields = { "scan_upper",      "scan_lower", "scan_format",   "output_directory",
+                                               "output_status",   "case_id",    "charge_export", "create_cms_case",
+                                               "upload_result",   "stop_after", "scenario",      "patientFirstName",
+                                               "patientLastName", "caseName",   "config",        "metadata" };
+const std::vector<std::string> cMetadataFields = { "patientFirstName", "patientLastName", "caseName", "config" };
+// set by caller and applied before sign-in: other keys could leak service token
+const std::vector<std::string> cMetadataConfigKeys = { "technical.GlobalOcclusalDirection" };
+
+class RunContext;
+
+// Whole state of run, one per process
+struct RunState
+{
+    ConsoleTask::Report report;
+    Json::Value taskConfig;
+    std::optional<ConsoleTask::ExitCode> exitCode;
+    std::optional<ConsoleTask::RunHost> host;
+    // owns context of running scenario for whole run: its callbacks capture raw `this`
+    std::unique_ptr<RunContext> context;
+};
+
+// defined after RunContext, which it owns
+RunState& sRun();
+
+// Date-only string (YYYY-MM-DD) for default CMS case names.
+std::string sCurrentDateString()
+{
+    const auto t = std::chrono::system_clock::to_time_t( std::chrono::system_clock::now() );
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s( &tm, &t );
+#else
+    localtime_r( &t, &tm );
+#endif
+    char buf[16] = {};
+    std::strftime( buf, sizeof( buf ), "%Y-%m-%d", &tm );
+    return buf;
+}
+
+// Extension (with leading dot) from file name of URL, query string ignored; empty if there is none
+std::string sUrlFileExtension( const std::string& url )
+{
+    std::string s = url.substr( 0, url.find( '?' ) );
+    const auto slash = s.find_last_of( '/' );
+    const std::string name = slash == std::string::npos ? s : s.substr( slash + 1 );
+    const auto dot = name.find_last_of( '.' );
+    if ( dot == std::string::npos || dot + 1 >= name.size() )
+        return {};
+    return name.substr( dot );
+}
+
+// Authorization common to all scenarios, cloud steps need it. Start of application signed in with tokens of arguments
+// (setStartupSession): what is left is session not yet exchanged
+MR::Expected<void> sAuthorizeHeadless()
+{
+    auto& auth = WebServices::WebAuthorization::instance();
+    if ( !auth.isAuthorized() )
+    {
+        if ( const auto r = auth.authorize( /*spawnBrowser=*/false, /*force=*/false ); !r )
+            return MR::unexpected(
+                "authorization failed (refresh token missing/expired? sign in via the GUI once, or pass "
+                "--refresh-token + --email): " +
+                r.error() );
+    }
+    if ( !auth.isAuthorized() )
+        return MR::unexpected( std::string( "not authorized after token exchange" ) );
+    Logs::info( "Console run: authorized." );
+    return {};
+}
+
+// Logged and reported before exit: application may crash on shutdown even after good run
+void sRecordEnd( const ConsoleTask::ExitCode code, const std::string& message )
+{
+    if ( code == ConsoleTask::ExitCode::Success )
+        Logs::info( "Console run finished OK: {}", message );
+    else
+        Logs::error( "Console run failed ({}): {}", static_cast<int>( code ), message );
+    sRun().exitCode = code;
+    sRun().report.write( code == ConsoleTask::ExitCode::Success, message );
+}
+
+MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleTask::RunRequest& req )
+{
+    auto loaded = ConsoleTask::Reader::load( taskPath );
+    if ( !loaded )
+        return MR::unexpected( loaded.error() );
+    auto& task = *loaded;
+    const Json::Value& metadata = task.json()["metadata"];
+    if ( !metadata.isNull() && !metadata.isObject() )
+        return MR::unexpected( std::string( "\"metadata\": expected an object" ) );
+
+    auto& run = sRun();
+    auto& params = req.params;
+    task.text( "case_id", params.cmsCaseId );
+    // with case, scans are paths of files in it
+    for ( const auto& [name, dst] :
+          { std::pair{ "scan_upper", &params.upperScan }, std::pair{ "scan_lower", &params.lowerScan } } )
+    {
+        if ( !params.cmsCaseId.empty() )
+        {
+            std::string value;
+            task.text( name, value );
+            *dst = PathUtils::stringToPath( value );
+        }
+        else
+            task.path( name, *dst );
+    }
+    task.path( "output_directory", params.outputDirectory );
+    task.path( "output_status", run.report.statusPath );
+    task.text( "scan_format", params.scanFormat );
+    task.text( "stop_after", req.stopAfter );
+    // as --run names it; both given must agree
+    std::string scenario;
+    task.text( "scenario", scenario );
+    if ( !scenario.empty() && !req.scenario.empty() && scenario != req.scenario )
+        task.fail( "\"scenario\" '" + scenario + "' of the task differs from --run '" + req.scenario + "'" );
+    else if ( !scenario.empty() )
+        req.scenario = scenario;
+    task.flag( "charge_export", params.chargeExport );
+    // left unset where task does not name them: scenario does as it does by itself
+    task.flag( "create_cms_case", params.createCmsCase );
+    task.flag( "upload_result", params.uploadResult );
+    Json::Value droppedConfig( Json::arrayValue );
+    for ( const Json::Value* source : { &task.json(), &metadata } )
+    {
+        if ( source->isNull() )
+            continue;
+        task.text( *source, "patientFirstName", params.patientFirstName );
+        task.text( *source, "patientLastName", params.patientLastName );
+        task.text( *source, "caseName", params.caseName );
+        task.config( *source, run.taskConfig, source == &metadata ? &cMetadataConfigKeys : nullptr, droppedConfig );
+    }
+    if ( const auto r = task.result(); !r )
+        return r;
+
+    run.report.task = req.scenario;
+    run.report.caseName = params.caseName;
+    run.report.outputDirectory = params.outputDirectory;
+    if ( const auto unknown = ConsoleTask::unknownMembers( task.json(), cTaskFields ); !unknown.empty() )
+        run.report.unknownFields["task"] = unknown;
+    if ( metadata.isObject() )
+        if ( const auto unknown = ConsoleTask::unknownMembers( metadata, cMetadataFields ); !unknown.empty() )
+            run.report.unknownFields["metadata"] = unknown;
+    if ( !droppedConfig.empty() )
+        run.report.unknownFields["metadata.config"] = droppedConfig;
+    if ( !run.report.unknownFields.empty() )
+        Logs::warn( "Console run: ignored task fields {}", run.report.unknownFields.toStyledString() );
+    return {};
+}
+
+// Context of scenario, owned for whole run; works on main thread of host
+class RunContext : public ConsoleTask::ConsoleScenarioContext
+{
+public:
+    RunContext( ConsoleTask::ConsoleScenarioParams params, const ConsoleTask::RunHost& host )
+      : params_( std::move( params ) ), host_( host )
+    {}
+
+    const ConsoleTask::ConsoleScenarioParams& params() const override { return params_; }
+
+    void createCaseFromScans( std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        const bool hasUpper = !params_.upperScan.empty();
+        const bool hasLower = !params_.lowerScan.empty();
+        if ( !hasUpper && !hasLower )
+            return onDone( MR::unexpected( std::string( "need at least one of --upper-scan / --lower-scan" ) ) );
+
+        // URL inputs are downloaded asynchronously first, then case is built from resulting local paths
+        resolveScanInputsAsync_(
+            [this, onDone = std::move( onDone )]( MR::Expected<void> resolved )
+            {
+                if ( !resolved )
+                    onDone( MR::unexpected( resolved.error() ) );
+                else
+                    onDone( createCaseFromLocalScans_() );
+            } );
+    }
+
+    void runFastForwardUntil( WorkflowType stopAfter, std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        ffStopAfter_ = stopAfter;
+        onFfDone_ = std::move( onDone );
+        librariesWaitStart_ = std::chrono::steady_clock::now();
+        waitForLibraries_();
+    }
+
+    // Matching and attachments take libraries on disk when they come: run waits till those it needs are fetched
+    void waitForLibraries_()
+    {
+        constexpr auto cLibrariesTimeout = std::chrono::minutes( 5 );
+        const auto jawPair = DataModel::getActiveJawPair();
+        const auto pending = jawPair ? Workflow::librariesDownloadingForRun( jawPair->getCaseType(), ffStopAfter_ )
+                                     : std::vector<std::string>{};
+        if ( pending.empty() )
+        {
+            librariesPoll_.stop();
+            beforeWorkflow_();
+            return;
+        }
+        if ( std::chrono::steady_clock::now() - librariesWaitStart_ > cLibrariesTimeout )
+        {
+            librariesPoll_.stop();
+            deliverFf_(
+                MR::unexpected(
+                    fmt::format(
+                        "libraries did not download in {} min: {}", cLibrariesTimeout.count(),
+                        fmt::join( pending, ", " ) ) ) );
+            return;
+        }
+        if ( librariesPoll_.isStarted() )
+            return;
+        Logs::info( "Console run: waiting for libraries {}.", fmt::join( pending, ", " ) );
+        librariesPoll_.start(
+            [this]()
+            {
+                if ( !librariesCheckPosted_.exchange( true ) )
+                    host_.mainThread.post(
+                        [this]()
+                        {
+                            librariesCheckPosted_ = false;
+                            waitForLibraries_();
+                        } );
+                return true;
+            },
+            cLibrariesPollPeriodMs );
+    }
+
+    // Steps start once host lets them
+    void beforeWorkflow_()
+    {
+        // once: stale check of libraries queued before poll stopped must not start steps again
+        if ( workflowAsked_ )
+            return;
+        workflowAsked_ = true;
+        if ( host_.beforeWorkflow )
+            host_.beforeWorkflow( [this]() { startWorkflow_(); } );
+        else
+            startWorkflow_();
+    }
+
+    MR::Expected<void> saveCase( const std::filesystem::path& dir ) override
+    {
+        std::error_code ec;
+        std::filesystem::create_directories( dir, ec );
+        if ( ec )
+            return MR::unexpected( "cannot create output directory: " + ec.message() );
+
+        auto& theCase = DataModel::Case::instance();
+        theCase.setCaseFolder( std::filesystem::absolute( dir ) );
+
+        const auto zipPath = dir /
+            DataModel::composeCaseFileNameWithExtension( theCase.getCaseFileName(), DataModel::CaseFileType::Default );
+        if ( const auto r = theCase.save( zipPath ); !r )
+            return MR::unexpected( "saving case failed: " + r.error() );
+        Logs::info( "Console run: saved case to {}", PathUtils::pathToString( zipPath ) );
+
+        const auto otpsPath = dir /
+            DataModel::composeCaseFileNameWithExtension(
+                                  theCase.getCaseFileName(), DataModel::CaseFileType::PreviewDoctor );
+        const auto revisions = DataModel::revisionsForViewerPreview();
+        // as saving in application does: run stopped before teeth are matched has no setup for viewer
+        if ( !revisions )
+        {
+            Logs::warn( "Console run: no viewer preview saved: {}", revisions.error() );
+            sRun().report.addWarning( "no viewer preview: the case has no setup ready for the viewer" );
+            return {};
+        }
+        if ( const auto r = theCase.savePreview( otpsPath, *revisions ); !r )
+            return MR::unexpected( "saving preview failed: " + r.error() );
+        Logs::info( "Console run: saved preview to {}", PathUtils::pathToString( otpsPath ) );
+        return {};
+    }
+
+    MR::Expected<void> createCaseInCms() override
+    {
+        if ( !DataModel::isCaseOpened() )
+            return MR::unexpected( std::string( "no opened case to create in CMS" ) );
+
+        auto& theCase = DataModel::Case::instance();
+        // CMS/billing case type is MatchingService (jaw-pair workflow type unchanged); empty params default to
+        // MATCHING/SERVICE/date.
+        theCase.getCaseMetadataRef().caseType = Utils::CaseType::ModelPreparation;
+        theCase.setCaseName( params_.caseName.empty() ? sCurrentDateString() : params_.caseName );
+        theCase.setPatientFirstName( params_.patientFirstName.empty() ? "MATCHING" : params_.patientFirstName );
+        theCase.setPatientLastName( params_.patientLastName.empty() ? "SERVICE" : params_.patientLastName );
+
+        const auto createResult = WebServices::createCase( theCase.getCaseMetadata() );
+        if ( !createResult )
+            return MR::unexpected( "createCase failed: " + createResult.error() );
+
+        const std::string cloudId = createResult->code;
+        theCase.invalidateCaseFolder();
+        theCase.setCaseFileName(
+            DataModel::composeCaseFileNameForCMSWithExtension( cloudId, DataModel::CaseFileType::Default ) );
+        theCase.setCloudCMSId( cloudId );
+        theCase.setCaseStatus( CaseManagement::getCaseStatusAsString( CaseManagement::CaseStatus::IN_PROGRESS ) );
+
+        // lock case before uploading files / result to it
+        if ( const auto resLock = WebServices::lockCase( cloudId ); !resLock )
+            return MR::unexpected( "lockCase failed: " + resLock.error() );
+        cmsCaseLocked_ = true;
+        cmsCloudId_ = cloudId;
+        Logs::info( "Console run: created CMS case {} (type MODEL_PREPARATION, IN_PROGRESS, locked).", cloudId );
+        return {};
+    }
+
+    void openCmsCase( std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        const std::string cloudId = params_.cmsCaseId;
+        if ( cloudId.empty() )
+            return onDone( MR::unexpected( std::string( "no --case-id given" ) ) );
+
+        // every request to CMS - case card, lock, scans - is waited for off main thread
+        Threading::runInBackground(
+            host_.mainThread,
+            [cloudId, upperScan = PathUtils::pathToString( params_.upperScan ),
+             lowerScan = PathUtils::pathToString( params_.lowerScan ), mainThread = host_.mainThread]()
+            {
+                OpenedCmsCase res;
+                const auto caseInfo = WebServices::getCaseInfo( cloudId );
+                if ( !caseInfo )
+                {
+                    res.error = "cannot read CMS case " + cloudId + ": " + caseInfo.error();
+                    return res;
+                }
+                if ( const auto resLock = WebServices::lockCase( cloudId ); !resLock )
+                {
+                    res.error = "lockCase failed: " + resLock.error();
+                    return res;
+                }
+                res.locked = true;
+                // built with Orthodontical workflow (enables fake gingiva) whatever case type in CMS is
+                auto caseData = caseInfo.value();
+                caseData.caseType.reset();
+                // search by name may take input of AI job in case for scan
+                const auto opened = upperScan.empty() && lowerScan.empty()
+                    ? CaseManagement::openNewCaseFromScansOnServerSync(
+                          caseData, Utils::CaseType::Orthodontical, mainThread )
+                    : CaseManagement::createCaseFromScansOnServerSync(
+                          { .caseInfo = caseData,
+                            .caseType = Utils::CaseType::Orthodontical,
+                            .upperScan = upperScan,
+                            .lowerScan = lowerScan },
+                          mainThread );
+                if ( !opened )
+                    res.error = "opening CMS case failed: " + opened.error();
+                return res;
+            },
+            [this, cloudId, onDone]( const OpenedCmsCase& res )
+            {
+                if ( res.locked )
+                {
+                    cmsCaseLocked_ = true;
+                    cmsCloudId_ = cloudId;
+                }
+                if ( !res.error.empty() )
+                    return onDone( MR::unexpected( res.error ) );
+                DataModel::Case::instance().getCaseMetadataRef().caseType = Utils::CaseType::ModelPreparation;
+                Logs::info( "Console run: opened CMS case {}.", cloudId );
+                onDone( {} );
+            } );
+    }
+
+    // as before: status that could not be set does not stop run
+    void setCmsCaseInProgress_( std::function<void( MR::Expected<void> )> onDone )
+    {
+        Threading::runInBackground(
+            host_.mainThread,
+            [cloudId = params_.cmsCaseId]()
+            {
+                if ( const auto r = WebServices::setCaseStatus(
+                         cloudId, CaseManagement::getCaseStatusAsString( CaseManagement::CaseStatus::IN_PROGRESS ) );
+                     !r )
+                    Logs::warn( "Console run: setCaseStatus IN_PROGRESS failed for {}: {}", cloudId, r.error() );
+                return true;
+            },
+            [onDone = std::move( onDone )]( bool ) { onDone( {} ); } );
+    }
+
+    void uploadCaseScansToCms( std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        std::vector<CaseManagement::SaveFileData> filesData;
+        const auto addScan = [&filesData]( const std::filesystem::path& path, WebServices::CMSFileType type )
+        {
+            if ( path.empty() )
+                return;
+            CaseManagement::SaveFileData fileData;
+            fileData.path = path;
+            fileData.manifestDesc = WebServices::CMSFileDescription{ .type = type };
+            fileData.allowDeleteSourceFile = false;
+            filesData.push_back( std::move( fileData ) );
+        };
+        addScan( resolvedUpper_, WebServices::CMSFileType::OriginalJawScanUpper );
+        addScan( resolvedLower_, WebServices::CMSFileType::OriginalJawScanLower );
+        if ( filesData.empty() )
+        {
+            if ( onDone )
+                onDone( {} );
+            return;
+        }
+        // scans stay where run keeps them (resolvedUpper_ / resolvedLower_, its scanTmp_) until it ends
+        Threading::runInBackground(
+            host_.mainThread, [filesData]() { return CaseManagement::saveFilesToCaseSync( filesData ); },
+            [onDone]( MR::Expected<void> res )
+            {
+                if ( !onDone )
+                    return;
+                if ( !res )
+                    return onDone( MR::unexpected( "scan upload to CMS failed: " + res.error() ) );
+                onDone( {} );
+            } );
+    }
+
+    void finalizeCmsExport( std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        // CMS bills case as case type run creates it with; done, case is unlocked, failed, it may still be locked with
+        // nobody to retry - finish_ releases it then
+        Threading::runInBackground(
+            host_.mainThread,
+            [chargeExport = params_.chargeExport, mainThread = host_.mainThread]()
+            {
+                // run ends with case: nothing is left to need permissions charge changes
+                return CaseManagement::completeCaseInCmsSync(
+                    chargeExport ? std::optional( Utils::CaseType::ModelPreparation ) : std::nullopt,
+                    /*updatePermissions=*/false, mainThread );
+            },
+            [this, onDone = std::move( onDone )]( MR::Expected<void> r )
+            {
+                if ( r )
+                {
+                    cmsCaseLocked_ = false;
+                    reportCaseOutputUrl_();
+                }
+                if ( onDone )
+                    onDone( std::move( r ) );
+            } );
+    }
+
+    // Best-effort: presigned download URL of saved case .zip (already on S3 via CMS) into report, so caller fetches
+    // result without separate authorized CMS request
+    void reportCaseOutputUrl_()
+    {
+        if ( cmsCloudId_.empty() )
+            return;
+        // saved case file follows CMS name convention: its presigned URL is fetched by name
+        const auto caseFileName = PathUtils::pathToString(
+            DataModel::composeCaseFileNameForCMSWithExtension( cmsCloudId_, DataModel::CaseFileType::Default ) );
+        const auto data = WebServices::getFilesDataFromServer( cmsCloudId_, { caseFileName }, /*ignoreLock=*/false );
+        if ( !data )
+        {
+            Logs::warn( "Console run: could not get presigned URL for {}: {}", caseFileName, data.error() );
+            return;
+        }
+        if ( data->empty() )
+        {
+            Logs::warn( "Console run: no data returned for case file {}", caseFileName );
+            return;
+        }
+        sRun().report.fields["output_url"] = data->front().url;
+    }
+
+    void prepareCase(
+        const bool createCmsCase, std::function<MR::Expected<void>()> checkCase,
+        std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        if ( !params_.cmsCaseId.empty() )
+        {
+            // error names what failed already
+            openCmsCase(
+                [this, checkCase = std::move( checkCase ), onDone = std::move( onDone )]( MR::Expected<void> opened )
+                {
+                    if ( !opened )
+                        return onDone( std::move( opened ) );
+                    // case refused keeps status it had
+                    if ( auto checked = checkCase(); !checked )
+                        return onDone( std::move( checked ) );
+                    setCmsCaseInProgress_( onDone );
+                } );
+            return;
+        }
+
+        createCaseFromScans(
+            [this, createCmsCase, checkCase = std::move( checkCase ),
+             onDone = std::move( onDone )]( MR::Expected<void> created )
+            {
+                if ( !created )
+                    return onDone( MR::unexpected( "case creation failed: " + created.error() ) );
+                // before CMS: case refused there would be left in it
+                if ( auto checked = checkCase(); !checked )
+                    return onDone( std::move( checked ) );
+                if ( !createCmsCase )
+                    return onDone( {} );
+                // before workflow: cloud AI of its steps is asked about case stored in cloud
+                if ( const auto r = createCaseInCms(); !r )
+                    return onDone( MR::unexpected( "CMS case creation failed: " + r.error() ) );
+                // without its scans case in CMS is incomplete
+                uploadCaseScansToCms( onDone );
+            } );
+    }
+
+    void storeResult(
+        const ConsoleTask::ConsoleCaseStorage& storage, std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        if ( !storage.uploadResult )
+            return onDone( saveToOutputDirectory_() );
+        if ( !storage.copyUploadedToFolder )
+            return finalizeCmsExport( std::move( onDone ) );
+
+        // folder is made before case goes to CMS: failing on it afterwards would report error of run that has
+        // set case DONE and charged it already
+        if ( !params_.outputDirectory.empty() )
+        {
+            std::error_code ec;
+            std::filesystem::create_directories( params_.outputDirectory, ec );
+            if ( ec )
+                return onDone( MR::unexpected( "cannot create output directory: " + ec.message() ) );
+        }
+        // to CMS first: saving into folder moves case folder there
+        finalizeCmsExport(
+            [this, onDone = std::move( onDone )]( MR::Expected<void> uploaded )
+            {
+                if ( !uploaded )
+                    return onDone( std::move( uploaded ) );
+                // case is DONE in CMS, charged if asked: run has succeeded, and error told now would have caller
+                // run it, and pay for it, again. Copy that could not be written is warning of report
+                if ( const auto saved = saveToOutputDirectory_(); !saved )
+                {
+                    const std::string warning =
+                        "result is in CMS, its copy in output directory failed: " + saved.error();
+                    Logs::warn( "Console run: {}", warning );
+                    sRun().report.addWarning( warning );
+                }
+                onDone( {} );
+            } );
+    }
+
+    void succeed( const std::string& message ) override { finish_( ConsoleTask::ExitCode::Success, message ); }
+    void fail( const std::string& message ) override { finish_( ConsoleTask::ExitCode::Failure, message ); }
+private:
+    // nothing to do without output directory
+    MR::Expected<void> saveToOutputDirectory_()
+    {
+        return params_.outputDirectory.empty() ? MR::Expected<void>{} : saveCase( params_.outputDirectory );
+    }
+
+    // In-memory case from already resolved local scan paths (resolvedUpper_/resolvedLower_)
+    MR::Expected<void> createCaseFromLocalScans_()
+    {
+        constexpr Utils::CaseType caseType = Utils::CaseType::Orthodontical;
+
+        std::string treatmentPlanStrategy = DataModel::readDefaultStageRestrictionsPreset();
+        const auto presetNames = DataModel::readStageRestrictionPresetNames();
+        if ( std::find( presetNames.begin(), presetNames.end(), treatmentPlanStrategy ) == presetNames.end() )
+            return MR::unexpected( "invalid default stage restrictions preset: " + treatmentPlanStrategy );
+
+        auto treatmentRestrictions = DataModel::readTreatmentRestrictions( "Normal" );
+        if ( !treatmentRestrictions )
+            return MR::unexpected( treatmentRestrictions.error() );
+        auto stageRestrictions = DataModel::readStageRestrictions( treatmentPlanStrategy );
+        if ( !stageRestrictions )
+            return MR::unexpected( stageRestrictions.error() );
+
+        auto toothChart = MLHelpers::getConfig<DataModel::ToothChart, "personal.DefaultToothChart">();
+        const bool keepOriginalScansInCase = MLHelpers::getConfig<bool, "technical.NewCase.keepOriginalScansInCase">();
+        const auto& cleanUp = CaseManagement::getInitialScansCleanUpSettingsDefault();
+
+        auto prepared = CaseManagement::prepareScans(
+            caseType, resolvedUpper_, resolvedLower_, cleanUp.applyByDefault, cleanUp, {} );
+        if ( !prepared )
+            return MR::unexpected( prepared.error() );
+
+        const std::string caseName = "console_run";
+        DataModel::CaseMetadata caseMetadata;
+        caseMetadata.caseName = caseName;
+        caseMetadata.caseType = caseType;
+        caseMetadata.patientFirstName = "Console";
+        caseMetadata.patientLastName = "Run";
+
+        if ( !CaseManagement::createCaseFromScans(
+                 caseName, std::move( caseMetadata ), prepared.value(), std::move( toothChart ),
+                 keepOriginalScansInCase, treatmentPlanStrategy, std::move( treatmentRestrictions.value() ),
+                 std::move( stageRestrictions.value() ) ) )
+            return MR::unexpected( std::string( "createCaseFromScans returned false" ) );
+
+        DataModel::signal()( Event::Type::CaseOpened );
+        Logs::info( "Console run: case created from scans." );
+        return {};
+    }
+
+    // Resolve both scan inputs into resolvedUpper_/resolvedLower_ (downloading URL inputs), then call onDone. Async.
+    void resolveScanInputsAsync_( std::function<void( MR::Expected<void> )> onDone )
+    {
+        resolveOneScanAsync_(
+            params_.upperScan, "upper", &resolvedUpper_,
+            [this, onDone = std::move( onDone )]( MR::Expected<void> rUpper ) mutable
+            {
+                if ( !rUpper )
+                    onDone( std::move( rUpper ) );
+                else
+                    resolveOneScanAsync_( params_.lowerScan, "lower", &resolvedLower_, std::move( onDone ) );
+            } );
+    }
+
+    // Local path -> stored as is; http(s) URL -> downloaded on worker (extension: --scan-format, else from URL)
+    void resolveOneScanAsync_(
+        const std::filesystem::path& input, const std::string& label, std::filesystem::path* out,
+        std::function<void( MR::Expected<void> )> onDone )
+    {
+        if ( input.empty() )
+            return onDone( {} );
+
+        const std::string s = input.string();
+        if ( !ConsoleTask::isUrl( s ) )
+        {
+            *out = input;
+            return onDone( {} );
+        }
+
+        std::string ext = params_.scanFormat.empty() ? sUrlFileExtension( s ) : params_.scanFormat;
+        if ( ext.empty() )
+            return onDone(
+                MR::unexpected(
+                    "cannot determine format of the " + label + " scan URL '" + s +
+                    "': pass --scan-format <ext> or use a URL whose file name has an extension" ) );
+        if ( ext.front() != '.' )
+            ext = '.' + ext;
+
+        if ( !scanTmp_ )
+            scanTmp_ = std::make_unique<MR::UniqueTemporaryFolder>();
+        if ( !*scanTmp_ )
+            return onDone(
+                MR::unexpected( std::string( "failed to create a temporary folder for downloaded scans" ) ) );
+
+        const std::filesystem::path dst = *scanTmp_ / ( label + ext );
+        Logs::info( "Console run: downloading {} scan to {}", label, PathUtils::pathToString( dst ) );
+
+        // downloaded on worker and waited for there, not answered by MR::WebRequest through command loop; result
+        // comes back through main thread of host
+        WebServices::DownloadParams params;
+        params.url = s;
+        params.filePath = dst;
+        Threading::runInBackground(
+            host_.mainThread, [params]() { return WebServices::downloadFileSync( params ); },
+            [s, label, dst, out, onDone = std::move( onDone )]( MR::Expected<void> downloaded )
+            {
+                if ( !downloaded )
+                    return onDone(
+                        MR::unexpected( "failed to download the " + label + " scan: " + downloaded.error() ) );
+                std::error_code ec;
+                if ( !std::filesystem::exists( dst, ec ) || std::filesystem::file_size( dst, ec ) == 0 )
+                    return onDone( MR::unexpected( "downloaded " + label + " scan is empty: " + s ) );
+                *out = dst;
+                onDone( {} );
+            } );
+    }
+
+    // Steps run here one after another, with no dialog. Step that has dialog only ends run: it is to be moved below
+    // plugins, not handed to its dialog
+    void startWorkflow_()
+    {
+        Logs::info( "Console run: running workflow steps (stop after {}).", magic_enum::enum_name( ffStopAfter_ ) );
+        Workflow::HeadlessRun run;
+        run.mainThread = host_.mainThread;
+        // billed as dialogs bill AI of case from CMS
+        run.chargeMeteredAction = true;
+        Workflow::runSteps(
+            DataModel::getActiveJawPair(), ffStopAfter_, run,
+            [this]( Workflow::IWorkflowState* const step )
+            {
+                deliverFf_(
+                    MR::unexpected( fmt::format( "step {} has dialog only: a run cannot do it", step->stepName() ) ) );
+            },
+            [this]( MR::Expected<void> result ) { deliverFf_( std::move( result ) ); } );
+    }
+
+    void deliverFf_( MR::Expected<void> result )
+    {
+        if ( !onFfDone_ )
+            return;
+        auto cb = std::move( onFfDone_ );
+        onFfDone_ = {};
+        // without stop_after target is config's and permissions': caller learns it from report
+        if ( result )
+            sRun().report.fieldsOnSuccess["stopped_after"] = std::string( magic_enum::enum_name( ffStopAfter_ ) );
+        cb( std::move( result ) );
+    }
+
+    void finish_( const ConsoleTask::ExitCode code, const std::string& message )
+    {
+        if ( done_ )
+            return;
+        done_ = true;
+        if ( !cmsCloudId_.empty() )
+            sRun().report.fields["case_id"] = cmsCloudId_;
+        sRecordEnd( code, message );
+        // safety net: CMS lock released if run failed before case was completed in CMS
+        if ( cmsCaseLocked_ && !cmsCloudId_.empty() )
+        {
+            if ( const auto r = WebServices::unlockCase( cmsCloudId_ ); !r )
+                Logs::warn( "Console run: unlockCase failed for {}: {}", cmsCloudId_, r.error() );
+            cmsCaseLocked_ = false;
+        }
+        if ( DataModel::isCaseOpened() )
+            CaseManagement::closeCase( true );
+        host_.exit( code );
+    }
+
+    // What opening CMS case in background came to: locked tells main thread there is lock to release
+    struct OpenedCmsCase
+    {
+        std::string error;
+        bool locked = false;
+    };
+
+    ConsoleTask::ConsoleScenarioParams params_;
+    // main thread every result of worker comes back to, pause before steps, exit
+    const ConsoleTask::RunHost host_;
+    WorkflowType ffStopAfter_ = WorkflowType::MatchTeeth;
+    std::function<void( MR::Expected<void> )> onFfDone_;
+    bool done_ = false;
+    bool workflowAsked_ = false;
+    bool cmsCaseLocked_ = false;
+    std::string cmsCloudId_;
+    // URL scans are downloaded into scanTmp_; resolvedUpper_/resolvedLower_ are local paths fed to pipeline
+    std::unique_ptr<MR::UniqueTemporaryFolder> scanTmp_;
+    std::filesystem::path resolvedUpper_;
+    std::filesystem::path resolvedLower_;
+    std::chrono::steady_clock::time_point librariesWaitStart_;
+    std::atomic<bool> librariesCheckPosted_ = false;
+    // last: stopped before members its callback reaches go
+    Utils::Platform::TaskLoopTimer librariesPoll_;
+};
+
+RunState& sRun()
+{
+    static RunState run;
+    return run;
+}
+
+} // namespace
+
+namespace ConsoleTask
+{
+
+const std::vector<Option<RunRequest>>& runOptions()
+{
+    static const std::vector<Option<RunRequest>> options = withSessionOptions<RunRequest>( {
+        { .flag = "--upper-scan",
+          .path = []( RunRequest& r, const std::filesystem::path& v ) { r.params.upperScan = v; } },
+        { .flag = "--lower-scan",
+          .path = []( RunRequest& r, const std::filesystem::path& v ) { r.params.lowerScan = v; } },
+        { .flag = "--outputDirectory",
+          .path = []( RunRequest& r, const std::filesystem::path& v ) { r.params.outputDirectory = v; } },
+        { .flag = "--patient-first-name",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.params.patientFirstName = v;
+              return std::string{};
+          } },
+        { .flag = "--patient-last-name",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.params.patientLastName = v;
+              return std::string{};
+          } },
+        { .flag = "--case-name",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.params.caseName = v;
+              return std::string{};
+          } },
+        { .flag = "--case-id",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.params.cmsCaseId = v;
+              return std::string{};
+          } },
+        { .flag = "--scan-format",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.params.scanFormat = v;
+              return std::string{};
+          } },
+        { .flag = "--stop-after",
+          .text =
+              []( RunRequest& r, const std::string& v )
+          {
+              r.stopAfter = v;
+              return std::string{};
+          } },
+    } );
+    return options;
+}
+
+MR::Expected<bool> takeRunArg( const int argc, char** argv, int& i, RunArgs& args )
+{
+    const std::string_view arg = argv[i];
+    if ( matchesFlag( arg, "--task" ) || matchesFlag( arg, "--run" ) )
+    {
+        const bool task = matchesFlag( arg, "--task" );
+        auto value = takeFlagValue( argc, argv, i, task ? "--task" : "--run" );
+        if ( !value )
+            return MR::unexpected( value.error() );
+        if ( task )
+        {
+            args.taskPath = PathUtils::stringToPath( *value );
+            args.anyGiven = true;
+        }
+        else
+        {
+            args.runGiven = true;
+            args.request.scenario = *value;
+        }
+        return true;
+    }
+    // switches: there is what they turn on; left unset unless given, so no member switch of table
+    if ( matchesFlag( arg, "--create-cms-case" ) || matchesFlag( arg, "--upload-result" ) )
+    {
+        if ( arg.find( '=' ) != std::string_view::npos )
+            return MR::unexpected( std::string( arg.substr( 0, arg.find( '=' ) ) ) + " takes no value." );
+        ( arg == "--create-cms-case" ? args.request.params.createCmsCase : args.request.params.uploadResult ) = true;
+        args.anyGiven = args.scenarioFlagGiven = true;
+        return true;
+    }
+    const auto option = takeOption( argc, argv, i, runOptions(), args.request );
+    if ( !option )
+        return MR::unexpected( option.error() );
+    if ( !*option )
+        return false;
+    args.anyGiven = true;
+    args.scenarioFlagGiven = args.scenarioFlagGiven || !( *option )->flagOnly;
+    return true;
+}
+
+bool isRunAsked( const RunArgs& args )
+{
+    return args.runGiven || !args.taskPath.empty();
+}
+
+MR::Expected<void> finishRunArgs( RunArgs& args )
+{
+    if ( !args.taskPath.empty() )
+    {
+        if ( args.scenarioFlagGiven )
+            return MR::unexpected(
+                std::string( "--task carries the parameters of the scenario: give them in the file, not as flags." ) );
+        if ( const auto loaded = sLoadTask( args.taskPath, args.request ); !loaded )
+        {
+            sRun().report.write( false, loaded.error() );
+            return loaded;
+        }
+    }
+    const auto checked = checkRunRequest( args.request );
+    if ( !checked )
+        sRun().report.write( false, checked.error() );
+    return checked;
+}
+
+MR::Expected<void> checkRunRequest( RunRequest& request )
+{
+    if ( request.scenario.empty() )
+        return MR::unexpected(
+            std::string( "no scenario to run: give --run <scenario> or \"scenario\" in the task." ) );
+    if ( !request.stopAfter.empty() )
+    {
+        const auto step = parseStopAfter( request.stopAfter );
+        if ( !step )
+            return MR::unexpected( step.error() );
+        request.params.stopAfter = *step;
+    }
+    const IConsoleScenario* scenario = findConsoleScenario( request.scenario );
+    if ( !scenario )
+        return MR::unexpected(
+            fmt::format(
+                "Unknown scenario '{}': this application does not run it. Supported: {}.", request.scenario,
+                fmt::join( consoleScenarioNames(), ", " ) ) );
+    if ( const auto valid = scenario->validate( request.params ); !valid )
+        return valid;
+    return checkSession( request.session );
+}
+
+void setRunHost( RunHost host )
+{
+    sRun().host = std::move( host );
+}
+
+void startRun( RunRequest request )
+{
+    auto& run = sRun();
+    if ( !run.host )
+        MLHelpers::fatalError( "Console run: no host to run in" );
+    IConsoleScenario* const scenario = findConsoleScenario( request.scenario );
+    if ( !scenario )
+        return endRun( ExitCode::WrongArguments, "unknown scenario '" + request.scenario + "'." );
+    Logs::info( "Console run: scenario '{}'.", request.scenario );
+    if ( const auto r = sAuthorizeHeadless(); !r )
+        return endRun( ExitCode::AuthorizationFailed, r.error() );
+    run.context = std::make_unique<RunContext>( std::move( request.params ), *run.host );
+    scenario->run( *run.context );
+}
+
+void endRun( const ExitCode code, const std::string& message )
+{
+    sRecordEnd( code, message );
+    if ( sRun().host )
+        sRun().host->exit( code );
+}
+
+const Json::Value& runConfig()
+{
+    return sRun().taskConfig;
+}
+
+std::optional<ExitCode> runExitCode()
+{
+    return sRun().exitCode;
+}
+
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__

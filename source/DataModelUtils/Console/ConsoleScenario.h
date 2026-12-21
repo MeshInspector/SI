@@ -1,9 +1,10 @@
 #pragma once
+#include "../exports.h"
 
-// Desktop only: wasm has no command line to ask for a run
+// Desktop only: wasm has no command line to ask for run
 #ifndef __EMSCRIPTEN__
 
-#include "DataModelUtils/Workflow/WorkflowState.h" // WorkflowType
+#include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "MRMesh/MRExpected.h"
 
@@ -14,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace SmileInspectorApp
+namespace ConsoleTask
 {
 
 /// Parsed, scenario-relevant CLI inputs. Authorization and window mode are handled by the engine, not here.
@@ -106,7 +107,7 @@ public:
     virtual void fail( const std::string& message ) = 0;
 };
 
-/// A console auto-run scenario; add one in its own .cpp and register with REGISTER_CONSOLE_SCENARIO.
+/// Console auto-run scenario, made by make function application registers
 class IConsoleScenario
 {
 public:
@@ -123,35 +124,28 @@ public:
 };
 
 /// Storage of a run: what params say, and @p byDefault of the scenario for what they do not
-ConsoleCaseStorage caseStorage( const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault );
+DATAMODELUTILS_API ConsoleCaseStorage
+caseStorage( const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault );
 /// What a scenario asks of params: scans or a CMS case to work on, and a CMS case where result goes to CMS.
-MR::Expected<void> validateCaseParams(
+DATAMODELUTILS_API MR::Expected<void> validateCaseParams(
     const std::string& scenario, const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault );
 /// Whole fast-forward scenario: prepareCase, workflow up to and including @p requestedStop - without it last step of
 /// FastForward on path of case that runs on its own - storeResult. Target run cannot reach fails it before any work:
 /// before case made of scans goes to CMS, after case_id case is opened. Storage params leave unset comes from
 /// @p byDefault
-void runFastForwardScenario(
+DATAMODELUTILS_API void runFastForwardScenario(
     ConsoleScenarioContext& ctx, const std::optional<WorkflowType> requestedStop, const ConsoleCaseStorage& byDefault );
 
-/// Scenario registry. Scenarios self-register at startup via REGISTER_CONSOLE_SCENARIO.
-void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario );
-IConsoleScenario* findConsoleScenario( const std::string& name );
-std::vector<std::string> consoleScenarioNames();
+/// fast-forward: steps of technical.Workflow.FastForward.Enabled that run on their own, up to stop_after if given
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeFastForwardScenario();
+/// matching-service: fast-forward to MatchTeeth, case created in CMS and result saved there unless task says otherwise
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeMatchingServiceScenario();
 
-} // namespace SmileInspectorApp
+/// Scenario registry of application, filled at its start; scenario it did not register is unknown to it
+DATAMODELUTILS_API void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario );
+DATAMODELUTILS_API IConsoleScenario* findConsoleScenario( const std::string& name );
+DATAMODELUTILS_API std::vector<std::string> consoleScenarioNames();
 
-/// Registers a scenario type at static-init time. Place at file scope in the scenario's .cpp.
-#define REGISTER_CONSOLE_SCENARIO( ScenarioType ) \
-    namespace \
-    { \
-    const struct ScenarioType##Registrar \
-    { \
-        ScenarioType##Registrar() \
-        { \
-            ::SmileInspectorApp::registerConsoleScenario( std::make_unique<ScenarioType>() ); \
-        } \
-    } g##ScenarioType##Registrar; \
-    }
+} // namespace ConsoleTask
 
 #endif // !__EMSCRIPTEN__

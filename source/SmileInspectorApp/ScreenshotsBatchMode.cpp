@@ -9,7 +9,7 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
-#include "DataModelUtils/ConsoleTask.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/ml/FinalPosAiModels.h"
 #include "DataModelUtils/Workflow/WorkflowStepFinalPosition.h"
@@ -39,7 +39,7 @@ namespace
 {
 
 // No progress for so long ends the batch: an async open or save whose callback never fires would hold it forever
-constexpr int kBatchInactivityTimeoutSec = 300;
+constexpr int cBatchInactivityTimeoutSec = 300;
 
 // What the command line asks of the batch
 struct ScreenshotsRequest
@@ -92,17 +92,17 @@ private:
     {
         const auto idle = std::chrono::steady_clock::now() -
             std::chrono::steady_clock::time_point( std::chrono::steady_clock::duration( lastProgress_.load() ) );
-        if ( idle <= std::chrono::seconds( kBatchInactivityTimeoutSec ) )
+        if ( idle <= std::chrono::seconds( cBatchInactivityTimeoutSec ) )
             return true;
         Logs::error(
             "Screenshots batch: no progress for {} s (stuck async step?); aborting to guarantee termination.",
-            kBatchInactivityTimeoutSec );
+            cBatchInactivityTimeoutSec );
         aborted_ = true;
         mainThread_.post(
             []()
             {
                 gScreenshotsEnd.end(
-                    false, fmt::format( "no progress for {} s, the batch aborted", kBatchInactivityTimeoutSec ) );
+                    false, fmt::format( "no progress for {} s, the batch aborted", cBatchInactivityTimeoutSec ) );
                 if ( DataModel::isCaseOpened() )
                     CaseManagement::closeCase( true );
                 MR::Viewer::instanceRef().stopEventLoop();

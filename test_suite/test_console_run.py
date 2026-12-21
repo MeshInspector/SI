@@ -1,4 +1,5 @@
-"""Examples of `SmileInspector --run` and its task.json: each test runs a task of console_tasks/ and reads its report.
+"""Examples of `--run` and its task.json: each test runs a task of console_tasks/ and reads its report. A scenario of
+the workflow runs through both SmileInspectorApp and SmileInspectorConsole, the batch modes through the application.
 
 The tasks in console_tasks/ run by hand as they are (`SmileInspector --task test_suite/console_tasks/<name>.json`,
 output under console_tasks/output); a test takes the same file and sends its output into a temp folder. The
@@ -58,12 +59,22 @@ def example_task(name: str, **overrides) -> dict:
     return task
 
 
+@pytest.fixture(params=["app", "console"])
+def run_exe(request, si_exe_path, si_cli_exe_path):
+    """Both applications run a scenario of the workflow, from one core: the window one, hidden, and the console."""
+    return si_exe_path if request.param == "app" else si_cli_exe_path
+
+
 def run_task(si_exe_path: Path, folder: Path, task: dict, extra_args=(), timeout: int = RUN_TIMEOUT):
     """Writes task.json into `folder`, runs it; returns the process and the report, None when there is none."""
     task_file = folder / "task.json"
     task_file.write_text(json.dumps(task, indent=2), encoding="utf-8")
+    # the console logs warnings only by default, the steps of a run are info; a mode of the console takes no flag beside
+    # its task
+    workflow = task.get("scenario") in ("fast-forward", "matching-service")
+    log_level = ["--log-level", "info"] if si_exe_path.stem == "SmileInspectorConsole" and workflow else []
     process = subprocess.run(
-        [str(si_exe_path), "--task", str(task_file), *map(str, extra_args)],
+        [str(si_exe_path), "--task", str(task_file), *log_level, *map(str, extra_args)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
     report_file = folder / task["output_status"]
@@ -97,8 +108,8 @@ def assert_case_saved(folder: Path, report: dict):
 # --------------------------------------------------------------------------------------
 
 @pytest.mark.timeout(180)
-def test_unknown_scenario_is_refused(si_exe_path, tmp_path):
-    process, report = run_task(si_exe_path, tmp_path, example_task("neg_unknown_scenario.json"))
+def test_unknown_scenario_is_refused(run_exe, tmp_path):
+    process, report = run_task(run_exe, tmp_path, example_task("neg_unknown_scenario.json"))
     assert process.returncode == WRONG_ARGUMENTS, output_text(process)
     assert report is not None, "a refused task still writes its report"
     check.equal(report.get("status"), "error")
@@ -106,19 +117,19 @@ def test_unknown_scenario_is_refused(si_exe_path, tmp_path):
 
 
 @pytest.mark.timeout(180)
-def test_unknown_stop_after_is_refused(si_exe_path, tmp_path):
+def test_unknown_stop_after_is_refused(run_exe, tmp_path):
     task = example_task("fast_forward_segmentation.json", stop_after="NoSuchStep")
-    process, report = run_task(si_exe_path, tmp_path, task)
+    process, report = run_task(run_exe, tmp_path, task)
     assert process.returncode == WRONG_ARGUMENTS, output_text(process)
     assert report is not None, "a refused task still writes its report"
     check.equal(report.get("status"), "error")
 
 
 @pytest.mark.timeout(180)
-def test_parameter_flag_beside_task_is_refused(si_exe_path, tmp_path):
+def test_parameter_flag_beside_task_is_refused(run_exe, tmp_path):
     # a task carries the parameters of its scenario: the same given as a flag is refused, not merged
     process, _ = run_task(
-        si_exe_path, tmp_path, example_task("fast_forward_segmentation.json"),
+        run_exe, tmp_path, example_task("fast_forward_segmentation.json"),
         extra_args=["--stop-after", "Segmentation"])
     assert process.returncode == WRONG_ARGUMENTS, output_text(process)
 
@@ -159,8 +170,8 @@ def test_screenshots_of_missing_folder_is_refused(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_stop_after_not_enabled_fails(si_exe_path, tmp_path):
-    process, report = run_task(si_exe_path, tmp_path, example_task("neg_stop_after_not_enabled.json"))
+def test_stop_after_not_enabled_fails(run_exe, tmp_path):
+    process, report = run_task(run_exe, tmp_path, example_task("neg_stop_after_not_enabled.json"))
     assert process.returncode == FAILURE, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "error")
@@ -169,8 +180,8 @@ def test_stop_after_not_enabled_fails(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_stop_after_step_with_no_automatic_part_fails(si_exe_path, tmp_path):
-    process, report = run_task(si_exe_path, tmp_path, example_task("neg_stop_after_export.json"))
+def test_stop_after_step_with_no_automatic_part_fails(run_exe, tmp_path):
+    process, report = run_task(run_exe, tmp_path, example_task("neg_stop_after_export.json"))
     assert process.returncode == FAILURE, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "error")
@@ -179,11 +190,11 @@ def test_stop_after_step_with_no_automatic_part_fails(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_fast_forward_up_to_segmentation(si_exe_path, tmp_path):
+def test_fast_forward_up_to_segmentation(run_exe, tmp_path):
     # the cloud AI works only on a case of the CMS, so a run that segments creates one; a key the run does not read is
     # not an error, the report names it
     task = example_task("fast_forward_segmentation.json", my_note="a key the run does not read")
-    process, report = run_task(si_exe_path, tmp_path, task)
+    process, report = run_task(run_exe, tmp_path, task)
     assert process.returncode == SUCCESS, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "ok", report.get("error"))
@@ -195,10 +206,10 @@ def test_fast_forward_up_to_segmentation(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_fast_forward_up_to_attachments(si_exe_path, tmp_path):
+def test_fast_forward_up_to_attachments(run_exe, tmp_path):
     # the whole path a run takes on its own; the cloud steps answer differently from one request to the next, so only
     # the outcome is checked here, not the geometry
-    process, report = run_task(si_exe_path, tmp_path, example_task("fast_forward_attachments.json"))
+    process, report = run_task(run_exe, tmp_path, example_task("fast_forward_attachments.json"))
     assert process.returncode == SUCCESS, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "ok", report.get("error"))
@@ -208,9 +219,9 @@ def test_fast_forward_up_to_attachments(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_fast_forward_builds_real_gingiva(si_exe_path, tmp_path):
+def test_fast_forward_builds_real_gingiva(run_exe, tmp_path):
     # technical.Gingiva.AllowRealGingiva puts Real Gingiva on the path: the run builds it after Matching, with no dialog
-    process, report = run_task(si_exe_path, tmp_path, example_task("fast_forward_real_gingiva.json"))
+    process, report = run_task(run_exe, tmp_path, example_task("fast_forward_real_gingiva.json"))
     output = output_text(process)
     assert process.returncode == SUCCESS, output
     assert report is not None
@@ -229,10 +240,10 @@ def test_fast_forward_builds_real_gingiva(si_exe_path, tmp_path):
 
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
-def test_matching_service_without_upload(si_exe_path, tmp_path):
+def test_matching_service_without_upload(run_exe, tmp_path):
     # the run of the matching service, tried locally: up to MatchTeeth, the result kept in output_directory, the
     # cloud articulation left out of the path
-    process, report = run_task(si_exe_path, tmp_path, example_task("matching_service_local.json"))
+    process, report = run_task(run_exe, tmp_path, example_task("matching_service_local.json"))
     assert process.returncode == SUCCESS, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "ok", report.get("error"))

@@ -64,7 +64,7 @@ SmileInspectorConsole::RunResult sExportCasesForMl(
     args.report.fields["cases"]["skipped"] = Json::UInt64( skipped );
     args.report.fields["cases"]["failed"] = Json::UInt64( failed );
     if ( failed > 0 )
-        return { 1, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+        return { ConsoleTask::ExitCode::Failure, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
     return {};
 }
 

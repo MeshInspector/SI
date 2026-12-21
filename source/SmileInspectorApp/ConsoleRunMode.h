@@ -1,6 +1,6 @@
 #pragma once
 
-// Desktop only: wasm has no command line to ask for a run
+// Desktop only: wasm has no command line to ask for run
 #ifndef __EMSCRIPTEN__
 
 #include <optional>
@@ -18,16 +18,6 @@ class MainThread;
 
 namespace SmileInspectorApp
 {
-
-/// Process exit codes for a `--run` console scenario (what main() returns). Success is 0; every error is non-zero.
-enum class ConsoleRunExitCode : int
-{
-    Success = 0, ///< scenario completed successfully
-    Failure = 1, ///< scenario reported a failure (ctx.fail)
-    UnknownScenario = 2, ///< --run named a scenario that is not registered
-    AuthorizationFailed = 3, ///< could not authorize for the cloud operations the scenario needs
-    NotCompleted = 4, ///< run was requested but never reported success/failure (crash / abnormal exit)
-};
 
 // Headless `--run <scenario>` console runner. Usage / scenarios / auth / config: see README.md.
 
