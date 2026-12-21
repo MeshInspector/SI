@@ -114,7 +114,7 @@ jobs:
         run: |
           export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
           echo $PATH
-          # the list is read by scripts/sbom/generate_sbom_macos.py too, which asks what of it ships
+          # read by scripts/sbom/generate_sbom_macos.py too
           brew install $(cat requirements/macos.txt)
           ./scripts/build_thirdparty.sh
 
@@ -174,7 +174,6 @@ jobs:
           APP_VERSION='${{ inputs.app_version }}' \
             ./scripts/write_bom.sh SmileInspector_mac_${{inputs.app_version}}_bom.txt
 
-      # From the bundle as it stands before codesigning; see scripts/sbom/README.md.
       - name: Generate SBOM
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
         run: |

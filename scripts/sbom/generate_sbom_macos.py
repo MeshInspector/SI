@@ -20,7 +20,7 @@ from sbom_common import (MESHLIB, MESHLIB_ROOT, REPO_ROOT, ROOT, Catalogue, file
 
 BUILD_DIRS = ["build", "thirdparty/MeshLib/lib", "lib"]  # the search paths of dylibbundler in distribution_apple.sh
 REQUIREMENTS = [REPO_ROOT / MESHLIB / "requirements" / "macos.txt", REPO_ROOT / "requirements" / "macos.txt"]
-# distribution_apple.sh freezes the embedded python with the PyInstaller of this venv; its executable is the bootloader
+# the venv distribution_apple.sh runs PyInstaller from
 PYINSTALLER_VENV = "venv"
 PYINSTALLER_EXE = ("Contents", "python", "python")
 LC_UUID = 0x1B

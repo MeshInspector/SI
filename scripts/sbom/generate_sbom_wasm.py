@@ -15,7 +15,7 @@ from pathlib import Path
 from sbom_common import (ROOT, Catalogue, file_entry, relationship, root_license, root_package, warn,
                          write_document)
 
-# The license of an emscripten port, as its tools/ports/<port>.py words it in prose, by port.
+# tools/ports/<port>.py gives the license in prose only
 PORT_LICENSES = {"zlib": "Zlib", "libpng": "Libpng", "freetype": "FTL", "boost_headers": "BSL-1.0",
                  "harfbuzz": "MIT", "libjpeg": "IJG", "sqlite3": "blessing", "bzip2": "bzip2-1.0.6", "icu": "ICU"}
 
@@ -141,7 +141,6 @@ def main():
     inputs, variables = link_of(args.build_dir, args.product)
     words = inputs + [w for key in ("FLAGS", "LINK_FLAGS", "LINK_PATH", "LINK_LIBRARIES") for w in split(variables.get(key, ""))]
 
-    # The ports: each -sUSE_<PORT> with a port of that name, and each library of the sysroot named after one.
     ports = {key[4:].lower() for key, value in settings(words).items()
              if key.startswith("USE_") and value != "0" and (ports_dir / f"{key[4:].lower()}.py").is_file()}
     def port_of(name):
@@ -195,7 +194,6 @@ def main():
                          "copyrightText": "NOASSERTION"})
         relationships.append(relationship(ROOT, "STATIC_LINK", pid))
 
-    # What the archive carries of the build: the module, its JavaScript and its preloaded data.
     files = []
     shipped = sorted(p for p in args.dist.iterdir() if p.suffix in (".wasm", ".js", ".data") and p.is_file())
     if not any(p.suffix == ".wasm" for p in shipped):

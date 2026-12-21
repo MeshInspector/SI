@@ -211,7 +211,6 @@ jobs:
           APP_VERSION: ${{ inputs.app_version }}
         run: ./scripts/devops/package_viewer.sh
 
-      # What the link of the viewer took, as build.ninja names it, once per archive; see scripts/sbom/README.md.
       - name: Generate SBOM
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
         run: |

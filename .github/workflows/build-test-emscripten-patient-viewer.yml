@@ -208,7 +208,6 @@ jobs:
           version="${version:1}"
           sed -i "s/undefined/${version}/" ./${{matrix.aws-dir}}/version.js
 
-      # What the link of the application took, as build.ninja names it; see scripts/sbom/README.md.
       - name: Generate SBOM
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
         run: |

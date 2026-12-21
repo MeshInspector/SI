@@ -171,7 +171,7 @@ jobs:
       - setenv
       - versioning-and-release-url
     permissions:
-      contents: write # the build job attaches the SBOM of the console to the release
+      contents: write # the SBOM of the console goes to the release
       id-token: write
     uses: ./.github/workflows/build-test-ubuntu.yml
     with:

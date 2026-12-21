@@ -107,7 +107,6 @@ def main():
     distro = f"{release.get('ID', 'ubuntu')}-{release.get('VERSION_ID', '')}"
     executable = folder / args.executable
 
-    # What ships of bin/: the executable, the libraries it loads from there, the data named; the rest is the system's.
     shipped, debs, unresolved = {executable.name: (executable, ROOT)}, {}, []
     for name, path in sorted(loaded(executable, folder).items()):
         if folder in path.resolve().parents or path.parent.resolve() == folder:
@@ -137,7 +136,6 @@ def main():
             continue
         seen.add(package["SPDXID"])
         packages.append(package)
-        # A package whose headers are compiled in is part of the executable; one it loads is linked to it.
         kind = "DYNAMIC_LINK" if pkg in debs else "CONTAINS"
         relationships.append(relationship(ROOT, kind, package["SPDXID"]))
     for n, name in enumerate(sorted(set(unresolved))):
@@ -150,7 +148,7 @@ def main():
                          "copyrightText": "NOASSERTION"})
         relationships.append(relationship(ROOT, "DEPENDS_ON", pid))
 
-    # The files, under the names the image gives them: a library by the name the executable asks for.
+    # a library under the name the executable asks for, as the image copies it
     files, n = [], 0
     for name, (path, pid) in sorted(shipped.items()):
         fid = f"SPDXRef-file-{n}"

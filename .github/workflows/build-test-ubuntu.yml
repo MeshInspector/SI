@@ -74,7 +74,6 @@ jobs:
   ubuntu-build:
     timeout-minutes: 240
     runs-on: [ self-hosted, X64, Linux, smileinspector, georgia ]
-    # write: the SBOM goes to the release of the tag
     permissions:
       contents: write
     container:
@@ -213,9 +212,7 @@ jobs:
             exit 1
           fi
 
-      # What the console image ships: the executable, what it loads of bin/ and of Ubuntu, read with ldd as the image picks
-      # it, and the data it reads; see scripts/sbom/README.md. Here, not in the docker job: the generator needs the
-      # repository and the packages the build installed, the runtime ones of the image among them.
+      # not in ubuntu-docker: the generator needs the repository and the packages installed here
       - name: Generate the SBOM of the console
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
         working-directory: ${{ env.SI_SRC_DIR }}
@@ -234,7 +231,6 @@ jobs:
           path: ${{ env.SI_SRC_DIR }}/SmileInspectorConsole_ubuntu24_*.spdx.json
           retention-days: 7
 
-      # the image has no gh: it comes from universe
       - name: Attach the SBOM of the console to the release
         if: ${{ inputs.UPLOAD_ARTIFACTS && inputs.tag != '' }}
         working-directory: ${{ env.SI_SRC_DIR }}

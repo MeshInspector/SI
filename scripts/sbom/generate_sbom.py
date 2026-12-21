@@ -135,7 +135,6 @@ def main():
         packages.append(pkg)
         relationships.append(relationship(ROOT, "CONTAINS", pkg["SPDXID"]))
 
-    # MeshLib's document describes MeshLib; here MeshLib is one of the packages SmileInspector is made of.
     doc = doc | {
         "packages": packages + doc["packages"],
         "relationships": relationships + [r for r in doc["relationships"] if r["spdxElementId"] != "SPDXRef-DOCUMENT"],

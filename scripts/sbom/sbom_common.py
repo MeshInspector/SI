@@ -1,4 +1,4 @@
-"""What the SBOM generators of Windows and macOS share: the git tree, sources.json and the parts of a document."""
+"""What the SBOM generators share: the git tree, sources.json, Catalogue and the parts of a document."""
 import datetime
 import hashlib
 import importlib.util
@@ -139,8 +139,6 @@ def stem(name):
 
 
 def warn(message):
-    # A GitHub annotation. The generators that read a build on its way to a release do not stop it: what they
-    # cannot place, they say here and still write down.
     print(f"::warning::SBOM: {message}")
 
 
