@@ -315,14 +315,6 @@ void syncFolder()
 #pragma clang diagnostic pop
 #endif
 
-TaskLoop::TaskLoop() : impl_( std::make_unique<Impl>() )
-{}
-
-TaskLoop::~TaskLoop()
-{
-    stop();
-}
-
 struct TaskLoop::Impl
 {
 #if defined( __EMSCRIPTEN__ ) && !defined( __EMSCRIPTEN_PTHREADS__ )
@@ -356,6 +348,14 @@ struct TaskLoop::Impl
     std::atomic_bool runLastAndStop = false;
 #endif
 };
+
+TaskLoop::TaskLoop() : impl_( std::make_unique<Impl>() )
+{}
+
+TaskLoop::~TaskLoop()
+{
+    stop();
+}
 
 void TaskLoop::start( std::function<bool()> callback, const int repeatEveryMs )
 {
