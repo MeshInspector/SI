@@ -99,6 +99,7 @@ namespace
 struct PositionedMesh
 {
     const MR::Mesh* mesh = nullptr;
+    const MR::FaceBitSet* region = nullptr; // the whole mesh when null
     MR::AffineXf3f worldXf;
     MR::Box3f worldBox;
 };
@@ -124,7 +125,9 @@ bool sMeshesIntersect( const PositionedMesh& a, const PositionedMesh& b )
         return false;
 
     const MR::AffineXf3f rigidB2A = a.worldXf.inverse() * b.worldXf;
-    return !MR::findCollidingTriangles( *a.mesh, *b.mesh, &rigidB2A, true ).empty();
+    return !MR::findCollidingTriangles(
+                MR::MeshPart( *a.mesh, a.region ), MR::MeshPart( *b.mesh, b.region ), &rigidB2A, true )
+                .empty();
 }
 
 bool sMeshesCloserThan( const PositionedMesh& a, const PositionedMesh& b, const float threshold )
@@ -137,7 +140,8 @@ bool sMeshesCloserThan( const PositionedMesh& a, const PositionedMesh& b, const 
 
     const MR::AffineXf3f rigidB2A = a.worldXf.inverse() * b.worldXf;
     const float threshSq = threshold * threshold;
-    return MR::findDistance( *a.mesh, *b.mesh, &rigidB2A, threshSq ).distSq < threshSq;
+    return MR::findDistance( MR::MeshPart( *a.mesh, a.region ), MR::MeshPart( *b.mesh, b.region ), &rigidB2A, threshSq )
+               .distSq < threshSq;
 }
 
 struct AttachmentEntry
@@ -469,10 +473,12 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
 
         std::optional<decltype( gingiva->generatePerStageMesh( context.stage, false ) )> stageGeometry;
         const MR::Mesh* rawGingivaMesh = nullptr;
+        const MR::FaceBitSet* crownFaces = nullptr;
         MR::AffineXf3f gingivaWorldXf;
         if ( context.useScenePositions )
         {
             rawGingivaMesh = gingiva->meshPtr();
+            crownFaces = &gingiva->getRegions().crown;
             gingivaWorldXf = gingiva->worldXf();
         }
         else
@@ -481,15 +487,20 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
             if ( !*stageGeometry )
                 continue;
             rawGingivaMesh = &( *stageGeometry )->mesh;
+            crownFaces = &( *stageGeometry )->regions.crown;
             gingivaWorldXf =
                 DataModel::getJawWorldTransform( context.jawPair, jawType, context.stage, true ) * gingiva->xf();
         }
         if ( !rawGingivaMesh )
             continue;
 
-        const PositionedMesh gingivaMesh = sMakePositionedMesh( rawGingivaMesh, gingivaWorldXf );
+        PositionedMesh gingivaMesh = sMakePositionedMesh( rawGingivaMesh, gingivaWorldXf );
         if ( !gingivaMesh.mesh )
             continue;
+        // the faces under the crowns are covered by the teeth: the doctor never sees them
+        const MR::FaceBitSet visibleFaces = rawGingivaMesh->topology.getValidFaces() - *crownFaces;
+        if ( crownFaces->any() )
+            gingivaMesh.region = &visibleFaces;
 
         for ( const auto& [entry, attachMesh] : context.available )
         {
