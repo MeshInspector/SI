@@ -10458,21 +10458,29 @@ msgstr ""
 msgid "{}: present on the initial model only and disappears from aligner 1."
 msgstr "{}: присутствует только на исходной модели и исчезает с элайнера 1."
 
-msgid "{} intersects {} starting from stage {}."
-msgstr "{} пересекается с {}, начиная с этапа {}."
+msgid "at least on stage {}"
+msgstr "как минимум на этапе {}"
 
-msgid "{} intersects tooth {} of the opposite jaw starting from stage {}."
-msgstr ""
-"{} пересекается с зубом {} противоположной челюсти, начиная с этапа {}."
+msgid "on stage {}"
+msgstr "на этапе {}"
 
-msgid "{} intersects the gingiva starting from stage {}."
-msgstr "{} пересекается с десной, начиная с этапа {}."
+msgid "{} intersects {} {}."
+msgstr "{} пересекается с {} {}."
 
-msgid "{} is closer than {} mm to the gingiva starting from stage {}."
-msgstr "{} находится ближе чем на {} мм к десне, начиная с этапа {}."
+msgid "{} intersects tooth {} of the opposite jaw {}."
+msgstr "{} пересекается с зубом {} противоположной челюсти {}."
 
-msgid "{} is closer than {} mm to a neighboring tooth starting from stage {}."
-msgstr "{} находится ближе чем на {} мм к соседнему зубу, начиная с этапа {}."
+msgid "{} intersects the gingiva {}."
+msgstr "{} пересекается с десной {}."
+
+msgid "{} is closer than {} mm to the gingiva {}."
+msgstr "{} находится ближе чем на {} мм к десне {}."
+
+msgid "{} is closer than {} mm to the neighboring tooth {} {}."
+msgstr "{} находится ближе чем на {} мм к соседнему зубу {} {}."
+
+msgid "Attachments {} and {} are closer than {} mm to each other {}."
+msgstr "Аттачменты {} и {} находятся ближе чем на {} мм друг к другу {}."
 
 msgid "{}: does not touch the tooth - the attachment has no effect."
 msgstr "{}: не прилегает к зубу — аттачмент не окажет эффекта."
@@ -13303,6 +13311,9 @@ msgstr "Слишком близко к десне"
 
 msgid "An attachment closer to the gingiva than the distance below."
 msgstr "Аттачмент ближе к десне, чем расстояние ниже."
+
+msgid "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long."
+msgstr "Десна проверяется только на текущем этапе: перестраивать её для каждого этапа слишком долго."
 
 msgid "Too close to a neighboring tooth"
 msgstr "Слишком близко к соседнему зубу"

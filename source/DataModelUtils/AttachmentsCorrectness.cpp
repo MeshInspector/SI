@@ -333,6 +333,8 @@ struct StageContext
     std::set<std::pair<const void*, const void*>>& reportedPairs;
     std::vector<AttachmentsCorrectness::Problem>& problems;
     bool useScenePositions = false;
+    // the stage loop stops looking at a problem on the first stage it shows up on
+    bool scansAllStages = false;
 
     bool wasReported( const void* a, const void* b ) const { return reportedPairs.count( { a, b } ) > 0; }
     bool alreadyReported( const void* a, const void* b ) { return !reportedPairs.emplace( a, b ).second; }
@@ -344,6 +346,11 @@ struct StageContext
     {
         return useScenePositions ? tooth->worldXf()
                                  : DataModel::calcToothStageWorldTransform( jawPair, tooth->getToothID(), stage, true );
+    }
+    std::string stageText() const
+    {
+        return scansAllStages ? fmt::format( f_tr( "at least on stage {}" ), stage )
+                              : fmt::format( f_tr( "on stage {}" ), stage );
     }
 };
 
@@ -371,8 +378,8 @@ void sCheckAttachmentPairs( StageContext& context, const Settings& settings )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::AttachmentCollision, *entryA, context.stage,
                     fmt::format(
-                        f_tr( "{} intersects {} starting from stage {}." ), sAttachmentTitle( *entryA ),
-                        sAttachmentTitle( *entryB ), context.stage ),
+                        f_tr( "{} intersects {} {}." ), sAttachmentTitle( *entryA ), sAttachmentTitle( *entryB ),
+                        context.stageText() ),
                     entryB->attachment );
             }
             else if (
@@ -384,8 +391,9 @@ void sCheckAttachmentPairs( StageContext& context, const Settings& settings )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entryA, context.stage,
                     fmt::format(
-                        f_tr( "{} is closer than {} mm to a neighboring tooth starting from stage {}." ),
-                        sAttachmentTitle( *entryA ), settings.closeToNeighborDistance, context.stage ),
+                        f_tr( "Attachments {} and {} are closer than {} mm to each other {}." ),
+                        sAttachmentTitle( *entryA ), sAttachmentTitle( *entryB ), settings.closeToNeighborDistance,
+                        context.stageText() ),
                     entryB->attachment, entryB->tid );
             }
         }
@@ -426,8 +434,8 @@ void sCheckOppositeJawTeeth( StageContext& context )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::OppositeJawCollision, *entry, context.stage,
                     fmt::format(
-                        f_tr( "{} intersects tooth {} of the opposite jaw starting from stage {}." ),
-                        sAttachmentTitle( *entry ), toString( toothId ), context.stage ),
+                        f_tr( "{} intersects tooth {} of the opposite jaw {}." ), sAttachmentTitle( *entry ),
+                        toString( toothId ), context.stageText() ),
                     {}, toothId );
             }
         }
@@ -496,8 +504,8 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::GingivaCollision, *entry, context.stage,
                     fmt::format(
-                        f_tr( "{} intersects the gingiva starting from stage {}." ), sAttachmentTitle( *entry ),
-                        context.stage ) );
+                        f_tr( "{} intersects the gingiva {}." ), sAttachmentTitle( *entry ),
+                        context.stageText() ) );
             }
             else if (
                 settings.checkCloseToGum && !context.wasReported( gingiva.get(), entry->attachment.get() ) &&
@@ -507,8 +515,8 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::CloseToGum, *entry, context.stage,
                     fmt::format(
-                        f_tr( "{} is closer than {} mm to the gingiva starting from stage {}." ),
-                        sAttachmentTitle( *entry ), settings.closeToGumDistance, context.stage ) );
+                        f_tr( "{} is closer than {} mm to the gingiva {}." ), sAttachmentTitle( *entry ),
+                        settings.closeToGumDistance, context.stageText() ) );
             }
         }
     }
@@ -543,8 +551,8 @@ void sCheckCloseToNeighbor( StageContext& context, const float threshold )
                 sPushProblem(
                     context.problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth, *entry, context.stage,
                     fmt::format(
-                        f_tr( "{} is closer than {} mm to a neighboring tooth starting from stage {}." ),
-                        sAttachmentTitle( *entry ), threshold, context.stage ),
+                        f_tr( "{} is closer than {} mm to the neighboring tooth {} {}." ),
+                        sAttachmentTitle( *entry ), threshold, toString( neighborId ), context.stageText() ),
                     {}, neighborId );
             }
         }
@@ -624,7 +632,13 @@ std::optional<int> sCollectStageProblems(
                  { return item.first->attachment.get() == onlyForAttachment; } ) )
             continue;
 
-        StageContext context{ jawPair, stage, availableHere, onlyForAttachment, reportedPairs, problems };
+        StageContext context{ .jawPair = jawPair,
+                              .stage = stage,
+                              .available = availableHere,
+                              .onlyForAttachment = onlyForAttachment,
+                              .reportedPairs = reportedPairs,
+                              .problems = problems,
+                              .scansAllStages = true };
         sCheckOneStage( context, loopSettings );
     }
 
@@ -637,7 +651,12 @@ std::optional<int> sCollectStageProblems(
                    gingivaAvailable.begin(), gingivaAvailable.end(), [onlyForAttachment]( const auto& item )
                    { return item.first->attachment.get() == onlyForAttachment; } ) ) )
         {
-            StageContext context{ jawPair, currentStage, gingivaAvailable, onlyForAttachment, reportedPairs, problems };
+            StageContext context{ .jawPair = jawPair,
+                                  .stage = currentStage,
+                                  .available = gingivaAvailable,
+                                  .onlyForAttachment = onlyForAttachment,
+                                  .reportedPairs = reportedPairs,
+                                  .problems = problems };
             sCheckGingiva( context, settings );
         }
     }
@@ -749,7 +768,12 @@ std::vector<Problem> checkShown(
         return problems;
 
     std::set<std::pair<const void*, const void*>> reportedPairs;
-    StageContext context{ jawPair, stage, available, nullptr, reportedPairs, problems, /*useScenePositions=*/true };
+    StageContext context{ .jawPair = jawPair,
+                          .stage = stage,
+                          .available = available,
+                          .reportedPairs = reportedPairs,
+                          .problems = problems,
+                          .useScenePositions = true };
     sCheckOneStage( context, settings );
 
     return problems;

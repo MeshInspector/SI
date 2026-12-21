@@ -2023,6 +2023,8 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
         settings.checkCloseToGum );
     changed |=
         sCheckDistanceSlider( gumDistanceLabel, slidersWidth, settings.checkCloseToGum, settings.closeToGumDistance );
+    SI::UI::hintText(
+        _tr( "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long." ) );
     changed |= sCheckCheckbox(
         _tr( "Too close to a neighboring tooth" ),
         _tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." ),
