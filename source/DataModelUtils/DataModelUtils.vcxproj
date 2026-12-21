@@ -145,6 +145,7 @@
     <ClInclude Include="WebServices\ArticulationApiLegacy.h" />
     <ClInclude Include="WebServices\ArticulationApiWorkflow.h" />
     <ClInclude Include="WebServices\CbctSegmentationApiWorkflow.h" />
+    <ClInclude Include="WebServices\FinalPosApiWorkflow.h" />
     <ClInclude Include="WebServices\CMSCommunication.h" />
     <ClInclude Include="WebServices\CommentsApi.h" />
     <ClInclude Include="WebServices\ConfigurationService.h" />
@@ -236,6 +237,7 @@
     <ClCompile Include="WebServices\ArticulationApiLegacy.cpp" />
     <ClCompile Include="WebServices\ArticulationApiWorkflow.cpp" />
     <ClCompile Include="WebServices\CbctSegmentationApiWorkflow.cpp" />
+    <ClCompile Include="WebServices\FinalPosApiWorkflow.cpp" />
     <ClCompile Include="WebServices\CMSCommunication.cpp" />
     <ClCompile Include="WebServices\CommentsApi.cpp" />
     <ClCompile Include="WebServices\ConfigurationService.cpp" />

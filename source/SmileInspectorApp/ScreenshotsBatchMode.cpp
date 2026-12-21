@@ -11,8 +11,6 @@
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
-#include "DataModelUtils/ml/FinalPosAiModels.h"
-#include "DataModelUtils/Workflow/WorkflowStepFinalPosition.h"
 
 #include "DataModel/Case.h"
 #include "DataModel/DataModelUtils.h"
@@ -27,7 +25,6 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <climits>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -45,8 +42,6 @@ constexpr int cBatchInactivityTimeoutSec = 300;
 struct ScreenshotsRequest
 {
     std::filesystem::path casesRoot;
-    // When set (--final-pos-model), recompute AI Final Position with this model before each case's shots.
-    std::optional<std::string> finalPosModelName;
     // where the shots go; none - <casesRoot>/screenshots
     std::filesystem::path outputDirectory;
 };
@@ -119,10 +114,9 @@ private:
 class ScreenshotsBatchRunner : public std::enable_shared_from_this<ScreenshotsBatchRunner>
 {
 public:
-    // finalPosModelId (non-empty): recompute AI Final Position per case before capture.
     ScreenshotsBatchRunner(
         const Threading::MainThread& mainThread, std::filesystem::path casesRoot, std::filesystem::path outDir,
-        std::string finalPosModelId, std::shared_ptr<BatchWatchdog> watchdog );
+        std::shared_ptr<BatchWatchdog> watchdog );
 
     void start()
     {
@@ -134,9 +128,8 @@ public:
             return;
         }
         Logs::info(
-            "Screenshots batch: {} case(s) under {} (PreviewScreenshots config{}).", caseFiles_.size(),
-            PathUtils::pathToString( casesRoot_ ),
-            finalPosModelId_.empty() ? "" : ", AI Final Position recompute per case" );
+            "Screenshots batch: {} case(s) under {} (PreviewScreenshots config).", caseFiles_.size(),
+            PathUtils::pathToString( casesRoot_ ) );
         openAtIndex_( 0 );
     }
 private:
@@ -209,7 +202,6 @@ private:
     Threading::MainThread mainThread_;
     std::filesystem::path casesRoot_;
     std::filesystem::path outDir_;
-    std::string finalPosModelId_;
     std::shared_ptr<BatchWatchdog> watchdog_;
     std::vector<std::filesystem::path> caseFiles_;
 };
@@ -221,16 +213,6 @@ const std::vector<ConsoleTask::Option<ScreenshotsRequest>>& sScreenshotsOptions(
         { .flag = "--screenshots",
           .key = "cases_root",
           .path = []( ScreenshotsRequest& r, const std::filesystem::path& p ) { r.casesRoot = p; } },
-        { .flag = "--final-pos-model",
-          .key = "final_pos_model",
-          .text =
-              []( ScreenshotsRequest& r, const std::string& v )
-          {
-              if ( v.empty() )
-                  return std::string( "--final-pos-model needs a model name." );
-              r.finalPosModelName = v;
-              return std::string{};
-          } },
     };
     return options;
 }
@@ -242,19 +224,6 @@ void sActivateMainJawPairIfPossible()
     const int mainIdx = DataModel::Case::instance().getMainJawPairIndex();
     if ( mainIdx >= 0 && mainIdx < DataModel::getJawPairCount() )
         DataModel::switchJawPair( mainIdx );
-}
-
-bool sHasPresentedTeethOnMainJawPair()
-{
-    if ( !DataModel::isCaseOpened() || DataModel::getJawPairCount() < 1 )
-        return false;
-    const int mainIdx = DataModel::Case::instance().getMainJawPairIndex();
-    if ( mainIdx < 0 || mainIdx >= DataModel::getJawPairCount() )
-        return false;
-    const auto& mainJp = DataModel::getJawPair( mainIdx );
-    if ( !mainJp )
-        return false;
-    return !DataModel::getTeethPresented( mainJp, INT_MAX ).empty();
 }
 
 // Preview visibility preset for a headless open: teeth crowns + generated gingiva, scans hidden.
@@ -307,57 +276,23 @@ void sFinishBatchAndStopViewer()
     MR::Viewer::instanceRef().stopEventLoop();
 }
 
-void sStartScreenshotsRunner(
-    const Threading::MainThread& mainThread, std::filesystem::path root, std::filesystem::path outDir,
-    std::string finalPosModelId, std::shared_ptr<BatchWatchdog> watchdog )
-{
-    auto runner = std::make_shared<ScreenshotsBatchRunner>(
-        mainThread, std::move( root ), std::move( outDir ), std::move( finalPosModelId ), std::move( watchdog ) );
-    runner->start();
-}
-
 // Once application is initialized and the window has appeared: screenshots are drawn
 void sStartScreenshotsBatch(
-    const Threading::MainThread& mainThread, std::filesystem::path root, std::filesystem::path outDir,
-    std::optional<std::string> finalPosModelName )
+    const Threading::MainThread& mainThread, std::filesystem::path root, std::filesystem::path outDir )
 {
     // Armed only now so the startup wait isn't counted as inactivity.
     auto watchdog = std::make_shared<BatchWatchdog>( mainThread );
-
-    if ( !finalPosModelName )
-    {
-        sStartScreenshotsRunner(
-            mainThread, std::move( root ), std::move( outDir ), /*finalPosModelId=*/std::string{}, watchdog );
-        return;
-    }
-
-    // --final-pos-model: resolve the model name to an id once, up front; abort the whole batch if it can't be resolved.
-    const std::string modelName = *finalPosModelName;
-    Logs::info( "Screenshots batch: resolving AI Final Position model '{}'...", modelName );
-    FinalPosAiModels::resolveModelByName(
-        modelName,
-        [mainThread, root = std::move( root ), outDir = std::move( outDir ),
-         watchdog]( const std::string& modelId ) mutable
-        {
-            watchdog->beat();
-            Logs::info( "Screenshots batch: AI Final Position model resolved (id '{}').", modelId );
-            sStartScreenshotsRunner( mainThread, std::move( root ), std::move( outDir ), modelId, watchdog );
-        },
-        [watchdog]( const std::string& err )
-        {
-            Logs::error( "Screenshots batch: {}; no cases processed.", err );
-            gScreenshotsEnd.end( false, err );
-            watchdog->disarm();
-            MR::Viewer::instanceRef().stopEventLoop();
-        } );
+    auto runner = std::make_shared<ScreenshotsBatchRunner>(
+        mainThread, std::move( root ), std::move( outDir ), std::move( watchdog ) );
+    runner->start();
 }
 
 // Members that call the helpers above are defined after them
 ScreenshotsBatchRunner::ScreenshotsBatchRunner(
     const Threading::MainThread& mainThread, std::filesystem::path casesRoot, std::filesystem::path outDir,
-    std::string finalPosModelId, std::shared_ptr<BatchWatchdog> watchdog )
+    std::shared_ptr<BatchWatchdog> watchdog )
   : mainThread_( mainThread ), casesRoot_( std::move( casesRoot ) ), outDir_( std::move( outDir ) ),
-    finalPosModelId_( std::move( finalPosModelId ) ), watchdog_( std::move( watchdog ) )
+    watchdog_( std::move( watchdog ) )
 {
     std::error_code ec;
     std::filesystem::create_directories( outDir_, ec );
@@ -417,39 +352,7 @@ void ScreenshotsBatchRunner::onCaseOpened_( size_t index, const std::filesystem:
     }
 
     sActivateMainJawPairIfPossible();
-
-    // No model requested, or no teeth to predict: capture directly without AI Final Position.
-    if ( finalPosModelId_.empty() || !sHasPresentedTeethOnMainJawPair() )
-    {
-        captureAndAdvance_( index, casePath );
-        return;
-    }
-
-    Logs::info(
-        "Screenshots batch: running AI Final Position (model id '{}') for {}.", finalPosModelId_,
-        PathUtils::pathToString( casePath ) );
-    // prediction from current position takes initial arrangement as input: clouds are built from tooth xf of the stage
-    auto& stageController = DataModel::StageController::instance();
-    (void)stageController.switchTo( stageController.getInitial() );
-    // batch screenshot runs are not billed
-    Workflow::FinalPosition::predictAndApply(
-        DataModel::getActiveJawPair(),
-        { .modelId = finalPosModelId_, .predictFromCurrent = true, .chargeMeteredAction = false }, mainThread_,
-        [self = shared_from_this(), index, casePath]( const MR::Expected<void> predicted )
-        {
-            if ( !predicted )
-            {
-                Logs::error(
-                    "Screenshots batch: AI Final Position failed for {}: {}; skipping case.",
-                    PathUtils::pathToString( casePath ), predicted.error() );
-                gScreenshotsEnd.report.addWarning(
-                    "AI Final Position failed: " + PathUtils::pathToString( casePath.filename() ) );
-                self->advanceToNext_( index );
-                return;
-            }
-            // Let what applying the final transforms posted run before capturing.
-            self->deferToMainThread_( [self, index, casePath]() { self->captureAndAdvance_( index, casePath ); } );
-        } );
+    captureAndAdvance_( index, casePath );
 }
 
 void ScreenshotsBatchRunner::captureAndAdvance_( size_t index, const std::filesystem::path& casePath )
@@ -544,15 +447,7 @@ bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err )
     }
 
     if ( req.casesRoot.empty() )
-    {
-        // --final-pos-model only makes sense for a screenshots run; fail fast rather than ignore it.
-        if ( req.finalPosModelName )
-        {
-            err = "--final-pos-model is only valid together with --screenshots <dir>.";
-            return false;
-        }
         return true;
-    }
     std::error_code ec;
     if ( !std::filesystem::is_directory( req.casesRoot, ec ) )
         return sRefuse(
@@ -586,18 +481,16 @@ void scheduleScreenshotsBatchIfNeeded( const Threading::MainThread& mainThread )
         return;
     std::filesystem::path root = std::move( gScreenshotsRequest->casesRoot );
     std::filesystem::path outDir = std::move( gScreenshotsRequest->outputDirectory );
-    std::optional<std::string> finalPosModelName = std::move( gScreenshotsRequest->finalPosModelName );
     gScreenshotsRequest.reset();
 
     // GL is initialized long before the window appears, and so may the application be: the batch starts only after the
     // window has appeared
     Application::whenInitialized(
         mainThread,
-        [mainThread, root, outDir, finalPosModelName]()
+        [mainThread, root, outDir]()
         {
             MR::CommandLoop::appendCommand(
-                [mainThread, root, outDir, finalPosModelName]()
-                { sStartScreenshotsBatch( mainThread, root, outDir, finalPosModelName ); },
+                [mainThread, root, outDir]() { sStartScreenshotsBatch( mainThread, root, outDir ); },
                 MR::CommandLoop::StartPosition::AfterWindowAppear );
         } );
 }

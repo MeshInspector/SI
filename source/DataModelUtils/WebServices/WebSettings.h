@@ -47,7 +47,7 @@ struct WebJobsParams
     int timeout;
     SegmentationApiType segmentationApi = SegmentationApiType::jobs;
     ArticulationApiType articulationApi = ArticulationApiType::jobs;
-    FinalPosApiType finalPosApi = FinalPosApiType::jobs;
+    FinalPosApiType finalPosApi = FinalPosApiType::workflowJobs;
     MLHELPERS_REFLECTED(("Url", url) ("HttpSessionTimeout", timeout) ("SegmentationApi", segmentationApi) ("ArticulationApi", articulationApi) ("FinalPosApi", finalPosApi))
 };
 
