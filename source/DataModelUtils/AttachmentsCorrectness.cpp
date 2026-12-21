@@ -50,6 +50,7 @@ void sAdoptConfigChanges( SessionCheckSettings& state, const Settings& config )
     sAdoptConfigChange( session.checkCloseToNeighbor, seen.checkCloseToNeighbor, config.checkCloseToNeighbor );
     sAdoptConfigChange( session.closeToGumDistance, seen.closeToGumDistance, config.closeToGumDistance );
     sAdoptConfigChange( session.closeToNeighborDistance, seen.closeToNeighborDistance, config.closeToNeighborDistance );
+    sAdoptConfigChange( session.checkAllStages, seen.checkAllStages, config.checkAllStages );
     state.configSeen = config;
 }
 
@@ -71,6 +72,7 @@ CheckSettings checkSettingsFromConfig()
     settings.closeToGumDistance = MLHelpers::getConfig<float, "technical.Attachments.checkCloseToGumDistance">();
     settings.closeToNeighborDistance =
         MLHelpers::getConfig<float, "technical.Attachments.checkCloseToNeighborDistance">();
+    settings.checkAllStages = MLHelpers::getConfig<bool, "technical.Attachments.checkAllStages">();
     return settings;
 }
 
@@ -622,7 +624,7 @@ StageScope sStageScope( AttachmentsCorrectness::ProblemType type )
     }
 }
 
-// Returns the last stage examined; empty when the stage-dependent checks did not run at all.
+// Returns how many stages were examined; empty when the stage-dependent checks did not run at all.
 std::optional<int> sCollectStageProblems(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<AttachmentEntry>& entries,
     const Settings& settings, const DataModel::Attachment* onlyForAttachment, const int currentStage,
@@ -653,7 +655,9 @@ std::optional<int> sCollectStageProblems(
         loopSettings.checkGingiva = false;
         loopSettings.checkCloseToGum = false;
     }
-    for ( int stage = 0; stage <= lastStage; ++stage )
+    const int firstScannedStage = settings.checkAllStages ? 0 : currentStage;
+    const int lastScannedStage = settings.checkAllStages ? lastStage : std::min( currentStage, lastStage );
+    for ( int stage = firstScannedStage; stage <= lastScannedStage; ++stage )
     {
         const PositionedAttachments availableHere = sPositionAttachments( jawPair, entries, stage, false );
         if ( availableHere.empty() )
@@ -671,7 +675,7 @@ std::optional<int> sCollectStageProblems(
                               .onlyForAttachment = onlyForAttachment,
                               .reportedPairs = reportedPairs,
                               .problems = problems,
-                              .scansAllStages = true };
+                              .scansAllStages = settings.checkAllStages };
         sCheckOneStage( context, loopSettings );
     }
 
@@ -694,7 +698,7 @@ std::optional<int> sCollectStageProblems(
         }
     }
 
-    return lastStage;
+    return std::max( 0, lastScannedStage - firstScannedStage + 1 );
 }
 
 std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
@@ -715,14 +719,14 @@ std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
         sCheckToothContact( entries, onlyForAttachment, problems );
 
     const int currentStage = DataModel::getActiveStageIndex();
-    const std::optional<int> lastStage =
+    const std::optional<int> scannedStageCount =
         sCollectStageProblems( jawPair, entries, settings, onlyForAttachment, currentStage, problems );
 
     const auto elapsed =
         std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - startTime );
     Logs::info(
         "Attachments correctness: {} attachment(s) over {} stage(s), gingiva stage {}, in {} ms{}, problems: {}",
-        entries.size(), lastStage ? *lastStage + 1 : 0, currentStage, elapsed.count(),
+        entries.size(), scannedStageCount.value_or( 0 ), currentStage, elapsed.count(),
         onlyForAttachment ? ", single attachment" : "", problems.size() );
 
     for ( const auto& problem : problems )
