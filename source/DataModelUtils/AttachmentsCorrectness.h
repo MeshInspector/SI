@@ -26,6 +26,7 @@ struct CheckSettings
     bool checkCloseToNeighbor = true;
     float closeToGumDistance = 1.0f; // mm
     float closeToNeighborDistance = 1.7f; // mm
+    bool checkAllStages = true; // false: only the current stage is checked, the gingiva is checked on it always
 
     bool operator==( const CheckSettings& ) const = default;
 };

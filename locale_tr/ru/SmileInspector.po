@@ -13315,6 +13315,22 @@ msgstr "Слишком близко к десне"
 msgid "An attachment closer to the gingiva than the distance below."
 msgstr "Аттачмент ближе к десне, чем расстояние ниже."
 
+msgid "Whole treatment plan"
+msgstr "Весь план лечения"
+
+msgid "Current stage only"
+msgstr "Только текущий этап"
+
+msgid "Stages to check"
+msgstr "Проверяемые этапы"
+
+msgid ""
+"Whole treatment plan: a problem found on any stage is shown on every stage, with the first stage it was "
+"found on. Current stage only: faster, shows the problems of the current stage."
+msgstr ""
+"Весь план лечения: проблема, найденная на любом этапе, показывается на всех этапах вместе с первым "
+"этапом, на котором она найдена. Только текущий этап: быстрее, показывает проблемы текущего этапа."
+
 msgid "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long."
 msgstr "Десна проверяется только на текущем этапе: перестраивать её для каждого этапа слишком долго."
 

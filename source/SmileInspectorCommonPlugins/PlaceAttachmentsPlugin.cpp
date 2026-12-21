@@ -175,6 +175,19 @@ bool sCheckCheckbox( const char* label, const char* tooltip, bool& checkOn )
     return changed;
 }
 
+bool sCheckStagesCombo( bool& checkAllStages )
+{
+    const std::vector<std::string> stageModes = { s_tr( "Whole treatment plan" ), s_tr( "Current stage only" ) };
+    int mode = checkAllStages ? 0 : 1;
+    const bool changed = SI::UI::combo( _tr( "Stages to check" ), &mode, stageModes );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "Whole treatment plan: a problem found on any stage is shown on every stage, with the first stage it "
+             "was found on. Current stage only: faster, shows the problems of the current stage." ) );
+    if ( changed )
+        checkAllStages = mode == 0;
+    return changed;
+}
+
 // Changed only as the slider is let go: every change reruns the checks over all stages
 bool sCheckDistanceSlider( const std::string& label, const float width, const bool checkOn, float& distance )
 {
@@ -1999,7 +2012,8 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
     auto& settings = editedCheckSettings_;
 
     SI::UI::sectionHeaderInline( _tr( "Problems to report" ) );
-    bool changed = sCheckCheckbox(
+    bool changed = sCheckStagesCombo( settings.checkAllStages );
+    changed |= sCheckCheckbox(
         _tr( "Contact with the tooth" ), _tr( "An attachment that does not touch its tooth, or is sunk into it." ),
         settings.checkToothContact );
     changed |= sCheckCheckbox(
