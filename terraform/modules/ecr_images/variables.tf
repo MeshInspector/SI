@@ -7,7 +7,7 @@ variable "repositories" {
 variable "github_repository" {
   type        = string
   description = "The only GitHub repository allowed to push, as owner/name."
-  default     = "MeshInspector/SmileInspector"
+  default     = "MeshInspector/SI"
 }
 
 variable "github_environment" {
