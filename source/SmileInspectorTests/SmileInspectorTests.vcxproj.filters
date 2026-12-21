@@ -21,6 +21,7 @@
     <ClCompile Include="WorkflowRunOrderTest.cpp" />
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />
     <ClCompile Include="WorkflowStepFinalPositionTest.cpp" />
+    <ClCompile Include="FinalPosPredictTest.cpp" />
     <ClCompile Include="WorkflowStepMatchTeethTest.cpp" />
     <ClCompile Include="WorkflowStepRealGingivaGeneratorTest.cpp" />
     <ClCompile Include="WorkflowStepStagingTest.cpp" />

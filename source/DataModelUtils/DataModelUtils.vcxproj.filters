@@ -18,6 +18,9 @@
     <ClInclude Include="WebServices\CbctSegmentationApiWorkflow.h">
       <Filter>WebServices</Filter>
     </ClInclude>
+    <ClInclude Include="WebServices\FinalPosApiWorkflow.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
     <ClInclude Include="WebServices\WebApi.h">
       <Filter>WebServices</Filter>
     </ClInclude>
@@ -209,6 +212,9 @@
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\CbctSegmentationApiWorkflow.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\FinalPosApiWorkflow.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\WebApi.cpp">

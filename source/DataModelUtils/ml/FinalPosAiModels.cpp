@@ -40,8 +40,12 @@ MR::WebRequest sModelsRequest( const std::string& accessToken )
     return req;
 }
 
-// Models in answer of service; error in English, for log and as detail user is shown
-FinalPosAiModels::Models sParseModels( const Json::Value& rawResp )
+} // namespace
+
+namespace FinalPosAiModels
+{
+
+Models parseModels( const Json::Value& rawResp, const WebServices::FinalPosApiType api )
 {
     const auto parseRes = WebServices::parseResponseWithRequiredCode( rawResp, 200 );
     if ( !parseRes )
@@ -52,15 +56,15 @@ FinalPosAiModels::Models sParseModels( const Json::Value& rawResp )
     if ( !modelsArr.isArray() )
         return MR::unexpected( "malformed response: 'models' field is missing or not an array" );
 
-    // workflow-jobs-service names a model `id`, as for every job type
-    const char* idField = sWorkflowJobs() ? "id" : "model_id";
-    std::vector<FinalPosAiModels::ModelInfo> models;
+    // workflow-jobs-service names model `id`, as for every job type
+    const char* idField = api == WebServices::FinalPosApiType::workflowJobs ? "id" : "model_id";
+    std::vector<ModelInfo> models;
     models.reserve( modelsArr.size() );
     for ( const auto& m : modelsArr )
     {
         if ( !m.isObject() || !m[idField].isString() )
             continue;
-        FinalPosAiModels::ModelInfo info;
+        ModelInfo info;
         info.modelId = m[idField].asString();
         info.name = m["name"].isString() ? m["name"].asString() : info.modelId;
         info.description = m["description"].isString() ? m["description"].asString() : std::string{};
@@ -72,11 +76,6 @@ FinalPosAiModels::Models sParseModels( const Json::Value& rawResp )
     return models;
 }
 
-} // namespace
-
-namespace FinalPosAiModels
-{
-
 // Sent by sendRequestWithoutWaiting with session's token: token that cannot be had comes as failed response
 void fetchModels( std::function<void( const Models& models )> onDone )
 {
@@ -85,7 +84,7 @@ void fetchModels( std::function<void( const Models& models )> onDone )
         { .timeoutMs = sModelsTimeoutMs() },
         [onDone = std::move( onDone )]( const Json::Value& rawResp )
         {
-            const auto models = sParseModels( rawResp );
+            const auto models = parseModels( rawResp, WebServices::getWebJobsParams().finalPosApi );
             if ( !models )
                 Logs::error( "AI Final Position /models: {}", models.error() );
             onDone( models );
