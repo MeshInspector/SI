@@ -1,0 +1,18 @@
+name: Security analysis
+
+# A placeholder, so that the workflow is known on main: GitHub starts a workflow by hand only when its file is on
+# the default branch, and then runs the file of the branch it is started from. The analysis itself comes with
+# https://github.com/MeshInspector/SI/pull/24, which replaces this file.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "The security analysis is not on main yet, see https://github.com/MeshInspector/SI/pull/24"
