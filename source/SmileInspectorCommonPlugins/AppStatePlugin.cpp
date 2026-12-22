@@ -1,5 +1,6 @@
 #include "AppStatePlugin.h"
 
+#include "AttachmentProblemsHighlight.h"
 #include "BottomPanelController.h"
 #include "ExperimentalMRS/ExperimentalCompassPlugin.h"
 #include "GingivaDeformPlugins.h"
@@ -59,6 +60,11 @@
 
 namespace
 {
+
+bool sAttachmentProblemsFollowed()
+{
+    return AttachmentsProblemsColoring::isEnabled() || AttachmentProblemsHighlight::instance().followedByScene();
+}
 
 AppStatePlugin* sInstance{ nullptr };
 
@@ -552,7 +558,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                 // the config wins over the colours read from the file, in every revision
                 for ( int index = 0; index < DataModel::getJawPairCount(); ++index )
                     Coloring::applyDefaultAppearanceTree( DataModel::getJawPair( index ) );
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                 {
                     attachmentColorsDirty_ = true;
                     stageIndependentProblemsDirty_ = true;
@@ -614,7 +620,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                 sSwitchGingivaDeformPluginsAfterCommand( true );
                 disconnectGingivaChangedMesh_();
                 connectGingivaChangedMesh_();
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                     attachmentColorsDirty_ = true;
             }
             else if ( event.type() == Event::Type::RealGingivaChanged )
@@ -633,7 +639,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                 GingivaDeformPlugins::enable( false );
                 GingivaDeformPlugins::enable( true );
                 startMonitoringChanges();
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                 {
                     attachmentColorsDirty_ = true;
                     stageIndependentProblemsDirty_ = true;
@@ -654,7 +660,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                 DentalContainer<MR::AffineXf3f> calculatedTeethXf = collectAllChangedTeethXf_();
                 AppState::changeTeethXfWithGroupingXfSignals( DataModel::getTeeth( jawPair ), calculatedTeethXf, true );
                 updateAllPonticsXf_( jawPair );
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                     attachmentColorsDirty_ = true;
 
                 sSetupVisibilityOnStageChanged( jawPair, currentStageIndex );
@@ -757,7 +763,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                             attachment->worldXfChangedSignal.connect( [this, attachment]()
                                                                       { actionChangedAttachmentXf_( attachment ); } ) );
                     }
-                    if ( !addedAttachments.empty() && AttachmentsProblemsColoring::isEnabled() )
+                    if ( !addedAttachments.empty() && sAttachmentProblemsFollowed() )
                     {
                         attachmentColorsDirty_ = true;
                         stageIndependentProblemsDirty_ = true;
@@ -778,7 +784,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                     {
                         attachmentsXfConnections_.erase( attachment );
                     }
-                    if ( !removedAttachments.empty() && AttachmentsProblemsColoring::isEnabled() )
+                    if ( !removedAttachments.empty() && sAttachmentProblemsFollowed() )
                     {
                         attachmentColorsDirty_ = true;
                         stageIndependentProblemsDirty_ = true;
@@ -793,7 +799,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                 event.type() == Event::Type::AttachmentAvailabilityRangeChanged ||
                 event.type() == Event::Type::AttachmentChecksChanged )
             {
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                 {
                     attachmentColorsDirty_ = true;
                     stageIndependentProblemsDirty_ = true;
@@ -803,13 +809,13 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
             {
                 sSetupEMRS();
                 setupLocaleAndRecalcItemSizes();
-                const bool nowEnabled = AttachmentsProblemsColoring::isEnabled();
-                if ( nowEnabled )
+                AttachmentProblemsHighlight::instance().adoptConfigChanges();
+                if ( sAttachmentProblemsFollowed() )
                 {
                     attachmentColorsDirty_ = true;
                     stageIndependentProblemsDirty_ = true;
                 }
-                else if ( highlightWasEnabled_ )
+                if ( !AttachmentsProblemsColoring::isEnabled() && highlightWasEnabled_ )
                 {
                     AttachmentsProblemsColoring::paint( DataModel::getActiveJawPair(), {} );
                     highlightWasEnabled_ = false;
@@ -839,6 +845,37 @@ void AppStatePlugin::shutdown()
     Utils::Platform::unmountFolder( Application::dataFolder() );
 }
 
+void AppStatePlugin::refreshAttachmentProblemsHighlightOnceQuiet_( const bool settled )
+{
+    // a whole-plan check is too long to run inside a drag: it waits for the button to be let go and the changes to stop
+    constexpr auto cQuietTime = std::chrono::milliseconds( 300 );
+    if ( MR::getViewerInstance().mouseController().isPressedAny() )
+        return;
+    if ( !settled || std::chrono::steady_clock::now() - *lastHighlightedChange_ < cQuietTime )
+    {
+        // not redrawWithoutActivity: asked inside a frame, its unswapped frames never run out and the screen freezes
+        if ( const auto activity = LastActivityTime::instance() )
+            activity->skipCaseActivityFrames();
+        MR::getViewerInstance().incrementForceRedrawFrames( 1, false );
+        return;
+    }
+    lastHighlightedChange_.reset();
+    if ( AttachmentProblemsHighlight::instance().followedByScene() )
+        refreshAttachmentProblemsHighlight_();
+}
+
+void AppStatePlugin::refreshAttachmentProblemsHighlight_()
+{
+    const auto jawPair = DataModel::getActiveJawPair();
+    const auto startTime = std::chrono::steady_clock::now();
+    const auto problems = AttachmentsCorrectness::check(
+        jawPair, AttachmentsCorrectness::sessionCheckSettings(), AttachmentsCorrectness::CheckLog::TraceSummary );
+    AttachmentProblemsHighlight::instance().show( jawPair, problems );
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - startTime ).count();
+    Logs::trace( "Attachments problem highlight, dialog closed: {} problem(s), {} ms", problems.size(), elapsed );
+}
+
 void AppStatePlugin::preDraw_()
 {
     if ( Application::isDoctorViewer() )
@@ -857,6 +894,12 @@ void AppStatePlugin::preDraw_()
     const float pos = anim ? anim->getPos() : 0.f;
     const bool settled = !anim || ( !anim->isPlaying() && pos == lastAnimationPos_ );
     lastAnimationPos_ = pos;
+    if ( AttachmentProblemsHighlight::instance().takeRefreshRequest() )
+        attachmentColorsDirty_ = true;
+    if ( attachmentColorsDirty_ && AttachmentProblemsHighlight::instance().followedByScene() )
+        lastHighlightedChange_ = std::chrono::steady_clock::now();
+    if ( lastHighlightedChange_ )
+        refreshAttachmentProblemsHighlightOnceQuiet_( settled );
     if ( attachmentColorsDirty_ )
     {
         if ( settled )
@@ -887,6 +930,8 @@ void AppStatePlugin::preDraw_()
             }
         }
     }
+
+    AttachmentProblemsHighlight::instance().updateOutlines();
 
     for ( const std::shared_ptr<DataModel::JawScan>& jawScan : DataModel::getActiveJawScans() )
     {
@@ -985,7 +1030,7 @@ void AppStatePlugin::setupLocaleAndRecalcItemSizes()
 
 void AppStatePlugin::actionChangedToothXf_( const std::shared_ptr<DataModel::Tooth>& tooth )
 {
-    if ( AttachmentsProblemsColoring::isEnabled() )
+    if ( sAttachmentProblemsFollowed() )
         attachmentColorsDirty_ = true;
     if ( !tooth->isXfChanging() )
         return; // if changed xf of parent object we do not send signal
@@ -1010,7 +1055,7 @@ void AppStatePlugin::actionChangedJawXf_( const std::shared_ptr<DataModel::Jaw>&
 
 void AppStatePlugin::actionChangedTeethMesh_( const ToothID toothId )
 {
-    if ( AttachmentsProblemsColoring::isEnabled() )
+    if ( sAttachmentProblemsFollowed() )
     {
         attachmentColorsDirty_ = true;
         stageIndependentProblemsDirty_ = true;
@@ -1022,12 +1067,12 @@ void AppStatePlugin::actionChangedTeethMesh_( const ToothID toothId )
 
 void AppStatePlugin::actionChangedAttachmentXf_( const std::shared_ptr<DataModel::Attachment>& attachment )
 {
-    if ( AttachmentsProblemsColoring::isEnabled() )
+    if ( sAttachmentProblemsFollowed() )
         attachmentColorsDirty_ = true;
     if ( !attachment->isXfChanging() )
         return; // if changed xf of parent object we do not send signal
 
-    if ( AttachmentsProblemsColoring::isEnabled() )
+    if ( sAttachmentProblemsFollowed() )
         stageIndependentProblemsDirty_ = true;
 
     EventDataAttachmentXfChanged eventData;
@@ -1119,7 +1164,7 @@ void AppStatePlugin::connectGingivaChangedMesh_()
         gingivaMeshConnections_.emplace_back( gingiva->meshChangedSignal.connect(
             [this]( uint32_t )
             {
-                if ( AttachmentsProblemsColoring::isEnabled() )
+                if ( sAttachmentProblemsFollowed() )
                     attachmentColorsDirty_ = true;
             } ) );
     }

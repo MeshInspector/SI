@@ -733,7 +733,7 @@ std::optional<int> sCollectStageProblems(
 
 std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const Settings& settings,
-    const DataModel::Attachment* onlyForAttachment )
+    const DataModel::Attachment* onlyForAttachment, const AttachmentsCorrectness::CheckLog log )
 {
     std::vector<AttachmentsCorrectness::Problem> problems;
     if ( !jawPair )
@@ -754,13 +754,18 @@ std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
 
     const auto elapsed =
         std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - startTime );
-    Logs::info(
+    const std::string summary = fmt::format(
         "Attachments correctness: {} attachment(s) over {} stage(s), gingiva stage {}, in {} ms{}, problems: {}",
         entries.size(), scannedStageCount.value_or( 0 ), currentStage, elapsed.count(),
         onlyForAttachment ? ", single attachment" : "", problems.size() );
-
-    for ( const auto& problem : problems )
-        Logs::warn( "Attachments correctness: {}", problem.text );
+    if ( log == AttachmentsCorrectness::CheckLog::TraceSummary )
+        Logs::trace( "{}", summary );
+    else
+    {
+        Logs::info( "{}", summary );
+        for ( const auto& problem : problems )
+            Logs::warn( "Attachments correctness: {}", problem.text );
+    }
 
     return problems;
 }
@@ -801,9 +806,10 @@ ToothContactVerdict classifyToothContact(
         : ToothContactVerdict::NoContact;
 }
 
-std::vector<Problem> check( const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings )
+std::vector<Problem> check(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings, const CheckLog log )
 {
-    return sCollectProblems( jawPair, settings, nullptr );
+    return sCollectProblems( jawPair, settings, nullptr, log );
 }
 
 std::vector<Problem> checkAttachment(
@@ -813,7 +819,7 @@ std::vector<Problem> checkAttachment(
     if ( !attachment )
         return {};
 
-    return sCollectProblems( jawPair, settings, attachment.get() );
+    return sCollectProblems( jawPair, settings, attachment.get(), CheckLog::Problems );
 }
 
 std::vector<Problem> checkShown(

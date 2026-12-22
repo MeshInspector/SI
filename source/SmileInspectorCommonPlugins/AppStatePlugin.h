@@ -38,6 +38,10 @@ public:
     COREPLUGINS_API static void setupLocaleAndRecalcItemSizes();
 private:
     virtual void preDraw_() override;
+    // checks the attachments and shows the dialog's highlight while the dialog is closed
+    void refreshAttachmentProblemsHighlight_();
+    // the check above once the action ends: no mouse button held, the animation still, no change for a while
+    void refreshAttachmentProblemsHighlightOnceQuiet_( bool settled );
 
     void actionChangedToothXf_( const std::shared_ptr<DataModel::Tooth>& tooth );
     void actionChangedJawXf_( const std::shared_ptr<DataModel::Jaw>& jaw );
@@ -64,6 +68,8 @@ private:
     bool attachmentColorsDirty_ = false;
     bool stageIndependentProblemsDirty_ = true;
     bool highlightWasEnabled_ = false;
+    std::optional<std::chrono::steady_clock::time_point>
+        lastHighlightedChange_; // pending refresh of the dialog's highlight
     float lastAnimationPos_ = 0.f;
     std::vector<AttachmentsCorrectness::Problem> stageIndependentProblems_;
 

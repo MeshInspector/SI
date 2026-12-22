@@ -10552,6 +10552,22 @@ msgstr "Показывать только аттачменты с проблем
 msgid "Problem highlight"
 msgstr "Подсветка проблемных аттачментов"
 
+msgid "While the Attachments tool is open"
+msgstr "При открытом инструменте аттачментов"
+
+msgid "Always, even with the tool closed"
+msgstr "Всегда, даже при закрытом инструменте"
+
+msgid "Show the highlight"
+msgstr "Показывать подсветку"
+
+msgid ""
+"With the tool closed, the attachments are checked again as the stage, the teeth or the attachments "
+"change, with the settings of the Checks tab."
+msgstr ""
+"При закрытом инструменте аттачменты проверяются заново при смене этапа, зубов или аттачментов, с "
+"настройками вкладки «Проверки»."
+
 msgid "Fill and outline"
 msgstr "Заливка и обводка"
 

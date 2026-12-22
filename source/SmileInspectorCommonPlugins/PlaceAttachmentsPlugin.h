@@ -80,7 +80,7 @@ private:
     void drawPlacementAndDisplaySettings_();
     // Which problems the checks report, with their distances, and how the scene shows them
     void drawChecksTab_();
-    // the mode of the problem highlight, beside Show collisions
+    // the look and the visibility of the problem highlight, beside Show collisions
     void drawProblemHighlightCombo_();
     // what the Checks tab shows; goes to the session as a checkbox is clicked or a slider is let go
     AttachmentsCorrectness::CheckSettings editedCheckSettings_;
@@ -194,17 +194,6 @@ private:
 
     bool selectAndChangeStageOnClick_ = true;
     bool showOnlyProblemAttachments_ = false;
-    enum class ProblemHighlight
-    {
-        FillAndOutline,
-        FillOnly,
-        OutlineOnly,
-        Off
-    };
-    ProblemHighlight problemHighlight_ = ProblemHighlight::Off;
-    // the mode the config gave last: a config change of something else keeps the mode chosen in the dialog
-    ProblemHighlight configProblemHighlight_ = ProblemHighlight::Off;
-    static ProblemHighlight problemHighlightFromConfig_();
 
     // Set by "Copy", applied to the next placed attachment and reset afterwards.
     std::optional<DataModel::Attachment::AvailabilityRange> copiedRange_;
@@ -236,27 +225,8 @@ private:
     void recheckPartnerLeftWithoutProblems_(
         const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& partner,
         const AttachmentsCorrectness::CheckSettings& settings );
-    void setProblemOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on );
-    void readProblemHighlightFromConfig_();
     void applyProblemColors_();
     std::vector<AttachmentsCorrectness::Problem> problems_;
-    std::vector<std::weak_ptr<DataModel::Attachment>> problemAttachments_;
-
-    struct ProblemOutlineData
-    {
-        MR::UndirectedEdgeBitSet creaseEdges;
-        bool creaseStale = true;
-        MR::Matrix3f cachedLocalLinearA;
-        const MR::Mesh* cachedMeshPtr = nullptr;
-        boost::signals2::scoped_connection xfConnection;
-        boost::signals2::scoped_connection meshConnection;
-    };
-    void updateProblemOutline_(
-        const std::shared_ptr<DataModel::Attachment>& attachment, ProblemOutlineData& data,
-        const MR::Viewport& mainViewport );
-    std::map<std::weak_ptr<DataModel::Attachment>, ProblemOutlineData, std::owner_less<>> problemOutlineData_;
-    bool outlineSilhouetteStale_ = false;
-    MR::Viewport::Parameters lastOutlineCameraParams_;
 
     // Attachments changed since the last full check, so `problems_` may be incomplete.
     bool problemsStale_ = false;

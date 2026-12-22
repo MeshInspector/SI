@@ -94,9 +94,16 @@ DATAMODELUTILS_API RangeVerdict classifyRange( const DataModel::Attachment::Avai
 DATAMODELUTILS_API ToothContactVerdict classifyToothContact(
     const MR::Mesh& attachmentMesh, const MR::Mesh& toothMesh, const MR::AffineXf3f& attachmentToTooth );
 
-// All problems of `jawPair`, each (attachment, counterpart, type) reported once. Logs every problem.
+enum class CheckLog
+{
+    Problems, // a summary and every problem
+    TraceSummary // a summary at the trace level only: a check repeated in the background
+};
+
+// All problems of `jawPair`, each (attachment, counterpart, type) reported once.
 DATAMODELUTILS_API std::vector<Problem> check(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings = checkSettingsFromConfig() );
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings = checkSettingsFromConfig(),
+    CheckLog log = CheckLog::Problems );
 
 // Only the problems `attachment` is a part of.
 DATAMODELUTILS_API std::vector<Problem> checkAttachment(
