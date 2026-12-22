@@ -5,13 +5,16 @@ Security Scan / SCA / Dev SCA for the rest; a run on the same tag again updates 
 vulnerabilities found by severity and package, the packages OSV.dev could not be asked about and, attached, the
 report: SCA_<version>.zip (the report with the SBOMs it read), findings.csv, coverage.csv and run-info.txt.
 
+The parent page keeps an index of them after the anchor "sca-reports", kept as the SAST one is: a row per release -
+version, vulnerabilities, date, commit, link to the page - the newest on top.
+
 The pages, the token and its scopes are those of the SAST report: see confluence_sast_report.py.
 
 Usage:
     ATLASSIAN_EMAIL=... ATLASSIAN_TOKEN=... python3 scripts/devops/confluence_sca_report.py \
         --cloud-id <id> --site meshinspector.atlassian.net --space-id 393220 \
         --parent-path "Security Scan/SCA/Dev SCA" --report-dir report --zip SCA_v1.2.3.4.zip \
-        --tag v1.2.3.4-dev --environment dev --repository MeshInspector/SI --run-url <url>
+        --tag v1.2.3.4-dev --environment dev --repository MeshInspector/SI --sha <sha> --run-url <url>
 """
 
 import argparse
@@ -24,6 +27,8 @@ from confluence_sast_report import Confluence, e, link, publish, read_run_info, 
 
 MAX_TABLE_ROWS = 500  # the rest of them stays in findings.csv
 SEVERITY_COLOURS = {"CRITICAL": "Red", "HIGH": "Red", "MEDIUM": "Yellow", "LOW": "Grey", "UNKNOWN": "Grey"}
+INDEX_ANCHOR = "sca-reports"
+INDEX_HEADER = "<tr><th>Version</th><th>Vulnerabilities</th><th>Date (UTC)</th><th>Commit</th><th>Report</th></tr>"
 
 
 def read_csv(path):
@@ -93,6 +98,20 @@ def page_body(args, findings, coverage, info):
     return "".join(out)
 
 
+def index_row(args, title, findings, info):
+    by_severity = Counter(f["Severity"] for f in findings)
+    worst = next((s for s in SEVERITY_COLOURS if by_severity[s]), None)
+    breakdown = ", ".join(f"{s.lower()} {by_severity[s]}" for s in SEVERITY_COLOURS if by_severity[s])
+    commit = f"https://github.com/{args.repository}/commit/{args.sha}"
+    return (
+        f"<tr><td>{e(args.tag)}</td>"
+        f"<td>{status_macro(str(len(findings)), SEVERITY_COLOURS[worst] if worst else 'Green')} {e(breakdown)}</td>"
+        f"<td>{e(info.get('Date (UTC)', ''))}</td>"
+        f"<td>{link(commit, args.sha[:10])}</td>"
+        f'<td><ac:link><ri:page ri:content-title="{e(title)}" /></ac:link></td></tr>'
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--cloud-id", required=True)
@@ -105,6 +124,7 @@ def main():
     parser.add_argument("--tag", required=True)
     parser.add_argument("--environment", required=True)
     parser.add_argument("--repository", required=True)
+    parser.add_argument("--sha", required=True, help="the commit of the release")
     parser.add_argument("--run-url", default="")
     args = parser.parse_args()
 
@@ -119,7 +139,8 @@ def main():
     info = read_run_info(os.path.join(args.report_dir, "run-info.txt"))
     body = {"representation": "storage", "value": page_body(args, findings, coverage, info)}
     files = [args.zip] + [os.path.join(args.report_dir, n) for n in ("findings.csv", "coverage.csv", "run-info.txt")]
-    publish(confluence, args, f"SCA {args.tag}", body, files)
+    title = f"SCA {args.tag}"
+    publish(confluence, args, title, body, files, index_row(args, title, findings, info), INDEX_ANCHOR, INDEX_HEADER)
     print(f"vulnerabilities: {len(findings)}")
 
 

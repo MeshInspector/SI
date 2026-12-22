@@ -109,7 +109,7 @@ jobs:
       app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
     secrets: inherit
 
-  # MSVC static analysis of a production or next build, its report on the draft release and on the Release page of
+  # MSVC static analysis of a production or next build, its report on the draft release and on the Release SAST page of
   # Security Reports / SAST in Confluence. On a runner of its own, beside the build: it builds what it analyzes.
   # dev is analyzed nightly by the workflow itself.
   security-analysis:
