@@ -71,7 +71,7 @@ jobs:
       upload_artifacts: ${{ steps.set-outputs.outputs.upload_artifacts }}
       version_namespace: ${{ steps.set-outputs.outputs.version_namespace }}
       environment: ${{ steps.set-outputs.outputs.environment }}
-      full_build: ${{ steps.set-outputs.outputs.full_buil }}
+      full_build: ${{ steps.set-outputs.outputs.full_build }}
       deploy_wasm: ${{ steps.set-outputs.outputs.deploy_wasm }}
       deploy_wasm_viewer: ${{ steps.set-outputs.outputs.deploy_wasm_viewer }}
       deploy_wasm_viewer_embed: ${{ steps.set-outputs.outputs.deploy_wasm_viewer_embed }}
@@ -83,7 +83,7 @@ jobs:
         id: set-outputs
         run: |
           upload_by_event="${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}"
-          full_build="${{ inputs.FULL_BUILD == true || contains(github.event.pull_request.labels.*.name, 'full-build') }}"
+          full_build="${{ inputs.FULL_BUILD == true || inputs.FULL_BUILD == 'true' || contains(github.event.pull_request.labels.*.name, 'full-build') }}"
           upload_artifacts_input="${{ inputs.UPLOAD_ARTIFACTS == true || inputs.UPLOAD_ARTIFACTS == 'true' }}"
           upload_artifacts='false'
           if [[ "${upload_by_event}" == 'true' || "${upload_artifacts_input}" == 'true' ]]; then
@@ -93,7 +93,8 @@ jobs:
           echo "upload_artifacts = ${upload_artifacts}"
           echo "upload_artifacts (== true?) = $([ "${upload_artifacts_input}" == 'true' ] && echo 'true' || echo 'false')"
 
-          echo "full_build=${full_build}"
+          echo "full_build=${full_build}" >> $GITHUB_OUTPUT
+          echo "full_build = ${full_build}"
           version_namespace="${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event_name != 'push' && 'pr-test' || '' }}"
           echo "version_namespace=${version_namespace}" >> $GITHUB_OUTPUT
           echo "version_namespace = ${version_namespace}"
@@ -152,7 +153,7 @@ jobs:
           fi
 
           echo "setting run_tests (on main branch or using run-tests label)"
-          run_tests="${{ github.event_name == 'push' && contains(github.event.pull_request.labels.*.name, 'run-tests') }}"
+          run_tests="${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-tests') }}"
           if [[ "${run_tests}" != true ]]; then
             echo "run-tests tag was not set, check branch name"
             run_tests="${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"

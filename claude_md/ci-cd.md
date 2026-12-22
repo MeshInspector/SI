@@ -51,8 +51,8 @@ is why the Ubuntu build, whose docker job enters the environment, runs for `dev`
 |---|---|
 | `full-ci` | A PR build that uploads: version namespace `pr-test`, its own draft, the python and C++ UI tests on Windows, the Ubuntu build. The way to test anything that touches a draft before merging. |
 | `skip-build` | Every job of `entrypoint.yml` is skipped. |
-| `full-build` | **Does nothing.** `setenv.yml` maps the output to `steps.set-outputs.outputs.full_buil` (typo) and never writes `full_build` to `$GITHUB_OUTPUT`, so `FULL_BUILD` is always false. |
-| `run-tests` | **Does nothing.** The condition is `github.event_name == 'push' && <PR labels>`, and a push carries no PR. Use `full-ci`. |
+| `full-build` | The Windows build builds Debug too, before Release (`FULL_BUILD`, also an input of a manual run). |
+| `run-tests` | The python tests, and on `dev` the C++ UI tests, in a PR build without `full-ci`: no draft, no upload. |
 
 - **Setting a label does not start a build; a push does** (`synchronize`). To re-run CI on a PR, push an empty
   commit **to that PR** — a new PR would build `main` without the change.
@@ -71,7 +71,7 @@ All of them run in the Windows build (`build-test-windows.yml`), Release only. H
 | What | When | How |
 |---|---|---|
 | **Unit tests**, `source/SmileInspectorTests` (gtest) | every `dev` build, with or without `full-ci` | built after the installer with `-p:BuildProjectReferences=false`, never shipped; seconds; result artifact `cpp-unit-tests` |
-| **Python tests**, `test_suite`: `test_batch.py`, `test_ui_links.py` | `RUN_TESTS`: a push to `main`, or `full-ci` | pytest, 30 min limit |
+| **Python tests**, `test_suite`: `test_batch.py`, `test_ui_links.py` | `RUN_TESTS`: a push to `main`, or a PR with `full-ci` or `run-tests` | pytest, 30 min limit |
 | **C++ UI tests**, `source/SmileInspectorUiTests` | `RUN_TESTS` and `dev` | the real app on Mesa `llvmpipe`; 20 min limit — a crashed app hangs the runner, the limit ends it; artifact `cpp-ui-tests` with the app log; durations on the run's summary |
 
 What the UI and python tests need on the runner: the Mesa `opengl32.dll` / `libgallium_wgl.dll` from
