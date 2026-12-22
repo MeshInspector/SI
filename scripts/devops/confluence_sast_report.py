@@ -86,7 +86,9 @@ def multipart(boundary, files):
             + content
             + b"\r\n"
         )
-    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="minorEdit"\r\n\r\ntrue\r\n'.encode())
+    # one flag per file: Confluence refuses any other number of them
+    for _ in files:
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="minorEdit"\r\n\r\ntrue\r\n'.encode())
     parts.append(f"--{boundary}--\r\n".encode())
     return b"".join(parts)
 
