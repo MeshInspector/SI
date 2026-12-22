@@ -10,7 +10,7 @@ folders of the path; a page id given with --parent-id skips the lookup.
 
 The bot authenticates with a scoped API token of an Atlassian service account, which only the API gateway
 (api.atlassian.com/ex/confluence/<cloud id>) accepts. The token needs read:page:confluence, write:page:confluence,
-read:folder:confluence (for the check of the path), read:attachment:confluence and write:attachment:confluence.
+read:folder:confluence (for the check of the path, which is skipped without it), read:attachment:confluence and write:attachment:confluence.
 
 Only the standard library: the job runs on a bare runner.
 
@@ -43,7 +43,7 @@ class Confluence:
         credentials = base64.b64encode(f"{email}:{token}".encode()).decode()
         self.headers = {"Authorization": f"Basic {credentials}", "Accept": "application/json"}
 
-    def request(self, method, path, query=None, body=None, files=None):
+    def request(self, method, path, query=None, body=None, files=None, allow_denied=False):
         url = self.base + path
         if query:
             url += "?" + urllib.parse.urlencode(query)
@@ -62,17 +62,13 @@ class Confluence:
             with urllib.request.urlopen(request, timeout=120) as response:
                 text = response.read().decode()
         except urllib.error.HTTPError as error:
+            if allow_denied and error.code in (401, 403):
+                return None
             sys.exit(f"{method} {path}: HTTP {error.code}\n{error.read().decode(errors='replace')[:2000]}")
         return json.loads(text) if text else {}
 
     def page(self, page_id):
         return self.request("GET", f"/api/v2/pages/{page_id}")
-
-    def title_of(self, ancestor):
-        kind = {"page": "pages", "folder": "folders"}.get(ancestor["type"])
-        if not kind:
-            return None
-        return self.request("GET", f"/api/v2/{kind}/{ancestor['id']}").get("title")
 
     def find_page(self, space_id, title):
         found = self.request("GET", "/api/v2/pages", {"space-id": space_id, "title": title, "status": "current"})
@@ -96,16 +92,33 @@ def multipart(boundary, files):
 
 
 def resolve_parent(confluence, space_id, path):
-    """The id of the last page of path, checked to sit under the rest of it."""
+    """The id of the last page of path, checked to sit under the rest of it.
+
+    The check walks up the parentId of each item: the ancestors endpoint needs a scope of its own
+    (read:hierarchical-content:confluence). A parent the token may not read ends the check with a warning only:
+    the title alone already names one page of the space."""
     *folders, title = [part.strip() for part in path.split("/") if part.strip()]
     page = confluence.find_page(space_id, title)
     if not page:
         sys.exit(f"No page '{title}' in space {space_id}")
-    ancestors = confluence.request("GET", f"/api/v2/pages/{page['id']}/ancestors").get("results", [])
-    titles = [confluence.title_of(ancestor) for ancestor in ancestors]
+
+    titles = []
+    item = confluence.page(page["id"])
+    while item and item.get("parentId") and len(titles) < 20:
+        kind = {"page": "pages", "folder": "folders"}.get(item.get("parentType"))
+        if not kind:
+            break
+        parent = confluence.request("GET", f"/api/v2/{kind}/{item['parentId']}", allow_denied=True)
+        if parent is None:
+            print(f"::warning::Cannot read the {item.get('parentType')} {item['parentId']} above '{title}' with this "
+                  f"token: its place under {' / '.join(folders)} is not checked")
+            return page["id"]
+        titles.append(parent.get("title"))
+        item = parent
+
     missing = [folder for folder in folders if folder not in titles]
     if missing:
-        sys.exit(f"Page '{title}' ({page['id']}) is not under {' / '.join(folders)}: its ancestors are {titles}")
+        sys.exit(f"Page '{title}' ({page['id']}) is not under {' / '.join(folders)}: above it are {titles}")
     return page["id"]
 
 
