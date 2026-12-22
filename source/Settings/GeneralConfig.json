@@ -3984,6 +3984,7 @@
       "checkCloseToGumDistance": 1.0, // mm; distance threshold for checkCloseToGum
       "checkCloseToNeighbor": true, // correctness check: report attachments closer than checkCloseToNeighborDistance mm to a neighboring tooth or its attachments
       "checkCloseToNeighborDistance": 1.7, // mm; distance threshold for checkCloseToNeighbor
+      "checkAllProblems": false, // correctness check: every problem of an attachment (slower); false stops checking an attachment at its first problem
       "checkAllStages": true, // correctness check over every stage, a problem shown with the first stage it is found on; false checks the current stage only (the gingiva is checked on the current stage always)
       "tooCloseHighlight": "Off", // too-close highlight mode of the Attachments dialog; values: FillAndOutline, FillOnly, OutlineOnly, Off; with highlightProblemsInScene the scene owns the fill and only the outline is drawn
       "highlightProblemsInScene": false, // highlight problem attachments in the scene at the shown stage

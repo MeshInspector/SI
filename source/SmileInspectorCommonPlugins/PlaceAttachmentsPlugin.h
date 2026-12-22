@@ -232,6 +232,10 @@ private:
 
     // Re-checks one attachment after it was placed, moved or re-ranged, and notifies on a problem.
     void recheckAttachment_( const std::shared_ptr<DataModel::Attachment>& attachment );
+    // Searches anew an attachment left with no problem once its pairs with the rechecked one were dropped
+    void recheckPartnerLeftWithoutProblems_(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& partner,
+        const AttachmentsCorrectness::CheckSettings& settings );
     void setTooCloseOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on );
     void readTooCloseHighlightFromConfig_();
     void applyProblemColors_();
