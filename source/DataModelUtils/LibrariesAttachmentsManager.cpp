@@ -44,6 +44,7 @@ std::vector<std::shared_ptr<DataModel::AttachmentsLibrary>> sCollectShapesRecurs
                 const std::string name = MR::utf8string( path.stem() );
 
                 DataModel::VolumeModificationParams params;
+                DataModel::AttachmentCheckExceptions checkExceptions;
 
                 // Try to load orientation data.
                 // If no data mesh should have been created with correct orientation.
@@ -54,6 +55,8 @@ std::vector<std::shared_ptr<DataModel::AttachmentsLibrary>> sCollectShapesRecurs
                     Json::Value root;
                     in >> root;
                     in.close();
+                    checkExceptions = DataModel::AttachmentCheckExceptions::fromJson(
+                        root, fmt::format( "Attachments library {}", PathUtils::pathToString( path ) ) );
                     if ( root.isMember( ATTACHMENT_BASIS ) )
                     {
                         DataModel::AttachmentBasis basis;
@@ -92,6 +95,7 @@ std::vector<std::shared_ptr<DataModel::AttachmentsLibrary>> sCollectShapesRecurs
                 shape->setMesh( std::move( loadedMesh ) );
                 shape->setShapeName( name );
                 shape->setVolumeModificationParams( params );
+                shape->setCheckExceptions( checkExceptions );
 
                 library->addShape( std::move( shape ) );
             }

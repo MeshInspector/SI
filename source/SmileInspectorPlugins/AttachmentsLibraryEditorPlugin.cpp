@@ -333,7 +333,18 @@ void AttachmentsLibraryEditorPlugin::exportOrientation_()
 
     const DataModel::AttachmentBasis& basis = attachmentBasis_.value();
 
+    // the shape may carry fields of its own beside the orientation, such as the checks it takes no part in
     Json::Value root;
+    std::error_code existsError;
+    if ( std::filesystem::exists( folder / file, existsError ) )
+    {
+        auto existingRoot = MR::deserializeJsonValue( folder / file );
+        if ( existingRoot && existingRoot->isObject() )
+            root = std::move( *existingRoot );
+        else
+            Logs::warn(
+                "Attachment shape json {} is not read, written anew", PathUtils::pathToString( folder / file ) );
+    }
     root[ATTACHMENT_BASIS] = MLHelpers::JsonReflection::serializeObject( basis );
     root[VOLUME_MODIFICATION_PARAMS] = MLHelpers::JsonReflection::serializeObject( volumeModificationParams_ );
 

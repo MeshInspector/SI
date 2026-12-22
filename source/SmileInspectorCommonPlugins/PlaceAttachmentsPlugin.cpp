@@ -603,6 +603,8 @@ bool PlaceAttachmentsPlugin::onMouseDown_( MR::MouseButton btn, int /*modifiers*
                 auto params = currentAttachmentShape_->getVolumeModificationParams();
                 attachment->setVolumeModificationType( params.defaultVolumeModificationType );
 
+                attachment->setCheckExceptions( currentAttachmentShape_->getCheckExceptions() );
+
                 if ( copiedVolumeType_ )
                     attachment->setVolumeModificationType( *copiedVolumeType_ );
                 if ( copiedRange_ )
