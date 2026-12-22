@@ -10549,8 +10549,8 @@ msgstr ""
 msgid "Show only attachments with problems"
 msgstr "Показывать только аттачменты с проблемами"
 
-msgid "Too close highlight"
-msgstr "Подсветка близких аттачментов"
+msgid "Problem highlight"
+msgstr "Подсветка проблемных аттачментов"
 
 msgid "Fill and outline"
 msgstr "Заливка и обводка"
