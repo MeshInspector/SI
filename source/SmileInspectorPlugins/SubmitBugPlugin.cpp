@@ -76,10 +76,7 @@ void SubmitBugPlugin::drawDialog( ImGuiContext* )
 
     auto flags = ImGuiWindowFlags_None;
     const auto popUpID = s_tr( "Submit bug" ) + "##fields";
-    if ( !ImGui::IsPopupOpen( popUpID.c_str() ) )
-    {
-        ImGui::OpenPopup( popUpID.c_str() );
-    }
+    ImGui::EnqueuePopup( popUpID.c_str() );
 
     if ( ImGui::BeginPopupModal( popUpID.c_str(), &dialogIsOpen_, flags ) )
     {
