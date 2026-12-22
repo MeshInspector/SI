@@ -1,9 +1,15 @@
 """Publishes the report of the MSVC static analysis (security-analysis.yml) to Confluence.
 
-One page per analyzed release, "SAST <tag>", under the page of its kind: Security Reports / SAST / Release for
-production and next, Security Reports / SAST / Dev for the rest. A second run on the same tag updates that page and
-its attachments instead of making another. The page holds the number of findings, the run it came from, the findings
-themselves and, attached, the report: StaticAnalysis_<version>.zip (the SARIF logs), findings.csv and run-info.txt.
+One page per analyzed release, "SAST <tag>", under the page of its kind: Security Reports / SAST / Release SAST for
+production and next, Security Reports / SAST / Dev SAST for the rest. A second run on the same tag updates that page
+and its attachments instead of making another. The page holds the number of findings, the run it came from, the
+findings themselves and, attached, the report: StaticAnalysis_<version>.zip (the SARIF logs), findings.csv and
+run-info.txt.
+
+The parent page keeps an index of them: a table after the anchor macro "sast-reports", a row per release - version,
+number of findings, date, commit, link to the page - the newest on top; a release run again gets its row replaced.
+The anchor and the table are added at the end of the page the first time; the rest of the page is left as people
+wrote it, and the table can be moved anywhere on the page together with its anchor.
 
 The parent page is found by its title, which Confluence keeps unique within a space, and checked to sit under the
 folders of the path; a page id given with --parent-id skips the lookup.
@@ -17,7 +23,7 @@ Only the standard library: the job runs on a bare runner.
 Usage:
     ATLASSIAN_EMAIL=... ATLASSIAN_TOKEN=... python3 scripts/devops/confluence_sast_report.py \
         --cloud-id <id> --site meshinspector.atlassian.net --space-id 393220 \
-        --parent-path "Security Reports/SAST/Dev" --report-dir report --zip StaticAnalysis_v1.2.3.4.zip \
+        --parent-path "Security Reports/SAST/Dev SAST" --report-dir report --zip StaticAnalysis_v1.2.3.4.zip \
         --tag v1.2.3.4-dev --environment dev --repository MeshInspector/SI --sha <sha> --run-url <url>
 """
 
@@ -27,6 +33,7 @@ import csv
 import html
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -36,6 +43,13 @@ from collections import Counter
 
 MAX_TABLE_ROWS = 500  # the rest of them stays in findings.csv
 
+INDEX_ANCHOR = "sast-reports"
+INDEX_HEADER = "<tr><th>Version</th><th>Findings</th><th>Date (UTC)</th><th>Commit</th><th>Report</th></tr>"
+ANCHOR_RE = re.compile(r'<ac:structured-macro\b[^>]*\bac:name="anchor"[^>]*>(?:(?!</ac:structured-macro>).)*</ac:structured-macro>', re.S)
+TABLE_RE = re.compile(r"<table\b.*?</table>", re.S)
+ROW_RE = re.compile(r"<tr\b.*?</tr>", re.S)
+TBODY_RE = re.compile(r"<tbody\b[^>]*>.*</tbody>", re.S)
+
 
 class Confluence:
     def __init__(self, cloud_id, email, token):
@@ -43,7 +57,8 @@ class Confluence:
         credentials = base64.b64encode(f"{email}:{token}".encode()).decode()
         self.headers = {"Authorization": f"Basic {credentials}", "Accept": "application/json"}
 
-    def request(self, method, path, query=None, body=None, files=None, allow_denied=False):
+    def request(self, method, path, query=None, body=None, files=None, tolerate=()):
+        """The json of the answer; None for an HTTP error listed in tolerate, any other one ends the script."""
         url = self.base + path
         if query:
             url += "?" + urllib.parse.urlencode(query)
@@ -62,7 +77,7 @@ class Confluence:
             with urllib.request.urlopen(request, timeout=120) as response:
                 text = response.read().decode()
         except urllib.error.HTTPError as error:
-            if allow_denied and error.code in (401, 403):
+            if error.code in tolerate:
                 return None
             sys.exit(f"{method} {path}: HTTP {error.code}\n{error.read().decode(errors='replace')[:2000]}")
         return json.loads(text) if text else {}
@@ -110,7 +125,7 @@ def resolve_parent(confluence, space_id, path):
         kind = {"page": "pages", "folder": "folders"}.get(item.get("parentType"))
         if not kind:
             break
-        parent = confluence.request("GET", f"/api/v2/{kind}/{item['parentId']}", allow_denied=True)
+        parent = confluence.request("GET", f"/api/v2/{kind}/{item['parentId']}", tolerate=(401, 403))
         if parent is None:
             print(f"::warning::Cannot read the {item.get('parentType')} {item['parentId']} above '{title}' with this "
                   f"token: its place under {' / '.join(folders)} is not checked")
@@ -204,12 +219,62 @@ def page_body(args, findings, info):
     return "".join(out)
 
 
+def index_row(args, title, count, info):
+    commit = f"https://github.com/{args.repository}/commit/{args.sha}"
+    return (
+        f"<tr><td>{e(args.tag)}</td>"
+        f"<td>{status_macro(str(count), 'Red' if count else 'Green')}</td>"
+        f"<td>{e(info.get('Date (UTC)', ''))}</td>"
+        f"<td>{link(commit, args.sha[:10])}</td>"
+        f'<td><ac:link><ri:page ri:content-title="{e(title)}" /></ac:link></td></tr>'
+    )
+
+
+def updated_index(body, title, row):
+    """body with row on top of the index table, in place of the row of the same report if there is one."""
+    anchor = next((match for match in ANCHOR_RE.finditer(body) if f">{INDEX_ANCHOR}<" in match.group(0)), None)
+    new_table = f"<table><tbody>{INDEX_HEADER}{row}</tbody></table>"
+    if anchor is None:
+        macro = f'<ac:structured-macro ac:name="anchor"><ac:parameter ac:name="">{INDEX_ANCHOR}</ac:parameter></ac:structured-macro>'
+        return body + "<h2>Reports</h2>" + macro + new_table
+    table = TABLE_RE.search(body, anchor.end())
+    if table is None:
+        return body[:anchor.end()] + new_table + body[anchor.end():]
+
+    old = table.group(0)
+    marker = f'ri:content-title="{e(title)}"'
+    rows = [r for r in ROW_RE.findall(old) if marker not in r]
+    header = [r for r in rows if "<th" in r] or [INDEX_HEADER]
+    data = [r for r in rows if "<th" not in r]
+    tbody = "<tbody>" + "".join(header) + row + "".join(data) + "</tbody>"
+    new = TBODY_RE.sub(lambda _: tbody, old, count=1) if TBODY_RE.search(old) else new_table
+    return body[:table.start()] + new + body[table.end():]
+
+
+def update_index(confluence, parent_id, title, row, run_url):
+    # another run may write the page in between: its version then no longer follows ours, and we read it again
+    for _ in range(5):
+        parent = confluence.request("GET", f"/api/v2/pages/{parent_id}", {"body-format": "storage"})
+        body = updated_index(parent["body"]["storage"]["value"], title, row)
+        written = confluence.request("PUT", f"/api/v2/pages/{parent_id}", tolerate=(409,), body={
+            "id": parent_id,
+            "status": "current",
+            "title": parent["title"],
+            "body": {"representation": "storage", "value": body},
+            "version": {"number": parent["version"]["number"] + 1, "message": f"{title}: {run_url}"},
+        })
+        if written is not None:
+            print(f"Index of '{parent['title']}' ({parent_id}) updated")
+            return
+    sys.exit(f"Could not update the index of page {parent_id}: it kept changing")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--cloud-id", required=True)
     parser.add_argument("--site", required=True, help="e.g. meshinspector.atlassian.net, for the link to the page")
     parser.add_argument("--space-id", required=True)
-    parser.add_argument("--parent-path", required=True, help="Security Reports/SAST/Dev")
+    parser.add_argument("--parent-path", required=True, help="Security Reports/SAST/Dev SAST")
     parser.add_argument("--parent-id", default="", help="skips the lookup of --parent-path")
     parser.add_argument("--report-dir", required=True, help="holds findings.csv and run-info.txt")
     parser.add_argument("--zip", required=True)
@@ -261,6 +326,8 @@ def main():
     # PUT creates an attachment or adds a version to the one of the same name
     confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
     print(f"Attached {', '.join(name for name, _ in files)}")
+
+    update_index(confluence, parent_id, title, index_row(args, title, len(findings), info), args.run_url)
 
     url = f"https://{args.site}/wiki/pages/viewpage.action?pageId={page['id']}"
     webui = page.get("_links", {}).get("webui")

@@ -13,12 +13,13 @@ name: Security analysis
 #   so for every production and next build (job security-analysis), after versioning-and-release-url.
 #
 # The report is also published to Confluence (scripts/devops/confluence_sast_report.py): a page "SAST <tag>" with the
-# number of findings and the report files attached, under Security Reports / SAST / Release for production and next,
-# under Security Reports / SAST / Dev for the rest. Needs the secret ATLASSIAN_CI_BOT_API_TOKEN and the vars
-# ATLASSIAN_* / CONFLUENCE_*; without the token the step is skipped with a warning. The parent pages are found by
-# title unless CONFLUENCE_SAST_RELEASE_PAGE_ID / CONFLUENCE_SAST_DEV_PAGE_ID name them.
+# number of findings and the report files attached, and a row for it in the index table of its parent page -
+# Security Reports / SAST / Release SAST for production and next, Security Reports / SAST / Dev SAST for the rest.
+# Needs the secret ATLASSIAN_CI_BOT_API_TOKEN and the vars ATLASSIAN_* / CONFLUENCE_*; without the token the step is
+# skipped with a warning. The parent pages are found by title unless CONFLUENCE_SAST_RELEASE_PAGE_ID /
+# CONFLUENCE_SAST_DEV_PAGE_ID name them.
 #
-# Analysis warnings do not fail the run; a build error does. A full run is ~40 min in CI, MeshLib's build from
+# Analysis warnings do not fail the run; a build error does. A full run is 40-55 min in CI, MeshLib's build from
 # scratch included.
 
 on:
@@ -342,14 +343,14 @@ jobs:
           ATLASSIAN_EMAIL: ${{ vars.ATLASSIAN_CI_BOT_EMAIL }}
         run: |
           case "${ENVIRONMENT}" in
-            production|next) kind=Release; parent_id='${{ vars.CONFLUENCE_SAST_RELEASE_PAGE_ID }}' ;;
-            *)               kind=Dev;     parent_id='${{ vars.CONFLUENCE_SAST_DEV_PAGE_ID }}' ;;
+            production|next) parent='Release SAST'; parent_id='${{ vars.CONFLUENCE_SAST_RELEASE_PAGE_ID }}' ;;
+            *)               parent='Dev SAST';     parent_id='${{ vars.CONFLUENCE_SAST_DEV_PAGE_ID }}' ;;
           esac
           python3 scripts/devops/confluence_sast_report.py \
             --cloud-id '${{ vars.ATLASSIAN_CLOUD_ID }}' \
             --site '${{ vars.ATLASSIAN_SITE }}' \
             --space-id '${{ vars.CONFLUENCE_SPACE_ID }}' \
-            --parent-path "Security Reports/SAST/${kind}" \
+            --parent-path "Security Reports/SAST/${parent}" \
             --parent-id "${parent_id}" \
             --report-dir report \
             --zip "${ASSET}" \
