@@ -16,6 +16,9 @@ from pathlib import Path
 from sbom_common import (MESHLIB, MESHLIB_ROOT, REPO_ROOT, ROOT, file_entry, git, in_tree_package, load_sources,
                          relationship, root_license, root_package, write_document)
 
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from not_shipped import is_shipped  # noqa: E402
+
 MESHLIB_GENERATOR = REPO_ROOT / MESHLIB / "scripts" / "sbom" / "generate_sbom.py"
 MESHLIB_REQUIREMENTS = REPO_ROOT / MESHLIB / "requirements" / "windows.txt"
 
@@ -42,10 +45,11 @@ def port_names(path):
 def shipped_libraries(folder):
     """lower-case file name -> path of every library the installer takes from `folder`.
 
-    The same files scripts/build_installer_folder.py copies: the DLLs beside the executable and whatever lies
-    under meshlib/, the Python module.
+    The same files scripts/build_installer_folder.py copies: the DLLs beside the executable, without the ones
+    not_shipped.py names, and whatever lies under meshlib/, the Python module.
     """
-    found = [*folder.glob("*.dll"), *(p for p in (folder / "meshlib").rglob("*") if p.suffix.lower() in (".dll", ".pyd"))]
+    found = [*(p for p in folder.glob("*.dll") if is_shipped(p.name)),
+             *(p for p in (folder / "meshlib").rglob("*") if p.suffix.lower() in (".dll", ".pyd"))]
     if not found:
         sys.exit(f"no libraries in {folder}: is it the folder of a finished build?")
     return {p.name.lower(): p for p in found}
