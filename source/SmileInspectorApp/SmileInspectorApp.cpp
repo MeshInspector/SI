@@ -49,19 +49,19 @@ void setupEnvironment()
 namespace
 {
 
-// A batch mode moved to SmileInspectorConsole: an old script that still asks the application for it is told where,
-// rather than the flag passed to the viewer and the window opened instead. Empty - none is asked for
+// Old batch flag, now a scenario: an old script that still asks for it is told the run that replaced it, rather than
+// the flag passed to the viewer and the window opened instead. Empty - none is asked for
 std::string sMovedBatchMode( const int argc, char** argv )
 {
     constexpr std::pair<std::string_view, std::string_view> cMoved[] = {
-        { "--import-cases", "SmileInspectorConsole -import-cases --cases-root <dir>" },
-        { "--export-for-ml",
-          "SmileInspectorConsole -save --cases-root <dir> --export-folder <dir>/ml-export --ml-basis" },
-        { "--alveolar-stats", "SmileInspectorConsole -alveolar-stats --cases-root <dir>" } };
+        { "--import-cases", "--run import-cases --cases-root <dir>" },
+        { "--export-for-ml", "--run save --no-sign-in --cases-root <dir> --export-folder <dir>/ml-export --ml-basis" },
+        { "--alveolar-stats", "--run alveolar-stats --no-sign-in --cases-root <dir>" } };
     for ( int i = 1; i < argc; ++i )
-        for ( const auto& [flag, console] : cMoved )
+        for ( const auto& [flag, run] : cMoved )
             if ( argv[i] == flag )
-                return std::string( flag ) + " moved to " + std::string( console ) + ".";
+                return std::string( flag ) + " is a scenario now: " + std::string( run ) +
+                    ", here or in SmileInspectorConsole.";
     return {};
 }
 

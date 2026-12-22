@@ -54,7 +54,7 @@ for /f "usebackq delims=" %%N in ("%CASE_LIST_FILE%") do (
   echo [!TOTAL!/!LIST_TOTAL!] update-main-only: "!CASE_PATH!"
   echo [!TOTAL!/!LIST_TOTAL!] update-main-only: "!CASE_PATH!" >> "%LOGFILE%"
 
-  SmileInspectorConsole.exe -open --case "!CASE_PATH!" --update-main-only
+  SmileInspectorConsole.exe -open --no-sign-in --case "!CASE_PATH!" --update-main-only
   set "RC=!ERRORLEVEL!"
 
   if "!RC!"=="0" (

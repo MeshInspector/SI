@@ -19,5 +19,5 @@ if not exist "SmileInspectorConsole.exe" (
   exit /b 1
 )
 
-SmileInspectorConsole.exe -alveolar-stats --cases-root "%CASES_DIR%" --log-level info
+SmileInspectorConsole.exe -alveolar-stats --no-sign-in --cases-root "%CASES_DIR%" --log-level info
 exit /b %ERRORLEVEL%

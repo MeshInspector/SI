@@ -1,5 +1,8 @@
 #pragma once
 
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
+
 #include "DataModel/JawType.h"
 
 #include "MRMesh/MRExpected.h"
@@ -9,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
 /// Load tooth meshes from a folder (non-recursive); filenames must contain `tooth_<N>` with universal number N (1-32).
@@ -104,4 +107,6 @@ MR::Expected<void> writeStagingCollisionReport(
     const std::filesystem::path& casePath, const std::filesystem::path& outputFolder, StagingForCollisionReport staging,
     const std::optional<CollisionResolveOptions>& resolve = std::nullopt );
 
-} // namespace SmileInspectorConsole
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__

@@ -252,6 +252,17 @@ def test_matching_service_without_upload(run_exe, tmp_path):
     assert_case_saved(tmp_path, report)
 
 
+@pytest.mark.timeout(300)
+def test_mode_from_task(run_exe, tmp_path):
+    # a mode of the console is a scenario too: both applications run it from a task, on the local configuration
+    process, report = run_task(run_exe, tmp_path, example_task("console_save_ml.json"))
+    assert process.returncode == SUCCESS, output_text(process)
+    assert report is not None
+    check.equal(report.get("status"), "ok", report.get("error"))
+    check.equal(report.get("task"), "save")
+    check.is_true(report.get("files"), "the report lists the ML pack it wrote")
+
+
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
 def test_screenshots_from_task(si_exe_path, tmp_path):

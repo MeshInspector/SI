@@ -14,6 +14,6 @@ REM ---------------------------------------------------------------------------
 REM --- edit path ---
 set "CASE_ZIP=C:\console-cases\output\CASE1.zip"
 
-SmileInspectorConsole.exe -reset --case "%CASE_ZIP%"
+SmileInspectorConsole.exe -reset --no-sign-in --case "%CASE_ZIP%"
 
 pause

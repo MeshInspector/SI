@@ -1,3 +1,6 @@
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
+
 #include "AlveolarStatsMode.h"
 
 #include "CaseConsoleOps.h"
@@ -58,7 +61,7 @@ std::string sAlveolarStatsOfCase(
     Json::Value caseJson( Json::objectValue );
     caseJson["caseFile"] = PathUtils::pathToString( casePath.filename() );
     std::string status;
-    if ( const auto opened = SmileInspectorConsole::openCaseSync( casePath ); !opened )
+    if ( const auto opened = ConsoleTask::openCaseSync( casePath ); !opened )
     {
         status = "failed";
         caseJson["error"] = "open failed: " + opened.error();
@@ -99,11 +102,11 @@ std::string sAlveolarStatsOfCase(
 
 } // namespace
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
 // Cases of --case or --cases-root into one json; counts go to the report
-RunResult alveolarStats( Args& args )
+MR::Expected<void> alveolarStats( const ModeArgs& args, Report& report )
 {
     // a bare file name has no folder to put the json beside: absolute first, its folder then
     std::error_code ec;
@@ -115,7 +118,7 @@ RunResult alveolarStats( Args& args )
     {
         auto listed = zipCases( sourceFolder );
         if ( !listed )
-            return failure( listed.error() );
+            return MR::unexpected( listed.error() );
         cases = std::move( *listed );
     }
     else
@@ -143,20 +146,22 @@ RunResult alveolarStats( Args& args )
         const auto status = sAlveolarStatsOfCase( cases[i], args.allJawPairs, root["cases"] );
         ( status == "ok" ? ok : status == "skipped" ? skipped : failed ) += 1;
         if ( const auto res = write(); !res )
-            return failure( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
+            return MR::unexpected( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
     }
     if ( const auto res = write(); !res )
-        return failure( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
+        return MR::unexpected( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
     Logs::info(
         "Alveolar stats: OK={} SKIP={} FAIL={} (of {}) into {}", ok, skipped, failed, cases.size(),
         PathUtils::pathToString( outFile ) );
-    args.report.fields["cases"]["ok"] = Json::UInt64( ok );
-    args.report.fields["cases"]["skipped"] = Json::UInt64( skipped );
-    args.report.fields["cases"]["failed"] = Json::UInt64( failed );
-    args.report.fields["out_file"] = PathUtils::pathToString( outFile );
+    report.fields["cases"]["ok"] = Json::UInt64( ok );
+    report.fields["cases"]["skipped"] = Json::UInt64( skipped );
+    report.fields["cases"]["failed"] = Json::UInt64( failed );
+    report.fields["out_file"] = PathUtils::pathToString( outFile );
     if ( failed > 0 )
-        return { ConsoleTask::ExitCode::Failure, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+        return MR::unexpected( fmt::format( "{} of {} cases failed", failed, cases.size() ) );
     return {};
 }
 
-} // namespace SmileInspectorConsole
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__

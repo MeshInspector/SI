@@ -6,13 +6,9 @@ project (SmileInspectorConsole CXX)
 
 set(SOURCES
   SmileInspectorConsoleMain.cpp
-  AlveolarStatsMode.cpp
-  CaseConsoleOps.cpp
-  ImportCasesMode.cpp
-  MlExportMode.cpp
   RunScenarioMode.cpp
 )
-set(HEADERS AlveolarStatsMode.h CaseConsoleOps.h ConsoleArgs.h ImportCasesMode.h MlExportMode.h RunScenarioMode.h SmileInspectorConsoleVersion.h)
+set(HEADERS RunScenarioMode.h SmileInspectorConsoleVersion.h)
 
 if(NOT MR_EMSCRIPTEN)
   add_executable(SmileInspectorConsole ${SOURCES} ${HEADERS})

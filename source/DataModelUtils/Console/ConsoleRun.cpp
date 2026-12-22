@@ -58,6 +58,8 @@ struct RunState
     ConsoleTask::Report report;
     Json::Value taskConfig;
     std::optional<ConsoleTask::ExitCode> exitCode;
+    // work that hangs is left behind: process ends without waiting for it
+    bool hungWork = false;
     std::optional<ConsoleTask::RunHost> host;
     // owns context of running scenario for whole run: its callbacks capture raw `this`
     std::unique_ptr<RunContext> context;
@@ -123,16 +125,13 @@ void sRecordEnd( const ConsoleTask::ExitCode code, const std::string& message )
     sRun().report.write( code == ConsoleTask::ExitCode::Success, message );
 }
 
-MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleTask::RunRequest& req )
+// Keys of workflow scenario, metadata of caller included
+MR::Expected<void> sLoadWorkflowFields(
+    ConsoleTask::Reader& task, ConsoleTask::RunRequest& req, Json::Value& droppedConfig )
 {
-    auto loaded = ConsoleTask::Reader::load( taskPath );
-    if ( !loaded )
-        return MR::unexpected( loaded.error() );
-    auto& task = *loaded;
     const Json::Value& metadata = task.json()["metadata"];
     if ( !metadata.isNull() && !metadata.isObject() )
         return MR::unexpected( std::string( "\"metadata\": expected an object" ) );
-
     auto& run = sRun();
     auto& params = req.params;
     task.text( "case_id", params.cmsCaseId );
@@ -150,21 +149,12 @@ MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleTask
             task.path( name, *dst );
     }
     task.path( "output_directory", params.outputDirectory );
-    task.path( "output_status", run.report.statusPath );
     task.text( "scan_format", params.scanFormat );
     task.text( "stop_after", req.stopAfter );
-    // as --run names it; both given must agree
-    std::string scenario;
-    task.text( "scenario", scenario );
-    if ( !scenario.empty() && !req.scenario.empty() && scenario != req.scenario )
-        task.fail( "\"scenario\" '" + scenario + "' of the task differs from --run '" + req.scenario + "'" );
-    else if ( !scenario.empty() )
-        req.scenario = scenario;
     task.flag( "charge_export", params.chargeExport );
     // left unset where task does not name them: scenario does as it does by itself
     task.flag( "create_cms_case", params.createCmsCase );
     task.flag( "upload_result", params.uploadResult );
-    Json::Value droppedConfig( Json::arrayValue );
     for ( const Json::Value* source : { &task.json(), &metadata } )
     {
         if ( source->isNull() )
@@ -174,17 +164,54 @@ MR::Expected<void> sLoadTask( const std::filesystem::path& taskPath, ConsoleTask
         task.text( *source, "caseName", params.caseName );
         task.config( *source, run.taskConfig, source == &metadata ? &cMetadataConfigKeys : nullptr, droppedConfig );
     }
+    run.report.caseName = params.caseName;
+    run.report.outputDirectory = params.outputDirectory;
+    if ( metadata.isObject() )
+        if ( const auto unknown = ConsoleTask::unknownMembers( metadata, cMetadataFields ); !unknown.empty() )
+            run.report.unknownFields["metadata"] = unknown;
+    return {};
+}
+
+// Common keys and host's, then those of scenario: of workflow where it reads them, its own
+MR::Expected<void> sLoadTask(
+    const std::filesystem::path& taskPath, ConsoleTask::RunRequest& req, const ConsoleTask::ReadHostTask& readHostTask )
+{
+    auto loaded = ConsoleTask::Reader::load( taskPath );
+    if ( !loaded )
+        return MR::unexpected( loaded.error() );
+    auto& task = *loaded;
+    auto& run = sRun();
+    task.path( "output_status", run.report.statusPath );
+    // as --run names it; both given must agree
+    std::string scenarioName;
+    task.text( "scenario", scenarioName );
+    if ( !scenarioName.empty() && !req.scenario.empty() && scenarioName != req.scenario )
+        task.fail( "\"scenario\" '" + scenarioName + "' of the task differs from --run '" + req.scenario + "'" );
+    else if ( !scenarioName.empty() )
+        req.scenario = scenarioName;
+    // unknown scenario is refused by checkRunRequest
+    ConsoleTask::IConsoleScenario* const scenario = ConsoleTask::findConsoleScenario( req.scenario );
+    std::vector<std::string> known = { "scenario", "config", "output_status", ConsoleTask::NO_SIGN_IN_KEY };
+    task.flag( ConsoleTask::NO_SIGN_IN_KEY, req.noSignIn );
+    Json::Value droppedConfig( Json::arrayValue );
+    if ( scenario && !scenario->readsScenarioParams() )
+        task.config( task.json(), run.taskConfig, nullptr, droppedConfig );
+    else
+    {
+        if ( const auto r = sLoadWorkflowFields( task, req, droppedConfig ); !r )
+            return r;
+        known.insert( known.end(), cTaskFields.begin(), cTaskFields.end() );
+    }
+    if ( scenario )
+        scenario->readTask( task, known );
+    if ( readHostTask )
+        readHostTask( task, known );
     if ( const auto r = task.result(); !r )
         return r;
 
     run.report.task = req.scenario;
-    run.report.caseName = params.caseName;
-    run.report.outputDirectory = params.outputDirectory;
-    if ( const auto unknown = ConsoleTask::unknownMembers( task.json(), cTaskFields ); !unknown.empty() )
+    if ( const auto unknown = ConsoleTask::unknownMembers( task.json(), known ); !unknown.empty() )
         run.report.unknownFields["task"] = unknown;
-    if ( metadata.isObject() )
-        if ( const auto unknown = ConsoleTask::unknownMembers( metadata, cMetadataFields ); !unknown.empty() )
-            run.report.unknownFields["metadata"] = unknown;
     if ( !droppedConfig.empty() )
         run.report.unknownFields["metadata.config"] = droppedConfig;
     if ( !run.report.unknownFields.empty() )
@@ -578,8 +605,18 @@ public:
             } );
     }
 
+    const Threading::MainThread& mainThread() const override { return host_.mainThread; }
+
+    ConsoleTask::Report& report() override { return sRun().report; }
+
     void succeed( const std::string& message ) override { finish_( ConsoleTask::ExitCode::Success, message ); }
     void fail( const std::string& message ) override { finish_( ConsoleTask::ExitCode::Failure, message ); }
+    void failOnHungWork( const std::string& message ) override
+    {
+        if ( !done_ )
+            sRun().hungWork = true;
+        finish_( ConsoleTask::ExitCode::Failure, message );
+    }
 private:
     // nothing to do without output directory
     MR::Expected<void> saveToOutputDirectory_()
@@ -744,7 +781,8 @@ private:
                 Logs::warn( "Console run: unlockCase failed for {}: {}", cmsCloudId_, r.error() );
             cmsCaseLocked_ = false;
         }
-        if ( DataModel::isCaseOpened() )
+        // work left behind may still hold case
+        if ( DataModel::isCaseOpened() && !sRun().hungWork )
             CaseManagement::closeCase( true );
         host_.exit( code );
     }
@@ -779,6 +817,23 @@ RunState& sRun()
 {
     static RunState run;
     return run;
+}
+
+// -<name> of scenario registered, as -save; one dash only
+bool sIsShortScenarioFlag( const std::string_view arg )
+{
+    return arg.size() > 1 && arg[0] == '-' && arg[1] != '-' &&
+        ConsoleTask::findConsoleScenario( std::string( arg.substr( 1 ) ) );
+}
+
+// Flags every scenario takes: --no-sign-in, and of session, which checkRunRequest refuses beside it
+const std::vector<ConsoleTask::Option<ConsoleTask::RunRequest>>& sCommonOptions()
+{
+    static const auto options = ConsoleTask::withSessionOptions<ConsoleTask::RunRequest>(
+        { { .flag = ConsoleTask::NO_SIGN_IN_FLAG,
+            .key = ConsoleTask::NO_SIGN_IN_KEY,
+            .on = &ConsoleTask::RunRequest::noSignIn } } );
+    return options;
 }
 
 } // namespace
@@ -841,25 +896,75 @@ const std::vector<Option<RunRequest>>& runOptions()
     return options;
 }
 
+void findRunScenario( const int argc, char** argv, RunArgs& args )
+{
+    for ( int i = 1; i < argc; ++i )
+    {
+        const std::string_view arg = argv[i];
+        std::string name;
+        if ( matchesFlag( arg, "--run" ) || matchesFlag( arg, "--task" ) )
+        {
+            const bool task = matchesFlag( arg, "--task" );
+            const auto value = takeFlagValue( argc, argv, i, task ? "--task" : "--run" );
+            if ( !value )
+                return;
+            if ( !task )
+                name = *value;
+            else if ( const auto loaded = Reader::load( PathUtils::stringToPath( *value ) ) )
+            {
+                const Json::Value& scenario = loaded->json()["scenario"];
+                name = scenario.isString() ? scenario.asString() : std::string{};
+            }
+        }
+        else if ( sIsShortScenarioFlag( arg ) )
+            name = arg.substr( 1 );
+        // first named rules: takeRunArg refuses another
+        if ( IConsoleScenario* const scenario = findConsoleScenario( name ) )
+        {
+            args.scenario = scenario;
+            return;
+        }
+    }
+}
+
 MR::Expected<bool> takeRunArg( const int argc, char** argv, int& i, RunArgs& args )
 {
     const std::string_view arg = argv[i];
-    if ( matchesFlag( arg, "--task" ) || matchesFlag( arg, "--run" ) )
+    const bool shortFlag = sIsShortScenarioFlag( arg );
+    if ( matchesFlag( arg, "--task" ) || matchesFlag( arg, "--run" ) || shortFlag )
     {
         const bool task = matchesFlag( arg, "--task" );
-        auto value = takeFlagValue( argc, argv, i, task ? "--task" : "--run" );
+        auto value = shortFlag ? MR::Expected<std::string>( std::string( arg.substr( 1 ) ) )
+                               : takeFlagValue( argc, argv, i, task ? "--task" : "--run" );
         if ( !value )
             return MR::unexpected( value.error() );
         if ( task )
         {
             args.taskPath = PathUtils::stringToPath( *value );
             args.anyGiven = true;
+            return true;
         }
-        else
-        {
-            args.runGiven = true;
-            args.request.scenario = *value;
-        }
+        if ( !args.request.scenario.empty() && args.request.scenario != *value )
+            return MR::unexpected(
+                fmt::format( "Use only one scenario: '{}' and '{}' were given.", args.request.scenario, *value ) );
+        args.runGiven = true;
+        args.request.scenario = *value;
+        return true;
+    }
+    // not a parameter of scenario: may go beside task
+    if ( const auto common = takeOption( argc, argv, i, sCommonOptions(), args.request ); !common || *common )
+    {
+        if ( !common )
+            return MR::unexpected( common.error() );
+        args.anyGiven = true;
+        return true;
+    }
+    if ( args.scenario && !args.scenario->readsScenarioParams() )
+    {
+        const auto own = args.scenario->takeOption( argc, argv, i );
+        if ( !own || !*own )
+            return own;
+        args.anyGiven = args.scenarioFlagGiven = true;
         return true;
     }
     // switches: there is what they turn on; left unset unless given, so no member switch of table
@@ -886,14 +991,14 @@ bool isRunAsked( const RunArgs& args )
     return args.runGiven || !args.taskPath.empty();
 }
 
-MR::Expected<void> finishRunArgs( RunArgs& args )
+MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTask )
 {
     if ( !args.taskPath.empty() )
     {
         if ( args.scenarioFlagGiven )
             return MR::unexpected(
                 std::string( "--task carries the parameters of the scenario: give them in the file, not as flags." ) );
-        if ( const auto loaded = sLoadTask( args.taskPath, args.request ); !loaded )
+        if ( const auto loaded = sLoadTask( args.taskPath, args.request, readHostTask ); !loaded )
         {
             sRun().report.write( false, loaded.error() );
             return loaded;
@@ -902,6 +1007,8 @@ MR::Expected<void> finishRunArgs( RunArgs& args )
     const auto checked = checkRunRequest( args.request );
     if ( !checked )
         sRun().report.write( false, checked.error() );
+    else if ( args.request.noSignIn )
+        WebServices::turnOffWebAuthorization();
     return checked;
 }
 
@@ -925,7 +1032,12 @@ MR::Expected<void> checkRunRequest( RunRequest& request )
                 fmt::join( consoleScenarioNames(), ", " ) ) );
     if ( const auto valid = scenario->validate( request.params ); !valid )
         return valid;
-    return checkSession( request.session );
+    const auto& session = request.session;
+    if ( request.noSignIn &&
+         !( session.email.empty() && session.refreshToken.empty() && session.accessToken.empty() &&
+            session.serviceToken.empty() ) )
+        return MR::unexpected( std::string( "--no-sign-in signs in nowhere: --email and the tokens are not for it." ) );
+    return checkSession( session );
 }
 
 void setRunHost( RunHost host )
@@ -942,8 +1054,9 @@ void startRun( RunRequest request )
     if ( !scenario )
         return endRun( ExitCode::WrongArguments, "unknown scenario '" + request.scenario + "'." );
     Logs::info( "Console run: scenario '{}'.", request.scenario );
-    if ( const auto r = sAuthorizeHeadless(); !r )
-        return endRun( ExitCode::AuthorizationFailed, r.error() );
+    if ( !request.noSignIn )
+        if ( const auto r = sAuthorizeHeadless(); !r )
+            return endRun( ExitCode::AuthorizationFailed, r.error() );
     run.context = std::make_unique<RunContext>( std::move( request.params ), *run.host );
     scenario->run( *run.context );
 }
@@ -963,6 +1076,11 @@ const Json::Value& runConfig()
 std::optional<ExitCode> runExitCode()
 {
     return sRun().exitCode;
+}
+
+bool runLeftHungWork()
+{
+    return sRun().hungWork;
 }
 
 } // namespace ConsoleTask

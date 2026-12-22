@@ -1,3 +1,6 @@
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
+
 #include "MlExportMode.h"
 
 #include "CaseConsoleOps.h"
@@ -15,7 +18,7 @@ MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
     const std::filesystem::path& casePath, const std::filesystem::path& exportFolder, const bool mlBasis,
     Ml::ExportForMlOptions options )
 {
-    if ( auto r = SmileInspectorConsole::openCaseSync( casePath ); !r )
+    if ( auto r = ConsoleTask::openCaseSync( casePath ); !r )
         return MR::unexpected( r.error() );
     if ( mlBasis )
     {
@@ -28,12 +31,12 @@ MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
 }
 
 // Every *.zip of the folder, in name order; counts go to the report
-SmileInspectorConsole::RunResult sExportCasesForMl(
-    SmileInspectorConsole::Args& args, const Ml::ExportForMlOptions& options )
+MR::Expected<void> sExportCasesForMl(
+    const ConsoleTask::ModeArgs& args, const Ml::ExportForMlOptions& options, ConsoleTask::Report& report )
 {
-    const auto listed = SmileInspectorConsole::zipCases( args.casesRoot );
+    const auto listed = ConsoleTask::zipCases( args.casesRoot );
     if ( !listed )
-        return SmileInspectorConsole::failure( listed.error() );
+        return MR::unexpected( listed.error() );
     const auto& cases = *listed;
 
     size_t ok = 0, skipped = 0, failed = 0;
@@ -60,20 +63,20 @@ SmileInspectorConsole::RunResult sExportCasesForMl(
         "Export for ML: OK={} SKIP={} FAIL={} (of {}) under {}", ok, skipped, failed, cases.size(),
         PathUtils::pathToString( args.exportFolder ) );
     Logs::info( "{}", summary );
-    args.report.fields["cases"]["ok"] = Json::UInt64( ok );
-    args.report.fields["cases"]["skipped"] = Json::UInt64( skipped );
-    args.report.fields["cases"]["failed"] = Json::UInt64( failed );
+    report.fields["cases"]["ok"] = Json::UInt64( ok );
+    report.fields["cases"]["skipped"] = Json::UInt64( skipped );
+    report.fields["cases"]["failed"] = Json::UInt64( failed );
     if ( failed > 0 )
-        return { ConsoleTask::ExitCode::Failure, fmt::format( "{} of {} cases failed", failed, cases.size() ) };
+        return MR::unexpected( fmt::format( "{} of {} cases failed", failed, cases.size() ) );
     return {};
 }
 
 } // namespace
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
-RunResult exportForMl( Args& args )
+MR::Expected<void> exportForMl( const ModeArgs& args, Report& report )
 {
     Ml::ExportForMlOptions mlOpt;
     mlOpt.exportMeshes = !args.noExportMeshes;
@@ -88,7 +91,7 @@ RunResult exportForMl( Args& args )
     {
         if ( !std::filesystem::is_regular_file( *args.revisionsJsonPath ) )
         {
-            return failure(
+            return MR::unexpected(
                 fmt::format(
                     "--revisions must be an existing JSON file: {}.",
                     PathUtils::pathToString( *args.revisionsJsonPath ) ) );
@@ -97,15 +100,19 @@ RunResult exportForMl( Args& args )
     }
 
     if ( !args.casesRoot.empty() )
-        return sExportCasesForMl( args, mlOpt );
+        return sExportCasesForMl( args, mlOpt, report );
     const auto r = sExportCaseForMl( args.casePath, args.exportFolder, args.mlBasis, mlOpt );
     if ( !r )
-        return failure( r.error() );
+        return MR::unexpected( r.error() );
     if ( *r == Ml::ExportOutcome::NoFinalPosSignal )
-        return failure( "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." );
+        return MR::unexpected(
+            std::string(
+                "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." ) );
     // export writes into folder of its own, named as case file
-    args.report.outputDirectory = args.exportFolder / DataModel::Case::instance().getCaseFileName();
+    report.outputDirectory = args.exportFolder / DataModel::Case::instance().getCaseFileName();
     return {};
 }
 
-} // namespace SmileInspectorConsole
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__

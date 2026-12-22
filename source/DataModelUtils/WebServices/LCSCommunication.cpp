@@ -585,6 +585,8 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
     const auto lcsUrl = url();
     if ( lcsUrl.empty() )
         return MR::unexpected( "LCS is turned off, has no address, or environment has no LCS presets" );
+    if ( !WebServices::isWebAuthorizationEnabled() )
+        return MR::unexpected( "web authorization is off: no tokens to hand over" );
 
     const auto resCredentials = sGetCreadentials();
     if ( !resCredentials )

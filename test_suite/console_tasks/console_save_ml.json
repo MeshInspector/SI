@@ -1,5 +1,6 @@
 {
   "scenario": "save",
+  "no_sign_in": true,
   "case": "../cases/4_Matched.zip",
   "export_folder": "output/console_save_ml",
   "ml_basis": true,

@@ -32,6 +32,8 @@ struct RunRequest
     // name of WorkflowType, parsed into params by checkRunRequest
     std::string stopAfter;
     WebServices::StartupSession session;
+    // web authorization turned off for process: scenario that needs account is refused
+    bool noSignIn = false;
     ConsoleScenarioParams params;
 };
 
@@ -46,6 +48,8 @@ struct RunArgs
     bool scenarioFlagGiven = false;
     // any flag of run was given, --task included
     bool anyGiven = false;
+    // asked for, found by findRunScenario: its own flags are taken
+    IConsoleScenario* scenario = nullptr;
 };
 
 // What application running scenario gives it
@@ -62,15 +66,24 @@ struct RunHost
 // Flags of scenario and of session; those not flagOnly are what task carries instead
 DATAMODELUTILS_API const std::vector<Option<RunRequest>>& runOptions();
 
-// Takes argv[@p i], with its value, if it is flag of run: --run, --task, switches, runOptions. False - not flag of run
+// Scenario command line asks for, before its flags are taken: of --run, of -<name>, or "scenario" of task. Task that
+// does not read is left to finishRunArgs
+DATAMODELUTILS_API void findRunScenario( int argc, char** argv, RunArgs& args );
+
+// Takes argv[@p i], with its value, if it is flag of run: --run, --task, -<name> of scenario, flags of session, of
+// workflow where scenario reads them, of scenario itself. False - not flag of run
 DATAMODELUTILS_API MR::Expected<bool> takeRunArg( int argc, char** argv, int& i, RunArgs& args );
 
 // Whether command line asks for run: --run or --task
 DATAMODELUTILS_API bool isRunAsked( const RunArgs& args );
 
-// Request of @p args made whole: task read, flags of scenario beside it refused, request checked. Refusal is written
-// into report too, where task names one
-DATAMODELUTILS_API MR::Expected<void> finishRunArgs( RunArgs& args );
+// Keys of task the application itself reads, as --log-level of console; names read go to @p known
+using ReadHostTask = std::function<void( Reader& task, std::vector<std::string>& known )>;
+
+// Request of @p args made whole: task read, flags of scenario beside it refused, request checked, web authorization
+// turned off for --no-sign-in. Refusal is written into report too, where task
+// names one
+DATAMODELUTILS_API MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTask = {} );
 
 // Whether application runs request: stop_after parsed into params, scenario registered, its params and session valid
 DATAMODELUTILS_API MR::Expected<void> checkRunRequest( RunRequest& request );
@@ -89,6 +102,9 @@ DATAMODELUTILS_API const Json::Value& runConfig();
 
 // Code run ended with, empty while it goes on
 DATAMODELUTILS_API std::optional<ExitCode> runExitCode();
+
+// Whether run that ended left work that hangs: host ends process waiting neither for it nor for teardown
+DATAMODELUTILS_API bool runLeftHungWork();
 
 } // namespace ConsoleTask
 

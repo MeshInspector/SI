@@ -221,20 +221,29 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
 - **A batch mode that draws is not a console.** `--screenshots` renders the scene, so it is a mode of the viewer
   and may use BasicUtils and the plugins it renders through. Such a mode lives in the application, never in
   `SmileInspectorConsole`. A batch that only measures is a console mode once its computation is below the plugins:
-  `-alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
-  only caches it for the screen (SI-4639), and `-save --cases-root` exports for ML (SI-4638). A console mode that
-  needs the account - `-import-cases` (SI-4640) - signs in and applies the account's configuration the way the start
-  of the application does, on a queue of its own it drains (`ConsoleTask::Loop`, `startSignInWithConfiguration`,
-  then `Application::whenInitialized` starts the work); the others stay on the local config files.
-- **A scenario of the workflow runs in both applications from one core.** `fast-forward` and `matching-service`
-  live in `DataModelUtils/Console` (`ConsoleScenario`, `ConsoleRun`): the arguments and the task
-  (`takeRunArg`, `finishRunArgs`), the case, `Workflow::runSteps`, the CMS and the report are there, and each
-  application registers the scenarios it runs and gives a `ConsoleTask::RunHost` - its main thread, a pause before
-  the steps, its exit. `--run` of `SmileInspectorApp` keeps a hidden window, settles it for 2 s and ends by
-  `TerminateProcess`; `SmileInspectorConsole --run` / `--task` runs on `ConsoleTask::Loop`, signs in through
-  `startSignInWithConfiguration` and starts once `whenAccountReady` says so, with no window and no Xvfb. Every
-  step of a run is below the plugins; one that has a dialog only ends the run with an error and is moved below,
-  never handed to its dialog - `FastForwardPlugin` takes no part in a run.
+  `alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
+  only caches it for the screen, and `save --cases-root` exports for ML.
+- **Every console mode is a scenario, and both applications run every scenario from one core.** The modes - `new`,
+  `open`, `reset`, `save`, `collisions`, `alveolar-stats`, `import-cases` - and the scenarios of the workflow -
+  `fast-forward`, `matching-service` - live in `DataModelUtils/Console` (`ConsoleScenario`, `ConsoleRun`,
+  `ModeScenarios`): the arguments and the task (`findRunScenario`, `takeRunArg`, `finishRunArgs`), the case,
+  `Workflow::runSteps`, the CMS and the report are there, and each application registers the scenarios it runs and
+  gives a `ConsoleTask::RunHost` - its main thread, a pause before the steps, its exit. A scenario is asked for by
+  `--run <name>`, by `-<name>`, the same thing said short, or by `"scenario"` in a `--task` file; a mode takes only its
+  own options (`ConsoleScenarioWithOptions`), as flags or as keys of the task. `--run` of `SmileInspectorApp` keeps a
+  hidden window, settles it for 2 s and ends by `TerminateProcess`; `SmileInspectorConsole` runs on
+  `ConsoleTask::Loop`, with no window and no Xvfb. Every step of a run is below the plugins; one that has a dialog
+  only ends the run with an error and is moved below, never handed to its dialog - `FastForwardPlugin` takes no part
+  in a run.
+- **A run signs in unless told not to, and nothing decides that for it.** By default each application signs in and
+  applies the account's configuration the way the start of the application does - the console on a queue of its own
+  it drains (`startSignInWithConfiguration`), the run starting once `whenAccountReady` says so. `--no-sign-in`
+  (`"no_sign_in"` in the task) is taken by every scenario and by `--screenshots`: `finishRunArgs` calls
+  `WebServices::turnOffWebAuthorization()`, which holds for the whole process and makes `isWebAuthorizationEnabled()`
+  answer no whatever the configuration says, so the application initializes on the local config files and nothing
+  asks for a token - LCS included, which then hands none over. `--email` and the tokens beside it are refused. A
+  scenario that needs the server still runs with it and fails at its first request: the caller chose. A mode that
+  only reads and writes local files is called with `--no-sign-in`, the example task of `save` included.
 
 ## Which instance holds a case: two marks, neither a file of data
 

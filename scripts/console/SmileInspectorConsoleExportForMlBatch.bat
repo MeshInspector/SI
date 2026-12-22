@@ -18,6 +18,6 @@ if not exist "SmileInspectorConsole.exe" (
   exit /b 1
 )
 
-SmileInspectorConsole.exe -save --cases-root "%CASES_DIR%" --export-folder "%CASES_DIR%\ml-export" --ml-basis --log-level info
-REM SmileInspectorConsole.exe -save --cases-root "%CASES_DIR%" --export-folder "%CASES_DIR%\ml-export" --ml-basis --staging-only
+SmileInspectorConsole.exe -save --no-sign-in --cases-root "%CASES_DIR%" --export-folder "%CASES_DIR%\ml-export" --ml-basis --log-level info
+REM SmileInspectorConsole.exe -save --no-sign-in --cases-root "%CASES_DIR%" --export-folder "%CASES_DIR%\ml-export" --ml-basis --staging-only
 exit /b %ERRORLEVEL%

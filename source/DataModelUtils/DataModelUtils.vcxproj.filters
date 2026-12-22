@@ -169,6 +169,18 @@
     <ClInclude Include="Console\ConsoleTask.h">
       <Filter>Console</Filter>
     </ClInclude>
+    <ClInclude Include="Console\AlveolarStatsMode.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\CaseConsoleOps.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\ConsoleModeArgs.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\MlExportMode.h">
+      <Filter>Console</Filter>
+    </ClInclude>
     <ClInclude Include="Gingiva.h" />
     <ClInclude Include="TeethXf.h" />
     <ClInclude Include="ProgressStages.h" />
@@ -364,6 +376,21 @@
       <Filter>Console</Filter>
     </ClCompile>
     <ClCompile Include="Console\FastForwardScenario.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\AlveolarStatsMode.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\CaseConsoleOps.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\ImportCasesScenario.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\MlExportMode.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\ModeScenarios.cpp">
       <Filter>Console</Filter>
     </ClCompile>
     <ClCompile Include="Gingiva.cpp" />

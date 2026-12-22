@@ -1,3 +1,6 @@
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
+
 #include "CaseConsoleOps.h"
 
 #include "DataModelUtils/CaseManagement.h"
@@ -1336,29 +1339,29 @@ void sApplyDistalizationToBothJaws( const int fraction )
         activeJawPair, DataModel::StageController::instance().getFinal().index );
 }
 
-void sApplyStagingToBothJaws( const SmileInspectorConsole::StagingForCollisionReport staging )
+void sApplyStagingToBothJaws( const ConsoleTask::StagingForCollisionReport staging )
 {
-    if ( staging == SmileInspectorConsole::StagingForCollisionReport::SimpleAverageSpeed )
+    if ( staging == ConsoleTask::StagingForCollisionReport::SimpleAverageSpeed )
         sApplySimpleStrategyToBothJaws( StagingStrategies::StagingSpeed::Average );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::SimpleMaximumSpeed )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::SimpleMaximumSpeed )
         sApplySimpleStrategyToBothJaws( StagingStrategies::StagingSpeed::Maximum );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::DistalizationHalf )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::DistalizationHalf )
         sApplyDistalizationToBothJaws( 2 );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::DistalizationThird )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::DistalizationThird )
         sApplyDistalizationToBothJaws( 3 );
 }
 
-const char* sStagingName( const SmileInspectorConsole::StagingForCollisionReport staging )
+const char* sStagingName( const ConsoleTask::StagingForCollisionReport staging )
 {
     switch ( staging )
     {
-    case SmileInspectorConsole::StagingForCollisionReport::SimpleAverageSpeed:
+    case ConsoleTask::StagingForCollisionReport::SimpleAverageSpeed:
         return "SimpleAverageSpeed";
-    case SmileInspectorConsole::StagingForCollisionReport::SimpleMaximumSpeed:
+    case ConsoleTask::StagingForCollisionReport::SimpleMaximumSpeed:
         return "SimpleMaximumSpeed";
-    case SmileInspectorConsole::StagingForCollisionReport::DistalizationHalf:
+    case ConsoleTask::StagingForCollisionReport::DistalizationHalf:
         return "DistalizationHalf";
-    case SmileInspectorConsole::StagingForCollisionReport::DistalizationThird:
+    case ConsoleTask::StagingForCollisionReport::DistalizationThird:
         return "DistalizationThird";
     default:
         return "KeepCaseStaging";
@@ -1427,9 +1430,8 @@ Json::Value sKeyPointsOfEveryTooth( const std::shared_ptr<DataModel::JawPair>& j
 }
 
 Json::Value sRunResolveAndReport(
-    const std::shared_ptr<DataModel::JawPair>& activeJawPair,
-    const SmileInspectorConsole::StagingForCollisionReport staging,
-    const SmileInspectorConsole::CollisionResolveOptions& options )
+    const std::shared_ptr<DataModel::JawPair>& activeJawPair, const ConsoleTask::StagingForCollisionReport staging,
+    const ConsoleTask::CollisionResolveOptions& options )
 {
     const float totalIPRBefore = sTotalPlannedIPR( *activeJawPair );
     Json::Value resolveJson( Json::objectValue );
@@ -1581,7 +1583,7 @@ Json::Value sRunResolveAndReport(
 
 } // namespace
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
 MR::Expected<void> addTeethFromDirectory( const std::optional<std::filesystem::path>& teethDir )
@@ -2658,4 +2660,6 @@ MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem
     return cases;
 }
 
-} // namespace SmileInspectorConsole
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__
