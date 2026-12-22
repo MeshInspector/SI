@@ -271,16 +271,8 @@ jobs:
         timeout-minutes: 10
         working-directory: build\Release_x64
         run: |
-          .\SmileInspectorTests.exe "--gtest_output=xml:$env:GITHUB_WORKSPACE\unit-tests.xml"
+          .\SmileInspectorTests.exe
           exit $LASTEXITCODE
-
-      - name: Upload unit test results
-        if: ${{ !cancelled() && steps.build-unit-tests.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: cpp-unit-tests
-          path: unit-tests.xml
-          if-no-files-found: ignore
 
       # The C++ UI tests (source/SmileInspectorUiTests). Not in SmileInspectorDental.sln, so they are built
       # here, after the zip and the installer are made: the test program never ends up in either. Dev only.
