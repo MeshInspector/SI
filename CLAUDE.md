@@ -19,6 +19,7 @@ Read on-demand when the area is in scope:
 | Asyncify, the wasm async function list, ADVISE | [claude_md/asyncify.md](claude_md/asyncify.md) |
 | Translations / i18n macros / .po editing | [claude_md/i18n-workflow.md](claude_md/i18n-workflow.md) |
 | `bom.txt`, the SPDX SBOMs of Windows, macOS, wasm and the Linux console (`scripts/sbom/`), which library versions a build actually used | [claude_md/build-provenance.md](claude_md/build-provenance.md) |
+| CI/CD: draft releases and their tags, environments, PR labels, autotests on CI, the self-hosted runners | [claude_md/ci-cd.md](claude_md/ci-cd.md) |
 | The MSI installers: what goes in, why `Assembly.wxs` is never edited | [claude_md/installer.md](claude_md/installer.md) |
 | Attachment presets: the table, its round trip, the profiles | [claude_md/attachment-presets.md](claude_md/attachment-presets.md) |
 | The Configuration Service: what an account's files bend, the manifest, checksums, caching | [claude_md/config-service.md](claude_md/config-service.md) |
@@ -45,6 +46,13 @@ Read on-demand when the area is in scope:
   `SI_EXTERNAL_APPLICATION_TARGETS` wait for the translations; the file sets `SI_EXTERNAL_APPLICATION_SOURCE_DIR` to
   its own source folder and adds its targets from subdirectories of it, and only those get our PCH. A function OraCAD calls is exported API: renaming or
   dropping one breaks that repository, which CI here does not build.
+- **Every build lands on a draft release, and drafts are never published.** A build that uploads creates the draft
+  `Release v1.2.3.4-<env>` and attaches its output there; "the release" of a version means that draft, and nothing
+  in this repository is a release in GitHub's sense - so `--exclude-drafts`, `releases/latest` and the `release`
+  trigger find nothing, and a script looks a build up among drafts. The git tag on the commit is the draft's tag
+  plus `d` (`v1.2.3.4-devd`), production has no environment suffix, and every commit of `main` has a tag and a
+  `dev` draft. A pull request reaches a draft of its own (`-pr-test-`) only with the `full-ci` label. Labels,
+  environments, the autotests CI runs and the runners: [claude_md/ci-cd.md](claude_md/ci-cd.md).
 - **`source/DataModelUtils/i18n.h`** redefines `_tr`/`s_tr`/`f_tr` to route to the "SmileInspector" gettext domain. It is in the PCH, so every `.cpp` of DataModelUtils and above has them without an include; an explicit include left in older files is redundant and goes when a change touches the file. It stays in the PCH on purpose: a file without it would still compile on MeshLib's `_tr` from MRViewer and silently look its strings up in the MeshLib domain. The macros call MRViewer, so nothing below DataModelUtils may translate: DataModel marks its user-visible errors with `_t` and returns them untranslated, and the caller that shows one passes it through `translateError`, which leaves `MR::stringOperationCanceled()` untouched because callers compare against it.
 - **Translation catalogs** are extracted into `locale_tr/ru/*.po` by a GitHub Action that is dispatched by hand and lands its result on a branch of its own, never on yours — so a string translated on the branch that introduces it needs its `msgid` added by hand, and the stale `#:` line numbers are not yours to fix. Do not hand-edit `.pot` templates; only fill in `msgstr` in the `.po` files. See [claude_md/i18n-workflow.md](claude_md/i18n-workflow.md).
 - **Avoid `try`/`catch`** — the WASM build is compiled without exception support. Don't use `try`/`catch` unless a critical library API genuinely requires it; when unavoidable, guard the block with `#ifndef __EMSCRIPTEN__ ... #endif` so it is excluded from the WASM build.
