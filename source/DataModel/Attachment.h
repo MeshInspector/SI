@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AttachmentCheck.h"
 #include "DentalMeshObject.h"
 
 #include "MRMesh/MRAffineXf3.h"
@@ -96,6 +97,10 @@ public:
     }
     const AvailabilityRange& getAvailabilityRange() const { return attachmentData_.availabilityRange; }
 
+    // The checks it takes no part in; saved outside AttachmentData, so an older build still opens the case
+    void setCheckExceptions( const AttachmentCheckExceptions& exceptions ) { checkExceptions_ = exceptions; }
+    const AttachmentCheckExceptions& getCheckExceptions() const { return checkExceptions_; }
+
     DATAMODEL_API void setVolumeModificationType( VolumeModificationType type );
     VolumeModificationType getVolumeModificationType() const { return attachmentData_.volumeModificationType; }
     DATAMODEL_API bool isAvailableOnStage( const int stageIndex ) const;
@@ -112,6 +117,7 @@ private:
     void connectXfFromShape_();
 
     AttachmentData attachmentData_;
+    AttachmentCheckExceptions checkExceptions_;
     boost::signals2::connection xfChangeConnection_;
 };
 

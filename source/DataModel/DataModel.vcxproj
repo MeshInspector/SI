@@ -185,6 +185,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Attachment.cpp" />
+    <ClCompile Include="AttachmentCheck.cpp" />
     <ClCompile Include="AttachmentShape.cpp" />
     <ClCompile Include="AttachmentPresets.cpp" />
     <ClCompile Include="AttachmentsLibrary.cpp" />

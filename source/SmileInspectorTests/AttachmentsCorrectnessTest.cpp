@@ -366,6 +366,80 @@ TEST( SmileInspectorTests_AttachmentsCorrectness, CheckStageIndependentFindsToot
             } ) );
 }
 
+TEST( SmileInspectorTests_AttachmentsCorrectness, CheckExceptionsSurviveJson )
+{
+    DataModel::AttachmentCheckExceptions exceptions;
+    EXPECT_FALSE( exceptions.any() );
+    EXPECT_TRUE( exceptions.toJson().empty() );
+
+    exceptions.setSwitchedOff( DataModel::AttachmentCheck::CloseToGum, true );
+    exceptions.setNoChecks( true );
+    EXPECT_TRUE( exceptions.any() );
+    EXPECT_FALSE( exceptions.takesPartIn( DataModel::AttachmentCheck::StageRange ) );
+
+    const auto restored = DataModel::AttachmentCheckExceptions::fromJson( exceptions.toJson(), "test" );
+    EXPECT_EQ( restored, exceptions );
+
+    exceptions.setNoChecks( false );
+    EXPECT_TRUE( exceptions.takesPartIn( DataModel::AttachmentCheck::StageRange ) );
+    EXPECT_FALSE( exceptions.takesPartIn( DataModel::AttachmentCheck::CloseToGum ) );
+}
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, CheckExceptionsSkipAnUnknownCheckName )
+{
+    Json::Value json;
+    json["DisabledChecks"].append( "CloseToNeighbor" );
+    json["DisabledChecks"].append( "NoSuchCheck" );
+    const auto exceptions = DataModel::AttachmentCheckExceptions::fromJson( json, "test" );
+    EXPECT_FALSE( exceptions.noChecks() );
+    for ( const auto check : DataModel::cAttachmentChecks )
+        EXPECT_EQ( exceptions.isSwitchedOff( check ), check == DataModel::AttachmentCheck::CloseToNeighbor );
+}
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, AttachmentTakesNoPartInACheckSwitchedOffForIt )
+{
+    const auto jawPair = makeUpperJaw();
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ 4.5f, -0.5f, -0.5f } ) );
+    const auto attachment = addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 2.f ), MR::Vector3f::diagonal( -1.f ) ),
+        MR::AffineXf3f( MR::Matrix3f::scale( 0.5f, 0.5f, 0.5f ), MR::Vector3f{ 3.0f, 0.f, 0.f } ) );
+    ASSERT_EQ( closeToNeighborProblems( runCheck( jawPair ) ).size(), 1u );
+
+    DataModel::AttachmentCheckExceptions exceptions;
+    exceptions.setSwitchedOff( DataModel::AttachmentCheck::CloseToNeighbor, true );
+    attachment->setCheckExceptions( exceptions );
+    EXPECT_TRUE( closeToNeighborProblems( runCheck( jawPair ) ).empty() );
+
+    exceptions.setSwitchedOff( DataModel::AttachmentCheck::CloseToNeighbor, false );
+    exceptions.setNoChecks( true );
+    attachment->setCheckExceptions( exceptions );
+    EXPECT_TRUE( runCheck( jawPair ).empty() );
+}
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, NeighborAttachmentWithTheCheckOffIsNotMeasuredTo )
+{
+    const auto jawPair = makeUpperJaw();
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -5.5f, -0.5f, -0.5f } ) );
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    addAttachment(
+        jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -4.f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+    const auto attachmentOf12 = addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -2.5f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+    DataModel::AttachmentCheckExceptions exceptions;
+    exceptions.setSwitchedOff( DataModel::AttachmentCheck::CloseToNeighbor, true );
+    attachmentOf12->setCheckExceptions( exceptions );
+
+    const auto problems = runCheck( jawPair );
+    EXPECT_TRUE( problemsOfType( problems, AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment ).empty() );
+}
+
 TEST( SmileInspectorTests_AttachmentsCorrectness, CheckSwitchedOffInTheSettingsRunsForNoAttachment )
 {
     const auto jawPair = makeUpperJaw();
