@@ -86,6 +86,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Attachment.h" />
+    <ClInclude Include="AttachmentCheck.h" />
     <ClInclude Include="AttachmentShape.h" />
     <ClInclude Include="AttachmentPresets.h" />
     <ClInclude Include="AttachmentsLibrary.h" />

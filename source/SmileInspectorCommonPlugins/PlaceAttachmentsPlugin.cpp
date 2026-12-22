@@ -171,6 +171,50 @@ bool sCheckCheckbox( const char* label, const char* tooltip, bool& checkOn )
     return changed;
 }
 
+std::string sCheckLabel( const DataModel::AttachmentCheck check )
+{
+    switch ( check )
+    {
+    case DataModel::AttachmentCheck::ToothContact:
+        return s_tr( "Contact with the tooth" );
+    case DataModel::AttachmentCheck::StageRange:
+        return s_tr( "Empty stage range" );
+    case DataModel::AttachmentCheck::OppositeJawTeeth:
+        return s_tr( "Collision with the opposite jaw" );
+    case DataModel::AttachmentCheck::OtherAttachments:
+        return s_tr( "Collision with other attachments" );
+    case DataModel::AttachmentCheck::GingivaCollision:
+        return s_tr( "Collision with the gingiva" );
+    case DataModel::AttachmentCheck::CloseToGum:
+        return s_tr( "Too close to the gingiva" );
+    case DataModel::AttachmentCheck::CloseToNeighbor:
+        return s_tr( "Too close to a neighboring tooth" );
+    }
+    MLHelpers::fatalError( "Attachments: a check without its label" );
+}
+
+std::string sCheckTooltip( const DataModel::AttachmentCheck check )
+{
+    switch ( check )
+    {
+    case DataModel::AttachmentCheck::ToothContact:
+        return s_tr( "An attachment that does not touch its tooth, or is sunk into it." );
+    case DataModel::AttachmentCheck::StageRange:
+        return s_tr( "An availability range that puts the attachment on no stage." );
+    case DataModel::AttachmentCheck::OppositeJawTeeth:
+        return s_tr( "An attachment that intersects a tooth of the opposite jaw." );
+    case DataModel::AttachmentCheck::OtherAttachments:
+        return s_tr( "Two attachments that intersect each other." );
+    case DataModel::AttachmentCheck::GingivaCollision:
+        return s_tr( "An attachment that intersects the gingiva. Checking it is noticeably slower." );
+    case DataModel::AttachmentCheck::CloseToGum:
+        return s_tr( "An attachment closer to the gingiva than the distance below." );
+    case DataModel::AttachmentCheck::CloseToNeighbor:
+        return s_tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." );
+    }
+    MLHelpers::fatalError( "Attachments: a check without its tooltip" );
+}
+
 bool sCheckChoiceCombo(
     const char* label, const std::string& firstChoice, const std::string& secondChoice, const char* tooltip,
     bool& firstChosen )
@@ -1917,38 +1961,28 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
     SI::UI::sectionHeaderInline( _tr( "Problems to report" ) );
     bool changed = sCheckStagesCombo( settings.checkAllStages );
     changed |= sCheckProblemsCombo( settings.checkAllProblems );
-    changed |= sCheckCheckbox(
-        _tr( "Contact with the tooth" ), _tr( "An attachment that does not touch its tooth, or is sunk into it." ),
-        settings.checkToothContact );
-    changed |= sCheckCheckbox(
-        _tr( "Empty stage range" ), _tr( "An availability range that puts the attachment on no stage." ),
-        settings.checkDegenerateRange );
-    changed |= sCheckCheckbox(
-        _tr( "Collision with the opposite jaw" ), _tr( "An attachment that intersects a tooth of the opposite jaw." ),
-        settings.checkOppositeJawTeeth );
-    changed |= sCheckCheckbox(
-        _tr( "Collision with other attachments" ), _tr( "Two attachments that intersect each other." ),
-        settings.checkOtherAttachments );
-    changed |= sCheckCheckbox(
-        _tr( "Collision with the gingiva" ),
-        _tr( "An attachment that intersects the gingiva. Checking it is noticeably slower." ), settings.checkGingiva );
 
     const std::string gumDistanceLabel = s_tr( "Distance to the gingiva" ) + "##PlaceAttachmentsChecks";
     const std::string neighborDistanceLabel = s_tr( "Distance to a neighbor" ) + "##PlaceAttachmentsChecks";
     const float slidersWidth = -SI::UI::sliderCaptionWidth( { gumDistanceLabel, neighborDistanceLabel } );
-    changed |= sCheckCheckbox(
-        _tr( "Too close to the gingiva" ), _tr( "An attachment closer to the gingiva than the distance below." ),
-        settings.checkCloseToGum );
-    changed |=
-        sCheckDistanceSlider( gumDistanceLabel, slidersWidth, settings.checkCloseToGum, settings.closeToGumDistance );
-    SI::UI::hintText(
-        _tr( "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long." ) );
-    changed |= sCheckCheckbox(
-        _tr( "Too close to a neighboring tooth" ),
-        _tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." ),
-        settings.checkCloseToNeighbor );
-    changed |= sCheckDistanceSlider(
-        neighborDistanceLabel, slidersWidth, settings.checkCloseToNeighbor, settings.closeToNeighborDistance );
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+    {
+        bool checkOn = settings.isOn( check );
+        if ( sCheckCheckbox( sCheckLabel( check ).c_str(), sCheckTooltip( check ).c_str(), checkOn ) )
+        {
+            settings.setOn( check, checkOn );
+            changed = true;
+        }
+        if ( check == DataModel::AttachmentCheck::CloseToGum )
+        {
+            changed |= sCheckDistanceSlider( gumDistanceLabel, slidersWidth, checkOn, settings.closeToGumDistance );
+            SI::UI::hintText( _tr(
+                "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long." ) );
+        }
+        else if ( check == DataModel::AttachmentCheck::CloseToNeighbor )
+            changed |=
+                sCheckDistanceSlider( neighborDistanceLabel, slidersWidth, checkOn, settings.closeToNeighborDistance );
+    }
 
     if ( changed )
         AttachmentsCorrectness::setSessionCheckSettings( settings );

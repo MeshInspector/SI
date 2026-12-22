@@ -41,18 +41,35 @@ void sAdoptConfigChanges( SessionCheckSettings& state, const Settings& config )
         return;
     Settings& session = state.session;
     const Settings& seen = state.configSeen;
-    sAdoptConfigChange( session.checkToothContact, seen.checkToothContact, config.checkToothContact );
-    sAdoptConfigChange( session.checkDegenerateRange, seen.checkDegenerateRange, config.checkDegenerateRange );
-    sAdoptConfigChange( session.checkOppositeJawTeeth, seen.checkOppositeJawTeeth, config.checkOppositeJawTeeth );
-    sAdoptConfigChange( session.checkOtherAttachments, seen.checkOtherAttachments, config.checkOtherAttachments );
-    sAdoptConfigChange( session.checkGingiva, seen.checkGingiva, config.checkGingiva );
-    sAdoptConfigChange( session.checkCloseToGum, seen.checkCloseToGum, config.checkCloseToGum );
-    sAdoptConfigChange( session.checkCloseToNeighbor, seen.checkCloseToNeighbor, config.checkCloseToNeighbor );
+    for ( size_t checkIndex = 0; checkIndex < session.checksOn.size(); ++checkIndex )
+        sAdoptConfigChange( session.checksOn[checkIndex], seen.checksOn[checkIndex], config.checksOn[checkIndex] );
     sAdoptConfigChange( session.closeToGumDistance, seen.closeToGumDistance, config.closeToGumDistance );
     sAdoptConfigChange( session.closeToNeighborDistance, seen.closeToNeighborDistance, config.closeToNeighborDistance );
     sAdoptConfigChange( session.checkAllStages, seen.checkAllStages, config.checkAllStages );
     sAdoptConfigChange( session.checkAllProblems, seen.checkAllProblems, config.checkAllProblems );
     state.configSeen = config;
+}
+
+bool sConfigTurnsOn( const DataModel::AttachmentCheck check )
+{
+    switch ( check )
+    {
+    case DataModel::AttachmentCheck::ToothContact:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkToothContact">();
+    case DataModel::AttachmentCheck::StageRange:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkStageRange">();
+    case DataModel::AttachmentCheck::OppositeJawTeeth:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkOppositeJawCollision">();
+    case DataModel::AttachmentCheck::OtherAttachments:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkAttachmentCollision">();
+    case DataModel::AttachmentCheck::GingivaCollision:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkGingivaCollision">();
+    case DataModel::AttachmentCheck::CloseToGum:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToGum">();
+    case DataModel::AttachmentCheck::CloseToNeighbor:
+        return MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToNeighbor">();
+    }
+    MLHelpers::fatalError( "Attachments correctness: a check without its config key" );
 }
 
 } // namespace
@@ -63,13 +80,8 @@ namespace AttachmentsCorrectness
 CheckSettings checkSettingsFromConfig()
 {
     CheckSettings settings;
-    settings.checkToothContact = MLHelpers::getConfig<bool, "technical.Attachments.checkToothContact">();
-    settings.checkDegenerateRange = MLHelpers::getConfig<bool, "technical.Attachments.checkStageRange">();
-    settings.checkOppositeJawTeeth = MLHelpers::getConfig<bool, "technical.Attachments.checkOppositeJawCollision">();
-    settings.checkOtherAttachments = MLHelpers::getConfig<bool, "technical.Attachments.checkAttachmentCollision">();
-    settings.checkGingiva = MLHelpers::getConfig<bool, "technical.Attachments.checkGingivaCollision">();
-    settings.checkCloseToGum = MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToGum">();
-    settings.checkCloseToNeighbor = MLHelpers::getConfig<bool, "technical.Attachments.checkCloseToNeighbor">();
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+        settings.setOn( check, sConfigTurnsOn( check ) );
     settings.closeToGumDistance = MLHelpers::getConfig<float, "technical.Attachments.checkCloseToGumDistance">();
     settings.closeToNeighborDistance =
         MLHelpers::getConfig<float, "technical.Attachments.checkCloseToNeighborDistance">();
@@ -469,8 +481,9 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
             if ( context.wasReported( entry->attachment.get(), gingiva.get() ) ||
                  context.isSettled( entry->attachment.get() ) )
                 continue;
-            if ( settings.checkGingiva ||
-                 ( settings.checkCloseToGum && !context.wasReported( gingiva.get(), entry->attachment.get() ) ) )
+            if ( settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) ||
+                 ( settings.isOn( DataModel::AttachmentCheck::CloseToGum ) &&
+                   !context.wasReported( gingiva.get(), entry->attachment.get() ) ) )
             {
                 needsMesh = true;
                 break;
@@ -518,7 +531,8 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                  context.isSettled( entry->attachment.get() ) )
                 continue;
 
-            if ( settings.checkGingiva && sMeshesIntersect( attachMesh, gingivaMesh ) )
+            if ( settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) &&
+                 sMeshesIntersect( attachMesh, gingivaMesh ) )
             {
                 context.alreadyReported( entry->attachment.get(), gingiva.get() );
                 sPushProblem(
@@ -527,7 +541,8 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                         f_tr( "{} intersects the gingiva {}." ), sAttachmentTitle( *entry ), context.stageText() ) );
             }
             else if (
-                settings.checkCloseToGum && !context.wasReported( gingiva.get(), entry->attachment.get() ) &&
+                settings.isOn( DataModel::AttachmentCheck::CloseToGum ) &&
+                !context.wasReported( gingiva.get(), entry->attachment.get() ) &&
                 sMeshesCloserThan( attachMesh, gingivaMesh, settings.closeToGumDistance ) )
             {
                 context.alreadyReported( gingiva.get(), entry->attachment.get() );
@@ -620,34 +635,82 @@ void sCheckCloseToNeighbor( StageContext& context, const float threshold )
     }
 }
 
+bool sChecksGingiva( const Settings& settings )
+{
+    return settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) ||
+        settings.isOn( DataModel::AttachmentCheck::CloseToGum );
+}
+
 void sCheckOneStage( StageContext& context, const Settings& settings )
 {
-    if ( settings.checkOtherAttachments )
-        sCheckAttachmentCollisions( context );
-    if ( settings.checkOppositeJawTeeth )
-        sCheckOppositeJawTeeth( context );
-    if ( settings.checkGingiva || settings.checkCloseToGum )
-        sCheckGingiva( context, settings );
-    if ( settings.checkCloseToNeighbor )
-        sCheckCloseToNeighbor( context, settings.closeToNeighborDistance );
+    bool gingivaChecked = false; // one pass over the gingiva runs both of its checks
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+    {
+        if ( !settings.isOn( check ) )
+            continue;
+        switch ( check )
+        {
+        case DataModel::AttachmentCheck::ToothContact:
+        case DataModel::AttachmentCheck::StageRange:
+            break;
+        case DataModel::AttachmentCheck::OppositeJawTeeth:
+            sCheckOppositeJawTeeth( context );
+            break;
+        case DataModel::AttachmentCheck::OtherAttachments:
+            sCheckAttachmentCollisions( context );
+            break;
+        case DataModel::AttachmentCheck::GingivaCollision:
+        case DataModel::AttachmentCheck::CloseToGum:
+            if ( !gingivaChecked )
+                sCheckGingiva( context, settings );
+            gingivaChecked = true;
+            break;
+        case DataModel::AttachmentCheck::CloseToNeighbor:
+            sCheckCloseToNeighbor( context, settings.closeToNeighborDistance );
+            break;
+        }
+    }
+}
+
+// Whether any check that looks at positions on a stage is on
+bool sRunsPerStage( const Settings& settings )
+{
+    return settings.isOn( DataModel::AttachmentCheck::OppositeJawTeeth ) ||
+        settings.isOn( DataModel::AttachmentCheck::OtherAttachments ) || sChecksGingiva( settings ) ||
+        settings.isOn( DataModel::AttachmentCheck::CloseToNeighbor );
 }
 
 enum class StageScope
 {
-    AllStages,
-    CurrentStage,
+    AllStages, // every stage of the plan, or the current one only, as CheckSettings::checkAllStages says
+    CurrentStage, // the current stage always: the gingiva is not rebuilt for every stage, it takes too long
 };
 
-StageScope sStageScope( AttachmentsCorrectness::ProblemType type )
+StageScope sStageScopeOf( const DataModel::AttachmentCheck check )
 {
-    switch ( type )
+    switch ( check )
     {
-    case AttachmentsCorrectness::ProblemType::GingivaCollision:
-    case AttachmentsCorrectness::ProblemType::CloseToGum:
+    case DataModel::AttachmentCheck::GingivaCollision:
+    case DataModel::AttachmentCheck::CloseToGum:
         return StageScope::CurrentStage;
-    default:
+    case DataModel::AttachmentCheck::ToothContact:
+    case DataModel::AttachmentCheck::StageRange:
+    case DataModel::AttachmentCheck::OppositeJawTeeth:
+    case DataModel::AttachmentCheck::OtherAttachments:
+    case DataModel::AttachmentCheck::CloseToNeighbor:
         return StageScope::AllStages;
     }
+    MLHelpers::fatalError( "Attachments correctness: a check without its stage scope" );
+}
+
+// The settings with the checks of `scope` alone left on
+Settings sChecksOfScope( const Settings& settings, const StageScope scope )
+{
+    Settings scopeSettings = settings;
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+        if ( sStageScopeOf( check ) != scope )
+            scopeSettings.setOn( check, false );
+    return scopeSettings;
 }
 
 // Returns how many stages were examined; empty when the stage-dependent checks did not run at all.
@@ -662,11 +725,12 @@ std::optional<int> sCollectStageProblems(
         return {};
     }
 
-    if ( settings.checkDegenerateRange )
+    if ( settings.isOn( DataModel::AttachmentCheck::StageRange ) )
         sCheckDegenerateRanges( entries, onlyForAttachment, !settings.checkAllProblems, problems );
 
-    if ( !settings.checkOppositeJawTeeth && !settings.checkOtherAttachments && !settings.checkGingiva &&
-         !settings.checkCloseToGum && !settings.checkCloseToNeighbor )
+    const Settings stageSettings = sChecksOfScope( settings, StageScope::AllStages );
+    const Settings currentStageSettings = sChecksOfScope( settings, StageScope::CurrentStage );
+    if ( !sRunsPerStage( stageSettings ) && !sRunsPerStage( currentStageSettings ) )
         return {};
 
     int lastStage = 0;
@@ -674,13 +738,6 @@ std::optional<int> sCollectStageProblems(
         lastStage = std::max( lastStage, entry.lastStage );
 
     std::set<std::pair<const void*, const void*>> reportedPairs;
-    const StageScope gingivaScope = sStageScope( AttachmentsCorrectness::ProblemType::CloseToGum );
-    Settings loopSettings = settings;
-    if ( gingivaScope == StageScope::CurrentStage )
-    {
-        loopSettings.checkGingiva = false;
-        loopSettings.checkCloseToGum = false;
-    }
     const int firstScannedStage = settings.checkAllStages ? 0 : currentStage;
     const int lastScannedStage = settings.checkAllStages ? lastStage : std::min( currentStage, lastStage );
     for ( int stage = firstScannedStage; stage <= lastScannedStage; ++stage )
@@ -704,10 +761,10 @@ std::optional<int> sCollectStageProblems(
             .problems = problems,
             .scansAllStages = settings.checkAllStages,
             .firstProblemOnly = !settings.checkAllProblems };
-        sCheckOneStage( context, loopSettings );
+        sCheckOneStage( context, stageSettings );
     }
 
-    if ( ( settings.checkGingiva || settings.checkCloseToGum ) && gingivaScope == StageScope::CurrentStage )
+    if ( sRunsPerStage( currentStageSettings ) )
     {
         const PositionedAttachments gingivaAvailable = sPositionAttachments( jawPair, entries, currentStage, false );
         if ( !gingivaAvailable.empty() &&
@@ -724,7 +781,7 @@ std::optional<int> sCollectStageProblems(
                 .reportedPairs = reportedPairs,
                 .problems = problems,
                 .firstProblemOnly = !settings.checkAllProblems };
-            sCheckGingiva( context, settings );
+            sCheckOneStage( context, currentStageSettings );
         }
     }
 
@@ -745,7 +802,7 @@ std::vector<AttachmentsCorrectness::Problem> sCollectProblems(
     if ( entries.empty() )
         return problems;
 
-    if ( settings.checkToothContact )
+    if ( settings.isOn( DataModel::AttachmentCheck::ToothContact ) )
         sCheckToothContact( entries, onlyForAttachment, problems );
 
     const int currentStage = DataModel::getActiveStageIndex();
@@ -865,11 +922,11 @@ std::vector<Problem> checkStageIndependent(
     if ( entries.empty() )
         return problems;
 
-    if ( settings.checkToothContact )
+    if ( settings.isOn( DataModel::AttachmentCheck::ToothContact ) )
         sCheckToothContact( entries, nullptr, problems );
     if ( !hasStagesToCheck( DataModel::lastStageOf( JawType::Unknown ) ) )
         return problems;
-    if ( settings.checkDegenerateRange )
+    if ( settings.isOn( DataModel::AttachmentCheck::StageRange ) )
         sCheckDegenerateRanges( entries, nullptr, !settings.checkAllProblems, problems );
 
     return problems;
