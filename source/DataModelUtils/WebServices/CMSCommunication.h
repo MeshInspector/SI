@@ -177,6 +177,8 @@ struct CaseMeteredActionResult
 };
 
 DATAMODELUTILS_API MR::Expected<CaseDataResult> createCase( const DataModel::CaseMetadata& caseMetadata );
+// A case code goes into the URL as one path segment: only ASCII letters, digits, '-' and '_', never empty
+DATAMODELUTILS_API bool isWellFormedCaseCode( const std::string_view code );
 DATAMODELUTILS_API MR::Expected<CaseDataResult> getCaseInfo( const std::string& codeCMSId );
 // The same without waiting, in every build (sendRequestWithoutWaiting with the session's token): @p onDone gets the
 // card of the case on the main thread

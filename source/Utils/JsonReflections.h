@@ -220,6 +220,29 @@ template <typename T, Flags F = Flags::none>
     return ret;
 }
 
+// The first member of `T` that `deserializeObject<F>` would find missing in the object @p json, none when all are there.
+template <Flags F = Flags::none, CompositeTypeWithElemNames T>
+[[nodiscard]] std::optional<std::string> findMissingRequiredMember( const Json::Value& json )
+{
+    std::optional<std::string> missingMember;
+    if constexpr ( !bool( F & allowMissingItems ) )
+    {
+        constexprFor<Composite::numElems<T>>(
+            [&]( auto index )
+            {
+                constexpr auto i = index.value;
+                if constexpr ( !impl::TypeIsOptionalWhenDeserializing<Composite::ElemType<T, i>, F> )
+                {
+                    const auto memberName = Composite::elemName<T, i>().view();
+                    if ( json[memberName.data()].isNull() )
+                        missingMember = std::string( memberName );
+                }
+                return missingMember.has_value();
+            } );
+    }
+    return missingMember;
+}
+
 // Serializes the object to JSON.
 // Do not specialize this! Read the comment at the beginning of this file, or at least specialize `impl::TypeConverter`.
 template <Flags F = Flags::none, typename T>
