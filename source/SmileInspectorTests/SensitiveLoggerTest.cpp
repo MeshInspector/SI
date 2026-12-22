@@ -100,6 +100,20 @@ TEST( SensitiveLogger, MasksSearchTextOfUrl )
     EXPECT_NE( text.find( "size=15" ), std::string::npos ) << text;
 }
 
+// What MR::WebRequest writes of a presigned url of S3
+TEST( SensitiveLogger, MasksCredentialsOfPresignedUrl )
+{
+    const auto text = Logs::Sensitive::maskUrlSecrets(
+        "WebRequest  S3: https://files.s3.amazonaws.com/1/upper.ply?X-Amz-Security-Token=IQoJb3&"
+        "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAT%2F20261222&X-Amz-Expires=900&X-Amz-Signature=e0a2" );
+    for ( const char* secret : { "IQoJb3", "ASIAT", "e0a2" } )
+        EXPECT_EQ( text.find( secret ), std::string::npos ) << secret << " left in: " << text;
+    EXPECT_NE(
+        text.find( "upper.ply?X-Amz-Security-Token=_MASKED_&X-Amz-Algorithm=AWS4-HMAC-SHA256" ), std::string::npos )
+        << text;
+    EXPECT_NE( text.find( "X-Amz-Expires=900" ), std::string::npos ) << text;
+}
+
 TEST( SensitiveLogger, MasksOtherSpellingsOfKeys )
 {
     const auto text = Logs::Sensitive::sanitize(

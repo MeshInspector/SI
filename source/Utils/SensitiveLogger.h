@@ -13,6 +13,9 @@ namespace Logs::Sensitive
 // doctor are replaced by _MASKED_, in json, in json escaped once and in query of url
 UTILS_API std::string sanitize( std::string_view text );
 
+// Only the secrets in query of url: what every line of log goes through, those of MeshLib too
+UTILS_API std::string maskUrlSecrets( std::string_view text );
+
 // The same levels as Logs has, with message passed through sanitize. Nothing is formatted or masked for a level
 // that is off: a dump of response is megabytes, and masking it is a dozen passes over them
 

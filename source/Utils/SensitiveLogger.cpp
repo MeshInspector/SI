@@ -168,16 +168,20 @@ struct Replacement
     const char* replacement;
 };
 
-// Compiled once: a regex costs more to build than to run
+// Parameters of url: secrets, id of patient and text typed into search of cases - a name, as a rule. Url
+// stands in dump of response too, so a value ends at quote and backslash as well. Compiled once: a regex costs
+// more to build than to run
+const std::regex& sUrlSecrets()
+{
+    static const std::regex pattern(
+        R"(([?&](?:X-Amz-Security-Token|X-Amz-Signature|X-Amz-Credential|token|access_token|refresh_token|id_token|api_key|apikey|signature|externalId|q)=)([^&\s"\\]+))",
+        std::regex::icase );
+    return pattern;
+}
+
 const std::vector<Replacement>& sReplacements()
 {
     static const std::vector<Replacement> replacements = {
-        // Parameters of url: secrets, id of patient and text typed into search of cases - a name, as a
-        // rule. Url stands in dump of response too, so a value ends at quote and backslash as well
-        { std::regex(
-              R"(([?&](?:X-Amz-Security-Token|X-Amz-Signature|X-Amz-Credential|token|access_token|refresh_token|id_token|api_key|apikey|signature|externalId|q)=)([^&\s"\\]+))",
-              std::regex::icase ),
-          "$1_MASKED_" },
         // Headers
         { std::regex( R"((Authorization\s*:\s*Bearer\s+)([^\r\n]+))", std::regex::icase ), "$1_MASKED_" },
         { std::regex( R"((Authorization\s*:\s*Basic\s+)([^\r\n]+))", std::regex::icase ), "$1_MASKED_" },
@@ -199,10 +203,15 @@ namespace Logs::Sensitive
 std::string sanitize( std::string_view textView )
 {
     // values of json first: a parameter of url masked before it would take the key after it along
-    std::string text = sMaskJsonValues( textView );
+    std::string text = maskUrlSecrets( sMaskJsonValues( textView ) );
     for ( const auto& [pattern, replacement] : sReplacements() )
         text = std::regex_replace( text, pattern, replacement );
     return text;
+}
+
+std::string maskUrlSecrets( std::string_view text )
+{
+    return std::regex_replace( std::string( text ), sUrlSecrets(), "$1_MASKED_" );
 }
 
 } // namespace Logs::Sensitive
