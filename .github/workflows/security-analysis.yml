@@ -10,7 +10,7 @@ name: Security analysis
 # - nightly: the last commit of main, dev; skipped when its draft already holds the report
 # - by hand: the head of the branch chosen in "Use workflow from", or a commit given, in the environment chosen
 # - from another workflow: the same, with the tag of the draft passed when the caller has it. entrypoint.yml runs it
-#   so for every production build (job security-analysis), after versioning-and-release-url.
+#   so for every production and next build (job security-analysis), after versioning-and-release-url.
 #
 # The report is also published to Confluence (scripts/devops/confluence_sast_report.py): a page "SAST <tag>" with the
 # number of findings and the report files attached, under Security Reports / SAST / Release for production and next,
