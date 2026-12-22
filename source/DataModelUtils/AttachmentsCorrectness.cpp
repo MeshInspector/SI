@@ -169,6 +169,11 @@ struct AttachmentEntry
     int lastStage = 0;
     bool rangeProducible = false;
     std::shared_ptr<MR::Mesh> bakedMesh;
+
+    bool takesPartIn( const DataModel::AttachmentCheck check ) const
+    {
+        return attachment->getCheckExceptions().takesPartIn( check );
+    }
 };
 
 std::vector<AttachmentEntry> sCollectAttachments(
@@ -251,6 +256,8 @@ void sCheckDegenerateRanges(
             continue;
         if ( firstProblemOnly && sHasProblem( problems, entry.attachment.get() ) )
             continue;
+        if ( !entry.takesPartIn( DataModel::AttachmentCheck::StageRange ) )
+            continue;
 
         const auto& range = entry.attachment->getAvailabilityRange();
         const int lastStage = DataModel::lastStageOf( entry.tid.jawType() );
@@ -296,6 +303,8 @@ void sCheckToothContact(
     for ( const auto& entry : entries )
     {
         if ( onlyForAttachment && entry.attachment.get() != onlyForAttachment )
+            continue;
+        if ( !entry.takesPartIn( DataModel::AttachmentCheck::ToothContact ) )
             continue;
 
         // Shapes modifying no volume are dropped when the printable model is built, contact means nothing for them.
@@ -403,6 +412,9 @@ void sCheckAttachmentCollisions( StageContext& context )
             const auto& [entryB, meshB] = context.available[j];
             if ( context.skipPair( entryA->attachment.get(), entryB->attachment.get() ) )
                 continue;
+            if ( !entryA->takesPartIn( DataModel::AttachmentCheck::OtherAttachments ) ||
+                 !entryB->takesPartIn( DataModel::AttachmentCheck::OtherAttachments ) )
+                continue;
             if ( context.wasReported( entryA->attachment.get(), entryB->attachment.get() ) )
                 continue;
             if ( context.isSettled( entryA->attachment.get() ) && context.isSettled( entryB->attachment.get() ) )
@@ -430,7 +442,9 @@ void sCheckOppositeJawTeeth( StageContext& context )
             context.available.begin(), context.available.end(),
             [&context, attachmentsJaw]( const auto& item )
             {
-                return item.first->tid.jawType() == attachmentsJaw && !context.skipPair( item.first->attachment.get() );
+                return item.first->tid.jawType() == attachmentsJaw &&
+                    !context.skipPair( item.first->attachment.get() ) &&
+                    item.first->takesPartIn( DataModel::AttachmentCheck::OppositeJawTeeth );
             } );
         if ( !hasAttachmentsToTest )
             continue;
@@ -443,6 +457,8 @@ void sCheckOppositeJawTeeth( StageContext& context )
         for ( const auto& [entry, attachMesh] : context.available )
         {
             if ( entry->tid.jawType() != attachmentsJaw || context.skipPair( entry->attachment.get() ) )
+                continue;
+            if ( !entry->takesPartIn( DataModel::AttachmentCheck::OppositeJawTeeth ) )
                 continue;
 
             for ( const auto& [toothId, toothMesh] : teethOfThisJaw )
@@ -465,6 +481,18 @@ void sCheckOppositeJawTeeth( StageContext& context )
     }
 }
 
+bool sChecksGingivaCollision( const Settings& settings, const AttachmentEntry& entry )
+{
+    return settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) &&
+        entry.takesPartIn( DataModel::AttachmentCheck::GingivaCollision );
+}
+
+bool sChecksCloseToGum( const Settings& settings, const AttachmentEntry& entry )
+{
+    return settings.isOn( DataModel::AttachmentCheck::CloseToGum ) &&
+        entry.takesPartIn( DataModel::AttachmentCheck::CloseToGum );
+}
+
 void sCheckGingiva( StageContext& context, const Settings& settings )
 {
     for ( const auto jawType : { JawType::Upper, JawType::Lower } )
@@ -481,8 +509,8 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
             if ( context.wasReported( entry->attachment.get(), gingiva.get() ) ||
                  context.isSettled( entry->attachment.get() ) )
                 continue;
-            if ( settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) ||
-                 ( settings.isOn( DataModel::AttachmentCheck::CloseToGum ) &&
+            if ( sChecksGingivaCollision( settings, *entry ) ||
+                 ( sChecksCloseToGum( settings, *entry ) &&
                    !context.wasReported( gingiva.get(), entry->attachment.get() ) ) )
             {
                 needsMesh = true;
@@ -531,8 +559,7 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                  context.isSettled( entry->attachment.get() ) )
                 continue;
 
-            if ( settings.isOn( DataModel::AttachmentCheck::GingivaCollision ) &&
-                 sMeshesIntersect( attachMesh, gingivaMesh ) )
+            if ( sChecksGingivaCollision( settings, *entry ) && sMeshesIntersect( attachMesh, gingivaMesh ) )
             {
                 context.alreadyReported( entry->attachment.get(), gingiva.get() );
                 sPushProblem(
@@ -541,7 +568,7 @@ void sCheckGingiva( StageContext& context, const Settings& settings )
                         f_tr( "{} intersects the gingiva {}." ), sAttachmentTitle( *entry ), context.stageText() ) );
             }
             else if (
-                settings.isOn( DataModel::AttachmentCheck::CloseToGum ) &&
+                sChecksCloseToGum( settings, *entry ) &&
                 !context.wasReported( gingiva.get(), entry->attachment.get() ) &&
                 sMeshesCloserThan( attachMesh, gingivaMesh, settings.closeToGumDistance ) )
             {
@@ -569,7 +596,8 @@ void sCheckCloseToNeighborAttachments(
 {
     for ( const auto& [otherEntry, otherMesh] : context.available )
     {
-        if ( otherEntry->tid != neighbor.tid || !otherMesh.mesh )
+        if ( otherEntry->tid != neighbor.tid || !otherMesh.mesh ||
+             !otherEntry->takesPartIn( DataModel::AttachmentCheck::CloseToNeighbor ) )
             continue;
         if ( context.wasReported( entry.attachment.get(), otherEntry->attachment.get() ) ||
              context.wasReported( otherEntry->attachment.get(), entry.attachment.get() ) ||
@@ -624,6 +652,8 @@ void sCheckCloseToNeighbor( StageContext& context, const float threshold )
         for ( const auto& [entry, attachMesh] : context.available )
         {
             if ( entry->tid.jawType() != jawType || context.skipPair( entry->attachment.get() ) || !attachMesh.mesh )
+                continue;
+            if ( !entry->takesPartIn( DataModel::AttachmentCheck::CloseToNeighbor ) )
                 continue;
 
             const DentalBitset neighborIds = DataModel::getNeighborTeethIds(

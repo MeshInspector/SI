@@ -14,6 +14,7 @@ constexpr char XF_FROM_SHAPE[] = "XfFromShape";
 constexpr char SHAPE_NAME[] = "ShapeName";
 constexpr char LIBRARY_NAME[] = "LibraryName";
 constexpr char ATTACHMENT_DATA[] = "AttachmentData";
+constexpr char CHECK_EXCEPTIONS[] = "CheckExceptions";
 
 } // namespace
 
@@ -39,6 +40,7 @@ MR::Expected<std::string> Attachment::connectionTypeToString( ConnectionType typ
 Attachment::Attachment( const Attachment& other ) : DentalMeshObject( other )
 {
     attachmentData_ = other.attachmentData_;
+    checkExceptions_ = other.checkExceptions_;
     // a copy comes with an empty signal (MR::Signal copies none of the slots), so it listens anew
     connectXfFromShape_();
 }
@@ -110,6 +112,8 @@ void Attachment::serializeFields_( Json::Value& root ) const
 {
     DentalMeshObject::serializeFields_( root );
     root[ATTACHMENT_DATA] = MLHelpers::JsonReflection::serializeObject( attachmentData_ );
+    if ( checkExceptions_.any() )
+        root[CHECK_EXCEPTIONS] = checkExceptions_.toJson();
 }
 
 void Attachment::deserializeFieldsDental_( const Json::Value& root )
@@ -135,6 +139,8 @@ void Attachment::deserializeFieldsDental_( const Json::Value& root )
             MLHelpers::JsonReflection::deserializeObject( attachmentData_.libraryName, root[LIBRARY_NAME] );
         }
     }
+    if ( root.isMember( CHECK_EXCEPTIONS ) )
+        checkExceptions_ = AttachmentCheckExceptions::fromJson( root[CHECK_EXCEPTIONS], "Attachment check exceptions" );
     setXf( attachmentData_.xfFromShape );
 }
 
