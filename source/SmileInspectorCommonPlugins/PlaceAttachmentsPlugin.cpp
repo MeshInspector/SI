@@ -1,6 +1,7 @@
 #include "PlaceAttachmentsPlugin.h"
 
 #include "AttachmentCollisionsPlugin.h"
+#include "AttachmentProblemsHighlight.h"
 #include "DeveloperModePlugin.h"
 #include "ExperimentalMRS/ExperimentalCompassPlugin.h"
 #include "Gui2D.h"
@@ -38,9 +39,6 @@
 
 #include "MRMesh/MRChangeSceneAction.h"
 #include "MRMesh/MRChangeXfAction.h"
-#include "MRMesh/MRMeshComponents.h"
-#include "MRMesh/MRMeshMath.h"
-#include "MRMesh/MRRegionBoundary.h"
 #include "MRMesh/MRSceneRoot.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRFileDialog.h"
@@ -159,44 +157,6 @@ std::string sProblemsOfAttachment(
         text += problem.text;
     }
     return text;
-}
-
-MR::UndirectedEdgeBitSet sCreaseEdgesWithHysteresis(
-    const MR::Mesh& mesh, const MR::Matrix3f& localLinearA, float strongDeg, float weakDeg, float minLength )
-{
-    const float toRad = MR::PI_F / 180.f;
-    const auto& topology = mesh.topology;
-    const auto strongEdges = MR::findCreaseEdges( topology, mesh.points, strongDeg * toRad );
-    const auto weakEdges = MR::findCreaseEdges( topology, mesh.points, weakDeg * toRad );
-
-    const auto components = MR::MeshComponents::getAllComponentsUndirectedEdges( mesh, weakEdges );
-    MR::UndirectedEdgeBitSet result( topology.undirectedEdgeSize() );
-    for ( const auto& component : components )
-    {
-        bool hasStrongEdge = false;
-        float physicalLength = 0.f;
-        for ( const MR::UndirectedEdgeId undirEdge : component )
-        {
-            if ( strongEdges.test( undirEdge ) )
-                hasStrongEdge = true;
-            physicalLength += ( localLinearA * mesh.edgeVector( MR::EdgeId( undirEdge ) ) ).length();
-        }
-        if ( hasStrongEdge && physicalLength >= minLength )
-            result |= component;
-    }
-    return result;
-}
-
-MR::UndirectedEdgeBitSet sSilhouetteEdges(
-    const MR::Mesh& mesh, const MR::AffineXf3f& meshToWorld, const MR::Viewport& mainViewport )
-{
-    const MR::FaceBitSet frontFaces = mainViewport.findCameraLookingFaces( mesh, meshToWorld );
-    const auto boundaryLoops = MR::findLeftBoundary( mesh.topology, &frontFaces );
-    MR::UndirectedEdgeBitSet silhouette( mesh.topology.undirectedEdgeSize() );
-    for ( const auto& loop : boundaryLoops )
-        for ( const MR::EdgeId edgeId : loop )
-            silhouette.set( edgeId.undirected() );
-    return silhouette;
 }
 
 Workflow::Attachments::Step* sAttachmentsStep()
@@ -350,8 +310,7 @@ void PlaceAttachmentsPlugin::connectDataOnEnable_()
             }
             if ( event.type() == Event::Type::ConfigParamsChanged )
             {
-                if ( problemHighlightFromConfig_() != configProblemHighlight_ )
-                    readProblemHighlightFromConfig_();
+                AttachmentProblemsHighlight::instance().adoptConfigChanges();
                 if ( DataModel::checkCaseOpened() )
                     refreshProblems_();
                 return;
@@ -393,7 +352,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginEnable_()
     defaultScaling_ = MR::Vector3f::diagonal( 1.f );
 
     selectAndChangeStageOnClick_ = MLHelpers::getConfig<bool, "technical.Attachments.selectAndChangeStageOnClick">();
-    readProblemHighlightFromConfig_();
+    AttachmentProblemsHighlight::instance().setDialogOpen( true );
     editedCheckSettings_ = AttachmentsCorrectness::sessionCheckSettings();
     showOnlyProblemAttachments_ = false;
     copiedRange_.reset();
@@ -462,7 +421,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginDisable_()
     placedAttachments_.clear();
     selectedPlacedAttachment_.reset();
     problems_.clear();
-    applyProblemColors_();
+    AttachmentProblemsHighlight::instance().setDialogOpen( false );
 
     return true;
 }
@@ -763,23 +722,6 @@ void PlaceAttachmentsPlugin::preDraw_()
     }
 
     updateCorrectedAttachmentsPreviewIfNeeded_();
-
-    if ( ( problemHighlight_ == ProblemHighlight::FillAndOutline ||
-           problemHighlight_ == ProblemHighlight::OutlineOnly ) &&
-         !problemAttachments_.empty() )
-    {
-        const auto& mainViewport = MR::Viewer::instanceRef().viewport_list[0];
-        if ( outlineSilhouetteStale_ || mainViewport.getParameters() != lastOutlineCameraParams_ )
-        {
-            lastOutlineCameraParams_ = mainViewport.getParameters();
-            outlineSilhouetteStale_ = false;
-            for ( const auto& weakAttachment : problemAttachments_ )
-                if ( const auto attachment = weakAttachment.lock() )
-                    if ( const auto it = problemOutlineData_.find( std::weak_ptr<DataModel::Attachment>( attachment ) );
-                         it != problemOutlineData_.end() )
-                        updateProblemOutline_( attachment, it->second, mainViewport );
-        }
-    }
 }
 
 void PlaceAttachmentsPlugin::postDraw_()
@@ -1611,125 +1553,9 @@ void PlaceAttachmentsPlugin::recheckAttachment_( const std::shared_ptr<DataModel
         MR::pushNotification( { .text = found.front().text, .type = MR::NotificationType::Warning } );
 }
 
-void PlaceAttachmentsPlugin::updateProblemOutline_(
-    const std::shared_ptr<DataModel::Attachment>& attachment, ProblemOutlineData& data,
-    const MR::Viewport& mainViewport )
-{
-    const auto* meshPtr = attachment->meshPtr();
-    if ( !meshPtr )
-        return;
-    const MR::Matrix3f localLinearA = attachment->xf().A;
-    if ( data.creaseStale || localLinearA != data.cachedLocalLinearA || meshPtr != data.cachedMeshPtr )
-    {
-        const float strongDeg = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineCreaseAngle">();
-        const float weakDeg = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineCreaseWeakAngle">();
-        const float minLength = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineMinLength">();
-        data.creaseEdges = sCreaseEdgesWithHysteresis( *meshPtr, localLinearA, strongDeg, weakDeg, minLength );
-        data.cachedLocalLinearA = localLinearA;
-        data.cachedMeshPtr = meshPtr;
-        data.creaseStale = false;
-    }
-    auto silhouette = sSilhouetteEdges( *meshPtr, attachment->worldXf( mainViewport.id ), mainViewport );
-    silhouette |= data.creaseEdges;
-    attachment->selectEdges( silhouette );
-}
-
-void PlaceAttachmentsPlugin::setProblemOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on )
-{
-    if ( on )
-    {
-        const MR::Color outlineColor =
-            MLHelpers::getConfig<MR::Color, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutline">();
-        const float outlineWidth =
-            MLHelpers::getConfig<float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineWidth">();
-        const auto& mainViewport = MR::Viewer::instanceRef().viewport_list[0];
-        const MR::ViewportMask mainViewportMask( mainViewport.id );
-
-        const auto attachmentKey = std::weak_ptr<DataModel::Attachment>( attachment );
-        auto& outlineData = problemOutlineData_[attachmentKey];
-        if ( !outlineData.xfConnection.connected() )
-        {
-            outlineData.xfConnection =
-                attachment->worldXfChangedSignal.connect( [this]() { outlineSilhouetteStale_ = true; } );
-            outlineData.meshConnection = attachment->meshChangedSignal.connect(
-                [this, &outlineData]( uint32_t )
-                {
-                    outlineData.creaseStale = true;
-                    outlineSilhouetteStale_ = true;
-                } );
-        }
-        updateProblemOutline_( attachment, outlineData, mainViewport );
-        attachment->setSelectedEdgesColor( outlineColor );
-        attachment->setEdgeWidth( outlineWidth );
-        attachment->setVisualizeProperty( true, MR::MeshVisualizePropertyType::SelectedEdges, mainViewportMask );
-        attachment->setVisualizeProperty(
-            true, MR::MeshVisualizePropertyType::PolygonOffsetFromCamera, mainViewportMask );
-        lastOutlineCameraParams_ = mainViewport.getParameters();
-    }
-    else
-    {
-        attachment->setVisualizeProperty(
-            false, MR::MeshVisualizePropertyType::SelectedEdges, MR::ViewportMask::all() );
-        attachment->setVisualizeProperty(
-            false, MR::MeshVisualizePropertyType::PolygonOffsetFromCamera, MR::ViewportMask::all() );
-        attachment->selectEdges( {} );
-        problemOutlineData_.erase( std::weak_ptr<DataModel::Attachment>( attachment ) );
-    }
-}
-
-PlaceAttachmentsPlugin::ProblemHighlight PlaceAttachmentsPlugin::problemHighlightFromConfig_()
-{
-    return magic_enum::enum_cast<ProblemHighlight>(
-               MLHelpers::getConfig<std::string, "technical.Attachments.tooCloseHighlight">() )
-        .value_or( ProblemHighlight::Off );
-}
-
-void PlaceAttachmentsPlugin::readProblemHighlightFromConfig_()
-{
-    configProblemHighlight_ = problemHighlightFromConfig_();
-    problemHighlight_ = configProblemHighlight_;
-}
-
 void PlaceAttachmentsPlugin::applyProblemColors_()
 {
-    std::erase_if( problemOutlineData_, []( const auto& entry ) { return entry.first.expired(); } );
-
-    const bool sceneHighlightOwnsColors = AttachmentsProblemsColoring::isEnabled();
-
-    std::set<std::shared_ptr<DataModel::Attachment>> nowWithProblem;
-    if ( problemHighlight_ != ProblemHighlight::Off )
-    {
-        for ( const auto& problem : problems_ )
-        {
-            if ( const auto attachment = problem.attachment.lock() )
-                nowWithProblem.insert( attachment );
-            if ( const auto otherAttachment = problem.otherAttachment.lock() )
-                nowWithProblem.insert( otherAttachment );
-        }
-    }
-
-    for ( const auto& weakAttachment : problemAttachments_ )
-        if ( const auto attachment = weakAttachment.lock() )
-            if ( !nowWithProblem.count( attachment ) )
-                setProblemOutline_( attachment, false );
-
-    if ( !sceneHighlightOwnsColors )
-    {
-        const bool withFill =
-            problemHighlight_ == ProblemHighlight::FillAndOutline || problemHighlight_ == ProblemHighlight::FillOnly;
-        AttachmentsProblemsColoring::paint(
-            DataModel::getActiveJawPair(), withFill ? problems_ : std::vector<AttachmentsCorrectness::Problem>{} );
-    }
-
-    const bool withOutline =
-        problemHighlight_ == ProblemHighlight::FillAndOutline || problemHighlight_ == ProblemHighlight::OutlineOnly;
-    for ( const auto& attachment : nowWithProblem )
-        setProblemOutline_( attachment, withOutline );
-
-    problemAttachments_.assign( nowWithProblem.begin(), nowWithProblem.end() );
+    AttachmentProblemsHighlight::instance().show( DataModel::getActiveJawPair(), problems_ );
 }
 
 void PlaceAttachmentsPlugin::searchLibraryAndShapeFromSelected_()
@@ -2147,12 +1973,21 @@ void PlaceAttachmentsPlugin::drawProblemHighlightCombo_()
         s_tr( "Outline only" ),
         s_tr( "Off" ),
     };
-    int mode = static_cast<int>( problemHighlight_ );
+    AttachmentProblemsHighlight& highlight = AttachmentProblemsHighlight::instance();
+    int mode = static_cast<int>( highlight.look() );
     if ( SI::UI::combo( _tr( "Problem highlight" ), &mode, highlightModes ) )
-    {
-        problemHighlight_ = static_cast<ProblemHighlight>( mode );
-        applyProblemColors_();
-    }
+        highlight.setLook( static_cast<AttachmentProblemsHighlight::Look>( mode ) );
+
+    const std::vector<std::string> visibilityModes = {
+        s_tr( "While the Attachments tool is open" ),
+        s_tr( "Always, even with the tool closed" ),
+    };
+    int visibility = static_cast<int>( highlight.visibility() );
+    if ( SI::UI::combo( _tr( "Show the highlight" ), &visibility, visibilityModes ) )
+        highlight.setVisibility( static_cast<AttachmentProblemsHighlight::Visibility>( visibility ) );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "With the tool closed, the attachments are checked again as the stage, the teeth or the attachments "
+             "change, with the settings of the Checks tab." ) );
 }
 
 void PlaceAttachmentsPlugin::drawSelectedAttachmentSection_( const std::string& editingDisableReason )

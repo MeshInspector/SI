@@ -172,6 +172,7 @@
     </ClCompile>
     <ClCompile Include="ShortcutsCommands.cpp" />
     <ClCompile Include="AttachmentCollisionsPlugin.cpp" />
+    <ClCompile Include="AttachmentProblemsHighlight.cpp" />
     <ClCompile Include="StageRangeWidget.cpp" />
     <ClCompile Include="BiteJumpSetupPlugin.cpp">
       <Filter>VirtualBite</Filter>
@@ -384,6 +385,7 @@
     </ClInclude>
     <ClInclude Include="ShortcutsCommands.h" />
     <ClInclude Include="AttachmentCollisionsPlugin.h" />
+    <ClInclude Include="AttachmentProblemsHighlight.h" />
     <ClInclude Include="StageRangeWidget.h" />
     <ClInclude Include="BiteJumpSetupPlugin.h">
       <Filter>VirtualBite</Filter>
