@@ -13331,6 +13331,25 @@ msgstr ""
 "Весь план лечения: проблема, найденная на любом этапе, показывается на всех этапах вместе с первым "
 "этапом, на котором она найдена. Только текущий этап: быстрее, показывает проблемы текущего этапа."
 
+msgid "Problems of an attachment"
+msgstr "Проблемы аттачмента"
+
+msgid "The first one found"
+msgstr "Только первая найденная"
+
+msgid "All of them (may slow the checks down)"
+msgstr "Все (проверка может замедлиться)"
+
+msgid ""
+"The first one found: an attachment is not checked any further once it has a problem. All of them: every "
+"problem is looked for, the list shows how many an attachment has and its tooltip names them."
+msgstr ""
+"Только первая найденная: аттачмент с найденной проблемой дальше не проверяется. Все: ищутся все "
+"проблемы, в списке видно их количество, а подсказка называет каждую."
+
+msgid "Problems: {}"
+msgstr "Проблем: {}"
+
 msgid "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long."
 msgstr "Десна проверяется только на текущем этапе: перестраивать её для каждого этапа слишком долго."
 

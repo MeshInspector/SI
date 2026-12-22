@@ -108,6 +108,42 @@ void sTableCellTextColored( const ImVec4& color, const std::string& text, const 
     ImGuiHelpers::setEnabledTooltipIfHovered( tooltip.c_str() );
 }
 
+bool sProblemInvolves(
+    const AttachmentsCorrectness::Problem& problem, const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment;
+}
+
+bool sAnyProblemInvolves(
+    const std::vector<AttachmentsCorrectness::Problem>& problems,
+    const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    for ( const auto& problem : problems )
+    {
+        if ( sProblemInvolves( problem, attachment ) )
+            return true;
+    }
+    return false;
+}
+
+std::vector<std::shared_ptr<DataModel::Attachment>> sPartnersInProblems(
+    const std::vector<AttachmentsCorrectness::Problem>& problems,
+    const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    std::vector<std::shared_ptr<DataModel::Attachment>> partners;
+    for ( const auto& problem : problems )
+    {
+        if ( !sProblemInvolves( problem, attachment ) )
+            continue;
+
+        const auto firstAttachment = problem.attachment.lock();
+        const auto partner = firstAttachment == attachment ? problem.otherAttachment.lock() : firstAttachment;
+        if ( partner && std::ranges::find( partners, partner ) == partners.end() )
+            partners.push_back( partner );
+    }
+    return partners;
+}
+
 std::string sProblemsOfAttachment(
     const std::shared_ptr<DataModel::Attachment>& attachment,
     const std::vector<AttachmentsCorrectness::Problem>& problems )
@@ -115,7 +151,7 @@ std::string sProblemsOfAttachment(
     std::string text;
     for ( const auto& problem : problems )
     {
-        if ( problem.attachment.lock() != attachment && problem.otherAttachment.lock() != attachment )
+        if ( !sProblemInvolves( problem, attachment ) )
             continue;
 
         if ( !text.empty() )
@@ -175,17 +211,49 @@ bool sCheckCheckbox( const char* label, const char* tooltip, bool& checkOn )
     return changed;
 }
 
+bool sCheckChoiceCombo(
+    const char* label, const std::string& firstChoice, const std::string& secondChoice, const char* tooltip,
+    bool& firstChosen )
+{
+    int choice = firstChosen ? 0 : 1;
+    const bool changed = SI::UI::combo( label, &choice, { firstChoice, secondChoice } );
+    ImGuiHelpers::setEnabledTooltipIfHovered( tooltip );
+    if ( changed )
+        firstChosen = choice == 0;
+    return changed;
+}
+
 bool sCheckStagesCombo( bool& checkAllStages )
 {
-    const std::vector<std::string> stageModes = { s_tr( "Whole treatment plan" ), s_tr( "Current stage only" ) };
-    int mode = checkAllStages ? 0 : 1;
-    const bool changed = SI::UI::combo( _tr( "Stages to check" ), &mode, stageModes );
-    ImGuiHelpers::setEnabledTooltipIfHovered(
+    return sCheckChoiceCombo(
+        _tr( "Stages to check" ), s_tr( "Whole treatment plan" ), s_tr( "Current stage only" ),
         _tr( "Whole treatment plan: a problem found on any stage is shown on every stage, with the first stage it "
-             "was found on. Current stage only: faster, shows the problems of the current stage." ) );
-    if ( changed )
-        checkAllStages = mode == 0;
+             "was found on. Current stage only: faster, shows the problems of the current stage." ),
+        checkAllStages );
+}
+
+bool sCheckProblemsCombo( bool& checkAllProblems )
+{
+    bool firstProblemOnly = !checkAllProblems;
+    const bool changed = sCheckChoiceCombo(
+        _tr( "Problems of an attachment" ), s_tr( "The first one found" ),
+        s_tr( "All of them (may slow the checks down)" ),
+        _tr( "The first one found: an attachment is not checked any further once it has a problem. All of them: "
+             "every problem is looked for, the list shows how many an attachment has and its tooltip names them." ),
+        firstProblemOnly );
+    checkAllProblems = !firstProblemOnly;
     return changed;
+}
+
+std::string sProblemCellText(
+    const std::shared_ptr<DataModel::Attachment>& attachment,
+    const std::vector<AttachmentsCorrectness::Problem>& problems )
+{
+    const auto problemCount = std::count_if(
+        problems.begin(), problems.end(), [&attachment]( const AttachmentsCorrectness::Problem& problem )
+        { return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment; } );
+    return problemCount > 1 ? fmt::format( f_tr( "Problems: {}" ), problemCount )
+                            : AttachmentsCorrectness::shortProblemText( attachment, problems );
 }
 
 // Changed only as the slider is let go: every change reruns the checks over all stages
@@ -1507,18 +1575,35 @@ void PlaceAttachmentsPlugin::runCorrectnessCheck_()
     } );
 }
 
+void PlaceAttachmentsPlugin::recheckPartnerLeftWithoutProblems_(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& partner,
+    const AttachmentsCorrectness::CheckSettings& settings )
+{
+    // In first-problem-only mode the pair with the rechecked one settled the partner, the rest of it was never searched
+    if ( sAnyProblemInvolves( problems_, partner ) )
+        return;
+
+    const auto found = AttachmentsCorrectness::checkAttachment( jawPair, partner, settings );
+    problems_.insert( problems_.end(), found.begin(), found.end() );
+}
+
 void PlaceAttachmentsPlugin::recheckAttachment_( const std::shared_ptr<DataModel::Attachment>& attachment )
 {
     if ( !attachment || !DataModel::checkCaseOpened() )
         return;
 
+    const std::vector<std::shared_ptr<DataModel::Attachment>> partners = sPartnersInProblems( problems_, attachment );
     std::erase_if(
         problems_, [&attachment]( const AttachmentsCorrectness::Problem& problem )
-        { return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment; } );
+        { return sProblemInvolves( problem, attachment ); } );
 
-    const auto found = AttachmentsCorrectness::checkAttachment(
-        DataModel::getActiveJawPair(), attachment, AttachmentsCorrectness::sessionCheckSettings() );
+    const std::shared_ptr<DataModel::JawPair> jawPair = DataModel::getActiveJawPair();
+    const AttachmentsCorrectness::CheckSettings settings = AttachmentsCorrectness::sessionCheckSettings();
+    const auto found = AttachmentsCorrectness::checkAttachment( jawPair, attachment, settings );
     problems_.insert( problems_.end(), found.begin(), found.end() );
+
+    for ( const auto& partner : partners )
+        recheckPartnerLeftWithoutProblems_( jawPair, partner, settings );
 
     problemsStale_ = true;
     applyProblemColors_();
@@ -2013,6 +2098,7 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
 
     SI::UI::sectionHeaderInline( _tr( "Problems to report" ) );
     bool changed = sCheckStagesCombo( settings.checkAllStages );
+    changed |= sCheckProblemsCombo( settings.checkAllProblems );
     changed |= sCheckCheckbox(
         _tr( "Contact with the tooth" ), _tr( "An attachment that does not touch its tooth, or is sunk into it." ),
         settings.checkToothContact );
@@ -2284,7 +2370,7 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentRow_(
     if ( !attachment || !attachment->parent() )
         return;
 
-    const std::string problemText = AttachmentsCorrectness::shortProblemText( attachment, problems_ );
+    const std::string problemText = sProblemCellText( attachment, problems_ );
     if ( showOnlyProblemAttachments_ && problemText.empty() )
         return;
 

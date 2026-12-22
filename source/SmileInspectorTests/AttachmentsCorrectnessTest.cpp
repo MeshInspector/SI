@@ -67,17 +67,25 @@ std::shared_ptr<DataModel::Attachment> addAttachment(
     return att;
 }
 
-std::vector<AttachmentsCorrectness::Problem> runCheck( const std::shared_ptr<DataModel::JawPair>& jawPair )
+AttachmentsCorrectness::CheckSettings checkSettings( const bool allProblems )
+{
+    auto settings = AttachmentsCorrectness::checkSettingsFromConfig();
+    settings.checkAllProblems = allProblems;
+    return settings;
+}
+
+std::vector<AttachmentsCorrectness::Problem> runCheck(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const bool allProblems = true )
 {
     DataModel::initStageController( jawPair );
-    return AttachmentsCorrectness::check( jawPair );
+    return AttachmentsCorrectness::check( jawPair, checkSettings( allProblems ) );
 }
 
 std::vector<AttachmentsCorrectness::Problem> runCheckShown(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const int stage )
 {
     DataModel::initStageController( jawPair );
-    return AttachmentsCorrectness::checkShown( jawPair, stage );
+    return AttachmentsCorrectness::checkShown( jawPair, stage, checkSettings( true ) );
 }
 
 std::vector<AttachmentsCorrectness::Problem> problemsOfType(
@@ -226,6 +234,20 @@ TEST( SmileInspectorTests_AttachmentsCorrectness, BothNeighborsTooCloseMultipleS
     ASSERT_EQ( close.size(), 2u );
     EXPECT_EQ( close[0].stageIndex, 0 );
     EXPECT_EQ( close[1].stageIndex, 0 );
+}
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, FirstProblemOnlyStopsAtTheFirstNeighbor )
+{
+    const auto jawPair = makeUpperJaw();
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ -5.5f, -0.5f, -0.5f } ) );
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    addUpperTooth( jawPair, 13, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ 4.5f, -0.5f, -0.5f } ) );
+    addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f{ 7.f, 1.f, 1.f }, MR::Vector3f{ -3.5f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+    EXPECT_EQ( closeToNeighborProblems( runCheck( jawPair, /*allProblems=*/false ) ).size(), 1u );
 }
 
 TEST( SmileInspectorTests_AttachmentsCorrectness, BothNeighborsTooCloseSingleStage )
