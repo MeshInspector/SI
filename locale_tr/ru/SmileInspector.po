@@ -10631,11 +10631,10 @@ msgid "Problem"
 msgstr "Проблема"
 
 msgid ""
-"Place the same attachment - shape, scale, volume type and availability range"
-" - by one click."
+"Place the same attachment - shape, scale, volume type, availability range and checks - by one click."
 msgstr ""
-"Поставить такой же аттачмент — форма, масштаб, тип изменения объёма и "
-"диапазон доступности — одним кликом."
+"Поставить такой же аттачмент — форма, масштаб, тип изменения объёма, диапазон доступности и проверки — "
+"одним кликом."
 
 msgid "Shape '{}' is not found in the loaded libraries."
 msgstr "Форма «{}» не найдена в загруженных библиотеках."
@@ -13418,3 +13417,57 @@ msgstr "Слишком близко к соседнему зубу"
 
 msgid "An attachment closer than the distance below to a neighboring tooth or to its attachments."
 msgstr "Аттачмент ближе расстояния ниже к соседнему зубу или к его аттачментам."
+
+msgid "Checks of the attachment on tooth {}"
+msgstr "Проверки аттачмента на зубе {}"
+
+msgid "No checks for this attachment"
+msgstr "Без проверок для этого аттачмента"
+
+msgid "Switched off in the Checks tab: it runs for no attachment until it is switched on there."
+msgstr "Выключена во вкладке «Проверки»: не выполняется ни для одного аттачмента, пока её там не включат."
+
+msgid "Apply to all attachments of this shape ({})"
+msgstr "Применить ко всем аттачментам этой формы ({})"
+
+msgid "The same checks for every attachment of the shape \"{}\" of the case."
+msgstr "Те же проверки для всех аттачментов формы «{}» в кейсе."
+
+msgid "No checks for this attachment. Click to change."
+msgstr "Для этого аттачмента проверки не выполняются. Нажмите, чтобы изменить."
+
+msgid "Every check applies to this attachment. Click to change."
+msgstr "Для этого аттачмента выполняются все проверки. Нажмите, чтобы изменить."
+
+msgid ""
+"Switched off for this attachment:{}\n"
+"Click to change."
+msgstr ""
+"Выключены для этого аттачмента:{}\n"
+"Нажмите, чтобы изменить."
+
+msgid "Change attachment checks"
+msgstr "Изменение проверок аттачмента"
+
+msgid "Apply attachment checks to the shape"
+msgstr "Применение проверок аттачмента ко всей форме"
+
+msgid "Attachment type: {} (library {})"
+msgstr "Тип аттачмента: {} (библиотека {})"
+
+msgid ""
+"How the checks of an attachment work:\n"
+"- A check runs for this attachment only when it is switched on both here and in the Checks tab of the dialog. A tick here alone does not make it run: a check switched off in the Checks tab runs for no attachment.\n"
+"- \"No checks for this attachment\" takes it out of every check, whatever is ticked below.\n"
+"- A check between two attachments - another attachment, an attachment of the neighbor tooth - is measured only when both of them take part in it.\n"
+"- A new attachment starts with the checks its shape has in the library; they are copied when it is placed and can be changed here afterwards.\n"
+"- \"Apply to all attachments of this shape\" gives these checks to every attachment of the case with the same shape.\n"
+"- A change is undone with Undo."
+msgstr ""
+"Как работают проверки аттачмента:\n"
+"- Проверка выполняется для этого аттачмента, только если она включена и здесь, и на вкладке «Проверки» диалога. Одной галочки здесь недостаточно: проверка, выключенная на вкладке «Проверки», не выполняется ни для одного аттачмента.\n"
+"- «Без проверок для этого аттачмента» исключает его из всех проверок, какие бы галочки ни стояли ниже.\n"
+"- Проверка между двумя аттачментами - с другим аттачментом, с аттачментом соседнего зуба - выполняется, только если в ней участвуют оба.\n"
+"- Новый аттачмент получает проверки своей формы из библиотеки: они копируются при установке, и дальше их можно менять здесь.\n"
+"- «Применить ко всем аттачментам этой формы» задаёт эти проверки всем аттачментам кейса той же формы.\n"
+"- Изменение отменяется через «Отменить»."

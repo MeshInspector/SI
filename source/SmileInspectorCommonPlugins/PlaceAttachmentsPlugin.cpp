@@ -43,9 +43,12 @@
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRFileDialog.h"
 #include "MRViewer/MRImGuiImage.h"
+#include "MRViewer/MRRibbonConstants.h"
 #include "MRViewer/MRRibbonMenu.h"
 #include "MRViewer/MRRibbonRegisterItem.h"
 #include "MRViewer/MRUITestEngine.h"
+
+#include <json/writer.h>
 
 #include <fstream>
 
@@ -213,6 +216,44 @@ std::string sCheckTooltip( const DataModel::AttachmentCheck check )
         return s_tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." );
     }
     MLHelpers::fatalError( "Attachments: a check without its tooltip" );
+}
+
+std::string sChecksButtonTooltip( const DataModel::AttachmentCheckExceptions& exceptions )
+{
+    if ( exceptions.noChecks() )
+        return s_tr( "No checks for this attachment. Click to change." );
+    if ( !exceptions.any() )
+        return s_tr( "Every check applies to this attachment. Click to change." );
+
+    std::string switchedOff;
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+        if ( exceptions.isSwitchedOff( check ) )
+            switchedOff += "\n- " + sCheckLabel( check );
+    return fmt::format( f_tr( "Switched off for this attachment:{}\nClick to change." ), switchedOff );
+}
+
+std::string sAttachmentChecksExplanation()
+{
+    return _tr(
+        "How the checks of an attachment work:\n"
+        "- A check runs for this attachment only when it is switched on both here and in the Checks tab of the "
+        "dialog. A tick here alone does not make it run: a check switched off in the Checks tab runs for no "
+        "attachment.\n"
+        "- \"No checks for this attachment\" takes it out of every check, whatever is ticked below.\n"
+        "- A check between two attachments - another attachment, an attachment of the neighbor tooth - is measured "
+        "only when both of them take part in it.\n"
+        "- A new attachment starts with the checks its shape has in the library; they are copied when it is placed "
+        "and can be changed here afterwards.\n"
+        "- \"Apply to all attachments of this shape\" gives these checks to every attachment of the case with the "
+        "same shape.\n"
+        "- A change is undone with Undo." );
+}
+
+const char* sChecksButtonStyle( const DataModel::AttachmentCheckExceptions& exceptions )
+{
+    if ( exceptions.noChecks() )
+        return SI::UI::cAttachmentChecksButtonNoChecksStyle;
+    return exceptions.any() ? SI::UI::cAttachmentChecksButtonSomeOffStyle : SI::UI::cAttachmentChecksButtonStyle;
 }
 
 bool sCheckChoiceCombo(
@@ -401,6 +442,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginEnable_()
     showOnlyProblemAttachments_ = false;
     copiedRange_.reset();
     copiedVolumeType_.reset();
+    copiedCheckExceptions_.reset();
     rangeBeforeSliderEdit_.reset();
     problemsStale_ = false;
 
@@ -609,8 +651,12 @@ bool PlaceAttachmentsPlugin::onMouseDown_( MR::MouseButton btn, int /*modifiers*
                     attachment->setVolumeModificationType( *copiedVolumeType_ );
                 if ( copiedRange_ )
                     attachment->setAvailabilityRange( *copiedRange_ );
+                // the checks of another shape do not carry over when a different shape was picked after "Copy"
+                if ( copiedCheckExceptions_ && copiedCheckExceptionsShape_.lock() == currentAttachmentShape_ )
+                    attachment->setCheckExceptions( *copiedCheckExceptions_ );
                 copiedVolumeType_.reset();
                 copiedRange_.reset();
+                copiedCheckExceptions_.reset();
 
                 // If attachment is NO_VOLUME_MODIFICATION make it subtractive.
                 // No support for NO_VOLUME_MODIFICATION currently.
@@ -2060,6 +2106,7 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentsTab_( const std::string& editi
         ImGui::Text( "%s", _tr( "This setup carries no attachments yet" ) );
     else
         drawPlacedAttachmentsList_();
+    drawAttachmentChecksPopup_();
 
     drawSelectedAttachmentSection_( editingDisableReason );
 }
@@ -2161,14 +2208,15 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentsList_()
     // the borders, the ground and the padding of a table of a dialog
     HelpersUI::WithStyle tableStyle( SI::UI::cDialogTableStyle );
     const float headerHeight = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.f;
-    if ( SI::UI::beginDialogTable( "##PlacedAttachmentsTable", 5, cTableFlags, tableSize, headerHeight ) )
+    if ( SI::UI::beginDialogTable( "##PlacedAttachmentsTable", 6, cTableFlags, tableSize, headerHeight ) )
     {
         ImGui::TableSetupScrollFreeze( 0, 1 );
         ImGui::TableSetupColumn( _tr( "Tooth" ), ImGuiTableColumnFlags_WidthFixed );
         ImGui::TableSetupColumn( _tr( "Shape" ) );
         ImGui::TableSetupColumn( _tr( "Stages" ), ImGuiTableColumnFlags_WidthFixed );
         ImGui::TableSetupColumn( _tr( "Problem" ) );
-        // The copy button draws itself without submitting a size, so the column cannot auto-fit it.
+        // The icon buttons draw themselves without submitting a size, so their columns cannot auto-fit them.
+        ImGui::TableSetupColumn( "##checks", ImGuiTableColumnFlags_WidthFixed, sCopyButtonSize() );
         ImGui::TableSetupColumn( "##copy", ImGuiTableColumnFlags_WidthFixed, sCopyButtonSize() );
         ImGui::TableHeadersRow();
 
@@ -2279,18 +2327,20 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentRow_(
             ImVec4( 1.f, 0.3f, 0.3f, 1.f ), problemText, sProblemsOfAttachment( attachment, problems_ ) );
 
     ImGui::TableNextColumn();
+    drawAttachmentChecksButton_( attachment );
+
+    ImGui::TableNextColumn();
     const float copyButtonSize = sCopyButtonSize();
     const std::string editingDisableReason = attachmentEditingDisableReason_();
     ImGui::BeginDisabled( !editingDisableReason.empty() );
     {
         // An icon inside a table cell: the flat style instead of the dialog button frame
         HelpersUI::WithStyle iconButtonStyle( "FlatIconButton" );
-        if (
-            ImGuiHelpers::buttonIconicSvg(
-                SI::UI::cCopyIcon, { copyButtonSize, copyButtonSize }, "##CloneAttachment",
-                { copyButtonSize, copyButtonSize },
-                _tr(
-                    "Place the same attachment - shape, scale, volume type and availability range - by one click." ) ) )
+        if ( ImGuiHelpers::buttonIconicSvg(
+                 SI::UI::cCopyIcon, { copyButtonSize, copyButtonSize }, "##CloneAttachment",
+                 { copyButtonSize, copyButtonSize },
+                 _tr( "Place the same attachment - shape, scale, volume type, availability range and checks - by "
+                      "one click." ) ) )
         {
             action.toCopy = attachment;
         }
@@ -2300,6 +2350,157 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentRow_(
         ImGuiHelpers::setDisabledTooltipIfHovered( editingDisableReason.c_str() );
 
     ImGui::PopID();
+}
+
+void PlaceAttachmentsPlugin::drawAttachmentChecksButton_( const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    const DataModel::AttachmentCheckExceptions& exceptions = attachment->getCheckExceptions();
+    const float buttonSize = sCopyButtonSize();
+    const char* buttonStyle = sChecksButtonStyle( exceptions );
+    bool clicked = false;
+    {
+        // An icon inside a table cell: the flat style instead of the dialog button frame
+        HelpersUI::WithStyle iconButtonStyle( buttonStyle );
+        clicked = ImGuiHelpers::buttonIconicSvg(
+            exceptions.noChecks() ? SI::UI::cAttachmentChecksOffIcon : SI::UI::cAttachmentChecksIcon,
+            { buttonSize, buttonSize }, "##AttachmentChecks", { buttonSize, buttonSize },
+            { .tooltip = sChecksButtonTooltip( exceptions ).c_str(),
+              .iconColor = SI::UI::styleColor( buttonStyle, HelpersUI::Style::iconColorKey ) } );
+    }
+    if ( clicked )
+    {
+        checksPopupAttachment_ = attachment;
+        openChecksPopup_ = true;
+    }
+}
+
+void PlaceAttachmentsPlugin::drawAttachmentChecksPopup_()
+{
+    // Opened and drawn outside the table: its style stays out of the popup, and a row filtered away keeps it open
+    constexpr char cPopupId[] = "##AttachmentChecksPopup";
+    if ( openChecksPopup_ )
+    {
+        ImGui::OpenPopup( cPopupId );
+        openChecksPopup_ = false;
+    }
+    if ( !ImGui::BeginPopup( cPopupId ) )
+        return;
+
+    // the history keeps an attachment that undo took away alive, so being alive is not enough
+    const auto attachment = checksPopupAttachment_.lock();
+    const bool attachmentPlaced = attachment &&
+        std::ranges::any_of( placedAttachments_, [&attachment]( const PlacedAttachmentData& placed )
+                             { return placed.attachment.lock() == attachment; } );
+    if ( attachmentPlaced )
+        drawAttachmentChecksPopupContent_( attachment );
+    else
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void PlaceAttachmentsPlugin::drawAttachmentChecksPopupHeader_( const DataModel::Attachment& attachment )
+{
+    ImGui::TextUnformatted(
+        fmt::format( f_tr( "Checks of the attachment on tooth {}" ), toString( sAttachmentToothId( attachment ) ) )
+            .c_str() );
+    ImGui::SameLine();
+    SI::UI::infoImageWithTooltip( sAttachmentChecksExplanation().c_str() );
+
+    const float closeButtonWidth = MR::StyleConsts::Modal::exitBtnSize * MR::UI::scale();
+    ImGui::SameLine(
+        std::max(
+            ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x,
+            ImGui::GetWindowContentRegionMax().x - closeButtonWidth ) );
+    ImGui::ModalExitButton();
+
+    SI::UI::hintText(
+        fmt::format(
+            f_tr( "Attachment type: {} (library {})" ), attachment.getShapeName(), attachment.getLibraryName() ) );
+    SI::UI::separator( true );
+}
+
+void PlaceAttachmentsPlugin::drawAttachmentChecksPopupContent_(
+    const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    drawAttachmentChecksPopupHeader_( *attachment );
+
+    const std::string editingDisableReason = attachmentEditingDisableReason_();
+    ImGui::BeginDisabled( !editingDisableReason.empty() );
+    DataModel::AttachmentCheckExceptions exceptions = attachment->getCheckExceptions();
+    bool changed = false;
+    bool noChecks = exceptions.noChecks();
+    if ( SI::UI::checkbox( _tr( "No checks for this attachment" ), &noChecks ) )
+    {
+        exceptions.setNoChecks( noChecks );
+        changed = true;
+    }
+    SI::UI::separator( true );
+
+    const AttachmentsCorrectness::CheckSettings settings = AttachmentsCorrectness::sessionCheckSettings();
+    ImGui::BeginDisabled( noChecks );
+    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
+    {
+        bool takesPart = !exceptions.isSwitchedOff( check );
+        if ( SI::UI::checkbox( sCheckLabel( check ).c_str(), &takesPart ) )
+        {
+            exceptions.setSwitchedOff( check, !takesPart );
+            changed = true;
+        }
+        if ( !settings.isOn( check ) )
+            ImGuiHelpers::setEnabledTooltipIfHovered(
+                _tr( "Switched off in the Checks tab: it runs for no attachment until it is switched on there." ) );
+    }
+    ImGui::EndDisabled();
+    SI::UI::separator( true );
+
+    const size_t sameShapeCount = attachmentsOfShape_( attachment ).size();
+    const std::string applyLabel =
+        fmt::format( f_tr( "Apply to all attachments of this shape ({})" ), sameShapeCount ) +
+        "##AttachmentChecksToShape";
+    const std::string applyTooltip = fmt::format(
+        f_tr( "The same checks for every attachment of the shape \"{}\" of the case." ), attachment->getShapeName() );
+    const bool applyToShape =
+        SI::UI::button( SI::UI::ButtonType::Option, applyLabel.c_str(), { 0.f, 0.f }, applyTooltip.c_str() );
+    ImGui::EndDisabled();
+    if ( !editingDisableReason.empty() )
+        ImGuiHelpers::setDisabledTooltipIfHovered( editingDisableReason.c_str() );
+
+    if ( changed || applyToShape )
+        applyAttachmentChecks_( attachment, exceptions, applyToShape );
+}
+
+void PlaceAttachmentsPlugin::applyAttachmentChecks_(
+    const std::shared_ptr<DataModel::Attachment>& attachment, const DataModel::AttachmentCheckExceptions& exceptions,
+    const bool toWholeShape )
+{
+    const std::vector<std::shared_ptr<DataModel::Attachment>> targets = toWholeShape
+        ? attachmentsOfShape_( attachment )
+        : std::vector<std::shared_ptr<DataModel::Attachment>>{ attachment };
+
+    MR::AppendHistory<SI::HistoryActions::AttachmentCheckExceptionsChanged>(
+        toWholeShape ? _t( "Apply attachment checks to the shape" ) : _t( "Change attachment checks" ), targets );
+    for ( const auto& target : targets )
+        target->setCheckExceptions( exceptions );
+    Json::StreamWriterBuilder oneLineWriter;
+    oneLineWriter["indentation"] = "";
+    Logs::info(
+        "Attachment checks of {} attachment(s) of shape '{}': {}", targets.size(), attachment->getShapeName(),
+        Json::writeString( oneLineWriter, exceptions.toJson() ) );
+    DataModel::signal()( Event::Type::AttachmentChecksChanged );
+}
+
+std::vector<std::shared_ptr<DataModel::Attachment>> PlaceAttachmentsPlugin::attachmentsOfShape_(
+    const std::shared_ptr<DataModel::Attachment>& attachment ) const
+{
+    std::vector<std::shared_ptr<DataModel::Attachment>> sameShape;
+    for ( const auto& placed : placedAttachments_ )
+    {
+        const auto other = placed.attachment.lock();
+        if ( other && other->getLibraryName() == attachment->getLibraryName() &&
+             other->getShapeName() == attachment->getShapeName() )
+            sameShape.push_back( other );
+    }
+    return sameShape;
 }
 
 void PlaceAttachmentsPlugin::selectPlacedAttachment_( const std::shared_ptr<DataModel::Attachment>& attachment )
@@ -2376,6 +2577,8 @@ void PlaceAttachmentsPlugin::prepareCopyOfAttachment_( const std::shared_ptr<Dat
     defaultScaling_ = computeAttachmentScaling_( *attachment );
     copiedRange_ = attachment->getAvailabilityRange();
     copiedVolumeType_ = attachment->getVolumeModificationType();
+    copiedCheckExceptions_ = attachment->getCheckExceptions();
+    copiedCheckExceptionsShape_ = foundShape;
     updateProposalGfx_();
 
     addMode_ = true;

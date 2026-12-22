@@ -171,7 +171,7 @@ private:
     // to support history
     void updateAttachmentsStatus_();
 
-    // A row click, applied after the table is finished: both actions change the scene.
+    // A row click, applied after the table is finished: every action changes the scene.
     struct PlacedAttachmentsRowAction
     {
         std::shared_ptr<DataModel::Attachment> toSelect;
@@ -183,6 +183,22 @@ private:
     // engine needs a name of its own for each of them
     void drawPlacedAttachmentRow_(
         const PlacedAttachmentData& attachmentData, PlacedAttachmentsRowAction& action, int ordinal );
+    // The button of a row that opens the checks of its attachment; its icon says whether any is switched off
+    void drawAttachmentChecksButton_( const std::shared_ptr<DataModel::Attachment>& attachment );
+    // The checks of the attachment whose button was clicked last, drawn after the table
+    void drawAttachmentChecksPopup_();
+    // The tooth, the explanation mark, the close cross and the type of the attachment
+    void drawAttachmentChecksPopupHeader_( const DataModel::Attachment& attachment );
+    void drawAttachmentChecksPopupContent_( const std::shared_ptr<DataModel::Attachment>& attachment );
+    // Gives the checks to the attachment, or to all of its shape, as one undo
+    void applyAttachmentChecks_(
+        const std::shared_ptr<DataModel::Attachment>& attachment,
+        const DataModel::AttachmentCheckExceptions& exceptions, const bool toWholeShape );
+    std::weak_ptr<DataModel::Attachment> checksPopupAttachment_;
+    bool openChecksPopup_ = false;
+    // The placed attachments of the library and the shape of `attachment`, itself included
+    std::vector<std::shared_ptr<DataModel::Attachment>> attachmentsOfShape_(
+        const std::shared_ptr<DataModel::Attachment>& attachment ) const;
     bool useScaleOfPreviousSelectedForInitialPlacement_ = true;
     MR::Vector3f computeAttachmentScaling_( const DataModel::Attachment& attachment ) const;
     void updateProposalGfx_();
@@ -198,6 +214,8 @@ private:
     // Set by "Copy", applied to the next placed attachment and reset afterwards.
     std::optional<DataModel::Attachment::AvailabilityRange> copiedRange_;
     std::optional<DataModel::Attachment::VolumeModificationType> copiedVolumeType_;
+    std::optional<DataModel::AttachmentCheckExceptions> copiedCheckExceptions_;
+    std::weak_ptr<DataModel::AttachmentShape> copiedCheckExceptionsShape_; // the shape they belong to
 
     // For undo: the range before the current slider drag.
     std::optional<DataModel::Attachment::AvailabilityRange> rangeBeforeSliderEdit_;
