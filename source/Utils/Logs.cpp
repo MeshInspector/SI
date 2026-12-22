@@ -1,4 +1,5 @@
 #include "Logs.h"
+#include "SensitiveLogger.h"
 #include <MRMesh/MRLog.h>
 
 #ifdef _WIN32
@@ -12,6 +13,7 @@ auto CURRENT_LEVEL = spdlog::level::info;
 #else
 auto CURRENT_LEVEL = spdlog::level::trace;
 #endif
+
 } // namespace
 
 namespace Logs
@@ -46,6 +48,12 @@ void setupConsoleLogLevel( spdlog::level::level_enum minLevel )
             msvc_sink->set_level( minLevel );
         }
 #endif
+        else
+        {
+            continue;
+        }
+        // the sinks of the logger as they are now: one added later, and the lines written before, go unmasked
+        sink->set_formatter( Sensitive::makeUrlSecretsFormatter() );
     }
 }
 
