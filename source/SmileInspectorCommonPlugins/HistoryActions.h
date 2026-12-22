@@ -216,6 +216,21 @@ private:
     DataModel::Attachment::AvailabilityRange range_;
 };
 
+// Undo/redo of Attachment::setCheckExceptions() on several attachments at once; constructed before the change.
+class AttachmentCheckExceptionsChanged : public MR::HistoryAction
+{
+public:
+    COREPLUGINS_API AttachmentCheckExceptionsChanged(
+        const std::string& name, const std::vector<std::shared_ptr<DataModel::Attachment>>& attachments );
+
+    virtual std::string name() const override;
+    virtual void action( Type ) override;
+    [[nodiscard]] virtual size_t heapBytes() const override;
+private:
+    std::string name_;
+    std::vector<std::pair<std::shared_ptr<DataModel::Attachment>, DataModel::AttachmentCheckExceptions>> exceptions_;
+};
+
 // Undo/redo of DataModel::setJawGingivaType(); constructed before the change.
 class JawGingivaTypeChanged : public MR::HistoryAction
 {

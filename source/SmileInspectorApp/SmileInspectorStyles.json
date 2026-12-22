@@ -903,6 +903,20 @@
       "HeaderHoveredColor": [ "Accent", 77 ],
       "HeaderActiveColor": [ "Accent", 77 ]
     },
+    // the checks button of a row of the placed attachments: an icon button of a cell, its icon painted by
+    // how many checks the attachment takes part in - every one of them here
+    "AttachmentChecksButton": {
+      "extends": "FlatIconButton",
+      "IconColor": [ "BasicBlack", 204 ] // as the copy icon beside it
+    },
+    "AttachmentChecksButtonSomeOff": { // some of the checks switched off for the attachment
+      "extends": "AttachmentChecksButton",
+      "IconColor": [ 224, 138, 0 ]
+    },
+    "AttachmentChecksButtonNoChecks": { // none of them left
+      "extends": "AttachmentChecksButton",
+      "IconColor": "ButtonDestructiveText"
+    },
     // the lock in the table of Open Case: a box with no padding, so that a row stays as tall as its text
     "OpenCaseLockedCheckbox": {
       "FramePadding": [ 0.0, 0.0 ],
