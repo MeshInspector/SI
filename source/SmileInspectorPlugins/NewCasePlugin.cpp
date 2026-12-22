@@ -1204,10 +1204,7 @@ void NewCasePlugin::preDraw_()
         }
     }
 
-    if ( !ImGui::IsPopupOpen( NEWCASE_DIALOG_ID ) )
-    {
-        ImGui::OpenPopup( NEWCASE_DIALOG_ID );
-    }
+    ImGui::EnqueuePopup( NEWCASE_DIALOG_ID );
 
     const auto useStyle = HelpersUI::WithStyle( "NewCaseWindow" );
     if ( dragActive_ )
