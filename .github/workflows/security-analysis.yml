@@ -39,12 +39,12 @@ on:
           - next
         default: dev
       ref:
-        description: Commit to analyze (empty = head of the chosen branch)
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the head of the chosen branch)
         required: false
         type: string
         default: ''
       tag:
-        description: Draft release tag, e.g. v1.18.1.30-dev (empty = found by the commit's tag)
+        description: Draft release tag, e.g. v1.18.1.30-dev (empty = found by the commit's tag); a commit given must carry it
         required: false
         type: string
         default: ''
@@ -57,12 +57,12 @@ on:
         type: string
         default: dev
       ref:
-        description: Commit to analyze (empty = the caller's commit)
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the caller's commit)
         required: false
         type: string
         default: ''
       tag:
-        description: Draft release tag (empty = found by the commit's tag)
+        description: Draft release tag (empty = found by the commit's tag); a commit given must carry it
         required: false
         type: string
         default: ''
@@ -103,39 +103,66 @@ jobs:
           token: ${{ secrets.CHECKOUT_TOKEN }}
           submodules: false
 
+      # The draft and the commit are one build: its git tag (the draft's tag plus "d") is on the commit analyzed.
+      # Given a tag, the commit is the tag's; given a commit too, the two must agree. Given neither, the draft is
+      # found by the tag on the commit. A mismatch fails here, before the analysis takes a runner.
       - name: Find the draft release of the commit
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENVIRONMENT: ${{ inputs.environment || 'dev' }}
           TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          sha=$(git rev-parse HEAD)
-          echo "commit: ${sha}, environment: ${ENVIRONMENT}"
+          head=$(git rev-parse HEAD)
+          case "${ENVIRONMENT}" in
+            production) suffix='' ;;
+            dev|qa|next) suffix="-${ENVIRONMENT}" ;;
+            *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
+          esac
 
-          tag="${TAG}"
-          if [[ -z "${tag}" ]]; then
-            case "${ENVIRONMENT}" in
-              production) suffix='' ;;
-              dev|qa|next) suffix="-${ENVIRONMENT}" ;;
-              *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
-            esac
-            # the git tag carries a trailing "d" so that github does not take it for the release itself;
-            # an annotated tag is listed twice, the second time as tag^{} with the commit it points to
-            git_tag=$(git ls-remote --tags origin \
-              | awk -v sha="${sha}" '$1 == sha { sub("^refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2 }' \
-              | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}d\$" | sort -uV | tail -n 1 || true)
+          # "<commit> <tag>" for every git tag; an annotated tag is listed twice, the second time as tag^{} with the
+          # commit it points to, which is the one kept
+          tags=$(git ls-remote --tags origin | awk '
+            { name = $2; sub("^refs/tags/", "", name); peeled = sub("\\^\\{\\}$", "", name)
+              if (peeled || !(name in commit)) commit[name] = $1 }
+            END { for (name in commit) print commit[name], name }')
+
+          if [[ -z "${TAG}" ]]; then
+            sha="${head}"
+            git_tag=$(awk -v sha="${sha}" '$1 == sha { print $2 }' <<< "${tags}" \
+              | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}d\$" | sort -V | tail -n 1 || true)
             if [[ -z "${git_tag}" ]]; then
               echo "::error::Commit ${sha} has no ${ENVIRONMENT} tag (v1.2.3.4${suffix}d): its build made no draft release"
               exit 1
             fi
             tag="${git_tag%d}"
+          else
+            tag="${TAG}"
+            if [[ -n "${suffix}" && "${tag}" != *"${suffix}" ]] || [[ -z "${suffix}" && "${tag}" =~ -(dev|qa|next)$ ]]; then
+              echo "::error::Release ${tag} is not one of the ${ENVIRONMENT} environment"
+              exit 1
+            fi
+            sha=$(awk -v name="${tag}d" '$2 == name { print $1 }' <<< "${tags}")
+            if [[ -z "${sha}" ]]; then
+              echo "::error::No git tag ${tag}d: the commit of release ${tag} is unknown"
+              exit 1
+            fi
+            if [[ -n "${REF}" && "${head}" != "${sha}" ]]; then
+              echo "::error::Release ${tag} was built from ${sha}, not from ${REF} (${head})"
+              exit 1
+            fi
           fi
+          echo "commit: ${sha}, environment: ${ENVIRONMENT}, release: ${tag}"
 
-          if ! gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json tagName > /dev/null; then
+          if ! draft=$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft); then
             echo "::error::No release ${tag}"
+            exit 1
+          fi
+          if [[ "${draft}" != 'true' ]]; then
+            echo "::error::Release ${tag} is published: the report goes to drafts only"
             exit 1
           fi
 
