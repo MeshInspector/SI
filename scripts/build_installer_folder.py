@@ -6,6 +6,8 @@ import glob
 from pathlib import Path
 from pathlib import PureWindowsPath
 
+from not_shipped import is_shipped
+
 print ('Number of arguments:', len(sys.argv), 'arguments.')
 print ('Argument List:', str(sys.argv))
 
@@ -57,6 +59,9 @@ for file_pattern in files_to_install:
     copyCount = 1
   else:
     for file in glob.glob(entry):  # to deal with wildcards
+      if not is_shipped(os.path.basename(file)):
+        print('Not shipped: ', file)
+        continue
       copyCount+=1
       shutil.copy2(file, assemblies_folder)
   if copyCount == 0:

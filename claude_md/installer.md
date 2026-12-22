@@ -10,7 +10,8 @@ It is checked in, but it is the output of the build, not its input. The `BeforeB
 
 1. `scripts/build_installer_folder.py` wipes `build/temp/InstallerFolder` and copies into it what
    `build/Release_x64` holds under these patterns: `*.dll`, `*.exe`, `meshlib/`, `resource/`, `locale/`,
-   the fonts (`*.ttf`, `*.otf`, `*.ttc`), `*.json`, `*.zip`.
+   the fonts (`*.ttf`, `*.otf`, `*.ttc`), `*.json`, `*.zip` - without the DLLs `scripts/not_shipped.py` names,
+   gtest and gmock: the build folder has them for the test programs.
 2. `HeatDirectory` harvests that folder and writes `Assembly.wxs` over the checked-in one.
 
 So:
@@ -22,7 +23,7 @@ So:
   installed", and don't clean entries out of it - the next build rewrites it anyway, so such a diff is
   only noise in a PR.
 - **A new kind of file outside those patterns** is added to `files_to_install` in
-  `build_installer_folder.py`; that is the one place that decides what goes in.
+  `build_installer_folder.py`; it and the exceptions in `not_shipped.py` decide what goes in.
 
 `Product.wxs` is the hand-written part - the product, the features, the shortcuts - and is edited as
 code.

@@ -90,8 +90,8 @@ in-tree ones. A vcpkg library in that second list means the folder and the insta
 a port matched by nothing is left out, so read that line after a vcpkg bump.
 
 Being shipped is not the same as being needed: vcpkg copies the DLLs of every executable of the build into the
-folder, the test runners' among them, and the installer takes `*.dll`. So gtest is in the document - because it
-is in the installer.
+folder, and the installer takes `*.dll`. The ones only the test programs need, gtest and gmock, are named in
+`scripts/not_shipped.py`: the packing and this script both leave them out, so gtest is not in the document either.
 
 Some ports appear twice by design: inja and nlohmann-json are installed by vcpkg and also compiled from our
 submodules, which win on the include path. The port and the in-tree package are both listed.
