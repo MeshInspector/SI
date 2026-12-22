@@ -224,7 +224,7 @@ jobs:
 
       - name: Locate Visual Studio
         id: locate-vs
-        if: ${{ matrix.config == 'Release' && (env.RUN_TESTS == 'true' || env.RUN_TESTS == true) }}
+        if: ${{ matrix.config == 'Release' }}
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -255,6 +255,32 @@ jobs:
         run: |
           cd test_suite
           py -3.12 -m pytest test_batch.py test_ui_links.py -vv --durations=27 --junitxml=../pytest-results.xml
+
+      # The unit tests (source/SmileInspectorTests). Not in SmileInspectorDental.sln, for the same reason as the C++ UI
+      # tests below, and built the same way. Unlike them they need neither a window nor the network and take seconds,
+      # so every dev build compiles and runs them, with or without full-ci.
+      - name: Build unit tests
+        id: build-unit-tests
+        if: ${{ !cancelled() && steps.locate-vs.outcome == 'success' && matrix.config == 'Release' && inputs.environment == 'dev' }}
+        run: |
+          & "$env:VC_PATH\MSBuild\Current\Bin\MSBuild.exe" source\SmileInspector.sln "-t:5_ Applications\SmileInspectorTests" -m -p:Configuration=Release -p:Platform=x64 -p:BuildProjectReferences=false
+          exit $LASTEXITCODE
+
+      - name: Run unit tests
+        if: ${{ !cancelled() && steps.build-unit-tests.outcome == 'success' }}
+        timeout-minutes: 10
+        working-directory: build\Release_x64
+        run: |
+          .\SmileInspectorTests.exe "--gtest_output=xml:$env:GITHUB_WORKSPACE\unit-tests.xml"
+          exit $LASTEXITCODE
+
+      - name: Upload unit test results
+        if: ${{ !cancelled() && steps.build-unit-tests.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpp-unit-tests
+          path: unit-tests.xml
+          if-no-files-found: ignore
 
       # The C++ UI tests (source/SmileInspectorUiTests). Not in SmileInspectorDental.sln, so they are built
       # here, after the zip and the installer are made: the test program never ends up in either. Dev only.
