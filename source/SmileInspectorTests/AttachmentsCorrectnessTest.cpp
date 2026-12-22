@@ -365,3 +365,19 @@ TEST( SmileInspectorTests_AttachmentsCorrectness, CheckStageIndependentFindsToot
                 return p.type == AttachmentsCorrectness::ProblemType::NoToothContact && p.attachment.lock() == touching;
             } ) );
 }
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, CheckSwitchedOffInTheSettingsRunsForNoAttachment )
+{
+    const auto jawPair = makeUpperJaw();
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ 4.5f, -0.5f, -0.5f } ) );
+    addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 2.f ), MR::Vector3f::diagonal( -1.f ) ),
+        MR::AffineXf3f( MR::Matrix3f::scale( 0.5f, 0.5f, 0.5f ), MR::Vector3f{ 3.0f, 0.f, 0.f } ) );
+    DataModel::initStageController( jawPair );
+    auto settings = checkSettings( true );
+    settings.setOn( DataModel::AttachmentCheck::CloseToNeighbor, false );
+    EXPECT_TRUE( closeToNeighborProblems( AttachmentsCorrectness::check( jawPair, settings ) ).empty() );
+}

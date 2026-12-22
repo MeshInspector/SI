@@ -272,6 +272,7 @@
     <ClInclude Include="SkullBone.h" />
     <ClInclude Include="SkullBoneDecimation.h" />
     <ClInclude Include="Attachment.h" />
+    <ClInclude Include="AttachmentCheck.h" />
     <ClInclude Include="AttachmentShape.h" />
     <ClInclude Include="AttachmentPresets.h">
       <Filter>Utils</Filter>
