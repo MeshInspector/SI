@@ -51,8 +51,6 @@ is why the Ubuntu build, whose docker job enters the environment, runs for `dev`
 |---|---|
 | `full-ci` | A PR build that uploads: version namespace `pr-test`, its own draft, the python and C++ UI tests on Windows, the Ubuntu build. The way to test anything that touches a draft before merging. |
 | `skip-build` | Every job of `entrypoint.yml` is skipped. |
-| `full-build` | The Windows build builds Debug too, before Release (`FULL_BUILD`, also an input of a manual run). |
-| `run-tests` | The python tests, and on `dev` the C++ UI tests, in a PR build without `full-ci`: no draft, no upload. |
 
 - **Setting a label does not start a build; a push does** (`synchronize`). To re-run CI on a PR, push an empty
   commit **to that PR** — a new PR would build `main` without the change.
@@ -71,7 +69,7 @@ All of them run in the Windows build (`build-test-windows.yml`), Release only. H
 | What | When | How |
 |---|---|---|
 | **Unit tests**, `source/SmileInspectorTests` (gtest) | every `dev` build, with or without `full-ci` | built after the installer with `-p:BuildProjectReferences=false`, never shipped; seconds; result artifact `cpp-unit-tests` |
-| **Python tests**, `test_suite`: `test_batch.py`, `test_ui_links.py` | `RUN_TESTS`: a push to `main`, or a PR with `full-ci` or `run-tests` | pytest, 30 min limit |
+| **Python tests**, `test_suite`: `test_batch.py`, `test_ui_links.py` | `RUN_TESTS`: a push to `main`, or a PR with `full-ci` | pytest, 30 min limit |
 | **C++ UI tests**, `source/SmileInspectorUiTests` | `RUN_TESTS` and `dev` | the real app on Mesa `llvmpipe`; 20 min limit — a crashed app hangs the runner, the limit ends it; artifact `cpp-ui-tests` with the app log; durations on the run's summary |
 
 What the UI and python tests need on the runner: the Mesa `opengl32.dll` / `libgallium_wgl.dll` from
@@ -99,7 +97,7 @@ PR #9) was **not merged** — nothing in the YAML tells a fork apart. Therefore:
 
 ## Long jobs
 
-- MSVC `/analyze` over our projects (PR #24, `scripts/run_msvc_analyze.ps1`): ~40–55 min on the CI runner,
+- MSVC `/analyze` over our projects (PR #24, `scripts/run_msvc_analyze.ps1`): ~40–60 min on the CI runner,
   MeshLib from scratch included, ~1 h locally against 15 min for a normal build. It shares the
   `[vs-2026, georgia, smileinspector]` pool with the builds and slows down beside a `full-ci` build.
 - The Windows build has a 90 min limit, wasm 180, Ubuntu 240, mac 60.
