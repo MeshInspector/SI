@@ -240,6 +240,7 @@ std::shared_ptr<Attachment> makeAttachment( AttachmentGeometry geometry )
     attachment->setShapeName( geometry.shapeName );
     attachment->setLibraryName( geometry.libraryName );
     attachment->setAutoActivator( geometry.autoActivator );
+    attachment->setCheckExceptions( geometry.checkExceptions );
     attachment->setXf( geometry.xf );
     attachment->setLocked( true );
     attachment->setMeshProtectedPropertyType( MeshProtectedPropertyType::Full );

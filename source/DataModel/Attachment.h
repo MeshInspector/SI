@@ -129,6 +129,7 @@ struct AttachmentGeometry
     std::string shapeName;
     std::string libraryName;
     std::string autoActivator;
+    AttachmentCheckExceptions checkExceptions;
     MR::AffineXf3f xf;
     Attachment::VolumeModificationType volumeModificationType = Attachment::VolumeModificationType::VOLUME_ADD;
 };

@@ -77,6 +77,10 @@ public:
         volumeModificationParams_ = params;
     }
     DATAMODEL_API VolumeModificationParams getVolumeModificationParams() { return volumeModificationParams_; }
+
+    // The checks an attachment placed from this shape takes no part in, from the shape's json in the library
+    void setCheckExceptions( const AttachmentCheckExceptions& exceptions ) { checkExceptions_ = exceptions; }
+    const AttachmentCheckExceptions& getCheckExceptions() const { return checkExceptions_; }
 protected:
     AttachmentShape( const AttachmentShape& );
     DATAMODEL_API virtual void swapBase_( MR::Object& other ) override;
@@ -84,6 +88,7 @@ private:
     std::string shapeName_; // Each shape in library has name.
     DentalBitset allowedRange_; // We may want to restrict usage to only some class of teeth.
     VolumeModificationParams volumeModificationParams_;
+    AttachmentCheckExceptions checkExceptions_;
 };
 
 } // namespace DataModel

@@ -14,6 +14,7 @@ AttachmentShape::AttachmentShape( const AttachmentShape& other ) : DentalMeshObj
 {
     shapeName_ = other.shapeName_;
     allowedRange_ = other.allowedRange_;
+    checkExceptions_ = other.checkExceptions_;
 }
 
 std::shared_ptr<MR::Object> AttachmentShape::clone() const
