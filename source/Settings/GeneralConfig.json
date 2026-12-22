@@ -7701,6 +7701,20 @@
         "modifier": "SHIFT",
         "userName": "Dental Object Control origin: Root bottom",
         "order": 36
+      },
+      "SetToothAxesOriginMesial": { // Dental Object Control origin: set to mesial edge
+        "category": "Movements",
+        "key": "4",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Mesial edge",
+        "order": 37
+      },
+      "SetToothAxesOriginDistal": { // Dental Object Control origin: set to distal edge
+        "category": "Movements",
+        "key": "5",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Distal edge",
+        "order": 38
       }
     }
   }

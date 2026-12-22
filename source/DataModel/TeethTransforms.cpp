@@ -44,20 +44,27 @@ const auto translationCheck( const LengthType& val, const LengthType& from, cons
     return ( valNorm >= fromNorm ) && ( valNorm <= toNorm );
 };
 
-// Top of crown or bottom of root, as Segmentor finds them: centre of that part's box in tooth basis at its top or
-// bottom, laid onto surface along occlusal. Front tooth crown takes middle of incisal edge instead
-MR::Vector3f sCrownTopOrRootBottom( const DataModel::Tooth& tooth, const bool crownTop )
+MR::FaceBitSet sCrownOrRootFaces( const DataModel::Tooth& tooth, const bool crownPart )
 {
     const MR::Mesh& mesh = *tooth.meshPtr();
     MR::FaceBitSet faces = mesh.topology.getValidFaces();
     if ( const auto& crown = tooth.getCrownFaces(); crown && crown->any() )
     {
         const MR::FaceBitSet crownFaces = *crown & faces;
-        const MR::FaceBitSet part = crownTop ? crownFaces : faces - crownFaces;
+        const MR::FaceBitSet part = crownPart ? crownFaces : faces - crownFaces;
         // tooth of crown alone has no root: its bottom is bottom of crown
         if ( part.any() )
             faces = part;
     }
+    return faces;
+}
+
+// Top of crown or bottom of root, as Segmentor finds them: centre of that part's box in tooth basis at its top or
+// bottom, laid onto surface along occlusal. Front tooth crown takes middle of incisal edge instead
+MR::Vector3f sCrownTopOrRootBottom( const DataModel::Tooth& tooth, const bool crownTop )
+{
+    const MR::Mesh& mesh = *tooth.meshPtr();
+    MR::FaceBitSet faces = sCrownOrRootFaces( tooth, crownTop );
 
     const MR::AffineXf3f basis = tooth.getBasis();
     const MR::AffineXf3f basisInverse = basis.inverse();
@@ -92,6 +99,24 @@ MR::Vector3f sCrownTopOrRootBottom( const DataModel::Tooth& tooth, const bool cr
 bool sTranslationInTargetBasis( const TeethTransforms::ToothMovementAxes& axes )
 {
     return axes.basis == TeethTransforms::ToothMovementBasis::Current && axes.translationInTargetBasis;
+}
+
+MR::Vector3f sCrownMesialOrDistal( const DataModel::Tooth& tooth, const bool mesial )
+{
+    const MR::Mesh& mesh = *tooth.meshPtr();
+    const MR::FaceBitSet faces = sCrownOrRootFaces( tooth, true );
+
+    const MR::AffineXf3f basis = tooth.getBasis();
+    const MR::AffineXf3f basisInverse = basis.inverse();
+    const MR::Box3f box = mesh.computeBoundingBox( &faces, &basisInverse );
+
+    const MR::Vector3f edgeDirection = mesial ? tooth.getMesialDirection() : -tooth.getMesialDirection();
+    const bool edgeAlongPositiveX = MR::dot( edgeDirection, basis.A.col( 0 ) ) > 0.f;
+    const float xExtreme = edgeAlongPositiveX ? box.max.x : box.min.x;
+
+    const MR::Vector3f boxFacePoint = basis( { xExtreme, box.center().y, box.center().z } );
+    const auto hit = MR::rayMeshIntersect( { mesh, &faces }, MR::Line3f( boxFacePoint, -edgeDirection ) );
+    return hit ? hit.proj.point : boxFacePoint;
 }
 
 } // namespace
@@ -129,6 +154,15 @@ MR::Vector3f getToothBasisOriginLocal( const DataModel::Tooth& tooth, const Toot
 {
     if ( origin == ToothMovementBasisOrigin::Center || !tooth.meshPtr() )
         return tooth.getOrigin();
+
+    if ( origin == ToothMovementBasisOrigin::Mesial || origin == ToothMovementBasisOrigin::Distal )
+    {
+        const bool mesial = origin == ToothMovementBasisOrigin::Mesial;
+        if ( const auto landmark = tooth.getLandmarkPoint(
+                 mesial ? DataModel::ToothLandmarkPoint::MIP : DataModel::ToothLandmarkPoint::DIP ) )
+            return *landmark;
+        return sCrownMesialOrDistal( tooth, mesial );
+    }
 
     const bool crownTop = origin == ToothMovementBasisOrigin::Crown;
     // point set by hand wins over the one worked out

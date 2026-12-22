@@ -1443,7 +1443,7 @@ void ViewerSettingsPlugin::drawToothAxesCombos_( float menuScaling )
         magic_enum::enum_count<TeethTransforms::ToothMovementBasis>() == 3,
         "name the axes added to TeethTransforms::ToothMovementBasis" );
     static_assert(
-        magic_enum::enum_count<TeethTransforms::ToothMovementBasisOrigin>() == 3,
+        magic_enum::enum_count<TeethTransforms::ToothMovementBasisOrigin>() == 5,
         "name the origin added to TeethTransforms::ToothMovementBasisOrigin" );
 
     const auto axes = ToothAxes::get();
@@ -1470,7 +1470,8 @@ void ViewerSettingsPlugin::drawToothAxesCombos_( float menuScaling )
     int origin = int( axes.origin );
     if ( SI::UI::combo(
              _tr( "Dental Object Control origin" ), &origin,
-             { _tr( "Tooth center" ), _tr( "Root bottom" ), _tr( "Crown top" ) } ) )
+             { _tr( "Tooth center" ), _tr( "Root bottom" ), _tr( "Crown top" ), _tr( "Mesial edge" ),
+               _tr( "Distal edge" ) } ) )
         ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin( origin ) );
     ImGuiHelpers::setEnabledTooltipIfHovered( _tr( "Where the Dental Object Control stands on a tooth" ) );
 

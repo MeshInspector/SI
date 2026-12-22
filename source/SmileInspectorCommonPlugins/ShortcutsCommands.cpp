@@ -584,6 +584,14 @@ void registerDefaultShortcutCommands()
             "SetToothAxesOriginRoot",
             []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Root ); } );
 
+        registerShortcutCommand(
+            "SetToothAxesOriginMesial",
+            []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Mesial ); } );
+
+        registerShortcutCommand(
+            "SetToothAxesOriginDistal",
+            []() { ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin::Distal ); } );
+
         // Anatomical Basis plugin lives in a layer above this one, so it is reached as its ribbon item
         registerShortcutCommand(
             "ShowAnatomicalBasis",
