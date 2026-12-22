@@ -272,6 +272,8 @@ Since 2026-09-25 no production project holds a test or includes gtest. The tests
 directly: `Utils/SIGTest.h`, which stubbed gtest out for builds without it, had nothing left to stub and is
 gone. `XfTestAssertions.h`, the gtest helper that used to sit in Geometry, lives in `SmileInspectorTests`.
 
+- **`SmileInspectorTests` is in `SmileInspector.sln` only**, not in `SmileInspectorDental.sln`: whatever that one
+  builds gets into the zip and the installer. CI builds and runs the tests after both are made.
 - **No test and no gtest include goes into a production project.** Add the test to `SmileInspectorTests`.
 - **A test that needs a function the DLL does not export** tests it through the public API, or the function
   gets its export when it is worth one on its own. The move of the embedded tests exported three:
