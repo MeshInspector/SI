@@ -3986,7 +3986,7 @@
       "checkCloseToNeighborDistance": 1.7, // mm; distance threshold for checkCloseToNeighbor
       "checkAllProblems": false, // correctness check: every problem of an attachment (slower); false stops checking an attachment at its first problem
       "checkAllStages": true, // correctness check over every stage, a problem shown with the first stage it is found on; false checks the current stage only (the gingiva is checked on the current stage always)
-      "tooCloseHighlight": "Off", // too-close highlight mode of the Attachments dialog; values: FillAndOutline, FillOnly, OutlineOnly, Off; with highlightProblemsInScene the scene owns the fill and only the outline is drawn
+      "tooCloseHighlight": "OutlineOnly", // how the Attachments dialog marks attachments with any problem found; values: FillAndOutline, FillOnly, OutlineOnly, Off; fill and outline mark the same attachments; with highlightProblemsInScene the scene owns the fill and only the outline is drawn
       "highlightProblemsInScene": false, // highlight problem attachments in the scene at the shown stage
       "selectAndChangeStageOnClick": true, // clicking a row of the attachments list selects it and switches to a stage it is shown on
       "autoPlacementLogLevel": "info", // level (info, debug, trace; off disables) of the log of every rule of every tooth an automatic placement checks: pass/fail, the movement against the thresholds, placed or skipped and why
@@ -4592,8 +4592,8 @@
         "AttachmentSubtractive": [ 241, 161, 161, 255 ], // RGBA 0-255 color of attachments that cut material from the tooth
         "AttachmentOther": [ 255, 25, 25, 255 ], // RGBA 0-255 color of attachments that are neither additive nor subtractive
         "AttachmentCorrected": [ 245, 176, 66, 255 ], // preview of an attachment extruded to adhere to the tooth
-        "AttachmentTooClose": [ 255, 25, 25, 255 ], // RGBA 0-255 highlight color for attachments too close to gum or a neighboring tooth
-        "AttachmentTooCloseOutline": [ 255, 120, 0, 255 ], // RGBA 0-255 outline color for attachments too close to gum or a neighboring tooth
+        "AttachmentTooClose": [ 255, 25, 25, 255 ], // RGBA 0-255 fill color for attachments with a problem found
+        "AttachmentTooCloseOutline": [ 255, 120, 0, 255 ], // RGBA 0-255 outline color for attachments with a problem found
         "AttachmentTooCloseOutlineCreaseAngle": 40, // degrees; strong crease threshold — seed edges for hysteresis
         "AttachmentTooCloseOutlineCreaseWeakAngle": 20, // degrees; weaker edges are drawn only when they continue a strong one
         "AttachmentTooCloseOutlineMinLength": 1.0, // mm; crease fragments shorter than this are not drawn

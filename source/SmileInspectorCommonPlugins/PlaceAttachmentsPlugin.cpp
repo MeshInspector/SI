@@ -350,8 +350,8 @@ void PlaceAttachmentsPlugin::connectDataOnEnable_()
             }
             if ( event.type() == Event::Type::ConfigParamsChanged )
             {
-                if ( tooCloseHighlightFromConfig_() != configTooCloseHighlight_ )
-                    readTooCloseHighlightFromConfig_();
+                if ( problemHighlightFromConfig_() != configProblemHighlight_ )
+                    readProblemHighlightFromConfig_();
                 if ( DataModel::checkCaseOpened() )
                     refreshProblems_();
                 return;
@@ -393,7 +393,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginEnable_()
     defaultScaling_ = MR::Vector3f::diagonal( 1.f );
 
     selectAndChangeStageOnClick_ = MLHelpers::getConfig<bool, "technical.Attachments.selectAndChangeStageOnClick">();
-    readTooCloseHighlightFromConfig_();
+    readProblemHighlightFromConfig_();
     editedCheckSettings_ = AttachmentsCorrectness::sessionCheckSettings();
     showOnlyProblemAttachments_ = false;
     copiedRange_.reset();
@@ -764,21 +764,20 @@ void PlaceAttachmentsPlugin::preDraw_()
 
     updateCorrectedAttachmentsPreviewIfNeeded_();
 
-    if ( ( tooCloseHighlight_ == TooCloseHighlight::FillAndOutline ||
-           tooCloseHighlight_ == TooCloseHighlight::OutlineOnly ) &&
-         !tooCloseAttachments_.empty() )
+    if ( ( problemHighlight_ == ProblemHighlight::FillAndOutline ||
+           problemHighlight_ == ProblemHighlight::OutlineOnly ) &&
+         !problemAttachments_.empty() )
     {
         const auto& mainViewport = MR::Viewer::instanceRef().viewport_list[0];
         if ( outlineSilhouetteStale_ || mainViewport.getParameters() != lastOutlineCameraParams_ )
         {
             lastOutlineCameraParams_ = mainViewport.getParameters();
             outlineSilhouetteStale_ = false;
-            for ( const auto& weakAttachment : tooCloseAttachments_ )
+            for ( const auto& weakAttachment : problemAttachments_ )
                 if ( const auto attachment = weakAttachment.lock() )
-                    if ( const auto it =
-                             tooCloseOutlineData_.find( std::weak_ptr<DataModel::Attachment>( attachment ) );
-                         it != tooCloseOutlineData_.end() )
-                        updateTooCloseOutline_( attachment, it->second, mainViewport );
+                    if ( const auto it = problemOutlineData_.find( std::weak_ptr<DataModel::Attachment>( attachment ) );
+                         it != problemOutlineData_.end() )
+                        updateProblemOutline_( attachment, it->second, mainViewport );
         }
     }
 }
@@ -1612,8 +1611,8 @@ void PlaceAttachmentsPlugin::recheckAttachment_( const std::shared_ptr<DataModel
         MR::pushNotification( { .text = found.front().text, .type = MR::NotificationType::Warning } );
 }
 
-void PlaceAttachmentsPlugin::updateTooCloseOutline_(
-    const std::shared_ptr<DataModel::Attachment>& attachment, TooCloseOutlineData& data,
+void PlaceAttachmentsPlugin::updateProblemOutline_(
+    const std::shared_ptr<DataModel::Attachment>& attachment, ProblemOutlineData& data,
     const MR::Viewport& mainViewport )
 {
     const auto* meshPtr = attachment->meshPtr();
@@ -1638,7 +1637,7 @@ void PlaceAttachmentsPlugin::updateTooCloseOutline_(
     attachment->selectEdges( silhouette );
 }
 
-void PlaceAttachmentsPlugin::setTooCloseOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on )
+void PlaceAttachmentsPlugin::setProblemOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on )
 {
     if ( on )
     {
@@ -1650,7 +1649,7 @@ void PlaceAttachmentsPlugin::setTooCloseOutline_( const std::shared_ptr<DataMode
         const MR::ViewportMask mainViewportMask( mainViewport.id );
 
         const auto attachmentKey = std::weak_ptr<DataModel::Attachment>( attachment );
-        auto& outlineData = tooCloseOutlineData_[attachmentKey];
+        auto& outlineData = problemOutlineData_[attachmentKey];
         if ( !outlineData.xfConnection.connected() )
         {
             outlineData.xfConnection =
@@ -1662,7 +1661,7 @@ void PlaceAttachmentsPlugin::setTooCloseOutline_( const std::shared_ptr<DataMode
                     outlineSilhouetteStale_ = true;
                 } );
         }
-        updateTooCloseOutline_( attachment, outlineData, mainViewport );
+        updateProblemOutline_( attachment, outlineData, mainViewport );
         attachment->setSelectedEdgesColor( outlineColor );
         attachment->setEdgeWidth( outlineWidth );
         attachment->setVisualizeProperty( true, MR::MeshVisualizePropertyType::SelectedEdges, mainViewportMask );
@@ -1677,67 +1676,60 @@ void PlaceAttachmentsPlugin::setTooCloseOutline_( const std::shared_ptr<DataMode
         attachment->setVisualizeProperty(
             false, MR::MeshVisualizePropertyType::PolygonOffsetFromCamera, MR::ViewportMask::all() );
         attachment->selectEdges( {} );
-        tooCloseOutlineData_.erase( std::weak_ptr<DataModel::Attachment>( attachment ) );
+        problemOutlineData_.erase( std::weak_ptr<DataModel::Attachment>( attachment ) );
     }
 }
 
-PlaceAttachmentsPlugin::TooCloseHighlight PlaceAttachmentsPlugin::tooCloseHighlightFromConfig_()
+PlaceAttachmentsPlugin::ProblemHighlight PlaceAttachmentsPlugin::problemHighlightFromConfig_()
 {
-    return magic_enum::enum_cast<TooCloseHighlight>(
+    return magic_enum::enum_cast<ProblemHighlight>(
                MLHelpers::getConfig<std::string, "technical.Attachments.tooCloseHighlight">() )
-        .value_or( TooCloseHighlight::Off );
+        .value_or( ProblemHighlight::Off );
 }
 
-void PlaceAttachmentsPlugin::readTooCloseHighlightFromConfig_()
+void PlaceAttachmentsPlugin::readProblemHighlightFromConfig_()
 {
-    configTooCloseHighlight_ = tooCloseHighlightFromConfig_();
-    tooCloseHighlight_ = configTooCloseHighlight_;
+    configProblemHighlight_ = problemHighlightFromConfig_();
+    problemHighlight_ = configProblemHighlight_;
 }
 
 void PlaceAttachmentsPlugin::applyProblemColors_()
 {
-    std::erase_if( tooCloseOutlineData_, []( const auto& entry ) { return entry.first.expired(); } );
+    std::erase_if( problemOutlineData_, []( const auto& entry ) { return entry.first.expired(); } );
 
     const bool sceneHighlightOwnsColors = AttachmentsProblemsColoring::isEnabled();
 
-    std::vector<AttachmentsCorrectness::Problem> tooCloseProblems;
-    std::set<std::shared_ptr<DataModel::Attachment>> nowTooClose;
-    if ( tooCloseHighlight_ != TooCloseHighlight::Off )
+    std::set<std::shared_ptr<DataModel::Attachment>> nowWithProblem;
+    if ( problemHighlight_ != ProblemHighlight::Off )
     {
         for ( const auto& problem : problems_ )
         {
-            if ( problem.type != AttachmentsCorrectness::ProblemType::CloseToGum &&
-                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborTooth &&
-                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment )
-                continue;
-            tooCloseProblems.push_back( problem );
             if ( const auto attachment = problem.attachment.lock() )
-                nowTooClose.insert( attachment );
+                nowWithProblem.insert( attachment );
             if ( const auto otherAttachment = problem.otherAttachment.lock() )
-                nowTooClose.insert( otherAttachment );
+                nowWithProblem.insert( otherAttachment );
         }
     }
 
-    for ( const auto& weakAttachment : tooCloseAttachments_ )
+    for ( const auto& weakAttachment : problemAttachments_ )
         if ( const auto attachment = weakAttachment.lock() )
-            if ( !nowTooClose.count( attachment ) )
-                setTooCloseOutline_( attachment, false );
+            if ( !nowWithProblem.count( attachment ) )
+                setProblemOutline_( attachment, false );
 
     if ( !sceneHighlightOwnsColors )
     {
-        const bool withFill = tooCloseHighlight_ == TooCloseHighlight::FillAndOutline ||
-            tooCloseHighlight_ == TooCloseHighlight::FillOnly;
+        const bool withFill =
+            problemHighlight_ == ProblemHighlight::FillAndOutline || problemHighlight_ == ProblemHighlight::FillOnly;
         AttachmentsProblemsColoring::paint(
-            DataModel::getActiveJawPair(),
-            withFill ? tooCloseProblems : std::vector<AttachmentsCorrectness::Problem>{} );
+            DataModel::getActiveJawPair(), withFill ? problems_ : std::vector<AttachmentsCorrectness::Problem>{} );
     }
 
     const bool withOutline =
-        tooCloseHighlight_ == TooCloseHighlight::FillAndOutline || tooCloseHighlight_ == TooCloseHighlight::OutlineOnly;
-    for ( const auto& attachment : nowTooClose )
-        setTooCloseOutline_( attachment, withOutline );
+        problemHighlight_ == ProblemHighlight::FillAndOutline || problemHighlight_ == ProblemHighlight::OutlineOnly;
+    for ( const auto& attachment : nowWithProblem )
+        setProblemOutline_( attachment, withOutline );
 
-    tooCloseAttachments_.assign( nowTooClose.begin(), nowTooClose.end() );
+    problemAttachments_.assign( nowWithProblem.begin(), nowWithProblem.end() );
 }
 
 void PlaceAttachmentsPlugin::searchLibraryAndShapeFromSelected_()
@@ -2144,10 +2136,10 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
             collisionsPlugin->enable( on );
         }
     }
-    drawTooCloseHighlightCombo_();
+    drawProblemHighlightCombo_();
 }
 
-void PlaceAttachmentsPlugin::drawTooCloseHighlightCombo_()
+void PlaceAttachmentsPlugin::drawProblemHighlightCombo_()
 {
     const std::vector<std::string> highlightModes = {
         s_tr( "Fill and outline" ),
@@ -2155,10 +2147,10 @@ void PlaceAttachmentsPlugin::drawTooCloseHighlightCombo_()
         s_tr( "Outline only" ),
         s_tr( "Off" ),
     };
-    int mode = static_cast<int>( tooCloseHighlight_ );
-    if ( SI::UI::combo( _tr( "Too close highlight" ), &mode, highlightModes ) )
+    int mode = static_cast<int>( problemHighlight_ );
+    if ( SI::UI::combo( _tr( "Problem highlight" ), &mode, highlightModes ) )
     {
-        tooCloseHighlight_ = static_cast<TooCloseHighlight>( mode );
+        problemHighlight_ = static_cast<ProblemHighlight>( mode );
         applyProblemColors_();
     }
 }
