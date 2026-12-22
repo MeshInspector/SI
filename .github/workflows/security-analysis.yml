@@ -20,6 +20,17 @@ name: Security analysis
 #
 # Analysis warnings do not fail the run; a build error does. A full run is ~40 min in CI, MeshLib's build from
 # scratch included.
+#
+# SCA: the third-party packages of the SBOMs of a draft (scripts/sbom/README.md) checked against OSV.dev
+# (scripts/devops/osv_sca_report.py), the report attached to the draft as SCA_<app_version>.zip and published as a
+# page "SCA <tag>" under Security Scan / SCA / Release SCA (production, next) or Dev SCA (the rest), the parent pages
+# found by title unless CONFLUENCE_SCA_RELEASE_PAGE_ID / CONFLUENCE_SCA_DEV_PAGE_ID name them. The draft is the tag
+# given, else the newest draft of the environment built from a branch that holds every SBOM of SCA_REQUIRED. It does
+# not build and runs nightly even on a draft it has seen: OSV.dev learns of new vulnerabilities every day.
+# entrypoint.yml runs it for production and next once the Windows and macOS builds have uploaded their SBOMs.
+
+env:
+  SCA_REQUIRED: SmileInspector_windows_*.spdx.json SmileInspector_mac_*.spdx.json
 
 on:
   schedule:
@@ -27,6 +38,15 @@ on:
 
   workflow_dispatch:
     inputs:
+      analysis:
+        description: What to run
+        required: true
+        type: choice
+        options:
+          - all
+          - sast
+          - sca
+        default: all
       environment:
         description: Environment whose draft release gets the report
         required: true
@@ -43,13 +63,18 @@ on:
         type: string
         default: ''
       tag:
-        description: Draft release tag, e.g. v1.18.1.30-dev (empty = found by the commit's tag)
+        description: Draft release tag, e.g. v1.18.1.30-dev (empty = SAST by the commit's tag, SCA the newest draft with the SBOMs)
         required: false
         type: string
         default: ''
 
   workflow_call:
     inputs:
+      analysis:
+        description: "What to run [all, sast, sca]"
+        required: false
+        type: string
+        default: all
       environment:
         description: "Environment [dev, qa, production, next]"
         required: false
@@ -61,7 +86,7 @@ on:
         type: string
         default: ''
       tag:
-        description: Draft release tag (empty = found by the commit's tag)
+        description: Draft release tag (empty = SAST by the commit's tag, SCA the newest draft with the SBOMs)
         required: false
         type: string
         default: ''
@@ -75,17 +100,27 @@ on:
       confluence_url:
         description: Confluence page of the report (empty when not published)
         value: ${{ jobs.confluence.outputs.url }}
+      sca_tag:
+        description: Draft release whose SBOMs were checked
+        value: ${{ jobs.sca-resolve.outputs.tag }}
+      vulnerabilities:
+        description: Vulnerabilities OSV.dev knows in the packages of the SBOMs
+        value: ${{ jobs.sca.outputs.vulnerabilities }}
+      sca_confluence_url:
+        description: Confluence page of the SCA report (empty when not published)
+        value: ${{ jobs.sca-confluence.outputs.url }}
 
 permissions:
   contents: write
 
 concurrency:
-  group: security-analysis-${{ inputs.ref || github.sha }}-${{ inputs.environment || 'dev' }}
+  group: security-analysis-${{ inputs.analysis || 'all' }}-${{ inputs.ref || github.sha }}-${{ inputs.environment || 'dev' }}
   cancel-in-progress: false
 
 jobs:
   # On a small runner, so a commit without a draft fails in seconds instead of after the build
   resolve-release:
+    if: ${{ inputs.analysis != 'sca' }}
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     outputs:
@@ -357,6 +392,173 @@ jobs:
             --environment "${ENVIRONMENT}" \
             --repository "${GITHUB_REPOSITORY}" \
             --sha '${{ needs.resolve-release.outputs.sha }}' \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      - name: Link the page
+        if: ${{ steps.publish.outputs.url }}
+        run: |
+          echo "Confluence: ${{ steps.publish.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+
+  sca-resolve:
+    if: ${{ inputs.analysis != 'sast' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      asset: ${{ steps.resolve.outputs.asset }}
+    steps:
+      # every branch and tag, commits only: a draft of a pull request is told by its commit, on no branch
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          fetch-depth: 0
+          filter: tree:0
+          sparse-checkout: .github
+
+      - name: Find the draft release
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail -f # -f: the patterns of SCA_REQUIRED are matched against names, not files
+          has_sboms() {
+            local names
+            names=$(gh release view "$1" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')
+            for pattern in ${SCA_REQUIRED}; do
+              local found=false
+              while read -r name; do [[ "${name}" == ${pattern} ]] && found=true; done <<< "${names}"
+              ${found} || return 1
+            done
+          }
+
+          tag="${TAG}"
+          if [[ -n "${tag}" ]]; then
+            has_sboms "${tag}" || { echo "::error::Release ${tag} lacks one of ${SCA_REQUIRED}"; exit 1; }
+          else
+            case "${ENVIRONMENT}" in
+              production) suffix='' ;;
+              dev|qa|next) suffix="-${ENVIRONMENT}" ;;
+              *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
+            esac
+            candidates=$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 200 --json tagName,isDraft \
+              --jq '.[] | select(.isDraft) | .tagName' | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}\$" | sort -rV | head -n 30 || true)
+            tag=''
+            for candidate in ${candidates}; do
+              sha=$(git rev-parse -q --verify "refs/tags/${candidate}d^{commit}") || continue
+              [[ -n "$(git branch -r --contains "${sha}")" ]] || { echo "${candidate}: a pull request's"; continue; }
+              has_sboms "${candidate}" || { echo "${candidate}: no SBOMs"; continue; }
+              tag="${candidate}"
+              break
+            done
+            if [[ -z "${tag}" ]]; then
+              echo "::error::No ${ENVIRONMENT} draft release holds ${SCA_REQUIRED}"
+              exit 1
+            fi
+          fi
+
+          app_version="${tag%%-*}"
+          echo "release: ${tag}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "asset=SCA_${app_version}.zip" >> "$GITHUB_OUTPUT"
+
+  sca:
+    needs: sca-resolve
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    outputs:
+      vulnerabilities: ${{ steps.check.outputs.vulnerabilities }}
+    env:
+      TAG: ${{ needs.sca-resolve.outputs.tag }}
+      ASSET: ${{ needs.sca-resolve.outputs.asset }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # the scripts of this run, not of the draft: a draft made before them is checked too
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          sparse-checkout: scripts/devops
+
+      - name: Download the SBOMs
+        run: gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --pattern '*.spdx.json' --dir sbom
+
+      - name: Check against OSV.dev
+        id: check
+        run: |
+          python3 scripts/devops/osv_sca_report.py --sbom-dir sbom --out report --tag "${TAG}" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      - name: Upload the report to the draft release
+        run: |
+          cp -r sbom report/
+          (cd report && zip -q -r "../${ASSET}" .)
+          gh release upload --clobber "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}"
+
+  sca-confluence:
+    needs: [sca-resolve, sca]
+    if: ${{ needs.sca.result == 'success' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      url: ${{ steps.publish.outputs.url }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+      TAG: ${{ needs.sca-resolve.outputs.tag }}
+      ASSET: ${{ needs.sca-resolve.outputs.asset }}
+      ATLASSIAN_TOKEN: ${{ secrets.ATLASSIAN_CI_BOT_API_TOKEN }}
+    steps:
+      - name: Check the token
+        id: token
+        run: |
+          if [[ -z "${ATLASSIAN_TOKEN}" ]]; then
+            echo "::warning::No secret ATLASSIAN_CI_BOT_API_TOKEN: the report is not published to Confluence"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: ${{ steps.token.outputs.present == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          sparse-checkout: scripts/devops
+
+      - name: Download the report
+        if: ${{ steps.token.outputs.present == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --pattern "${ASSET}" --clobber
+          unzip -o -q "${ASSET}" -d report
+
+      - name: Publish to Confluence
+        id: publish
+        if: ${{ steps.token.outputs.present == 'true' }}
+        env:
+          ATLASSIAN_EMAIL: ${{ vars.ATLASSIAN_CI_BOT_EMAIL }}
+        run: |
+          case "${ENVIRONMENT}" in
+            production|next) kind=Release; parent_id='${{ vars.CONFLUENCE_SCA_RELEASE_PAGE_ID }}' ;;
+            *)               kind=Dev;     parent_id='${{ vars.CONFLUENCE_SCA_DEV_PAGE_ID }}' ;;
+          esac
+          python3 scripts/devops/confluence_sca_report.py \
+            --cloud-id '${{ vars.ATLASSIAN_CLOUD_ID }}' \
+            --site '${{ vars.ATLASSIAN_SITE }}' \
+            --space-id '${{ vars.CONFLUENCE_SPACE_ID }}' \
+            --parent-path "Security Scan/SCA/${kind} SCA" \
+            --parent-id "${parent_id}" \
+            --report-dir report \
+            --zip "${ASSET}" \
+            --tag "${TAG}" \
+            --environment "${ENVIRONMENT}" \
+            --repository "${GITHUB_REPOSITORY}" \
             --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Link the page

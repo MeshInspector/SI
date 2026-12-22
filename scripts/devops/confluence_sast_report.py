@@ -204,6 +204,52 @@ def page_body(args, findings, info):
     return "".join(out)
 
 
+def publish(confluence, args, title, body, attachments):
+    """Creates the page under the parent of args, or updates the one of that title, attaches the files that exist and
+    writes the url of the page to GITHUB_OUTPUT."""
+    parent_id = args.parent_id or resolve_parent(confluence, args.space_id, args.parent_path)
+    existing = confluence.find_page(args.space_id, title)
+    if existing:
+        current = confluence.page(existing["id"])
+        page = confluence.request("PUT", f"/api/v2/pages/{existing['id']}", body={
+            "id": existing["id"],
+            "status": "current",
+            "title": title,
+            "body": body,
+            "version": {"number": current["version"]["number"] + 1, "message": f"Run {args.run_url}"},
+        })
+        print(f"Updated page '{title}' ({page['id']})")
+    else:
+        page = confluence.request("POST", "/api/v2/pages", body={
+            "spaceId": args.space_id,
+            "status": "current",
+            "title": title,
+            "parentId": parent_id,
+            "body": body,
+        })
+        print(f"Created page '{title}' ({page['id']}) under {args.parent_path}")
+
+    files = []
+    for path in attachments:
+        if os.path.exists(path):
+            with open(path, "rb") as file:
+                files.append((os.path.basename(path), file.read()))
+    # PUT creates an attachment or adds a version to the one of the same name
+    confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
+    print(f"Attached {', '.join(name for name, _ in files)}")
+
+    url = f"https://{args.site}/wiki/pages/viewpage.action?pageId={page['id']}"
+    webui = page.get("_links", {}).get("webui")
+    if webui:
+        url = f"https://{args.site}/wiki{webui}"
+    print(f"Page: {url}")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"url={url}\n")
+    return page
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--cloud-id", required=True)
@@ -231,47 +277,9 @@ def main():
     title = f"SAST {args.tag}"
     body = {"representation": "storage", "value": page_body(args, findings, info)}
 
-    parent_id = args.parent_id or resolve_parent(confluence, args.space_id, args.parent_path)
-    existing = confluence.find_page(args.space_id, title)
-    if existing:
-        current = confluence.page(existing["id"])
-        page = confluence.request("PUT", f"/api/v2/pages/{existing['id']}", body={
-            "id": existing["id"],
-            "status": "current",
-            "title": title,
-            "body": body,
-            "version": {"number": current["version"]["number"] + 1, "message": f"Run {args.run_url}"},
-        })
-        print(f"Updated page '{title}' ({page['id']})")
-    else:
-        page = confluence.request("POST", "/api/v2/pages", body={
-            "spaceId": args.space_id,
-            "status": "current",
-            "title": title,
-            "parentId": parent_id,
-            "body": body,
-        })
-        print(f"Created page '{title}' ({page['id']}) under {args.parent_path}")
-
-    files = []
-    for path in (args.zip, os.path.join(args.report_dir, "findings.csv"), os.path.join(args.report_dir, "run-info.txt")):
-        if os.path.exists(path):
-            with open(path, "rb") as file:
-                files.append((os.path.basename(path), file.read()))
-    # PUT creates an attachment or adds a version to the one of the same name
-    confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
-    print(f"Attached {', '.join(name for name, _ in files)}")
-
-    url = f"https://{args.site}/wiki/pages/viewpage.action?pageId={page['id']}"
-    webui = page.get("_links", {}).get("webui")
-    if webui:
-        url = f"https://{args.site}/wiki{webui}"
-    print(f"Page: {url}")
+    files = [args.zip, os.path.join(args.report_dir, "findings.csv"), os.path.join(args.report_dir, "run-info.txt")]
+    publish(confluence, args, title, body, files)
     print(f"findings: {len(findings)}")
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a", encoding="utf-8") as file:
-            file.write(f"url={url}\n")
 
 
 if __name__ == "__main__":

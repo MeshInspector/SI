@@ -121,6 +121,25 @@ jobs:
       contents: write # the upload to the release
     uses: ./.github/workflows/security-analysis.yml
     with:
+      analysis: sast
+      environment: ${{ needs.setenv.outputs.environment }}
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+    secrets: inherit
+
+  # The SBOMs of a production or next build checked against OSV.dev, once the Windows and macOS builds have uploaded
+  # theirs; a wasm or Linux build still running then is left out.
+  security-sca:
+    if: ${{ !cancelled() && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'production' || needs.setenv.outputs.environment == 'next') && needs.windows-build-and-test.result == 'success' && needs.mac-build-and-test.result == 'success' }}
+    needs:
+      - setenv
+      - versioning-and-release-url
+      - windows-build-and-test
+      - mac-build-and-test
+    permissions:
+      contents: write # the upload to the release
+    uses: ./.github/workflows/security-analysis.yml
+    with:
+      analysis: sca
       environment: ${{ needs.setenv.outputs.environment }}
       tag: ${{ needs.versioning-and-release-url.outputs.tag }}
     secrets: inherit
