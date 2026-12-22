@@ -1,36 +1,21 @@
 #pragma once
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
 
-#include "DataModelUtils/Console/ConsoleTask.h"
-#include "DataModelUtils/WebServices/WebAuthorization.h"
-
-#include "Utils/Logs.h"
-
-#include <json/value.h>
-#include <spdlog/common.h>
+#include "ConsoleTask.h"
 
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <vector>
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
-// Arguments of a console run, from flags or from a task
-struct Args
+// Options of mode scenarios, from flags or keys of task; each mode reads its own
+struct ModeArgs
 {
-    enum class Mode
-    {
-        None,
-        New,
-        Open,
-        Reset,
-        Save,
-        Collisions,
-        AlveolarStats,
-        ImportCases
-    } mode = Mode::None;
-
-    std::filesystem::path configDir;
     std::filesystem::path outDir;
     std::string caseName;
     std::optional<std::filesystem::path> upperScan;
@@ -46,7 +31,6 @@ struct Args
     bool mlBasis = false;
     std::filesystem::path outFile;
     bool allJawPairs = false;
-    WebServices::StartupSession session;
 
     bool noExportMeshes = false;
     bool noExportClouds = false;
@@ -58,8 +42,6 @@ struct Args
     bool stagingOnly = false;
     bool updateMainOnly = false;
     std::string stagingForCollisions = "keep";
-    // quiet by default: a batch over eighty cases should not spew, and a hard case is debugged with --log-level
-    spdlog::level::level_enum logLevel = spdlog::level::level_enum::warn;
     bool resolveCollisions = false;
     bool bestOfBoth = false;
     bool constructive = false;
@@ -73,25 +55,11 @@ struct Args
     std::string patientLast;
     std::string doctorFirst;
     std::string doctorLast;
-    std::filesystem::path taskPath;
-    Json::Value taskConfig;
-    ConsoleTask::Report report;
 };
 
-// What a run of a mode ends with: code of process, and why it is not 0
-struct RunResult
-{
-    ConsoleTask::ExitCode code = ConsoleTask::ExitCode::Success;
-    std::string message;
-    // work that hangs is still in the background: the process ends without waiting for it, nor for any teardown
-    bool abandonWork = false;
-};
+// Options of table named by @p keys, their keys of task: a mode takes only its own
+std::vector<Option<ModeArgs>> modeOptions( std::initializer_list<const char*> keys );
 
-// Run that failed: logged, code 1
-inline RunResult failure( const std::string& message )
-{
-    Logs::error( "{}", message );
-    return { ConsoleTask::ExitCode::Failure, message };
-}
+} // namespace ConsoleTask
 
-} // namespace SmileInspectorConsole
+#endif // !__EMSCRIPTEN__

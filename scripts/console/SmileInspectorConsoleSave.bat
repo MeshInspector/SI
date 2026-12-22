@@ -19,11 +19,11 @@ REM --- edit paths ---
 set "CASE_ZIP=C:\console-cases\output\CASE1.zip"
 set "EXPORT_FOLDER=C:\console-cases\ml-export"
 
-SmileInspectorConsole.exe -save --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%"
+SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%"
 
 REM Full options example (uncomment):
-REM SmileInspectorConsole.exe -save --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --export-in-final
-REM SmileInspectorConsole.exe -save --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --no-bases --no-xfs
-REM SmileInspectorConsole.exe -save --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --config-dir "%~dp0.."
+REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --export-in-final
+REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --no-bases --no-xfs
+REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --config-dir "%~dp0.."
 
 pause

@@ -4,6 +4,9 @@
 // Desktop only: wasm has no command line to ask for run
 #ifndef __EMSCRIPTEN__
 
+#include "ConsoleTask.h"
+
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "MRMesh/MRExpected.h"
@@ -102,9 +105,17 @@ public:
     /// the main thread.
     virtual void storeResult( const ConsoleCaseStorage& storage, std::function<void( MR::Expected<void> )> onDone ) = 0;
 
+    /// Main thread of run: results of workers come back to it
+    virtual const Threading::MainThread& mainThread() const = 0;
+
+    /// report.json of run, written when it ends; scenario adds its own fields
+    virtual Report& report() = 0;
+
     /// Report scenario completion - call exactly once (further calls are ignored). Ends the run.
     virtual void succeed( const std::string& message ) = 0;
     virtual void fail( const std::string& message ) = 0;
+    /// Fails run with work that hangs left behind: process ends waiting neither for it nor for any teardown
+    virtual void failOnHungWork( const std::string& message ) = 0;
 };
 
 /// Console auto-run scenario, made by make function application registers
@@ -119,8 +130,42 @@ public:
     /// Validate the CLI params up front (before the viewer is launched). Default: no extra requirements.
     virtual MR::Expected<void> validate( const ConsoleScenarioParams& ) const { return {}; }
 
+    /// Whether run reads ConsoleScenarioParams - scans or case_id, output_directory, stop_after, CMS switches - from
+    /// flags of workflow and keys of task
+    virtual bool readsScenarioParams() const { return false; }
+
+    /// Own option of scenario at argv[@p i], @p i stepping over its value; false - not its own
+    virtual MR::Expected<bool> takeOption( int /*argc*/, char** /*argv*/, int& /*i*/ ) { return false; }
+
+    /// Own keys of scenario from @p task, as its flags set them; names read go to @p known
+    virtual void readTask( Reader& /*task*/, std::vector<std::string>& /*known*/ ) {}
+
     /// Start the scenario; complete via ctx.succeed/ctx.fail (synchronously or from an async callback).
     virtual void run( ConsoleScenarioContext& ctx ) = 0;
+};
+
+/// Scenario with options of its own: its flags and keys of task fill @p Args, which run reads
+template <typename Args>
+class ConsoleScenarioWithOptions : public IConsoleScenario
+{
+public:
+    /// Flags and keys of scenario
+    virtual const std::vector<Option<Args>>& options() const = 0;
+
+    MR::Expected<bool> takeOption( int argc, char** argv, int& i ) override
+    {
+        const auto option = ConsoleTask::takeOption( argc, argv, i, options(), args_ );
+        if ( !option )
+            return MR::unexpected( option.error() );
+        return *option != nullptr;
+    }
+
+    void readTask( Reader& task, std::vector<std::string>& known ) override
+    {
+        readOptions( task, options(), args_, known );
+    }
+protected:
+    Args args_;
 };
 
 /// Storage of a run: what params say, and @p byDefault of the scenario for what they do not
@@ -140,6 +185,17 @@ DATAMODELUTILS_API void runFastForwardScenario(
 DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeFastForwardScenario();
 /// matching-service: fast-forward to MatchTeeth, case created in CMS and result saved there unless task says otherwise
 DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeMatchingServiceScenario();
+
+/// Modes on local case files and config, no account: new case of scans, open and fill case, reset it, ML export,
+/// staging collision report, alveolar discrepancy of cases
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeNewScenario();
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeOpenScenario();
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeResetScenario();
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeSaveScenario();
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeCollisionsScenario();
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeAlveolarStatsScenario();
+/// import-cases: each local case into CMS of account, IN_PROGRESS
+DATAMODELUTILS_API std::unique_ptr<IConsoleScenario> makeImportCasesScenario();
 
 /// Scenario registry of application, filled at its start; scenario it did not register is unknown to it
 DATAMODELUTILS_API void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario );

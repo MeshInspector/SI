@@ -33,6 +33,8 @@
 #include <emscripten.h>
 #endif // EMSCRIPTEN
 
+#include <atomic>
+
 namespace
 {
 
@@ -283,6 +285,13 @@ std::optional<WebServices::StartupSession>& sStartupSession()
     return session;
 }
 
+// Set by run that needs no account, before services start: configuration no longer decides
+std::atomic<bool>& sWebAuthorizationTurnedOff()
+{
+    static std::atomic<bool> turnedOff = false;
+    return turnedOff;
+}
+
 } // namespace
 
 namespace AuthApi
@@ -418,11 +427,18 @@ bool isSessionExpiredError( const std::string& error )
 
 bool isWebAuthorizationEnabled()
 {
+    if ( sWebAuthorizationTurnedOff() )
+        return false;
 #ifdef EMSCRIPTEN
     return getWebAuthorizationParams().UseWebAuthorizationInWasm;
 #else
     return getWebAuthorizationParams().UseWebAuthorizationInDesktop;
 #endif
+}
+
+void turnOffWebAuthorization()
+{
+    sWebAuthorizationTurnedOff() = true;
 }
 
 void setStartupSession( StartupSession session )

@@ -11,6 +11,7 @@
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/MainThread.h"
+#include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "DataModel/Case.h"
 #include "DataModel/DataModelUtils.h"
@@ -44,6 +45,8 @@ struct ScreenshotsRequest
     std::filesystem::path casesRoot;
     // where the shots go; none - <casesRoot>/screenshots
     std::filesystem::path outputDirectory;
+    // shot on local configuration, with no account: web authorization turned off for process
+    bool noSignIn = false;
 };
 // What consumeScreenshotsBatchArgs took, till the batch is scheduled; none - no batch
 std::optional<ScreenshotsRequest> gScreenshotsRequest;
@@ -398,10 +401,18 @@ bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err )
     ScreenshotsRequest req;
     std::optional<ConsoleTask::Reader> task;
     bool sawFlag = false;
+    // flag of every run: taken below only if batch is asked for, else stays for --run
+    bool noSignInGiven = false;
     // what is none of the batch's flags stays for the viewer, and --task of another scenario for --run
     int out = 1;
     for ( int i = 1; i < argc; ++i )
     {
+        if ( ConsoleTask::matchesFlag( argv[i], ConsoleTask::NO_SIGN_IN_FLAG ) )
+        {
+            noSignInGiven = true;
+            argv[out++] = argv[i];
+            continue;
+        }
         if ( !task && ConsoleTask::matchesFlag( argv[i], "--task" ) )
         {
             const int first = i;
@@ -432,9 +443,10 @@ bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err )
         if ( sawFlag )
             return sRefuse(
                 err, "--task carries the parameters of the screenshots: give them in the file, not as flags." );
-        std::vector<std::string> known{ "scenario", "output_status", "output_directory" };
+        std::vector<std::string> known{ "scenario", "output_status", "output_directory", ConsoleTask::NO_SIGN_IN_KEY };
         ConsoleTask::readOptions( *task, sScreenshotsOptions(), req, known );
         task->path( "output_directory", req.outputDirectory );
+        task->flag( ConsoleTask::NO_SIGN_IN_KEY, req.noSignIn );
         if ( const auto unknown = ConsoleTask::unknownMembers( task->json(), known ); !unknown.empty() )
         {
             gScreenshotsEnd.report.unknownFields["task"] = unknown;
@@ -448,6 +460,15 @@ bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err )
 
     if ( req.casesRoot.empty() )
         return true;
+    if ( noSignInGiven )
+    {
+        req.noSignIn = true;
+        argc =
+            int( std::remove_if(
+                     argv + 1, argv + argc,
+                     []( const char* arg ) { return ConsoleTask::matchesFlag( arg, ConsoleTask::NO_SIGN_IN_FLAG ); } ) -
+                 argv );
+    }
     std::error_code ec;
     if ( !std::filesystem::is_directory( req.casesRoot, ec ) )
         return sRefuse(
@@ -461,6 +482,8 @@ bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err )
     else
         req.outputDirectory = std::filesystem::absolute( req.outputDirectory, ec );
     gScreenshotsEnd.report.outputDirectory = req.outputDirectory;
+    if ( req.noSignIn )
+        WebServices::turnOffWebAuthorization();
     gScreenshotsRequest = std::move( req );
     return true;
 }

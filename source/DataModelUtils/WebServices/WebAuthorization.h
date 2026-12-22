@@ -15,7 +15,10 @@
 namespace WebServices
 {
 
+// What configuration says, unless turnOffWebAuthorization was called
 DATAMODELUTILS_API bool isWebAuthorizationEnabled();
+// For whole process, before services start: run asked for --no-sign-in works on local configuration
+DATAMODELUTILS_API void turnOffWebAuthorization();
 
 // A session handed over before the application starts, as a console run takes it from its arguments. Kept until
 // WebAuthorization::startAuthorization, which signs in with it: nobody is there to do it by hand

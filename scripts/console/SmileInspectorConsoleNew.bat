@@ -6,6 +6,6 @@ REM ---------------------------------------------------------------------------
 REM Mode -new
 REM ---------------------------------------------------------------------------
 
-SmileInspectorConsole.exe -new --out-dir "C:\path\to\cases\CASE1" --case-name "CASE1_1" --patient-first "Test" --patient-last "Patient" --upper-scan "C:\path\to\cases\CASE1\CASE1_objs_1\upperjaw_merged.obj" --lower-scan "C:\path\to\cases\CASE1\CASE1_objs_1\lowerjaw_merged.obj"
+SmileInspectorConsole.exe -new --no-sign-in --out-dir "C:\path\to\cases\CASE1" --case-name "CASE1_1" --patient-first "Test" --patient-last "Patient" --upper-scan "C:\path\to\cases\CASE1\CASE1_objs_1\upperjaw_merged.obj" --lower-scan "C:\path\to\cases\CASE1\CASE1_objs_1\lowerjaw_merged.obj"
 
 pause

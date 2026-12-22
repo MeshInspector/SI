@@ -85,6 +85,13 @@ void sRegisterScenarios()
 {
     static const bool registered = []()
     {
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeNewScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeOpenScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeResetScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeSaveScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeCollisionsScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeAlveolarStatsScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeImportCasesScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeFastForwardScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeMatchingServiceScenario() );
         return true;
@@ -117,6 +124,7 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
     run.requested = false;
 
     ConsoleTask::RunArgs runArgs;
+    ConsoleTask::findRunScenario( argc, argv, runArgs );
     bool windowModeGiven = false;
     int out = 1; // keep argv[0]
     for ( int i = 1; i < argc; ++i )
@@ -164,6 +172,15 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
             return false;
         }
         return true;
+    }
+    // flags of viewer have one dash: one with two that run did not take belongs to no one
+    for ( int i = 1; i < argc; ++i )
+    {
+        if ( std::string_view( argv[i] ).starts_with( "--" ) )
+        {
+            err = "Unknown argument beside a run: " + std::string( argv[i] );
+            return false;
+        }
     }
     if ( const auto finished = ConsoleTask::finishRunArgs( runArgs ); !finished )
     {

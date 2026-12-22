@@ -73,7 +73,7 @@ for /f "delims=" %%Z in ('dir /b "%CASES_DIR%\*.zip" 2^>nul') do (
     echo ========== [!N!/!TOTAL!] %%Z ==========
     echo Case: %%~nZ
     echo Mode: export
-    SmileInspectorConsole.exe -save --case "%CASES_DIR%\%%Z" --export-folder "%OUTPUT_DIR%" %EXTRA_FLAGS%
+    SmileInspectorConsole.exe -save --no-sign-in --case "%CASES_DIR%\%%Z" --export-folder "%OUTPUT_DIR%" %EXTRA_FLAGS%
     set "RC=!errorlevel!"
     if "!RC!"=="0" (
       set /a OK+=1

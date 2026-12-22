@@ -31,6 +31,8 @@ public:
 
     std::string name() const override { return name_; }
 
+    bool readsScenarioParams() const override { return true; }
+
     MR::Expected<void> validate( const ConsoleTask::ConsoleScenarioParams& params ) const override
     {
         if ( fixedStop_ && params.stopAfter && *params.stopAfter != *fixedStop_ )

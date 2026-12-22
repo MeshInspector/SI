@@ -15,7 +15,8 @@ namespace SmileInspectorApp
 {
 
 /// Takes `--screenshots <folder>`, or `--task` of a "screenshots" task, out of argv for a deferred batch run; a task of
-/// another scenario stays for --run. Invalid use sets `err` and returns false; none asked for returns true.
+/// another scenario stays for --run, and so does --no-sign-in when no batch is asked for. Invalid use sets `err` and
+/// returns false; none asked for returns true.
 bool consumeScreenshotsBatchArgs( int& argc, char** argv, std::string& err );
 bool hasScreenshotsBatchRequest();
 /// How the batch ended: 0 - well, 1 - it failed; none - no batch ended

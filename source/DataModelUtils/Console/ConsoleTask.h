@@ -73,6 +73,10 @@ DATAMODELUTILS_API bool matchesFlag( std::string_view arg, std::string_view flag
 // Value of @p flag at argv[i]: of "--flag=value", or the next argument, @p i stepping over it
 DATAMODELUTILS_API MR::Expected<std::string> takeFlagValue( int argc, char** argv, int& i, std::string_view flag );
 
+// Run of any scenario on local configuration, with no account: web authorization turned off for process
+inline constexpr const char* NO_SIGN_IN_FLAG = "--no-sign-in";
+inline constexpr const char* NO_SIGN_IN_KEY = "no_sign_in";
+
 // Exit code of console run, same in every application that runs one
 enum class ExitCode : int
 {
