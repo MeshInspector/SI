@@ -9,17 +9,8 @@ name: Security analysis
 #
 # - nightly: the last commit of main, dev; skipped when its draft already holds the report
 # - by hand: the head of the branch chosen in "Use workflow from", or a commit given, in the environment chosen
-# - from another workflow: the same, with the tag of the draft passed when the caller has it, e.g. after
-#   versioning-and-release-url in entrypoint.yml:
-#     security-analysis:
-#       needs: [setenv, versioning-and-release-url]
-#       permissions:
-#         contents: write # the upload to the release
-#       uses: ./.github/workflows/security-analysis.yml
-#       with:
-#         environment: ${{ needs.setenv.outputs.environment }}
-#         tag: ${{ needs.versioning-and-release-url.outputs.tag }}
-#       secrets: inherit
+# - from another workflow: the same, with the tag of the draft passed when the caller has it. entrypoint.yml runs it
+#   so for every production build (job security-analysis), after versioning-and-release-url.
 #
 # The report is also published to Confluence (scripts/devops/confluence_sast_report.py): a page "SAST <tag>" with the
 # number of findings and the report files attached, under Security Reports / SAST / Release for production and next,
