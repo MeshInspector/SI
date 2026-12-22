@@ -121,6 +121,10 @@ private:
     // fills Patient, Doctor and the case name from the parent case fetched by the code in
     // parentCaseCodeInput
     void loadParentCase_();
+    // the code in parentCaseCodeInput without the blanks around it, the one Load and Create send
+    std::string parentCaseCode_() const;
+    // why the parent case code cannot be sent, empty when it can or is not typed yet
+    std::string malformedParentCaseCodeReason_() const;
     // drops what the parent case filled in, so its data does not leak into a non-refinement case
     void resetParentCase_();
     // whether the case name belongs to the parent and must stay untouched, including before Load when

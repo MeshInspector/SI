@@ -13402,3 +13402,16 @@ msgstr "Слишком близко к соседнему зубу"
 
 msgid "An attachment closer than the distance below to a neighboring tooth or to its attachments."
 msgstr "Аттачмент ближе расстояния ниже к соседнему зубу или к его аттачментам."
+
+#: source/DataModelUtils/WebServices/CMSCommunication.cpp:482
+#, c++-format
+msgid "\"{}\" is not a case code"
+msgstr "\"{}\" не является кодом заказа"
+
+#: source/DataModelUtils/WebServices/CMSCommunication.cpp:520
+msgid "the answer is not a case card"
+msgstr "ответ не является карточкой заказа"
+
+#: source/SmileInspectorPlugins/NewCasePlugin.cpp:2346
+msgid "Parent case code may contain only letters, digits, \"-\" and \"_\""
+msgstr "Код родительского заказа может содержать только буквы, цифры, \"-\" и \"_\""

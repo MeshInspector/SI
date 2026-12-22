@@ -472,6 +472,18 @@ MR::Expected<WebServices::CaseDataResult> sParseCaseData( const Json::Value& res
     return result;
 }
 
+MR::Expected<void> sCheckCaseCode( const std::string& codeCMSId )
+{
+    if ( codeCMSId.empty() )
+        return MR::unexpected( CASE_CMS_CODE_NOT_SET );
+    if ( !WebServices::isWellFormedCaseCode( codeCMSId ) )
+    {
+        Logs::error( "Get case info: {} is not a case code", codeCMSId );
+        return MR::unexpected( fmt::format( f_tr( "\"{}\" is not a case code" ), codeCMSId ) );
+    }
+    return {};
+}
+
 MR::WebRequest sGetCaseInfoRequest( const std::string& accessToken, const std::string& codeCMSId )
 {
     MR::WebRequest req( WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId );
@@ -497,9 +509,28 @@ MR::Expected<WebServices::CaseDataResult> sParseCaseInfo( const Json::Value& res
                 parseRes.error() ) );
     }
 
+    // the reflection throws on a missing member: an answer of another endpoint ends here instead
+    constexpr auto caseCardFlags = MLHelpers::JsonReflection::Flags::allowUnusedItems;
+    const Json::Value& caseCard = parseRes.value();
+    std::optional<std::string> notCaseCardReason;
+    if ( !caseCard.isObject() )
+        notCaseCardReason = "not an object";
+    else if (
+        const auto missingMember =
+            MLHelpers::JsonReflection::findMissingRequiredMember<caseCardFlags, WebServices::CaseDataResult>(
+                caseCard ) )
+        notCaseCardReason = "no member " + *missingMember;
+    if ( notCaseCardReason )
+    {
+        Logs::error( "Get case info: {} failed, the answer is not a case card: {}", codeCMSId, *notCaseCardReason );
+        return MR::unexpected(
+            fmt::format(
+                f_tr( "Failed to load information for case {} from server, error: {}" ), codeCMSId,
+                s_tr( "the answer is not a case card" ) ) );
+    }
+
     WebServices::CaseDataResult result;
-    MLHelpers::JsonReflection::deserializeObject<MLHelpers::JsonReflection::Flags::allowUnusedItems>(
-        result, parseRes.value() );
+    MLHelpers::JsonReflection::deserializeObject<caseCardFlags>( result, caseCard );
     return result;
 }
 
@@ -795,10 +826,19 @@ MR::Expected<CaseDataResult> createCase( const DataModel::CaseMetadata& caseMeta
     return MR::unexpected( parseRes.error() );
 }
 
+bool isWellFormedCaseCode( const std::string_view code )
+{
+    const auto isCodeCharacter = []( const char character )
+    {
+        return std::isalnum( static_cast<unsigned char>( character ) ) || character == '-' || character == '_';
+    };
+    return !code.empty() && std::ranges::all_of( code, isCodeCharacter );
+}
+
 MR::Expected<CaseDataResult> getCaseInfo( const std::string& codeCMSId )
 {
-    if ( codeCMSId.empty() )
-        return MR::unexpected( CASE_CMS_CODE_NOT_SET );
+    if ( const auto codeChecked = sCheckCaseCode( codeCMSId ); !codeChecked )
+        return MR::unexpected( codeChecked.error() );
 
     const auto accessToken = getAccessToken();
     if ( !accessToken )
@@ -811,9 +851,9 @@ MR::Expected<CaseDataResult> getCaseInfo( const std::string& codeCMSId )
 void getCaseInfoAsync(
     const std::string& codeCMSId, std::function<void( const MR::Expected<CaseDataResult>& caseInfo )> onDone )
 {
-    if ( codeCMSId.empty() )
+    if ( const auto codeChecked = sCheckCaseCode( codeCMSId ); !codeChecked )
     {
-        onDone( MR::unexpected( CASE_CMS_CODE_NOT_SET ) );
+        onDone( MR::unexpected( codeChecked.error() ) );
         return;
     }
 
