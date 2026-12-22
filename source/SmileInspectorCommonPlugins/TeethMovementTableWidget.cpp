@@ -19,6 +19,7 @@
 
 #include "Utils/StringUtils.h"
 
+#include "MRMesh/MRObjectsAccess.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonConstants.h"
@@ -280,6 +281,26 @@ std::string getMovementTypeName( size_t row )
     default:
         return "unknown";
     }
+}
+
+// Teeth are the columns of the table: one added or removed, alone or in the tree that came or went, changes them
+bool sAddsOrRemovesTooth( const Event& event )
+{
+    MR::Object* changedObject = nullptr;
+    if ( event.type() == Event::Type::ObjectAdded )
+    {
+        if ( const auto eventData = static_cast<const EventDataObjectAdded*>( event.data() ) )
+            changedObject = eventData->object.get();
+    }
+    else if ( event.type() == Event::Type::ObjectRemoved )
+    {
+        if ( const auto eventData = static_cast<const EventDataObjectRemoved*>( event.data() ) )
+            changedObject = eventData->object.get();
+    }
+    if ( !changedObject )
+        return false;
+    return dynamic_cast<const DataModel::Tooth*>( changedObject ) ||
+        MR::getDepthFirstObject<DataModel::Tooth>( changedObject, MR::ObjectSelectivityType::Any );
 }
 
 } // namespace
@@ -1374,7 +1395,8 @@ void TeethMovementTableWidget::connectDataOnEnable_()
         [this]( const Event& event )
         {
             if ( event.type() == Event::Type::JawPairChanged || event.type() == Event::Type::TeethStagingChanged ||
-                 event.type() == Event::Type::StageChanged || event.type() == Event::Type::TeethMeshChanged )
+                 event.type() == Event::Type::StageChanged || event.type() == Event::Type::TeethMeshChanged ||
+                 sAddsOrRemovesTooth( event ) )
             {
                 syncCache_();
             }
