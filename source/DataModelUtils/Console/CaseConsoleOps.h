@@ -37,10 +37,10 @@ MR::Expected<void> createNewCaseLocal(
 // Checks the path is a file, then CaseManagement::openCaseSync, then drops what the console caches per case.
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath );
 
-/// Reset a local case archive to its post-`createCaseFromScans`/`-new` state: single jaw pair, metadata unchanged,
+/// Reset opened local case to its post-`createCaseFromScans`/`-new` state: single jaw pair, metadata unchanged,
 /// no teeth/trimline/staging/extra setups. Restores jaw meshes from embedded `OriginalScan`, reapplies default
 /// occlusal/facial, and saves back to the opened zip path.
-MR::Expected<void> resetCaseToNewLocalState( const std::filesystem::path& casePath );
+MR::Expected<void> resetCaseToNewLocalState();
 
 /// Apply default facial/occlusal axis (as OcclusalFacialSetupPlugin), assuming initial mesh axes occlusal=+Y,
 /// facial=+Z, center 0. Existing teeth are transformed by the same affine, as are teeth later loaded for this jaw pair.
@@ -99,12 +99,12 @@ struct CollisionResolveOptions
 MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem::path& root );
 
 /// Open-only interproximal collision report over every stage of the opened case (no save). Writes
-/// `<outputFolder>/<case-stem>-collisions.json`: per jaw the colliding neighbour pairs with their signed distance
+/// `<outputFolder>/<caseName>-collisions.json`: per jaw colliding neighbour pairs with their signed distance
 /// and penetration depth, the final position check, and a summary. The criterion is `clinical.ValidIPContactLevel`,
 /// the same one that paints the red cells of the staging table. With @p resolve the search runs first and the
 /// report also carries what it achieved; the case is still not saved.
 MR::Expected<void> writeStagingCollisionReport(
-    const std::filesystem::path& casePath, const std::filesystem::path& outputFolder, StagingForCollisionReport staging,
+    const std::string& caseName, const std::filesystem::path& outputFolder, const StagingForCollisionReport staging,
     const std::optional<CollisionResolveOptions>& resolve = std::nullopt );
 
 } // namespace ConsoleTask

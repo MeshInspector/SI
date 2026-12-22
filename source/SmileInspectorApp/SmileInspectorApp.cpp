@@ -4,7 +4,6 @@
 #include "SmileInspectorVersion.h"
 
 #ifndef __EMSCRIPTEN__
-#include "ScreenshotsBatchMode.h"
 #endif
 
 #ifndef EMSCRIPTEN
@@ -106,25 +105,13 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         std::cerr << moved << '\n';
         return 2;
     }
-    std::string screenshotsBatchErr;
-    if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv.data(), screenshotsBatchErr ) )
-    {
-        std::cerr << screenshotsBatchErr << '\n';
-        return 2;
-    }
     std::string consoleRunErr;
     if ( !SmileInspectorApp::consumeConsoleRunArgs( argc, argv.data(), consoleRunErr ) )
     {
         std::cerr << consoleRunErr << '\n';
         return 2;
     }
-    const int batchRequests =
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasConsoleRunRequest();
-    if ( batchRequests > 1 )
-    {
-        std::cerr << "Use only one of --screenshots / --run.\n";
-        return 2;
-    }
+    const bool consoleRun = SmileInspectorApp::hasConsoleRunRequest();
 
     const auto sharedMemoryName = WebServices::deepLinkSharedMemoryName( applicationName );
 
@@ -132,8 +119,8 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     // instance and exits here; so does a "case" link when an instance that takes it runs, otherwise this run opens it
     if ( WebServices::processDeepLink( argc, argv.data(), sharedMemoryName, applicationName ) )
         return 0;
-    // a case link started while this run goes on comes here; a batch run leaves them to an interactive one
-    if ( batchRequests == 0 )
+    // case link started while run goes on comes here; run leaves them to interactive one
+    if ( !consoleRun )
         WebServices::acceptCaseLinks( sharedMemoryName );
 
     bool showConsole = false;
@@ -162,25 +149,20 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     sApplyConsoleRunWindow( launchParams );
 
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
 
     const int viewerRc = MR::launchDefaultViewer(
         launchParams,
-        SmileInspectorApp::ViewerSetup(
-            applicationVersion, applicationCodeOrigin, argc, argv.data(),
-            !SmileInspectorApp::hasConsoleRunRequest() ) );
+        SmileInspectorApp::ViewerSetup( applicationVersion, applicationCodeOrigin, argc, argv.data(), !consoleRun ) );
     WebServices::stopDeepLinkListener();
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
-    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
-        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
-    if ( SmileInspectorApp::hasConsoleRunRequest() )
+    if ( consoleRun )
         return static_cast<int>( ConsoleTask::ExitCode::NotCompleted );
     return viewerRc;
 }
@@ -190,19 +172,12 @@ int main( int argc, char** argv )
     Utils::System::setupInitialLocale();
     setupEnvironment();
 
-    // --screenshots and --run: desktop only, wasm has no command line to ask for them
+    // --run: desktop only, wasm has no command line to ask for it
     bool consoleRun = false;
-    int batchRequests = 0;
 #ifndef __EMSCRIPTEN__
     if ( const auto moved = sMovedBatchMode( argc, argv ); !moved.empty() )
     {
         std::cerr << moved << '\n';
-        return 2;
-    }
-    std::string screenshotsBatchErr;
-    if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv, screenshotsBatchErr ) )
-    {
-        std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
     std::string consoleRunErr;
@@ -212,18 +187,12 @@ int main( int argc, char** argv )
         return 2;
     }
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
-    batchRequests = SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
 #endif
-    if ( batchRequests > 1 )
-    {
-        std::cerr << "Use only one of --screenshots / --run.\n";
-        return 2;
-    }
 
 #if defined( __APPLE__ ) && !defined( VIEWER_ONLY )
-    // before the window: macOS hands the link that launched the application while it finishes launching. A batch run
-    // leaves links to an interactive one
-    if ( batchRequests == 0 )
+    // before window: macOS hands link that launched application while it finishes launching; run leaves links to
+    // interactive one
+    if ( !consoleRun )
         WebServices::receiveDeepLinks();
 #endif
 
@@ -259,7 +228,6 @@ int main( int argc, char** argv )
         int( cfgArgv.size() ), cfgArgv.data(), SmileInspectorApp::consoleRunConfig() );
     SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
@@ -272,8 +240,6 @@ int main( int argc, char** argv )
 #ifndef __EMSCRIPTEN__
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
-    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
-        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( consoleRun )

@@ -4,6 +4,7 @@
 #ifndef __EMSCRIPTEN__
 
 #include "ConsoleModeArgs.h"
+#include "ConsoleScenario.h"
 #include "ConsoleTask.h"
 
 #include "MRMesh/MRExpected.h"
@@ -11,8 +12,8 @@
 namespace ConsoleTask
 {
 
-// -save: ML pack of --case, or of each *.zip of --cases-root; usage checked by the caller
-MR::Expected<void> exportForMl( const ModeArgs& args, Report& report );
+// -save: ML pack of each case of run, opened by @p ctx; usage checked by caller. Ends with @p done
+void exportForMl( const ModeArgs& args, ConsoleScenarioContext& ctx, std::function<void( MR::Expected<void> )> done );
 
 } // namespace ConsoleTask
 

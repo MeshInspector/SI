@@ -2151,11 +2151,8 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
     return {};
 }
 
-MR::Expected<void> resetCaseToNewLocalState( const std::filesystem::path& casePath )
+MR::Expected<void> resetCaseToNewLocalState()
 {
-    if ( auto r = openCaseSync( casePath ); !r )
-        return r;
-
     if ( DataModel::getJawPairCount() < 1 )
         return MR::unexpected( std::string( "Case has no jaw pairs." ) );
 
@@ -2554,7 +2551,7 @@ MR::Expected<void> addStagingFromRevisionsBundle( const std::filesystem::path& r
 }
 
 MR::Expected<void> writeStagingCollisionReport(
-    const std::filesystem::path& casePath, const std::filesystem::path& outputFolder, StagingForCollisionReport staging,
+    const std::string& caseName, const std::filesystem::path& outputFolder, const StagingForCollisionReport staging,
     const std::optional<CollisionResolveOptions>& resolve )
 {
     const auto& activeJawPair = DataModel::getActiveJawPair();
@@ -2564,7 +2561,7 @@ MR::Expected<void> writeStagingCollisionReport(
     sApplyStagingToBothJaws( staging );
 
     Json::Value root( Json::objectValue );
-    root["Case"] = casePath.stem().string();
+    root["Case"] = caseName;
     root["Staging"] = sStagingName( staging );
     root["Threshold"] = StagingCollisions::collisionThreshold();
     // measured before the search, since a search that adds stages would otherwise be judged against its own result
@@ -2626,7 +2623,7 @@ MR::Expected<void> writeStagingCollisionReport(
 
     std::error_code ec;
     std::filesystem::create_directories( outputFolder, ec );
-    const std::filesystem::path reportPath = outputFolder / ( casePath.stem().string() + "-collisions.json" );
+    const std::filesystem::path reportPath = outputFolder / PathUtils::stringToPath( caseName + "-collisions.json" );
     if ( !Utils::FileIO::saveUTF8JsonToFile( root, reportPath ) )
         return MR::unexpected( fmt::format( "collision report: failed to write {}.", MR::utf8string( reportPath ) ) );
 

@@ -4,6 +4,7 @@
 // Desktop only: wasm has no command line to give a task
 #ifndef __EMSCRIPTEN__
 
+#include "DataModelUtils/CaseManagementStatus.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
@@ -76,6 +77,19 @@ DATAMODELUTILS_API MR::Expected<std::string> takeFlagValue( int argc, char** arg
 // Run of any scenario on local configuration, with no account: web authorization turned off for process
 inline constexpr const char* NO_SIGN_IN_FLAG = "--no-sign-in";
 inline constexpr const char* NO_SIGN_IN_KEY = "no_sign_in";
+
+// Case of any run: file, folder of them, CMS case or list of them; lock_case - lock CMS case while run works, as
+// window does
+inline constexpr const char* CASE_FLAG = "--case";
+inline constexpr const char* CASE_KEY = "case";
+inline constexpr const char* CASES_ROOT_FLAG = "--cases-root";
+inline constexpr const char* CASES_ROOT_KEY = "cases_root";
+inline constexpr const char* CASE_ID_FLAG = "--case-id";
+inline constexpr const char* CASE_ID_KEY = "case_id";
+inline constexpr const char* CASE_IDS_FLAG = "--case-ids";
+inline constexpr const char* CASE_IDS_KEY = "case_ids";
+inline constexpr const char* LOCK_CASE_FLAG = "--lock-case";
+inline constexpr const char* LOCK_CASE_KEY = "lock_case";
 
 // Exit code of console run, same in every application that runs one
 enum class ExitCode : int
@@ -160,12 +174,56 @@ void readOptions( Reader& task, const std::vector<Option<Args>>& options, Args& 
             task.path( option.key, path );
             option.path( args, path );
         }
+        else if ( value.isArray() )
+        {
+            for ( const Json::Value& item : value )
+                if ( !item.isString() )
+                    task.fail( std::string( "\"" ) + option.key + "\": expected an array of strings" );
+                else if ( auto error = option.text( args, item.asString() ); !error.empty() )
+                    task.fail( std::move( error ) );
+        }
         else if ( !value.isString() && !value.isNumeric() )
             task.fail( std::string( "\"" ) + option.key + "\": expected a string" );
         else if ( auto error = option.text( args, value.asString() ); !error.empty() )
             task.fail( std::move( error ) );
     }
 }
+
+// Ids of --case-ids "a,b" or of one item of "case_ids" array, appended to @p ids; empty id is error
+DATAMODELUTILS_API std::string appendCaseIds( const std::string& text, std::vector<std::string>& ids );
+
+// @p options and flags of case into Args::casePath, Args::casesRoot, Args::caseId, Args::caseIds, Args::lockCase:
+// --case, --cases-root, --case-id, --case-ids, --lock-case, and their keys in task
+template <typename Args>
+std::vector<Option<Args>> withCaseOptions( std::vector<Option<Args>> options )
+{
+    options.push_back(
+        { .flag = CASE_FLAG,
+          .key = CASE_KEY,
+          .path = []( Args& args, const std::filesystem::path& value ) { args.casePath = value; } } );
+    options.push_back(
+        { .flag = CASES_ROOT_FLAG,
+          .key = CASES_ROOT_KEY,
+          .path = []( Args& args, const std::filesystem::path& value ) { args.casesRoot = value; } } );
+    options.push_back(
+        { .flag = CASE_ID_FLAG,
+          .key = CASE_ID_KEY,
+          .text = []( Args& args, const std::string& value )
+          {
+              args.caseId = value;
+              return value.empty() ? std::string( "empty case id" ) : std::string{};
+          } } );
+    options.push_back(
+        { .flag = CASE_IDS_FLAG,
+          .key = CASE_IDS_KEY,
+          .text = []( Args& args, const std::string& value ) { return appendCaseIds( value, args.caseIds ); } } );
+    options.push_back( { .flag = LOCK_CASE_FLAG, .key = LOCK_CASE_KEY, .onOptional = &Args::lockCase } );
+    return options;
+}
+
+// CMS cases run asked for: case_id or case_ids, not both; none without sign-in
+DATAMODELUTILS_API MR::Expected<std::vector<std::string>> cmsCaseIds(
+    const std::string& caseId, const std::vector<std::string>& caseIds, const bool noSignIn );
 
 // @p options and flags of session into Args::session, never read from task: --email, --refresh-token, --accessToken,
 // --service-token
@@ -219,6 +277,9 @@ DATAMODELUTILS_API Json::Value unknownMembers( const Json::Value& object, const 
 
 // Step of workflow a run may stop after: None is no step
 DATAMODELUTILS_API MR::Expected<WorkflowType> parseStopAfter( const std::string& name );
+
+// Status result saved to CMS is set to: any but NEW, whose case is made of scans again, and UNKNOWN, no status at all
+DATAMODELUTILS_API MR::Expected<CaseManagement::CaseStatus> parseCaseStatus( const std::string& name );
 
 // report.json of a run: written once it ends, well or not
 struct Report

@@ -64,11 +64,13 @@ Mode 3 - reset local case to "new" minimal state (one setup, jaw scans + metadat
 
 Mode 4 - export ML pack from an existing case (open only, no modifications, no save):
   SmileInspectorConsole -save --no-sign-in (--case <path/to/case.zip> | --cases-root <dir>) --export-folder </path/to/folder> \
+    (or --case-id <cms id> | --case-ids <id,id,...>, signed in, instead of or beside them)
     [--revisions <revisions_*.json>] [--main-revision] [--ml-basis] \
     [--no-meshes] [--no-clouds] [--no-bases] [--no-xfs] [--export-in-final] [--no-staging] [--staging-only]
-  --cases-root exports every *.zip of <dir> (not its subfolders) in name order, closing each case before the next;
-    a case with no FinalPos signal is skipped, a case that fails does not stop the others, and the run fails if any
-    did; --revisions, one file for one case, is refused with it. --ml-basis normalises each case into the ML-model
+  Several cases - --cases-root, every *.zip of <dir> (not its subfolders) in name order, and --case-ids - are
+    exported one by one, closing each case before the next; a case with no FinalPos signal is skipped, a case that
+    fails does not stop the others, and the run fails if any did; --revisions, one file for one case, is refused
+    with them. --ml-basis normalises each case into the ML-model
     basis (preXf from the ML and occlusal/facial axes of the config, the same for every case), as the live /predict
     request sees it; without it the export stays in the raw data-model frame.
   Opens the case (same load as -open, no gingiva/teeth/save); `--revisions` does not apply staging, only supplies `metadata.json`.
@@ -85,9 +87,9 @@ Mode 4 - export ML pack from an existing case (open only, no modifications, no s
   `--staging-only` writes only that file (no objs/clouds/bases/revisions/metadata).
 
 Mode 5 - staging collision report (open only, no modifications, no save):
-  SmileInspectorConsole -collisions --no-sign-in --case <path/to/case.zip> --export-folder </path/to/folder> \
+  SmileInspectorConsole -collisions --no-sign-in (--case <path/to/case.zip> | --case-id <cms id>) --export-folder </path/to/folder> \
     [--staging keep|simple-average|simple-max|distalization-half|distalization-third]     [--resolve] [--best-of-both] [--constructive] [--pipeline]     [--cancel-after <sec>] [--ipr-relief] [--resolve-twice] [--jaw upper|lower]
-  Writes `<export-folder>/<case-stem>-collisions.json`: every stage x neighbour-pair interproximal collision
+  Writes `<export-folder>/<case-stem or cms id>-collisions.json`: every stage x neighbour-pair interproximal collision
   (criterion `clinical.ValidIPContactLevel`, the same that paints the staging table red), per jaw, plus the final
   position check and a summary. Optional --staging re-applies the Simple strategy at Average or Maximum speed
   before measuring (default: keep the staging stored in the case). The case is never saved, so the re-applied
@@ -103,7 +105,7 @@ Mode 5 - staging collision report (open only, no modifications, no save):
 
 Mode 6 - alveolar discrepancy of cases (open only, no modifications, no save):
   SmileInspectorConsole -alveolar-stats --no-sign-in (--case <path/to/case.zip> | --cases-root <dir>) [--out-file <file.json>] \
-    [--all-jaw-pairs]
+    [--all-jaw-pairs]   (or --case-id / --case-ids, signed in, with --out-file)
   Measures each case at its INITIAL stage (diagnosis describes the untreated arch): required and available arch
   length, delta, crowding / spacing and the diagnosis of clinical.AlveolarDiscrepancy.ClassificationLimits, per jaw,
   of the main jaw pair (--all-jaw-pairs: of every one). One json for all cases, `<dir>/alveolar-stats.json` by
@@ -120,15 +122,21 @@ Mode 7 - import cases into the CMS of the account (signs in, as the application 
 
 Mode 8 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
   SmileInspectorConsole --run fast-forward|matching-service \
-    (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both | --case-id <cms id>) [--stop-after <step>] \
+    (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both | --case <path/to/case.zip> | --case-id <cms id>) \
+    [--stop-after <step>] \
     [--outputDirectory <dir>] [--scan-format <ext>] [--create-cms-case] [--upload-result] \
+    [--case-status IN_PROGRESS|DONE] \
     [--patient-first-name <str>] [--patient-last-name <str>] [--case-name <str>] \
     [--email <email> --refresh-token <token> | --accessToken <token> | --service-token <token>]
   or SmileInspectorConsole --task <task.json> whose "scenario" is one of them (keys of DgmlService: scan_upper,
   case_id, stop_after, output_directory, output_status, ...). fast-forward walks the steps of
   technical.Workflow.FastForward.Enabled that run on their own up to stop_after; matching-service stops after
-  MatchTeeth and keeps the result in the CMS. No window: every step runs below the plugins. Codes: 0 done, 1 failed,
-  2 wrong arguments, 3 authorization failed.
+  MatchTeeth and keeps the result in the CMS. --case-id opens the case as Open Case does: a NEW one is made of its
+  scans, any other is its saved case, continued from the first step with work - scans beside it are refused; so is
+  --case, kept in its folder, never in the CMS.
+  A result saved to the CMS is set DONE, or what --case-status (case_status) names: IN_PROGRESS for a case a later
+  run goes on with; charge_export decides the charge on its own. No window: every step runs below the plugins.
+  Codes: 0 done, 1 failed, 2 wrong arguments, 3 authorization failed.
 
 Optional: --log-level trace|debug|info|warn|error (default warn). info says what a run did, debug says why it
 chose what it chose, trace follows every step of a search. Logs go to the console and to MRLog_*.txt under the
@@ -136,6 +144,13 @@ system temp Logs/ folder.
 
 Optional: --no-sign-in - any mode or scenario on the local configuration, with no account: nothing signs in, no
 token is taken. Without it every run signs in first.
+
+Cases: --case <path/to/case.zip>, --cases-root <dir> (its *.zip), --case-id <cms id> and --case-ids <id,id,...>
+(case_id, case_ids: of the CMS, signed in) are the same for every mode and scenario, each taking as many as it works
+on: -save, -alveolar-stats and -import-cases any number, -open, -reset and -collisions one, -new none. A saved case of
+the CMS opens as Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a
+run that writes to the CMS always locks its case, and a lock the run took is given back when it ends. -open and
+-reset save the case back into its file and -import-cases puts files into the CMS, so they take case files only.
 
 Optional: --config-dir <dir>  - directory containing GeneralConfig.json and SmileInspectorConsoleConfig.json
 (default: current working directory). Run from the build output folder (bin) where configs are copied.

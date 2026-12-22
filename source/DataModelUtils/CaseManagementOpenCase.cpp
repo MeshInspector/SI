@@ -334,7 +334,9 @@ MR::Expected<std::string> sOpenDownloadedCase(
     if ( onStage )
         onStage( { .name = _t( "Open case" ), .cancelable = !params.previewFile } );
 
-    const bool removeOldFiles = !params.previewFile;
+    // only holder of lock writes to server: merged case saved, replaced revisions deleted
+    const bool writeToServer = !params.previewFile && !params.ignoreLock;
+    const bool removeOldFiles = writeToServer;
     auto prefetched = sPrefetchedRevisions( params, removeOldFiles );
     if ( prefetched )
         sFetchSummaryIfMissing( *prefetched, cloudId, params.ignoreLock, session.warning );
@@ -355,7 +357,7 @@ MR::Expected<std::string> sOpenDownloadedCase(
     // a preview is the doctor's: what is merged into it is locked, and it is not saved
     CaseManagement::mergeRevisionsSync(
         revisions.files, /*lockRevision=*/params.previewFile, revisions.summary, revisions.downloaded,
-        /*saveCaseAfterMerge=*/!params.previewFile, params.cloneAfterOpen, mainThread, onStage,
+        /*saveCaseAfterMerge=*/writeToServer, params.cloneAfterOpen, mainThread, onStage,
         MR::subprogress( progressCb, readShare, 1.f ) );
 
     mainThread.runAndWait( []() { DataModel::signal()( Event::Type::CaseOpened ); } );
@@ -609,7 +611,7 @@ void downloadCaseFileFromServerAsync(
         progressCb );
 }
 
-MR::Expected<std::string> openCaseFromServerSync(
+MR::Expected<OpenedFromServer> openCaseFromServerSync(
     const OpenCaseFromServerParams& params, const Threading::MainThread& mainThread, const OnProgressStage& onStage,
     const MR::ProgressCallback& progressCb )
 {
@@ -640,9 +642,13 @@ MR::Expected<std::string> openCaseFromServerSync(
     if ( !downloaded )
         return MR::unexpected( sFailOpening( cloudId, session->locked, mainThread, downloaded.error() ) );
 
-    return sOpenDownloadedCase(
+    const bool locked = session->locked;
+    auto warning = sOpenDownloadedCase(
         withPrefetched, std::move( *session ), downloaded->download, downloaded->isPreview, mainThread, onStage,
         MR::subprogress( progressCb, .4f, 1.f ) );
+    if ( !warning )
+        return MR::unexpected( std::move( warning.error() ) );
+    return OpenedFromServer{ .warning = std::move( *warning ), .locked = locked };
 }
 
 void openCaseFromServerAsync(

@@ -17,6 +17,7 @@ Read on-demand when the area is in scope:
 | Which project may depend on which, the known violations, moving code between layers | [claude_md/architecture.md](claude_md/architecture.md) |
 | clang-format, the ignore list, the CI gate, JSON / .editorconfig | [claude_md/formatting.md](claude_md/formatting.md) |
 | Asyncify, the wasm async function list, ADVISE | [claude_md/asyncify.md](claude_md/asyncify.md) |
+| Console runs: `--task` in both applications, sign-in, the run context, the cases a scenario takes, opening and closing a case, the lock, the end of a run | [claude_md/console.md](claude_md/console.md) |
 | Translations / i18n macros / .po editing | [claude_md/i18n-workflow.md](claude_md/i18n-workflow.md) |
 | `bom.txt`, the SPDX SBOMs of Windows, macOS, wasm and the Linux console (`scripts/sbom/`), which library versions a build actually used | [claude_md/build-provenance.md](claude_md/build-provenance.md) |
 | CI/CD: draft releases and their tags, environments, PR labels, autotests on CI, the self-hosted runners | [claude_md/ci-cd.md](claude_md/ci-cd.md) |

@@ -3,16 +3,36 @@
 
 #include "AlveolarStatsMode.h"
 
-#include "CaseConsoleOps.h"
-
-#include "DataModelUtils/CaseManagement.h"
-
 #include "DentalGeometry/AlveolarDiscrepancy.h"
 
 #include "MRMesh/MRSerializer.h"
 
 namespace
 {
+
+// Json of cases with summary so far
+struct AlveolarStats
+{
+    Json::Value root{ Json::objectValue };
+    std::filesystem::path outFile;
+    size_t total = 0;
+    size_t ok = 0;
+    size_t skipped = 0;
+    size_t failed = 0;
+    // first write that failed: run fails with it
+    std::string writeError;
+
+    // after each case: run that hangs or dies keeps cases measured before
+    void write()
+    {
+        root["summary"]["cases"] = Json::UInt( total );
+        root["summary"]["ok"] = Json::UInt( ok );
+        root["summary"]["skipped"] = Json::UInt( skipped );
+        root["summary"]["failed"] = Json::UInt( failed );
+        if ( const auto res = MR::serializeJsonValue( root, outFile ); !res && writeError.empty() )
+            writeError = "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error();
+    }
+};
 
 const char* sCrowdingSpacingType( const float delta )
 {
@@ -54,14 +74,18 @@ int sAlveolarStatsOfJawPair( Json::Value& jawsJson, const int jawPairIndex, cons
     return written;
 }
 
-// One case into json of the cases; whether it was measured, skipped or failed
+// Opened case into json of cases: measured, skipped or failed
 std::string sAlveolarStatsOfCase(
-    const std::filesystem::path& casePath, const bool allJawPairs, Json::Value& casesJson )
+    const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened, const bool allJawPairs,
+    Json::Value& casesJson )
 {
     Json::Value caseJson( Json::objectValue );
-    caseJson["caseFile"] = PathUtils::pathToString( casePath.filename() );
+    if ( source.cmsId.empty() )
+        caseJson["caseFile"] = PathUtils::pathToString( source.file.filename() );
+    else
+        caseJson["case_id"] = source.cmsId;
     std::string status;
-    if ( const auto opened = ConsoleTask::openCaseSync( casePath ); !opened )
+    if ( !opened )
     {
         status = "failed";
         caseJson["error"] = "open failed: " + opened.error();
@@ -90,14 +114,46 @@ std::string sAlveolarStatsOfCase(
             caseJson["jaws"] = std::move( jawsJson );
         }
     }
-    CaseManagement::closeCase( true );
     caseJson["status"] = status;
     if ( status == "failed" )
-        Logs::error( "Alveolar stats: FAIL {}: {}", PathUtils::pathToString( casePath ), caseJson["error"].asString() );
+        Logs::error( "Alveolar stats: FAIL {}: {}", source.name(), caseJson["error"].asString() );
     else if ( status == "skipped" )
-        Logs::warn( "Alveolar stats: SKIP {} (no data)", PathUtils::pathToString( casePath ) );
+        Logs::warn( "Alveolar stats: SKIP {} (no data)", source.name() );
     casesJson.append( std::move( caseJson ) );
     return status;
+}
+
+ConsoleTask::CaseOutcome sMeasureCase(
+    AlveolarStats& stats, const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
+    const bool allJawPairs )
+{
+    const auto status = sAlveolarStatsOfCase( source, opened, allJawPairs, stats.root["cases"] );
+    const ConsoleTask::CaseOutcome outcome = status == "ok" ? ConsoleTask::CaseOutcome::Ok
+        : status == "skipped"                               ? ConsoleTask::CaseOutcome::Skipped
+                                                            : ConsoleTask::CaseOutcome::Failed;
+    ++( outcome == ConsoleTask::CaseOutcome::Ok            ? stats.ok
+            : outcome == ConsoleTask::CaseOutcome::Skipped ? stats.skipped
+                                                           : stats.failed );
+    stats.write();
+    return outcome;
+}
+
+MR::Expected<void> sEndAlveolarStats(
+    AlveolarStats& stats, const ConsoleTask::CaseTally& tally, ConsoleTask::Report& report )
+{
+    stats.write();
+    if ( !stats.writeError.empty() )
+        return MR::unexpected( stats.writeError );
+    Logs::info(
+        "Alveolar stats: OK={} SKIP={} FAIL={} (of {}) into {}", tally.ok, tally.skipped, tally.failed, stats.total,
+        PathUtils::pathToString( stats.outFile ) );
+    report.fields["cases"]["ok"] = Json::UInt64( tally.ok );
+    report.fields["cases"]["skipped"] = Json::UInt64( tally.skipped );
+    report.fields["cases"]["failed"] = Json::UInt64( tally.failed );
+    report.fields["out_file"] = PathUtils::pathToString( stats.outFile );
+    if ( tally.failed > 0 )
+        return MR::unexpected( fmt::format( "{} of {} cases failed", tally.failed, stats.total ) );
+    return {};
 }
 
 } // namespace
@@ -105,61 +161,38 @@ std::string sAlveolarStatsOfCase(
 namespace ConsoleTask
 {
 
-// Cases of --case or --cases-root into one json; counts go to the report
-MR::Expected<void> alveolarStats( const ModeArgs& args, Report& report )
+// Cases of run into one json; counts go to report
+void alveolarStats( const ModeArgs& args, ConsoleScenarioContext& ctx, std::function<void( MR::Expected<void> )> done )
 {
-    // a bare file name has no folder to put the json beside: absolute first, its folder then
+    const auto& params = ctx.params();
+    // bare file name has no folder for json: absolute first, its folder then
     std::error_code ec;
-    const auto casePath = std::filesystem::absolute( args.casePath, ec );
-    const auto sourceFolder =
-        !args.casesRoot.empty() ? std::filesystem::absolute( args.casesRoot, ec ) : casePath.parent_path();
-    std::vector<std::filesystem::path> cases;
-    if ( !args.casesRoot.empty() )
-    {
-        auto listed = zipCases( sourceFolder );
-        if ( !listed )
-            return MR::unexpected( listed.error() );
-        cases = std::move( *listed );
-    }
+    std::filesystem::path sourceFolder;
+    if ( !params.casesRoot.empty() )
+        sourceFolder = std::filesystem::absolute( params.casesRoot, ec );
     else
-        cases.push_back( casePath );
-    const auto outFile = !args.outFile.empty() ? args.outFile : sourceFolder / "alveolar-stats.json";
+        for ( const auto& source : params.cases )
+            if ( !source.file.empty() )
+            {
+                sourceFolder = std::filesystem::absolute( source.file, ec ).parent_path();
+                break;
+            }
 
-    Json::Value root( Json::objectValue );
-    root["schemaVersion"] = 1;
-    root["sourceFolder"] = PathUtils::pathToString( sourceFolder );
-    root["jawPairScope"] = args.allJawPairs ? "all" : "main";
-    root["cases"] = Json::Value( Json::arrayValue );
-    size_t ok = 0, skipped = 0, failed = 0;
-    // after each case: a run that hangs or dies keeps cases measured before
-    auto write = [&]
-    {
-        root["summary"]["cases"] = Json::UInt( cases.size() );
-        root["summary"]["ok"] = Json::UInt( ok );
-        root["summary"]["skipped"] = Json::UInt( skipped );
-        root["summary"]["failed"] = Json::UInt( failed );
-        return MR::serializeJsonValue( root, outFile );
-    };
-    for ( size_t i = 0; i < cases.size(); ++i )
-    {
-        Logs::info( "Alveolar stats: ({}/{}) {}", i + 1, cases.size(), PathUtils::pathToString( cases[i].filename() ) );
-        const auto status = sAlveolarStatsOfCase( cases[i], args.allJawPairs, root["cases"] );
-        ( status == "ok" ? ok : status == "skipped" ? skipped : failed ) += 1;
-        if ( const auto res = write(); !res )
-            return MR::unexpected( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
-    }
-    if ( const auto res = write(); !res )
-        return MR::unexpected( "cannot write " + PathUtils::pathToString( outFile ) + ": " + res.error() );
-    Logs::info(
-        "Alveolar stats: OK={} SKIP={} FAIL={} (of {}) into {}", ok, skipped, failed, cases.size(),
-        PathUtils::pathToString( outFile ) );
-    report.fields["cases"]["ok"] = Json::UInt64( ok );
-    report.fields["cases"]["skipped"] = Json::UInt64( skipped );
-    report.fields["cases"]["failed"] = Json::UInt64( failed );
-    report.fields["out_file"] = PathUtils::pathToString( outFile );
-    if ( failed > 0 )
-        return MR::unexpected( fmt::format( "{} of {} cases failed", failed, cases.size() ) );
-    return {};
+    auto stats = std::make_shared<AlveolarStats>();
+    stats->outFile = !args.outFile.empty() ? args.outFile : sourceFolder / "alveolar-stats.json";
+    stats->total = params.cases.size();
+    stats->root["schemaVersion"] = 1;
+    stats->root["sourceFolder"] = PathUtils::pathToString( sourceFolder );
+    stats->root["jawPairScope"] = args.allJawPairs ? "all" : "main";
+    stats->root["cases"] = Json::Value( Json::arrayValue );
+    runOverCases(
+        ctx,
+        [stats, allJawPairs = args.allJawPairs](
+            const CaseSource& source, const MR::Expected<void>& opened,
+            const std::function<void( CaseOutcome )> caseDone )
+        { caseDone( sMeasureCase( *stats, source, opened, allJawPairs ) ); },
+        [&ctx, stats, done = std::move( done )]( const CaseTally& tally )
+        { done( sEndAlveolarStats( *stats, tally, ctx.report() ) ); } );
 }
 
 } // namespace ConsoleTask

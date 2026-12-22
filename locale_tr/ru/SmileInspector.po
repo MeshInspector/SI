@@ -12529,8 +12529,8 @@ msgid "The case could not be saved to the CMS: {}"
 msgstr "Не удалось сохранить заказ в CMS: {}"
 
 #, c++-format
-msgid "The case could not be set DONE in the CMS: {}"
-msgstr "Не удалось перевести заказ в CMS в статус DONE: {}"
+msgid "The case could not be set {} in the CMS: {}"
+msgstr "Не удалось перевести заказ в CMS в статус {}: {}"
 
 #: source/DataModelUtils/ExportApproval.cpp
 msgid "Export is not allowed: the setup is not approved."

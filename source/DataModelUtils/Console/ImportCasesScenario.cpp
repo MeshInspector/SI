@@ -1,8 +1,6 @@
 // Desktop only: wasm has no command line to run a mode
 #ifndef __EMSCRIPTEN__
 
-#include "CaseConsoleOps.h"
-#include "ConsoleModeArgs.h"
 #include "ConsoleScenario.h"
 
 #include "DataModelUtils/CaseManagement.h"
@@ -22,37 +20,20 @@ constexpr int cProgressCheckPeriodMs = 10000;
 
 // Each case into CMS of account the run signed in to. Case goes in steps - open on main thread, record and upload on
 // worker, as main thread of application may not wait for them - so what workers hand to main thread runs between them
-class ImportCasesScenario : public ConsoleTask::ConsoleScenarioWithOptions<ConsoleTask::ModeArgs>
+class ImportCasesScenario : public ConsoleTask::IConsoleScenario
 {
 public:
     std::string name() const override { return "import-cases"; }
 
-    const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& options() const override
+    // case of CMS is there already: case files are what is imported
+    ConsoleTask::CaseInput caseInput() const override
     {
-        static const auto options = ConsoleTask::modeOptions( { "case", "cases_root" } );
-        return options;
-    }
-
-    MR::Expected<void> validate( const ConsoleTask::ConsoleScenarioParams& ) const override
-    {
-        if ( args_.casePath.empty() == args_.casesRoot.empty() )
-            return MR::unexpected(
-                std::string( "Mode -import-cases requires one of --case <path-to-case.zip> or --cases-root <dir>." ) );
-        return {};
+        return { .count = ConsoleTask::CaseCount::Many, .cms = false };
     }
 
     void run( ConsoleTask::ConsoleScenarioContext& ctx ) override
     {
         ctx_ = &ctx;
-        if ( !args_.casesRoot.empty() )
-        {
-            auto listed = ConsoleTask::zipCases( args_.casesRoot );
-            if ( !listed )
-                return ctx.fail( listed.error() );
-            cases_ = std::move( *listed );
-        }
-        else
-            cases_.push_back( args_.casePath );
         ctx.report().fields["imported"] = Json::Value( Json::arrayValue );
         lastProgress_ = std::chrono::steady_clock::now();
         progressCheck_.start(
@@ -62,9 +43,28 @@ public:
                 return true;
             },
             cProgressCheckPeriodMs );
-        importNext_();
+        ConsoleTask::runOverCases(
+            ctx,
+            [this](
+                const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
+                std::function<void( ConsoleTask::CaseOutcome )> caseDone )
+            { importCase_( source, opened, std::move( caseDone ) ); },
+            [this]( const ConsoleTask::CaseTally& tally ) { endImport_( tally ); } );
     }
 private:
+    void endImport_( const ConsoleTask::CaseTally& tally )
+    {
+        if ( done_ )
+            return;
+        const size_t total = tally.ok + tally.skipped + tally.failed;
+        Logs::info( "Import cases: OK={} SKIP={} FAIL={} (of {})", tally.ok, tally.skipped, tally.failed, total );
+        end_();
+        if ( tally.failed > 0 )
+            ctx_->fail( fmt::format( "{} of {} cases failed", tally.failed, total ) );
+        else
+            ctx_->succeed( {} );
+    }
+
     void checkProgress_()
     {
         if ( done_ || std::chrono::steady_clock::now() - lastProgress_ <= cCaseTimeout )
@@ -79,23 +79,17 @@ private:
         progressCheck_.stop();
     }
 
-    void importNext_()
+    // Main thread: case opened by context is recorded in CMS, on worker
+    void importCase_(
+        const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
+        std::function<void( ConsoleTask::CaseOutcome )> caseDone )
     {
         if ( done_ )
             return;
-        if ( next_ >= cases_.size() )
-        {
-            Logs::info( "Import cases: OK={} SKIP={} FAIL={} (of {})", ok_, skipped_, failed_, cases_.size() );
-            end_();
-            if ( failed_ > 0 )
-                return ctx_->fail( fmt::format( "{} of {} cases failed", failed_, cases_.size() ) );
-            return ctx_->succeed( {} );
-        }
-        const auto casePath = cases_[next_++];
-        current_ = PathUtils::pathToString( casePath.filename() );
+        caseDone_ = std::move( caseDone );
+        current_ = PathUtils::pathToString( source.file.filename() );
         lastProgress_ = std::chrono::steady_clock::now();
-        Logs::info( "Import cases: ({}/{}) {}", next_, cases_.size(), current_ );
-        if ( auto opened = ConsoleTask::openCaseSync( casePath ); !opened )
+        if ( !opened )
             return finishCase_( MR::unexpected( "open failed: " + opened.error() ) );
         if ( DataModel::isCaseLocked() )
             return finishCase_( std::string{} );
@@ -153,7 +147,7 @@ private:
             } );
     }
 
-    // Main thread: case is closed, counted and reported, next one follows. Empty id - case is locked, skipped
+    // Main thread: case is closed, counted and reported, runOverCases takes next. Empty id - case is locked, skipped
     void finishCase_( const MR::Expected<std::string>& res )
     {
         // run has ended meanwhile: result handed over late changes nothing
@@ -187,12 +181,17 @@ private:
         // after each case: run that hangs or dies still tells which cases it created
         report.write( false, "interrupted after " + current_ );
         lastProgress_ = std::chrono::steady_clock::now();
-        ctx_->mainThread().post( [this]() { importNext_(); } );
+        const ConsoleTask::CaseOutcome outcome = !res ? ConsoleTask::CaseOutcome::Failed
+            : res->empty()                            ? ConsoleTask::CaseOutcome::Skipped
+                                                      : ConsoleTask::CaseOutcome::Ok;
+        auto caseDone = std::move( caseDone_ );
+        caseDone_ = {};
+        caseDone( outcome );
     }
 
     ConsoleTask::ConsoleScenarioContext* ctx_ = nullptr;
-    std::vector<std::filesystem::path> cases_;
-    size_t next_ = 0;
+    // of case being imported: runOverCases goes on once it is called
+    std::function<void( ConsoleTask::CaseOutcome )> caseDone_;
     size_t ok_ = 0;
     size_t skipped_ = 0;
     size_t failed_ = 0;

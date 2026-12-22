@@ -3,9 +3,6 @@
 
 #include "MlExportMode.h"
 
-#include "CaseConsoleOps.h"
-
-#include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/ml/FinalPosMlExport.h"
 
 #include "DataModel/MlBasis.h"
@@ -13,13 +10,21 @@
 namespace
 {
 
-// Opens one case and exports it, in ML-model basis if asked
-MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
-    const std::filesystem::path& casePath, const std::filesystem::path& exportFolder, const bool mlBasis,
-    Ml::ExportForMlOptions options )
+// What export of cases came to; one case given - its failure is error of run, case with nothing to write too
+struct MlExport
 {
-    if ( auto r = ConsoleTask::openCaseSync( casePath ); !r )
-        return MR::unexpected( r.error() );
+    std::filesystem::path exportFolder;
+    bool mlBasis = false;
+    Ml::ExportForMlOptions options;
+    bool oneCase = false;
+    std::string error;
+    std::filesystem::path outputDirectory;
+};
+
+// Exports opened case, in ML-model basis if asked
+MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
+    const std::filesystem::path& exportFolder, const bool mlBasis, Ml::ExportForMlOptions options )
+{
     if ( mlBasis )
     {
         const auto preXf = DataModel::buildCaseToMlBasisXf( DataModel::getMlBasisDirections() );
@@ -30,44 +35,50 @@ MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
     return Ml::exportForFinalPosModelLearning( exportFolder, options );
 }
 
-// Every *.zip of the folder, in name order; counts go to the report
-MR::Expected<void> sExportCasesForMl(
-    const ConsoleTask::ModeArgs& args, const Ml::ExportForMlOptions& options, ConsoleTask::Report& report )
+ConsoleTask::CaseOutcome sExportOpenedCase(
+    MlExport& mlExport, const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened )
 {
-    const auto listed = ConsoleTask::zipCases( args.casesRoot );
-    if ( !listed )
-        return MR::unexpected( listed.error() );
-    const auto& cases = *listed;
-
-    size_t ok = 0, skipped = 0, failed = 0;
-    for ( size_t i = 0; i < cases.size(); ++i )
+    const auto exported = opened ? sExportCaseForMl( mlExport.exportFolder, mlExport.mlBasis, mlExport.options )
+                                 : MR::Expected<Ml::ExportOutcome>( MR::unexpected( opened.error() ) );
+    if ( !exported )
     {
-        const auto name = PathUtils::pathToString( cases[i].filename() );
-        Logs::info( "Export for ML: ({}/{}) {}", i + 1, cases.size(), name );
-        const auto res = sExportCaseForMl( cases[i], args.exportFolder, args.mlBasis, options );
-        CaseManagement::closeCase( true );
-        if ( !res )
-        {
-            ++failed;
-            Logs::error( "Export for ML: FAIL {}: {}", name, res.error() );
-        }
-        else if ( *res == Ml::ExportOutcome::NoFinalPosSignal )
-        {
-            ++skipped;
-            Logs::warn( "Export for ML: SKIP {} (no FinalPos signal)", name );
-        }
-        else
-            ++ok;
+        Logs::error( "Export for ML: FAIL {}: {}", source.name(), exported.error() );
+        mlExport.error = exported.error();
+        return ConsoleTask::CaseOutcome::Failed;
     }
-    const auto summary = fmt::format(
-        "Export for ML: OK={} SKIP={} FAIL={} (of {}) under {}", ok, skipped, failed, cases.size(),
-        PathUtils::pathToString( args.exportFolder ) );
-    Logs::info( "{}", summary );
-    report.fields["cases"]["ok"] = Json::UInt64( ok );
-    report.fields["cases"]["skipped"] = Json::UInt64( skipped );
-    report.fields["cases"]["failed"] = Json::UInt64( failed );
-    if ( failed > 0 )
-        return MR::unexpected( fmt::format( "{} of {} cases failed", failed, cases.size() ) );
+    if ( *exported == Ml::ExportOutcome::NoFinalPosSignal )
+    {
+        Logs::warn( "Export for ML: SKIP {} (no FinalPos signal)", source.name() );
+        return ConsoleTask::CaseOutcome::Skipped;
+    }
+    // export writes into folder of its own, named as case file
+    mlExport.outputDirectory = mlExport.exportFolder / DataModel::Case::instance().getCaseFileName();
+    return ConsoleTask::CaseOutcome::Ok;
+}
+
+MR::Expected<void> sEndMlExport(
+    const MlExport& mlExport, const ConsoleTask::CaseTally& tally, ConsoleTask::Report& report )
+{
+    if ( mlExport.oneCase )
+    {
+        if ( tally.failed > 0 )
+            return MR::unexpected( mlExport.error );
+        if ( tally.skipped > 0 )
+            return MR::unexpected(
+                std::string(
+                    "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." ) );
+        report.outputDirectory = mlExport.outputDirectory;
+        return {};
+    }
+    const size_t total = tally.ok + tally.skipped + tally.failed;
+    Logs::info(
+        "Export for ML: OK={} SKIP={} FAIL={} (of {}) under {}", tally.ok, tally.skipped, tally.failed, total,
+        PathUtils::pathToString( mlExport.exportFolder ) );
+    report.fields["cases"]["ok"] = Json::UInt64( tally.ok );
+    report.fields["cases"]["skipped"] = Json::UInt64( tally.skipped );
+    report.fields["cases"]["failed"] = Json::UInt64( tally.failed );
+    if ( tally.failed > 0 )
+        return MR::unexpected( fmt::format( "{} of {} cases failed", tally.failed, total ) );
     return {};
 }
 
@@ -76,9 +87,13 @@ MR::Expected<void> sExportCasesForMl(
 namespace ConsoleTask
 {
 
-MR::Expected<void> exportForMl( const ModeArgs& args, Report& report )
+void exportForMl( const ModeArgs& args, ConsoleScenarioContext& ctx, std::function<void( MR::Expected<void> )> done )
 {
-    Ml::ExportForMlOptions mlOpt;
+    auto mlExport = std::make_shared<MlExport>();
+    mlExport->exportFolder = args.exportFolder;
+    mlExport->mlBasis = args.mlBasis;
+    mlExport->oneCase = ctx.params().casesRoot.empty() && ctx.params().cases.size() == 1;
+    auto& mlOpt = mlExport->options;
     mlOpt.exportMeshes = !args.noExportMeshes;
     mlOpt.exportClouds = !args.noExportClouds;
     mlOpt.exportBases = !args.noExportBases;
@@ -91,26 +106,22 @@ MR::Expected<void> exportForMl( const ModeArgs& args, Report& report )
     {
         if ( !std::filesystem::is_regular_file( *args.revisionsJsonPath ) )
         {
-            return MR::unexpected(
-                fmt::format(
-                    "--revisions must be an existing JSON file: {}.",
-                    PathUtils::pathToString( *args.revisionsJsonPath ) ) );
+            return done(
+                MR::unexpected(
+                    fmt::format(
+                        "--revisions must be an existing JSON file: {}.",
+                        PathUtils::pathToString( *args.revisionsJsonPath ) ) ) );
         }
         mlOpt.revisionsJsonForMetadata = *args.revisionsJsonPath;
     }
-
-    if ( !args.casesRoot.empty() )
-        return sExportCasesForMl( args, mlOpt, report );
-    const auto r = sExportCaseForMl( args.casePath, args.exportFolder, args.mlBasis, mlOpt );
-    if ( !r )
-        return MR::unexpected( r.error() );
-    if ( *r == Ml::ExportOutcome::NoFinalPosSignal )
-        return MR::unexpected(
-            std::string(
-                "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." ) );
-    // export writes into folder of its own, named as case file
-    report.outputDirectory = args.exportFolder / DataModel::Case::instance().getCaseFileName();
-    return {};
+    runOverCases(
+        ctx,
+        [mlExport](
+            const CaseSource& source, const MR::Expected<void>& opened,
+            const std::function<void( CaseOutcome )> caseDone )
+        { caseDone( sExportOpenedCase( *mlExport, source, opened ) ); },
+        [&ctx, mlExport, done = std::move( done )]( const CaseTally& tally )
+        { done( sEndMlExport( *mlExport, tally, ctx.report() ) ); } );
 }
 
 } // namespace ConsoleTask
