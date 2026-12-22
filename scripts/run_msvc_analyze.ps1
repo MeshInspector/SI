@@ -1,29 +1,14 @@
-# One-off full MSVC Code Analysis (/analyze) of SmileInspector's own projects.
-#
-# Nothing in the repository is changed: the analysis settings go into a props file generated under
-# build\analyze\ and are injected through MSBuild's ForceImportBeforeCppTargets. They apply only to
-# projects outside thirdparty\, so MeshLib is built as usual (and not rebuilt if already built).
-# Our projects are compiled into a separate intermediate folder (build\analyze\temp\), so the normal
-# build in build\temp\ is not invalidated; the linked binaries still land in the usual OutDir.
+# MSVC Code Analysis (/analyze) of our projects - everything outside thirdparty\. The settings are injected through
+# ForceImportBeforeCppTargets; our projects compile into build\analyze\temp\, apart from the normal build.
 #
 #   -Configuration  Release (default) or Debug
-#   -RuleSet        a ruleset name from VS's "Rule Sets" folder or a full path;
-#                   NativeRecommendedRules.ruleset by default (includes the SDL security rules)
-#   -Jobs           projects built in parallel (MSBuild -m:N); 0 = one per core. /analyze is
-#                   memory hungry and every project already runs /MP8, so lower this if RAM runs out
-#   -Incremental    keep the results of the previous run and re-analyze only what changed
-#   -ReportOnly     build nothing: make the report again from the SARIF logs the last run left
+#   -RuleSet        ruleset name or path, NativeRecommendedRules.ruleset by default
+#   -Jobs           MSBuild -m:N, 0 = one per core; lower it if RAM runs out
+#   -Incremental    keep the previous run and re-analyze only what changed
+#   -ReportOnly     make the report again from the SARIF logs of the last run, without building
 #
-# Output in build\analyze\report\:
-#   analyze-warnings.log   every warning of the build, as MSBuild printed it
-#   findings.csv           analysis warnings (C6xxx, C26xxx, C28xxx, C33xxx) of our code, deduplicated
-#   sarif\                 per-file SARIF logs written by the compiler
-#   analyze.binlog         full MSBuild binary log, for when something goes wrong
-#
-# findings.csv is made from the SARIF logs, not from the build log: there is one per translation unit in
-# build\analyze\temp\, and MSBuild rewrites the log of a unit it compiles and leaves the others, so after an
-# -Incremental run the logs together still hold the analysis of every unit, where the build log holds only what
-# that run compiled. The log of a unit whose source is gone from the disk is left out.
+# Output in build\analyze\report\: findings.csv (our findings, deduplicated, from the SARIF logs of every unit),
+# sarif\, analyze-warnings.log, analyze.binlog.
 param(
     [ValidateSet("Release", "Debug")][string]$Configuration = "Release",
     [string]$RuleSet = "NativeRecommendedRules.ruleset",
@@ -71,9 +56,6 @@ if ($ReportOnly) {
     New-Item -ItemType Directory -Force $tempDir, $reportDir | Out-Null
 
     # --- The props injected into every C++ project ---------------------------------------------------
-    # Imported by Microsoft.Cpp.targets after the project's own settings, so it overrides them.
-    # Item metadata is evaluated after all properties, so the PCH path in common.props
-    # ($(TempOutDir)Precompiled\...) follows the overridden TempOutDir as well.
     $thirdParty = Join-Path $repo "thirdparty"
     $vcpkgInstalled = if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT "installed" } else { "" }
     $excludePaths = (@($thirdParty, $vcpkgInstalled) | Where-Object { $_ }) -join ";"
@@ -124,7 +106,6 @@ if ($ReportOnly) {
 }
 
 # --- Report ---------------------------------------------------------------------------------------
-# The repository's own spelling of a path: the compiler writes the SARIF uris in lower case
 $tracked = @{}
 foreach ($file in (git -C $repo ls-files)) { $tracked[$file.ToLowerInvariant()] = $file }
 

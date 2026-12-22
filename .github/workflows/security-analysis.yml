@@ -1,26 +1,10 @@
 name: Security analysis
 
-# MSVC Code Analysis of our projects (scripts/run_msvc_analyze.ps1), its report attached to the draft release of the
-# analyzed commit as StaticAnalysis_<app_version>.zip: the per-file SARIF logs, findings.csv and the warnings log.
+# MSVC static analysis (scripts/run_msvc_analyze.ps1) of a commit. The report goes to the commit's draft release as
+# StaticAnalysis_<version>.zip and to Confluence (scripts/devops/confluence_sast_report.py): Security Reports / SAST /
+# Release SAST for production and next, Dev SAST for the rest.
 #
-# Which draft: every commit of main gets a git tag v1.2.3.4-<env>d and a draft release v1.2.3.4-<env> from
-# versioning-release.yml (production: v1.2.3.4d and v1.2.3.4). The draft is found by the tag on the analyzed commit,
-# unless the caller names it.
-#
-# - nightly: the last commit of main, dev; skipped when its draft already holds the report
-# - by hand: the head of the branch chosen in "Use workflow from", or a commit given, in the environment chosen
-# - from another workflow: the same, with the tag of the draft passed when the caller has it. entrypoint.yml runs it
-#   so for every production and next build (job security-analysis), after versioning-and-release-url.
-#
-# The report is also published to Confluence (scripts/devops/confluence_sast_report.py): a page "SAST <tag>" with the
-# number of findings and the report files attached, and a row for it in the index table of its parent page -
-# Security Reports / SAST / Release SAST for production and next, Security Reports / SAST / Dev SAST for the rest.
-# Needs the secret ATLASSIAN_CI_BOT_API_TOKEN and the vars ATLASSIAN_* / CONFLUENCE_*; without the token the step is
-# skipped with a warning. The parent pages are found by title unless CONFLUENCE_SAST_RELEASE_PAGE_ID /
-# CONFLUENCE_SAST_DEV_PAGE_ID name them.
-#
-# Analysis warnings do not fail the run; a build error does. A full run is 40-55 min in CI, MeshLib's build from
-# scratch included.
+# Runs nightly on main (dev), by hand, and from entrypoint.yml for production and next builds.
 
 on:
   schedule:
@@ -85,7 +69,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # On a small runner, so a commit without a draft fails in seconds instead of after the build
   resolve-release:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
@@ -103,9 +86,7 @@ jobs:
           token: ${{ secrets.CHECKOUT_TOKEN }}
           submodules: false
 
-      # The draft and the commit are one build: its git tag (the draft's tag plus "d") is on the commit analyzed.
-      # Given a tag, the commit is the tag's; given a commit too, the two must agree. Given neither, the draft is
-      # found by the tag on the commit. A mismatch fails here, before the analysis takes a runner.
+      # The draft's git tag (<tag>d) must be on the analyzed commit
       - name: Find the draft release of the commit
         id: resolve
         env:
@@ -123,8 +104,7 @@ jobs:
             *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
           esac
 
-          # "<commit> <tag>" for every git tag; an annotated tag is listed twice, the second time as tag^{} with the
-          # commit it points to, which is the one kept
+          # "<commit> <tag>", annotated tags peeled
           tags=$(git ls-remote --tags origin | awk '
             { name = $2; sub("^refs/tags/", "", name); peeled = sub("\\^\\{\\}$", "", name)
               if (peeled || !(name in commit)) commit[name] = $1 }
@@ -193,7 +173,7 @@ jobs:
     outputs:
       findings: ${{ steps.report.outputs.findings }}
     steps:
-      # the same preparation as build-test-windows.yml: see the comments there
+      # the same preparation as build-test-windows.yml
       - name: Stop processes an earlier job left in the workspace
         run: |
           $workspace = "${{ github.workspace }}\"
@@ -250,7 +230,6 @@ jobs:
           Write-Host "vcpkg root: $root, revision: '$tag', required: '$env:VCPKG_VERSION'"
           if ($tag -ne $env:VCPKG_VERSION) { throw "vcpkg revision mismatch at $root" }
 
-      # read only: the binary cache is filled by build-test-windows.yml
       - name: Update vcpkg packages
         run: .\thirdparty\install.bat
 
@@ -309,7 +288,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload --clobber ${{ needs.resolve-release.outputs.tag }} ${{ needs.resolve-release.outputs.asset }}
 
-      # the MSBuild binary log is too big for the release and only needed when the analysis itself fails
       - name: Keep the binary log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
