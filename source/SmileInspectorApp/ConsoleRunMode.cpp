@@ -3,6 +3,8 @@
 
 #include "ConsoleRunMode.h"
 
+#include "ScreenshotsScenario.h"
+
 #include "DataModelUtils/Console/ConsoleRun.h"
 #include "DataModelUtils/Console/ConsoleScenario.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
@@ -17,6 +19,7 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 #include <optional>
@@ -94,6 +97,7 @@ void sRegisterScenarios()
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeImportCasesScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeFastForwardScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeMatchingServiceScenario() );
+        ConsoleTask::registerConsoleScenario( SmileInspectorApp::makeScreenshotsScenario() );
         return true;
     }();
     (void)registered;
@@ -125,11 +129,35 @@ bool consumeConsoleRunArgs( int& argc, char** argv, std::string& err )
 
     ConsoleTask::RunArgs runArgs;
     ConsoleTask::findRunScenario( argc, argv, runArgs );
+    const bool screenshotsFlag = std::any_of(
+        argv + 1, argv + argc, []( const char* arg ) { return ConsoleTask::matchesFlag( arg, SCREENSHOTS_FLAG ); } );
+    if ( screenshotsFlag && !runArgs.scenario )
+        runArgs.scenario = ConsoleTask::findConsoleScenario( "screenshots" );
     bool windowModeGiven = false;
     int out = 1; // keep argv[0]
     for ( int i = 1; i < argc; ++i )
     {
         const std::string_view arg = argv[i];
+        // short of --run screenshots --cases-root <dir>
+        if ( ConsoleTask::matchesFlag( arg, SCREENSHOTS_FLAG ) )
+        {
+            const auto value = ConsoleTask::takeFlagValue( argc, argv, i, SCREENSHOTS_FLAG );
+            if ( !value )
+            {
+                err = value.error();
+                return false;
+            }
+            auto& request = runArgs.request;
+            if ( !request.scenario.empty() && request.scenario != "screenshots" )
+            {
+                err = fmt::format( "Use only one scenario: '{}' and 'screenshots' were given.", request.scenario );
+                return false;
+            }
+            request.scenario = "screenshots";
+            request.casesRoot = ConsoleTask::pathOf( *value );
+            runArgs.runGiven = runArgs.anyGiven = runArgs.scenarioFlagGiven = true;
+            continue;
+        }
         // window is this application's: flag only, never in task
         if ( ConsoleTask::matchesFlag( arg, "--window-mode" ) )
         {

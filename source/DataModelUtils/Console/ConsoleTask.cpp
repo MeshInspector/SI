@@ -17,6 +17,7 @@
 #include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
+#include <cctype>
 
 namespace
 {
@@ -180,6 +181,52 @@ MR::Expected<WorkflowType> parseStopAfter( const std::string& name )
         if ( s != WorkflowType::None )
             steps += ( steps.empty() ? "" : ", " ) + std::string( magic_enum::enum_name( s ) );
     return MR::unexpected( "unknown stop_after step '" + name + "'. Steps: " + steps + "." );
+}
+
+std::string appendCaseIds( const std::string& text, std::vector<std::string>& ids )
+{
+    std::string_view rest = text;
+    while ( true )
+    {
+        const size_t comma = rest.find( ',' );
+        std::string_view id = rest.substr( 0, comma );
+        while ( !id.empty() && std::isspace( static_cast<unsigned char>( id.front() ) ) )
+            id.remove_prefix( 1 );
+        while ( !id.empty() && std::isspace( static_cast<unsigned char>( id.back() ) ) )
+            id.remove_suffix( 1 );
+        if ( id.empty() )
+            return "empty case id in '" + text + "'";
+        ids.emplace_back( id );
+        if ( comma == std::string_view::npos )
+            return {};
+        rest.remove_prefix( comma + 1 );
+    }
+}
+
+MR::Expected<std::vector<std::string>> cmsCaseIds(
+    const std::string& caseId, const std::vector<std::string>& caseIds, const bool noSignIn )
+{
+    if ( !caseId.empty() && !caseIds.empty() )
+        return MR::unexpected( std::string( "give case_id or case_ids, not both." ) );
+    std::vector<std::string> ids = caseId.empty() ? caseIds : std::vector<std::string>{ caseId };
+    if ( !ids.empty() && noSignIn )
+        return MR::unexpected( std::string( "--no-sign-in signs in nowhere: a case of the CMS cannot be opened." ) );
+    return ids;
+}
+
+MR::Expected<CaseManagement::CaseStatus> parseCaseStatus( const std::string& name )
+{
+    const auto usable = []( const CaseManagement::CaseStatus s )
+    {
+        return s != CaseManagement::CaseStatus::NEW && s != CaseManagement::CaseStatus::UNKNOWN;
+    };
+    if ( const auto status = CaseManagement::getCaseStatusByString( name ); usable( status ) )
+        return status;
+    std::string statuses;
+    for ( const CaseManagement::CaseStatus s : magic_enum::enum_values<CaseManagement::CaseStatus>() )
+        if ( usable( s ) )
+            statuses += ( statuses.empty() ? "" : ", " ) + CaseManagement::getCaseStatusAsString( s );
+    return MR::unexpected( "unknown case_status '" + name + "'. Statuses: " + statuses + "." );
 }
 
 MR::Expected<void> checkSession( const WebServices::StartupSession& session )

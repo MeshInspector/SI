@@ -470,9 +470,11 @@ void openCaseFromServerWithProgress(
                 // the stages end with this task, and the fetching has ended already
                 prefetch->setProgressCallback( {} );
             }
-            auto opened = openCaseFromServerSync(
+            const auto fromServer = openCaseFromServerSync(
                 withPrefetched, Threading::MainThread::viewer(), stages.onStage(), stages.progress() );
-            return [onDone, opened = std::move( opened )]()
+            const MR::Expected<std::string> opened =
+                fromServer ? MR::Expected<std::string>( fromServer->warning ) : MR::unexpected( fromServer.error() );
+            return [onDone, opened]()
             {
                 onDone( opened );
             };

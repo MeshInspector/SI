@@ -20,14 +20,12 @@ struct ModeArgs
     std::string caseName;
     std::optional<std::filesystem::path> upperScan;
     std::optional<std::filesystem::path> lowerScan;
-    std::filesystem::path casePath;
     std::optional<std::filesystem::path> upperGingiva;
     std::optional<std::filesystem::path> lowerGingiva;
     std::optional<std::filesystem::path> teethDir;
     std::optional<std::filesystem::path> landmarksPath;
     std::optional<std::filesystem::path> revisionsJsonPath;
     std::filesystem::path exportFolder;
-    std::filesystem::path casesRoot;
     bool mlBasis = false;
     std::filesystem::path outFile;
     bool allJawPairs = false;

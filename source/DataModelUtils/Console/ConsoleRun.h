@@ -31,6 +31,14 @@ struct RunRequest
     std::string scenario;
     // name of WorkflowType, parsed into params by checkRunRequest
     std::string stopAfter;
+    // name of CaseManagement::CaseStatus, parsed into params by checkRunRequest
+    std::string caseStatus;
+    // case of withCaseOptions, checked against scenario by checkRunRequest
+    std::filesystem::path casePath;
+    std::filesystem::path casesRoot;
+    std::string caseId;
+    std::vector<std::string> caseIds;
+    std::optional<bool> lockCase;
     WebServices::StartupSession session;
     // web authorization turned off for process: scenario that needs account is refused
     bool noSignIn = false;
@@ -57,7 +65,8 @@ struct RunHost
 {
     // where results of workers come back to
     Threading::MainThread mainThread;
-    // Asked once before workflow steps, which start when @p next is called; empty - they start at once
+    // Asked once before scene of run is drawn - workflow steps, screenshots - which starts when @p next is called;
+    // empty - it starts at once
     std::function<void( std::function<void()> next )> beforeWorkflow;
     // ends process with @p code, report written already
     std::function<void( ExitCode code )> exit;
@@ -70,8 +79,8 @@ DATAMODELUTILS_API const std::vector<Option<RunRequest>>& runOptions();
 // does not read is left to finishRunArgs
 DATAMODELUTILS_API void findRunScenario( int argc, char** argv, RunArgs& args );
 
-// Takes argv[@p i], with its value, if it is flag of run: --run, --task, -<name> of scenario, flags of session, of
-// workflow where scenario reads them, of scenario itself. False - not flag of run
+// Takes argv[@p i], with its value, if it is flag of run: --run, --task, -<name> of scenario, flags of session and of
+// case, of workflow where scenario reads them, of scenario itself. False - not flag of run
 DATAMODELUTILS_API MR::Expected<bool> takeRunArg( int argc, char** argv, int& i, RunArgs& args );
 
 // Whether command line asks for run: --run or --task
@@ -85,7 +94,8 @@ using ReadHostTask = std::function<void( Reader& task, std::vector<std::string>&
 // names one
 DATAMODELUTILS_API MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTask = {} );
 
-// Whether application runs request: stop_after parsed into params, scenario registered, its params and session valid
+// Whether application runs request: stop_after parsed into params, scenario registered, cases it takes, its params
+// and session valid
 DATAMODELUTILS_API MR::Expected<void> checkRunRequest( RunRequest& request );
 
 // Host of run, set before it starts or fails

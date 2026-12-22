@@ -218,14 +218,15 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   forever. A console calls the `…Sync` forms; a request waits through `sendRequestAndWait`, which off wasm is
   synchronous on the calling thread - `completeCaseInCmsSync` charges through `chargeCaseExportSync`, and
   `--run` runs it on a worker, where the export plugin keeps `chargeCaseExportAsync` for its window.
-- **A batch mode that draws is not a console.** `--screenshots` renders the scene, so it is a mode of the viewer
-  and may use BasicUtils and the plugins it renders through. Such a mode lives in the application, never in
-  `SmileInspectorConsole`. A batch that only measures is a console mode once its computation is below the plugins:
+- **A scenario that draws is not a console's.** `screenshots` renders the scene, so it is a scenario of the
+  application (`SmileInspectorApp/ScreenshotsScenario`, `--screenshots <dir>` said short for `--run screenshots
+  --cases-root <dir>`) and may use BasicUtils and the plugins it renders through. Such a scenario is registered by the
+  application only, never by `SmileInspectorConsole`. A batch that only measures is a console mode once its computation is below the plugins:
   `alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
   only caches it for the screen, and `save --cases-root` exports for ML.
 - **Every console mode is a scenario, and both applications run every scenario from one core.** The modes - `new`,
   `open`, `reset`, `save`, `collisions`, `alveolar-stats`, `import-cases` - and the scenarios of the workflow -
-  `fast-forward`, `matching-service` - live in `DataModelUtils/Console` (`ConsoleScenario`, `ConsoleRun`,
+  `fast-forward`, `matching-service` - live in `DataModelUtils/Console`, `screenshots` in the application (`ConsoleScenario`, `ConsoleRun`,
   `ModeScenarios`): the arguments and the task (`findRunScenario`, `takeRunArg`, `finishRunArgs`), the case,
   `Workflow::runSteps`, the CMS and the report are there, and each application registers the scenarios it runs and
   gives a `ConsoleTask::RunHost` - its main thread, a pause before the steps, its exit. A scenario is asked for by
@@ -235,10 +236,22 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   `ConsoleTask::Loop`, with no window and no Xvfb. Every step of a run is below the plugins; one that has a dialog
   only ends the run with an error and is moved below, never handed to its dialog - `FastForwardPlugin` takes no part
   in a run.
+- **A scenario declares the cases it takes, and the run opens them.** The keys of a case - `case`, `cases_root`,
+  `case_id`, `case_ids`, `lock_case` - are the same for every scenario; `IConsoleScenario::caseInput` says how many it
+  works on, whether a case of the CMS is one of them and whether it writes to the CMS, and `checkRunRequest` refuses
+  what does not fit before any work. A scenario does not open a case itself: `ConsoleScenarioContext::openCase` does,
+  `closeCase` closes it, `runOverCases` goes over the cases of the run one by one. A case of the CMS opens as Open Case
+  opens it, by the status of its card (`CaseManagement::isNewCase`): a NEW one is made of its scans only where the
+  scenario builds one (the workflow) and set IN_PROGRESS, any other is its saved case, opened through
+  `openCaseFromServerSync` with the revisions of others merged. It is locked where the scenario writes to the CMS or
+  `lock_case` asks, and only then is the merge saved; the context keeps the lock it took and gives it back when the
+  case is closed and, whatever happened, when the run ends. A workflow continues a saved case from the first step
+  that has work, its status and type kept; scans beside it are refused. A scenario that writes into the case file
+  (`open`, `reset`) or puts files into the CMS (`import-cases`) takes case files only.
 - **A run signs in unless told not to, and nothing decides that for it.** By default each application signs in and
   applies the account's configuration the way the start of the application does - the console on a queue of its own
   it drains (`startSignInWithConfiguration`), the run starting once `whenAccountReady` says so. `--no-sign-in`
-  (`"no_sign_in"` in the task) is taken by every scenario and by `--screenshots`: `finishRunArgs` calls
+  (`"no_sign_in"` in the task) is taken by every scenario: `finishRunArgs` calls
   `WebServices::turnOffWebAuthorization()`, which holds for the whole process and makes `isWebAuthorizationEnabled()`
   answer no whatever the configuration says, so the application initializes on the local config files and nothing
   asks for a token - LCS included, which then hands none over. `--email` and the tokens beside it are refused. A

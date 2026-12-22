@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <utility>
 
 namespace
@@ -73,9 +74,11 @@ void sStoreResult(
         {
             if ( !stored )
                 return ctx.fail( stored.error() );
-            const char* inCms = !storage.uploadResult ? ""
-                : ctx.params().chargeExport           ? ", saved to CMS, set DONE, billed"
-                                                      : ", saved to CMS, set DONE";
+            const std::string inCms = !storage.uploadResult
+                ? std::string{}
+                : fmt::format(
+                      ", saved to CMS, set {}{}", CaseManagement::getCaseStatusAsString( ctx.params().caseStatus ),
+                      ctx.params().chargeExport ? ", billed" : "" );
             ctx.succeed(
                 fmt::format(
                     "FastForward completed (workflow advanced up to {}{})", magic_enum::enum_name( stopAfter ),
@@ -98,6 +101,48 @@ void sRunToTarget(
         } );
 }
 
+// Cases of run one by one; holds itself through callbacks of context till last case is done
+class CaseLoop : public std::enable_shared_from_this<CaseLoop>
+{
+public:
+    CaseLoop(
+        ConsoleTask::ConsoleScenarioContext& ctx, ConsoleTask::CaseWork work,
+        std::function<void( const ConsoleTask::CaseTally& )> onEnd )
+      : ctx_( ctx ), work_( std::move( work ) ), onEnd_( std::move( onEnd ) )
+    {}
+
+    void next()
+    {
+        const auto& cases = ctx_.params().cases;
+        if ( next_ >= cases.size() )
+            return onEnd_( tally_ );
+        const ConsoleTask::CaseSource source = cases[next_++];
+        Logs::info( "Console run: ({}/{}) {}", next_, cases.size(), source.name() );
+        ctx_.openCase(
+            source,
+            [self = shared_from_this(), source]( const MR::Expected<void>& opened )
+            {
+                self->work_(
+                    source, opened, [self]( const ConsoleTask::CaseOutcome outcome ) { self->done_( outcome ); } );
+            } );
+    }
+private:
+    // posted, not called: case after case would otherwise go deeper into stack
+    void done_( const ConsoleTask::CaseOutcome outcome )
+    {
+        ++( outcome == ConsoleTask::CaseOutcome::Ok            ? tally_.ok
+                : outcome == ConsoleTask::CaseOutcome::Skipped ? tally_.skipped
+                                                               : tally_.failed );
+        ctx_.closeCase( [self = shared_from_this()]() { self->ctx_.mainThread().post( [self]() { self->next(); } ); } );
+    }
+
+    ConsoleTask::ConsoleScenarioContext& ctx_;
+    ConsoleTask::CaseWork work_;
+    std::function<void( const ConsoleTask::CaseTally& )> onEnd_;
+    ConsoleTask::CaseTally tally_;
+    size_t next_ = 0;
+};
+
 } // namespace
 
 namespace ConsoleTask
@@ -111,16 +156,42 @@ ConsoleCaseStorage caseStorage( const ConsoleScenarioParams& params, const Conso
         .copyUploadedToFolder = byDefault.copyUploadedToFolder };
 }
 
+std::string CaseSource::name() const
+{
+    return cmsId.empty() ? PathUtils::pathToString( file.stem() ) : cmsId;
+}
+
 MR::Expected<void> validateCaseParams(
     const std::string& scenario, const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault )
 {
-    if ( params.cmsCaseId.empty() && params.upperScan.empty() && params.lowerScan.empty() )
-        return MR::unexpected( scenario + " requires --case-id, or at least one of --upper-scan / --lower-scan." );
     const ConsoleCaseStorage storage = caseStorage( params, byDefault );
-    if ( storage.uploadResult && params.cmsCaseId.empty() && !storage.createCmsCase )
+    const bool scans = !params.upperScan.empty() || !params.lowerScan.empty();
+    if ( params.cases.empty() )
+    {
+        if ( !scans )
+            return MR::unexpected(
+                scenario + " requires case or case_id, or at least one of --upper-scan / --lower-scan." );
+        if ( storage.uploadResult && !storage.createCmsCase )
+            return MR::unexpected(
+                scenario + ": result goes to CMS, which needs a case there: give case_id or create_cms_case." );
+        return {};
+    }
+    // scans beside case of CMS are checked once its status is known
+    if ( !params.cases.front().cmsId.empty() )
+        return {};
+    if ( scans )
+        return MR::unexpected( scenario + ": case file is continued as it is, scans are only for case made of them." );
+    if ( storage.createCmsCase )
+        return MR::unexpected( scenario + ": case file is not created in CMS: give create_cms_case false." );
+    if ( storage.uploadResult )
         return MR::unexpected(
-            scenario + ": result goes to CMS, which needs a case there: give --case-id or create_cms_case." );
+            scenario + ": result goes to CMS, which needs a case there: give case_id, or upload_result false." );
     return {};
+}
+
+void runOverCases( ConsoleScenarioContext& ctx, CaseWork work, std::function<void( const CaseTally& )> onEnd )
+{
+    std::make_shared<CaseLoop>( ctx, std::move( work ), std::move( onEnd ) )->next();
 }
 
 void runFastForwardScenario(

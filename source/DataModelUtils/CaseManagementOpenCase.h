@@ -95,14 +95,21 @@ struct OpenCaseFromServerParams
     // passes the result it has already fetched instead of only the code
     WebServices::CaseDataResult desc;
     bool previewFile = false; // the doctor's preview rather than the case file
-    bool ignoreLock = false; // open without locking the case, as a viewer does
+    // open without locking case, as viewer does; nothing is then written to server - merged case is not saved
+    bool ignoreLock = false;
     CloneAfterOpen cloneAfterOpen;
     std::optional<PrefetchedCase> prefetched; // what it holds is not fetched again
 };
-// A worker: locks the case, downloads it unless params.prefetched has it, attaches it on the main thread, merges in the
-// revisions of other people and saves what that changed, then CaseOpened. The value is a warning for the user, empty
-// when there is none; failing, it gives the lock back and sends CasePostClosed
-DATAMODELUTILS_API MR::Expected<std::string> openCaseFromServerSync(
+// Case opened from server
+struct OpenedFromServer
+{
+    std::string warning; // for user, empty when there is none
+    bool locked = false; // by this opening: whoever opened gives lock back; false when it was held already
+};
+// Worker: locks case, downloads it unless params.prefetched has it, attaches it on main thread, merges in revisions
+// of other people and, holding lock, saves what that changed, then CaseOpened. Failing, it gives lock back and sends
+// CasePostClosed
+DATAMODELUTILS_API MR::Expected<OpenedFromServer> openCaseFromServerSync(
     const OpenCaseFromServerParams& params, const Threading::MainThread& mainThread,
     const OnProgressStage& onStage = {}, const MR::ProgressCallback& progressCb = {} );
 // The same for the single-threaded build, which may not wait on the main thread, and for a preview only - fatal
