@@ -68,7 +68,7 @@ All of them run in the Windows build (`build-test-windows.yml`), Release only. H
 
 | What | When | How |
 |---|---|---|
-| **Unit tests**, `source/SmileInspectorTests` (gtest) | every `dev` build, with or without `full-ci` | built after the installer with `-p:BuildProjectReferences=false`, never shipped; seconds; result artifact `cpp-unit-tests` |
+| **Unit tests**, `source/SmileInspectorTests` (gtest) | every `dev` build, with or without `full-ci` | built after the installer with `-p:BuildProjectReferences=false`, never shipped; seconds; the results are in the log of the step |
 | **Python tests**, `test_suite`: `test_batch.py`, `test_ui_links.py` | `RUN_TESTS`: a push to `main`, or a PR with `full-ci` | pytest, 30 min limit |
 | **C++ UI tests**, `source/SmileInspectorUiTests` | `RUN_TESTS` and `dev` | the real app on Mesa `llvmpipe`; 20 min limit — a crashed app hangs the runner, the limit ends it; artifact `cpp-ui-tests` with the app log; durations on the run's summary |
 
