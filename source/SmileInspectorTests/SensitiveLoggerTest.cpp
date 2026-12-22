@@ -1,7 +1,12 @@
 #include "Utils/SensitiveLogger.h"
+#include "Utils/WebLogger.h"
 
 #include <gtest/gtest.h>
 #include <json/json.h>
+#include <spdlog/sinks/base_sink.h>
+
+#include <algorithm>
+#include <mutex>
 
 namespace
 {
@@ -112,6 +117,54 @@ TEST( SensitiveLogger, MasksCredentialsOfPresignedUrl )
         text.find( "upper.ply?X-Amz-Security-Token=_MASKED_&X-Amz-Algorithm=AWS4-HMAC-SHA256" ), std::string::npos )
         << text;
     EXPECT_NE( text.find( "X-Amz-Expires=900" ), std::string::npos ) << text;
+}
+
+// Formats each line as the color sink does: the formatter tells where the level stands in the message it is given
+class FormattingSink : public spdlog::sinks::base_sink<std::mutex>
+{
+public:
+    std::string text;
+    std::string level;
+protected:
+    void sink_it_( const spdlog::details::log_msg& msg ) override
+    {
+        spdlog::memory_buf_t formatted;
+        formatter_->format( msg, formatted );
+        text.assign( formatted.data(), formatted.size() );
+        level = text.substr( msg.color_range_start, msg.color_range_end - msg.color_range_start );
+    }
+    void flush_() override {}
+};
+
+TEST( SensitiveLogger, FormatterMasksLinesAndKeepsColorOfLevel )
+{
+    auto sink = std::make_shared<FormattingSink>();
+    sink->set_formatter( Logs::Sensitive::makeUrlSecretsFormatter() );
+    spdlog::logger logger( "test", sink );
+
+    logger.info(
+        "WebRequest  S3: https://files.s3.amazonaws.com/1/upper.ply?X-Amz-Security-Token=IQoJb3&X-Amz-Expires=900" );
+    EXPECT_EQ( sink->text.find( "IQoJb3" ), std::string::npos ) << sink->text;
+    EXPECT_NE( sink->text.find( "?X-Amz-Security-Token=_MASKED_&X-Amz-Expires=900" ), std::string::npos ) << sink->text;
+    EXPECT_EQ( sink->level, "info" ) << sink->text;
+
+    logger.warn( "no url here" );
+    EXPECT_NE( sink->text.find( "no url here" ), std::string::npos ) << sink->text;
+    EXPECT_EQ( sink->level, "warning" ) << sink->text;
+}
+
+TEST( SensitiveLogger, WebLogGetsUrlsMasked )
+{
+    auto& webLogger = Logs::WebLogger::instance();
+    webLogger.log(
+        "WebRequest  S3: https://files.s3.amazonaws.com/1/lower.ply?X-Amz-Signature=e0a2", spdlog::level::err );
+    const auto batch = webLogger.extractBatch( 1 );
+    const auto sent = std::find_if(
+        batch.begin(), batch.end(),
+        []( const auto& log ) { return log.message.find( "lower.ply" ) != std::string::npos; } );
+    ASSERT_NE( sent, batch.end() );
+    EXPECT_EQ( sent->message.find( "e0a2" ), std::string::npos ) << sent->message;
+    EXPECT_NE( sent->message.find( "X-Amz-Signature=_MASKED_" ), std::string::npos ) << sent->message;
 }
 
 TEST( SensitiveLogger, MasksOtherSpellingsOfKeys )

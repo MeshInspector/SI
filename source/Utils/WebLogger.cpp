@@ -1,5 +1,7 @@
 #include "WebLogger.h"
 
+#include "SensitiveLogger.h"
+
 #include "MRMesh/MRSystem.h"
 
 namespace
@@ -80,7 +82,9 @@ void WebLogger::log( const std::string& message, spdlog::level::level_enum level
     if ( !enabled_ || level < LogLevel_ )
         return;
 
-    auto log = makeLog_( message, level );
+    // masked as the sinks of the file and the console mask it (SensitiveLogger.h)
+    auto log = makeLog_(
+        message.find( '?' ) == std::string::npos ? message : Logs::Sensitive::maskUrlSecrets( message ), level );
     std::lock_guard<std::mutex> lock( mutex_ );
     buffer_.push_back( std::move( log ) );
     trim_();

@@ -1,5 +1,16 @@
 #include "SensitiveLogger.h"
 
+#include "MRMesh/MRLog.h"
+
+#ifdef _MSC_VER
+#pragma warning( push )
+#pragma warning( disable : 4251 4275 ) // spdlog exports classes built on ones it does not, as in MRSpdlog.h
+#endif
+#include <spdlog/pattern_formatter.h>
+#ifdef _MSC_VER
+#pragma warning( pop )
+#endif
+
 #include <algorithm>
 #include <array>
 #include <regex>
@@ -195,6 +206,31 @@ const std::vector<Replacement>& sReplacements()
     return replacements;
 }
 
+class UrlSecretsFormatter : public spdlog::formatter
+{
+public:
+    void format( const spdlog::details::log_msg& msg, spdlog::memory_buf_t& dest ) override
+    {
+        const std::string_view payload( msg.payload.data(), msg.payload.size() );
+        if ( payload.find( '?' ) == std::string_view::npos )
+        {
+            pattern_.format( msg, dest );
+            return;
+        }
+        const std::string masked = Logs::Sensitive::maskUrlSecrets( payload );
+        auto maskedMsg = msg;
+        maskedMsg.payload = masked;
+        pattern_.format( maskedMsg, dest );
+        // the color sink reads where the level stands from the message it passed
+        msg.color_range_start = maskedMsg.color_range_start;
+        msg.color_range_end = maskedMsg.color_range_end;
+    }
+
+    std::unique_ptr<spdlog::formatter> clone() const override { return std::make_unique<UrlSecretsFormatter>(); }
+private:
+    spdlog::pattern_formatter pattern_{ MR::Logger::instance().getDefaultPattern() };
+};
+
 } // namespace
 
 namespace Logs::Sensitive
@@ -212,6 +248,11 @@ std::string sanitize( std::string_view textView )
 std::string maskUrlSecrets( std::string_view text )
 {
     return std::regex_replace( std::string( text ), sUrlSecrets(), "$1_MASKED_" );
+}
+
+std::unique_ptr<spdlog::formatter> makeUrlSecretsFormatter()
+{
+    return std::make_unique<UrlSecretsFormatter>();
 }
 
 } // namespace Logs::Sensitive
