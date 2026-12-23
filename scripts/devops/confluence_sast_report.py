@@ -213,12 +213,12 @@ def index_row(args, title, count, info):
     )
 
 
-def updated_index(body, title, row):
+def updated_index(body, title, row, index_anchor=INDEX_ANCHOR, index_header=INDEX_HEADER):
     """body with row on top of the index table, in place of the row of the same report if there is one."""
-    anchor = next((match for match in ANCHOR_RE.finditer(body) if f">{INDEX_ANCHOR}<" in match.group(0)), None)
-    new_table = f"<table><tbody>{INDEX_HEADER}{row}</tbody></table>"
+    anchor = next((match for match in ANCHOR_RE.finditer(body) if f">{index_anchor}<" in match.group(0)), None)
+    new_table = f"<table><tbody>{index_header}{row}</tbody></table>"
     if anchor is None:
-        macro = f'<ac:structured-macro ac:name="anchor"><ac:parameter ac:name="">{INDEX_ANCHOR}</ac:parameter></ac:structured-macro>'
+        macro = f'<ac:structured-macro ac:name="anchor"><ac:parameter ac:name="">{index_anchor}</ac:parameter></ac:structured-macro>'
         return body + "<h2>Reports</h2>" + macro + new_table
     table = TABLE_RE.search(body, anchor.end())
     if table is None:
@@ -227,18 +227,18 @@ def updated_index(body, title, row):
     old = table.group(0)
     marker = f'ri:content-title="{e(title)}"'
     rows = [r for r in ROW_RE.findall(old) if marker not in r]
-    header = [r for r in rows if "<th" in r] or [INDEX_HEADER]
+    header = [r for r in rows if "<th" in r] or [index_header]
     data = [r for r in rows if "<th" not in r]
     tbody = "<tbody>" + "".join(header) + row + "".join(data) + "</tbody>"
     new = TBODY_RE.sub(lambda _: tbody, old, count=1) if TBODY_RE.search(old) else new_table
     return body[:table.start()] + new + body[table.end():]
 
 
-def update_index(confluence, parent_id, title, row, run_url):
+def update_index(confluence, parent_id, title, row, run_url, index_anchor=INDEX_ANCHOR, index_header=INDEX_HEADER):
     # 409: another run wrote the page in between
     for _ in range(5):
         parent = confluence.request("GET", f"/api/v2/pages/{parent_id}", {"body-format": "storage"})
-        body = updated_index(parent["body"]["storage"]["value"], title, row)
+        body = updated_index(parent["body"]["storage"]["value"], title, row, index_anchor, index_header)
         written = confluence.request("PUT", f"/api/v2/pages/{parent_id}", tolerate=(409,), body={
             "id": parent_id,
             "status": "current",
@@ -250,6 +250,53 @@ def update_index(confluence, parent_id, title, row, run_url):
             print(f"Index of '{parent['title']}' ({parent_id}) updated")
             return
     sys.exit(f"Could not update the index of page {parent_id}: it kept changing")
+
+
+def publish(confluence, args, title, body, attachments, row, index_anchor=INDEX_ANCHOR, index_header=INDEX_HEADER):
+    """Creates the page of a report under the parent of args, or updates the one of that title, attaches the files
+    that exist, puts row into the index of the parent and writes the url of the page to GITHUB_OUTPUT."""
+    parent_id = args.parent_id or resolve_parent(confluence, args.space_id, args.parent_path)
+    existing = confluence.find_page(args.space_id, title)
+    if existing:
+        current = confluence.page(existing["id"])
+        page = confluence.request("PUT", f"/api/v2/pages/{existing['id']}", body={
+            "id": existing["id"],
+            "status": "current",
+            "title": title,
+            "body": body,
+            "version": {"number": current["version"]["number"] + 1, "message": f"Run {args.run_url}"},
+        })
+        print(f"Updated page '{title}' ({page['id']})")
+    else:
+        page = confluence.request("POST", "/api/v2/pages", body={
+            "spaceId": args.space_id,
+            "status": "current",
+            "title": title,
+            "parentId": parent_id,
+            "body": body,
+        })
+        print(f"Created page '{title}' ({page['id']}) under {args.parent_path}")
+
+    files = []
+    for path in attachments:
+        if os.path.exists(path):
+            with open(path, "rb") as file:
+                files.append((os.path.basename(path), file.read()))
+    confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
+    print(f"Attached {', '.join(name for name, _ in files)}")
+
+    update_index(confluence, parent_id, title, row, args.run_url, index_anchor, index_header)
+
+    url = f"https://{args.site}/wiki/pages/viewpage.action?pageId={page['id']}"
+    webui = page.get("_links", {}).get("webui")
+    if webui:
+        url = f"https://{args.site}/wiki{webui}"
+    print(f"Page: {url}")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"url={url}\n")
+    return page
 
 
 def main():
@@ -279,48 +326,9 @@ def main():
     title = f"SAST {args.tag}"
     body = {"representation": "storage", "value": page_body(args, findings, info)}
 
-    parent_id = args.parent_id or resolve_parent(confluence, args.space_id, args.parent_path)
-    existing = confluence.find_page(args.space_id, title)
-    if existing:
-        current = confluence.page(existing["id"])
-        page = confluence.request("PUT", f"/api/v2/pages/{existing['id']}", body={
-            "id": existing["id"],
-            "status": "current",
-            "title": title,
-            "body": body,
-            "version": {"number": current["version"]["number"] + 1, "message": f"Run {args.run_url}"},
-        })
-        print(f"Updated page '{title}' ({page['id']})")
-    else:
-        page = confluence.request("POST", "/api/v2/pages", body={
-            "spaceId": args.space_id,
-            "status": "current",
-            "title": title,
-            "parentId": parent_id,
-            "body": body,
-        })
-        print(f"Created page '{title}' ({page['id']}) under {args.parent_path}")
-
-    files = []
-    for path in (args.zip, os.path.join(args.report_dir, "findings.csv"), os.path.join(args.report_dir, "run-info.txt")):
-        if os.path.exists(path):
-            with open(path, "rb") as file:
-                files.append((os.path.basename(path), file.read()))
-    confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
-    print(f"Attached {', '.join(name for name, _ in files)}")
-
-    update_index(confluence, parent_id, title, index_row(args, title, len(findings), info), args.run_url)
-
-    url = f"https://{args.site}/wiki/pages/viewpage.action?pageId={page['id']}"
-    webui = page.get("_links", {}).get("webui")
-    if webui:
-        url = f"https://{args.site}/wiki{webui}"
-    print(f"Page: {url}")
+    files = [args.zip, os.path.join(args.report_dir, "findings.csv"), os.path.join(args.report_dir, "run-info.txt")]
+    publish(confluence, args, title, body, files, index_row(args, title, len(findings), info))
     print(f"findings: {len(findings)}")
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a", encoding="utf-8") as file:
-            file.write(f"url={url}\n")
 
 
 if __name__ == "__main__":
