@@ -1,7 +1,9 @@
 #pragma once
 
 #include "../exports.h"
+
 #include "WebSettings.h"
+#include "WorkflowJobs.h"
 
 namespace WebServices
 {
@@ -13,14 +15,6 @@ class IArticulationApiClient
 public:
     virtual ~IArticulationApiClient() = default;
 
-    enum class JobStatus
-    {
-        Created,
-        Started,
-        Completed,
-        Failed
-    };
-
     struct ScanInput
     {
         std::string filename;
@@ -30,7 +24,7 @@ public:
 
     struct StatusInfo
     {
-        JobStatus status = JobStatus::Created;
+        WorkflowJobs::Status status = WorkflowJobs::Status::Created;
         std::string error;
     };
 

@@ -126,7 +126,7 @@ private:
         std::filesystem::path lastDebugArtifactsFolder;
         std::string articulationModelId;
         std::string occlusalModelId;
-        std::vector<WebServices::ArticulationApiWorkflow::ModelInfo> models;
+        std::vector<WebServices::WorkflowJobs::ModelInfo> models;
         std::string modelsStatus;
         bool modelsLoading = false;
     };

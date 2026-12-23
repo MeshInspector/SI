@@ -10,10 +10,15 @@
 #include <cmath>
 #include <iterator>
 
-namespace WebServices
-{
 namespace
 {
+
+using ToothMap = std::array<int, 17>;
+
+const ToothMap cUpperJawIds = { 0, 18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28 };
+
+const ToothMap cLowerJawIds = { 0, 38, 37, 36, 35, 34, 33, 32, 31, 41, 42, 43, 44, 45, 46, 47, 48 };
+
 struct StageInfo
 {
     const char* name = nullptr; // an untranslated msgid: the log prints it, the bar translates it
@@ -35,6 +40,9 @@ constexpr StageInfo sStages[] = {
 };
 // clang-format on
 
+// Slice of wait between status requests: cancel is noticed within it
+constexpr std::chrono::milliseconds cPollSlice{ 200 };
+
 // How sharply a stage's share bends: 0 is a straight line, larger is quicker at the start.
 constexpr float sProgressCurve = 4.f;
 
@@ -50,7 +58,16 @@ float sProgress( const int stage, const float spent )
     const float within = ( 1.f - std::exp( -sProgressCurve * spent ) ) / ( 1.f - std::exp( -sProgressCurve ) );
     return from + ( to - from ) * within;
 }
+
+const ToothMap& sJawMap( const bool upper )
+{
+    return upper ? cUpperJawIds : cLowerJawIds;
+}
+
 } // namespace
+
+namespace WebServices
+{
 
 static const std::string clientName = "Auto segmentation";
 
@@ -127,17 +144,28 @@ bool SegmentationProcessor::executeCycle( const JobProgressCallback cb /*= {}*/ 
 {
     while ( refreshState_() )
     {
-        const int stage = currentStage_.load();
-        if ( !cb || stage < 0 || stage >= int( std::size( sStages ) ) )
-            continue; // a failure, and the end, are read from the status rather than from the bar
-
-        const float spent = step_ == &SegmentationProcessor::monitorSegmentationJob_ && maxPollRetries_ > 0
-            ? float( maxPollRetries_ - currentRetryCount_ ) / float( maxPollRetries_ )
-            : 0.f;
-        if ( !cb( sProgress( stage, spent ), sStages[stage].name ) )
+        if ( !reportProgress_( cb ) )
+            return false;
+        // wait for next status request reports progress, so cancel is not waited out
+        const auto untilPoll =
+            std::chrono::duration_cast<std::chrono::milliseconds>( nextPollTime_ - std::chrono::system_clock::now() );
+        if ( step_ == &SegmentationProcessor::monitorSegmentationJob_ &&
+             !waitCancelable( untilPoll, cPollSlice, [this, &cb] { return reportProgress_( cb ); } ) )
             return false;
     }
     return true;
+}
+
+bool SegmentationProcessor::reportProgress_( const JobProgressCallback& cb ) const
+{
+    const int stage = currentStage_.load();
+    if ( !cb || stage < 0 || stage >= int( std::size( sStages ) ) )
+        return true; // a failure, and the end, are read from the status rather than from the bar
+
+    const float spent = step_ == &SegmentationProcessor::monitorSegmentationJob_ && maxPollRetries_ > 0
+        ? float( maxPollRetries_ - currentRetryCount_ ) / float( maxPollRetries_ )
+        : 0.f;
+    return cb( sProgress( stage, spent ), sStages[stage].name );
 }
 
 void SegmentationProcessor::advanceToStage_( const ClientState state )
@@ -319,7 +347,6 @@ void SegmentationProcessor::beginSegmentationProcess_()
 
 void SegmentationProcessor::monitorSegmentationJob_()
 {
-    std::this_thread::sleep_until( nextPollTime_ );
     nextPollTime_ = std::chrono::system_clock::now() + pollInterval_;
     --currentRetryCount_;
     auto res = apiClient_->fetchStatus();
@@ -328,7 +355,7 @@ void SegmentationProcessor::monitorSegmentationJob_()
         const auto& info = res.value();
         switch ( info.status )
         {
-        case ISegmentationApiClient::JobStatus::Completed:
+        case WorkflowJobs::Status::Completed:
             {
                 const auto clk = std::chrono::system_clock::now();
                 const auto durMs =
@@ -337,10 +364,10 @@ void SegmentationProcessor::monitorSegmentationJob_()
                 advanceToStage_( &SegmentationProcessor::downloadSegmentationResults_ );
                 break;
             }
-        case ISegmentationApiClient::JobStatus::Started:
-        case ISegmentationApiClient::JobStatus::Created:
+        case WorkflowJobs::Status::Started:
+        case WorkflowJobs::Status::Created:
             break;
-        case ISegmentationApiClient::JobStatus::Failed:
+        case WorkflowJobs::Status::Failed:
         default:
             if ( info.error.empty() )
                 updateLastMessage_( AI_SEGMENTATION_FAILED );
@@ -483,26 +510,10 @@ void SegmentationProcessor::reportRequestError_( std::string error, std::string 
     updateLastMessage_( std::move( msgInfo ) + error );
 }
 
-namespace
-{
-
-using ToothMap = std::array<int, 17>;
-
-static const ToothMap upperJawIds = { 0, 18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28 };
-
-static const ToothMap lowerJawIds = { 0, 38, 37, 36, 35, 34, 33, 32, 31, 41, 42, 43, 44, 45, 46, 47, 48 };
-
-static const ToothMap& getJawMap( bool upper )
-{
-    return upper ? upperJawIds : lowerJawIds;
-}
-
-} // namespace
-
 std::map<ToothID, MR::FaceBitSet> extractBinResult( std::istream& is, bool isUpperJaw )
 {
     Logs::info( "extracting binary segmentation" );
-    const auto& jawMap = getJawMap( isUpperJaw );
+    const auto& jawMap = sJawMap( isUpperJaw );
 
     std::vector<uint8_t> data;
     const auto res = MLHelpers::LzmaCompression::extractLzma( is, data );

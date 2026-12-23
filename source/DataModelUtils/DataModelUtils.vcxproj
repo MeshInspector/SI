@@ -164,6 +164,7 @@
     <ClInclude Include="WebServices\WebRequestFuture.h" />
     <ClInclude Include="WebServices\WebSettings.h" />
     <ClInclude Include="WebServices\WindowsRootCertificates.h" />
+    <ClInclude Include="WebServices\WorkflowJobs.h" />
     <ClInclude Include="WebServices\SegmentationApiClient.h" />
     <ClInclude Include="WebServices\SegmentationApiLegacy.h" />
     <ClInclude Include="WebServices\SegmentationApiWorkflow.h" />
@@ -259,6 +260,7 @@
     <ClCompile Include="WebServices\WebRequestFuture.cpp" />
     <ClCompile Include="WebServices\WebSettings.cpp" />
     <ClCompile Include="WebServices\WindowsRootCertificates.cpp" />
+    <ClCompile Include="WebServices\WorkflowJobs.cpp" />
     <ClCompile Include="WebServices\SegmentationApiClient.cpp" />
     <ClCompile Include="WebServices\SegmentationApiLegacy.cpp" />
     <ClCompile Include="WebServices\SegmentationApiWorkflow.cpp" />

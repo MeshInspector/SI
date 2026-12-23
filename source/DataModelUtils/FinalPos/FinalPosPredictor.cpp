@@ -7,6 +7,7 @@
 #include "DataModelUtils/WebServices/WebApi.h"
 #include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
+#include "DataModelUtils/WebServices/WorkflowJobs.h"
 
 #include "DataModel/CaseObjects.h"
 #include "DataModel/TeethTransforms.h"

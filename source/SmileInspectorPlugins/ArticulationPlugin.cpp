@@ -768,7 +768,7 @@ void ArticulationPlugin::loadWorkflowModels_()
                                 return;
                             const bool found = std::any_of(
                                 dev.models.begin(), dev.models.end(),
-                                [&]( const WebServices::ArticulationApiWorkflow::ModelInfo& m )
+                                [&]( const WebServices::WorkflowJobs::ModelInfo& m )
                                 { return m.id == id && m.type == type; } );
                             if ( !found )
                                 Logs::error(
