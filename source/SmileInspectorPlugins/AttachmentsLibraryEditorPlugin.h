@@ -3,6 +3,7 @@
 #include "SmileInspectorCommonPlugins/SmileBasePlugin.h"
 
 #include "DataModel/Attachment.h"
+#include "DataModel/AttachmentCheck.h"
 #include "DataModel/AttachmentShape.h"
 
 class AttachmentsLibraryEditorPlugin : public SmileListenerPlugin<MR::MouseDownListener>
@@ -22,6 +23,7 @@ private:
 
     std::optional<DataModel::AttachmentBasis> attachmentBasis_;
     DataModel::VolumeModificationParams volumeModificationParams_;
+    DataModel::AttachmentCheckExceptions checkExceptions_;
 
     std::shared_ptr<MR::Object> basisGfx_;
 
@@ -31,4 +33,7 @@ private:
     void makeAttachmentObj_( std::shared_ptr<MR::Mesh> mesh );
     void exportOrientation_();
     void drawVolumeModifierChoice_();
+    void drawCheckExceptions_();
+    // Reads the basis, the volume parameters and the checks from the json beside the mesh, whichever it holds
+    void readShapeMeta_( const std::filesystem::path& meshPath );
 };

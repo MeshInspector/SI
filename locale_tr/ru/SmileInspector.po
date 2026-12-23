@@ -13471,3 +13471,15 @@ msgstr ""
 "- Новый аттачмент получает проверки своей формы из библиотеки: они копируются при установке, и дальше их можно менять здесь.\n"
 "- «Применить ко всем аттачментам этой формы» задаёт эти проверки всем аттачментам кейса той же формы.\n"
 "- Изменение отменяется через «Отменить»."
+
+msgid "Default checks:"
+msgstr "Проверки по умолчанию:"
+
+msgid "The checks an attachment of this shape starts with when it is placed; Place Attachments can change them for each attachment. A check runs only when it is also switched on in the Checks tab of Place Attachments."
+msgstr "Проверки, с которыми аттачмент этой формы ставится на зуб; в расстановке аттачментов их можно изменить для каждого аттачмента. Проверка выполняется, только если она включена и на вкладке «Проверки» расстановки аттачментов."
+
+msgid "No checks for this shape"
+msgstr "Без проверок для этой формы"
+
+msgid "Cannot load {}: {}"
+msgstr "Не удаётся загрузить {}: {}"
