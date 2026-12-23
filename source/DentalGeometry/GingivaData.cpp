@@ -215,6 +215,37 @@ void installStageGingivaBuilder(
     }
 }
 
+StageGingivaBuildersForPrintOtp::StageGingivaBuildersForPrintOtp(
+    const std::vector<std::shared_ptr<DataModel::JawPair>>& revisions )
+{
+    if ( !MLHelpers::getConfig<bool, "technical.Plugins.Save.SaveStageGingivaToOtp">() )
+        return;
+    for ( const auto& jawPair : revisions )
+    {
+        if ( !jawPair )
+            continue;
+        for ( const JawType jawType : DataModel::getJawTypes( jawPair ) )
+        {
+            const std::pair<std::shared_ptr<DataModel::Gingiva>, DataModel::GingivaType> gingivae[] = {
+                { DataModel::getFakeGingiva( jawPair, jawType ), DataModel::GingivaType::FakeGingiva },
+                { DataModel::getRealGingiva( jawPair, jawType ), DataModel::GingivaType::RealGingiva } };
+            for ( const auto& [gingiva, type] : gingivae )
+            {
+                if ( !gingiva || gingiva->hasThreadSafeGingivaDeformer() )
+                    continue;
+                gingiva->setThreadSafeGingivaDeformer( StageGingivaBuilder{ jawPair, type, {} } );
+                installedTo_.push_back( gingiva );
+            }
+        }
+    }
+}
+
+StageGingivaBuildersForPrintOtp::~StageGingivaBuildersForPrintOtp()
+{
+    for ( const auto& gingiva : installedTo_ )
+        gingiva->setThreadSafeGingivaDeformer( {} );
+}
+
 MR::Expected<GingivaData> generateFakeGingivaData(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
     const DentalContainer<std::shared_ptr<DataModel::Tooth>>& teeth,

@@ -1202,35 +1202,31 @@ bool hasTeethMovement( const std::shared_ptr<JawPair>& jawPair, const JawType ja
     return false;
 }
 
+namespace
+{
+
+// The final stage of the jaw initStageController sets for the revision
+int sRevisionFinalStageIndex( const std::shared_ptr<JawPair>& jawPair, const JawType jawType )
+{
+    const bool upperMoves = hasTeethMovement( jawPair, JawType::Upper );
+    const bool lowerMoves = hasTeethMovement( jawPair, JawType::Lower );
+    const bool jawMoves = jawType == JawType::Upper ? upperMoves : lowerMoves;
+    // moving jaw has tooth with final past initial, so never below final 1
+    if ( jawMoves )
+        return getTeethFinalStageIndex( jawPair, jawType );
+    if ( upperMoves || lowerMoves )
+        return 0;
+    // a retainer is never staged; any other keeps the editable initial/final pair until a jaw is treated
+    return jawPair && jawPair->getCaseType() == Utils::CaseType::Retainer ? 0 : 1;
+}
+
+} // namespace
+
 void initStageController( const std::shared_ptr<JawPair>& jawPair, const bool saveSelectedStage, const bool sendSignal )
 {
     auto& stageController = StageController::instance();
-    stageController.keepOnlyInitialAndFinal();
-
-    // Retainers are never staged: collapse to a single stage (initial == final) so the stage player
-    // does not show an empty second stage.
-    if ( jawPair && jawPair->getCaseType() == Utils::CaseType::Retainer )
-    {
-        (void)stageController.setFinal( { 0 }, JawType::Upper );
-        (void)stageController.setFinal( { 0 }, JawType::Lower );
-    }
-
-    const bool upperMoves = hasTeethMovement( jawPair, JawType::Upper );
-    const bool lowerMoves = hasTeethMovement( jawPair, JawType::Lower );
     for ( const auto jawType : { JawType::Upper, JawType::Lower } )
-    {
-        const bool jawMoves = jawType == JawType::Upper ? upperMoves : lowerMoves;
-        if ( !jawMoves )
-        {
-            // keep the editable initial/final pair while no jaw is treated yet, it is the pre-staging state
-            if ( upperMoves || lowerMoves )
-                (void)stageController.setFinal( { 0 }, jawType );
-            continue;
-        }
-
-        // moving jaw has tooth with final past initial, so never below final 1 set above
-        (void)stageController.setFinal( { getTeethFinalStageIndex( jawPair, jawType ) }, jawType );
-    }
+        (void)stageController.setFinal( { sRevisionFinalStageIndex( jawPair, jawType ) }, jawType );
 
     if ( !saveSelectedStage )
     {
@@ -1742,6 +1738,10 @@ MR::Expected<void> renumberTeeth( const std::shared_ptr<JawPair>& jawPair, const
 int bakeStageGingivas(
     const std::shared_ptr<JawPair>& source, const std::shared_ptr<JawPair>& target, const bool isRealTime )
 {
+    int lastStage = 0;
+    for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
+        lastStage = std::max( lastStage, sRevisionFinalStageIndex( source, jawType ) );
+
     int baked = 0;
     for ( const JawType jawType : getJawTypes( source ) )
     {
@@ -1749,7 +1749,8 @@ int bakeStageGingivas(
         if ( !gingiva )
             continue;
 
-        for ( const auto& stageAndJaw : listStagesAndJaws( source, jawType ) )
+        // the stages of this revision, not of the one open: without bounds the list follows the StageController
+        for ( const auto& stageAndJaw : listStagesAndJaws( source, jawType, 0, lastStage ) )
         {
             auto gingivaRes = gingiva->generatePerStageMesh( stageAndJaw.stageIndex, isRealTime );
             if ( !gingivaRes )

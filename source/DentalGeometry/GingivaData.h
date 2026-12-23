@@ -59,6 +59,19 @@ DENTALGEOMETRY_API void installStageGingivaBuilder(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const DataModel::GingivaType type,
     StageGingivaOptions options = {} );
 
+// With SaveStageGingivaToOtp, while it lives: a default builder for each gingiva of the revisions without one
+class StageGingivaBuildersForPrintOtp
+{
+public:
+    DENTALGEOMETRY_API explicit StageGingivaBuildersForPrintOtp(
+        const std::vector<std::shared_ptr<DataModel::JawPair>>& revisions );
+    DENTALGEOMETRY_API ~StageGingivaBuildersForPrintOtp();
+    StageGingivaBuildersForPrintOtp( const StageGingivaBuildersForPrintOtp& ) = delete;
+    StageGingivaBuildersForPrintOtp& operator=( const StageGingivaBuildersForPrintOtp& ) = delete;
+private:
+    std::vector<std::shared_ptr<DataModel::Gingiva>> installedTo_;
+};
+
 // @p colorGumParams: colours the gingiva by them, none - not coloured. A copy: a worker reads no setting
 DENTALGEOMETRY_API MR::Expected<GingivaData> generateFakeGingivaData(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,

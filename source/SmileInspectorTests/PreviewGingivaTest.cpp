@@ -9,9 +9,11 @@
 #include "DataModel/JawPair.h"
 #include "DataModel/RealGingiva.h"
 #include "DataModel/Stage.h"
+#include "DataModel/StageController.h"
 #include "DataModel/StageGingiva.h"
 #include "DataModel/Teeth.h"
 #include "DataModel/Tooth.h"
+#include "DataModel/ToothChart.h"
 #include "DataModel/ToothStagesUtils.h"
 #include "DataModel/ZeroStageGingiva.h"
 
@@ -126,6 +128,31 @@ std::shared_ptr<DataModel::Jaw> upperJawOfDoctorPreview( const std::shared_ptr<D
 std::shared_ptr<DataModel::Jaw> upperJawOfPatientPreview( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     return upperJawOfPreview( jawPair, DataModel::CaseFileType::PreviewPatient );
+}
+
+// the stage the StageController ends on, which the revision being open sets for all
+class StageControllerFinalGuard
+{
+public:
+    explicit StageControllerFinalGuard( const int finalStage )
+      : previousFinal_( DataModel::StageController::instance().getFinal() )
+    {
+        (void)DataModel::StageController::instance().setFinal( { finalStage } );
+    }
+    ~StageControllerFinalGuard() { (void)DataModel::StageController::instance().setFinal( previousFinal_ ); }
+    StageControllerFinalGuard( const StageControllerFinalGuard& ) = delete;
+    StageControllerFinalGuard& operator=( const StageControllerFinalGuard& ) = delete;
+private:
+    DataModel::StageID previousFinal_;
+};
+
+void stageToothToStageTwo( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    jawPair->getToothChartRef().setStatus( cTooth, ToothChartStatus::Exist );
+    const MR::AffineXf3f movedXf = MR::AffineXf3f::translation( MR::Vector3f::plusX() );
+    DataModel::ToothStages& toothStages = DataModel::getTeeth( jawPair, JawType::Upper )[cTooth]->getStages();
+    toothStages.setFinalXf( movedXf );
+    toothStages.insert( 1 );
 }
 
 } // namespace
@@ -247,4 +274,58 @@ TEST( SmileInspectorTests_PreviewGingiva, PatientRealGingivaLeavesTheFakeOneOut 
     EXPECT_EQ( upperJaw->getGingivaType(), DataModel::GingivaType::RealGingiva );
     EXPECT_FALSE( upperJaw->find<DataModel::FakeGingiva>() );
     EXPECT_TRUE( upperJaw->find<DataModel::RealGingiva>() );
+}
+
+TEST( SmileInspectorTests_PreviewGingiva, StagesAreBakedUpToTheLastStageOfTheirRevision )
+{
+    const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
+    stageToothToStageTwo( jawPair );
+    ASSERT_EQ( DataModel::getTeethStagesCount( jawPair, JawType::Upper ), 3 );
+    installStageGingivaBuilder(
+        jawPair, DataModel::GingivaType::RealGingiva,
+        { .realPrepared = std::make_shared<RealGingiva::PreparedDeformers>() } );
+
+    const StageControllerFinalGuard openRevisionFinal( 6 );
+    const auto bakedJawPair = makeUpperJawPair( DataModel::GingivaType::RealGingiva );
+    EXPECT_EQ( DataModel::bakeStageGingivas( jawPair, bakedJawPair, false ), 3 );
+    EXPECT_TRUE( DataModel::getStage( bakedJawPair, { .stageIndex = 2, .jawType = JawType::Upper } ) );
+    EXPECT_FALSE( DataModel::getStage( bakedJawPair, { .stageIndex = 3, .jawType = JawType::Upper } ) );
+}
+
+TEST( SmileInspectorTests_PreviewGingiva, PrintOtpBuildersLetARevisionNoPluginServesBeBakedWhileItIsSaved )
+{
+    const DoctorPreviewConfigGuard config( DataModel::PreviewGingiva::FakeGingiva, true );
+    const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
+    const auto fakeGingiva = DataModel::getFakeGingiva( jawPair, JawType::Upper );
+    const auto realGingiva = DataModel::getRealGingiva( jawPair, JawType::Upper );
+    {
+        const StageGingivaBuildersForPrintOtp builders( { jawPair } );
+        EXPECT_TRUE( fakeGingiva->hasThreadSafeGingivaDeformer() );
+        EXPECT_TRUE( realGingiva->hasThreadSafeGingivaDeformer() );
+        const auto bakedJawPair = makeUpperJawPair( DataModel::GingivaType::RealGingiva );
+        EXPECT_GT( DataModel::bakeStageGingivas( jawPair, bakedJawPair, false ), 0 );
+    }
+    EXPECT_FALSE( fakeGingiva->hasThreadSafeGingivaDeformer() );
+    EXPECT_FALSE( realGingiva->hasThreadSafeGingivaDeformer() );
+}
+
+TEST( SmileInspectorTests_PreviewGingiva, PrintOtpBuildersLeaveAPluginsBuilderInPlace )
+{
+    const DoctorPreviewConfigGuard config( DataModel::PreviewGingiva::FakeGingiva, true );
+    const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
+    installStageGingivaBuilder( jawPair, DataModel::GingivaType::RealGingiva );
+    {
+        const StageGingivaBuildersForPrintOtp builders( { jawPair } );
+    }
+    EXPECT_TRUE( DataModel::getRealGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
+    EXPECT_FALSE( DataModel::getFakeGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
+}
+
+TEST( SmileInspectorTests_PreviewGingiva, PrintOtpBuildersAreNotInstalledWithoutStageGingivaInTheOtp )
+{
+    const DoctorPreviewConfigGuard config( DataModel::PreviewGingiva::FakeGingiva, false );
+    const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
+    const StageGingivaBuildersForPrintOtp builders( { jawPair } );
+    EXPECT_FALSE( DataModel::getFakeGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
+    EXPECT_FALSE( DataModel::getRealGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
 }
