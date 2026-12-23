@@ -54,6 +54,8 @@ public:
 
     /// {"NoChecks": true, "DisabledChecks": ["CloseToGum"]}, each key written only when it says something.
     [[nodiscard]] DATAMODEL_API Json::Value toJson() const;
+    /// Puts what toJson writes into `root`, dropping the keys of earlier exceptions and keeping every other key.
+    DATAMODEL_API void writeInto( Json::Value& root ) const;
 
     /// Reads what toJson writes; either key may be absent. A check name it does not know is logged with `source`
     /// and skipped: a library may be written for a newer build.

@@ -37,6 +37,15 @@ Json::Value AttachmentCheckExceptions::toJson() const
     return json;
 }
 
+void AttachmentCheckExceptions::writeInto( Json::Value& root ) const
+{
+    root.removeMember( NO_CHECKS_KEY );
+    root.removeMember( DISABLED_CHECKS_KEY );
+    const Json::Value exceptions = toJson();
+    for ( const std::string& key : exceptions.getMemberNames() )
+        root[key] = exceptions[key];
+}
+
 AttachmentCheckExceptions AttachmentCheckExceptions::fromJson( const Json::Value& json, const std::string_view source )
 {
     AttachmentCheckExceptions exceptions;

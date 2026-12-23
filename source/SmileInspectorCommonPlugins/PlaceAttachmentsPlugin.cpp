@@ -1,5 +1,6 @@
 #include "PlaceAttachmentsPlugin.h"
 
+#include "AttachmentChecksUI.h"
 #include "AttachmentCollisionsPlugin.h"
 #include "AttachmentProblemsHighlight.h"
 #include "DeveloperModePlugin.h"
@@ -174,50 +175,6 @@ bool sCheckCheckbox( const char* label, const char* tooltip, bool& checkOn )
     return changed;
 }
 
-std::string sCheckLabel( const DataModel::AttachmentCheck check )
-{
-    switch ( check )
-    {
-    case DataModel::AttachmentCheck::ToothContact:
-        return s_tr( "Contact with the tooth" );
-    case DataModel::AttachmentCheck::StageRange:
-        return s_tr( "Empty stage range" );
-    case DataModel::AttachmentCheck::OppositeJawTeeth:
-        return s_tr( "Collision with the opposite jaw" );
-    case DataModel::AttachmentCheck::OtherAttachments:
-        return s_tr( "Collision with other attachments" );
-    case DataModel::AttachmentCheck::GingivaCollision:
-        return s_tr( "Collision with the gingiva" );
-    case DataModel::AttachmentCheck::CloseToGum:
-        return s_tr( "Too close to the gingiva" );
-    case DataModel::AttachmentCheck::CloseToNeighbor:
-        return s_tr( "Too close to a neighboring tooth" );
-    }
-    MLHelpers::fatalError( "Attachments: a check without its label" );
-}
-
-std::string sCheckTooltip( const DataModel::AttachmentCheck check )
-{
-    switch ( check )
-    {
-    case DataModel::AttachmentCheck::ToothContact:
-        return s_tr( "An attachment that does not touch its tooth, or is sunk into it." );
-    case DataModel::AttachmentCheck::StageRange:
-        return s_tr( "An availability range that puts the attachment on no stage." );
-    case DataModel::AttachmentCheck::OppositeJawTeeth:
-        return s_tr( "An attachment that intersects a tooth of the opposite jaw." );
-    case DataModel::AttachmentCheck::OtherAttachments:
-        return s_tr( "Two attachments that intersect each other." );
-    case DataModel::AttachmentCheck::GingivaCollision:
-        return s_tr( "An attachment that intersects the gingiva. Checking it is noticeably slower." );
-    case DataModel::AttachmentCheck::CloseToGum:
-        return s_tr( "An attachment closer to the gingiva than the distance below." );
-    case DataModel::AttachmentCheck::CloseToNeighbor:
-        return s_tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." );
-    }
-    MLHelpers::fatalError( "Attachments: a check without its tooltip" );
-}
-
 std::string sChecksButtonTooltip( const DataModel::AttachmentCheckExceptions& exceptions )
 {
     if ( exceptions.noChecks() )
@@ -228,7 +185,7 @@ std::string sChecksButtonTooltip( const DataModel::AttachmentCheckExceptions& ex
     std::string switchedOff;
     for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
         if ( exceptions.isSwitchedOff( check ) )
-            switchedOff += "\n- " + sCheckLabel( check );
+            switchedOff += "\n- " + AttachmentChecksUI::checkLabel( check );
     return fmt::format( f_tr( "Switched off for this attachment:{}\nClick to change." ), switchedOff );
 }
 
@@ -2016,7 +1973,9 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
     for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
     {
         bool checkOn = settings.isOn( check );
-        if ( sCheckCheckbox( sCheckLabel( check ).c_str(), sCheckTooltip( check ).c_str(), checkOn ) )
+        if ( sCheckCheckbox(
+                 AttachmentChecksUI::checkLabel( check ).c_str(), AttachmentChecksUI::checkTooltip( check ).c_str(),
+                 checkOn ) )
         {
             settings.setOn( check, checkOn );
             changed = true;
@@ -2427,30 +2386,7 @@ void PlaceAttachmentsPlugin::drawAttachmentChecksPopupContent_(
     const std::string editingDisableReason = attachmentEditingDisableReason_();
     ImGui::BeginDisabled( !editingDisableReason.empty() );
     DataModel::AttachmentCheckExceptions exceptions = attachment->getCheckExceptions();
-    bool changed = false;
-    bool noChecks = exceptions.noChecks();
-    if ( SI::UI::checkbox( _tr( "No checks for this attachment" ), &noChecks ) )
-    {
-        exceptions.setNoChecks( noChecks );
-        changed = true;
-    }
-    SI::UI::separator( true );
-
-    const AttachmentsCorrectness::CheckSettings settings = AttachmentsCorrectness::sessionCheckSettings();
-    ImGui::BeginDisabled( noChecks );
-    for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
-    {
-        bool takesPart = !exceptions.isSwitchedOff( check );
-        if ( SI::UI::checkbox( sCheckLabel( check ).c_str(), &takesPart ) )
-        {
-            exceptions.setSwitchedOff( check, !takesPart );
-            changed = true;
-        }
-        if ( !settings.isOn( check ) )
-            ImGuiHelpers::setEnabledTooltipIfHovered(
-                _tr( "Switched off in the Checks tab: it runs for no attachment until it is switched on there." ) );
-    }
-    ImGui::EndDisabled();
+    const bool changed = AttachmentChecksUI::drawCheckExceptions( exceptions, _tr( "No checks for this attachment" ) );
     SI::UI::separator( true );
 
     const size_t sameShapeCount = attachmentsOfShape_( attachment ).size();

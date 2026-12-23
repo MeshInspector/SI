@@ -1,5 +1,6 @@
 #include "AttachmentsLibraryEditorPlugin.h"
 
+#include "SmileInspectorCommonPlugins/AttachmentChecksUI.h"
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
 
 #include "DataModelUtils/i18n.h"
@@ -142,39 +143,7 @@ void AttachmentsLibraryEditorPlugin::drawDialogContent_( ImGuiContext* )
                                 basisGfx_.reset();
                             }
 
-                            std::filesystem::path jsonFile = path;
-                            jsonFile.replace_extension( ".json" );
-
-                            try
-                            {
-                                if ( std::filesystem::exists( jsonFile ) )
-                                {
-                                    std::ifstream in( jsonFile );
-                                    Json::Value root;
-                                    in >> root;
-                                    in.close();
-                                    if ( root.isMember( ATTACHMENT_BASIS ) )
-                                    {
-                                        MLHelpers::JsonReflection::deserializeObject(
-                                            attachmentBasis_, root[ATTACHMENT_BASIS] );
-                                        MLHelpers::JsonReflection::deserializeObject(
-                                            volumeModificationParams_, root[VOLUME_MODIFICATION_PARAMS] );
-                                        updateBasisGfx_();
-                                    }
-                                    else
-                                    {
-                                        // 09.07.2025 updated library json, else branch can be deleted soon.
-                                        throw std::runtime_error( "Please update your library to a version first" );
-                                    }
-                                }
-                            }
-                            catch ( const std::exception& e )
-                            {
-                                Logs::error( "Failed to read basis: {}", MR::systemToUtf8( e.what() ) );
-                                MR::pushNotification(
-                                    { .text = fmt::format( f_tr( "Error: {}" ), MR::systemToUtf8( e.what() ) ),
-                                      .type = MR::NotificationType::Error } );
-                            }
+                            readShapeMeta_( path );
                         } );
                 }
             },
@@ -211,6 +180,8 @@ void AttachmentsLibraryEditorPlugin::drawDialogContent_( ImGuiContext* )
 
             drawVolumeModifierChoice_();
             ImGui::Separator();
+            drawCheckExceptions_();
+            ImGui::Separator();
 
             if ( ImGui::Button( _tr( "Save" ) ) )
             {
@@ -218,6 +189,54 @@ void AttachmentsLibraryEditorPlugin::drawDialogContent_( ImGuiContext* )
             }
         }
     }
+}
+
+void AttachmentsLibraryEditorPlugin::readShapeMeta_( const std::filesystem::path& meshPath )
+{
+    attachmentBasis_.reset();
+    volumeModificationParams_ = {};
+    checkExceptions_ = {};
+
+    std::filesystem::path jsonPath = meshPath;
+    jsonPath.replace_extension( ".json" );
+    std::error_code ec;
+    if ( !std::filesystem::exists( jsonPath, ec ) )
+        return;
+
+    const auto root = MR::deserializeJsonValue( jsonPath );
+    if ( !root || !root->isObject() )
+    {
+        Logs::error(
+            "Attachments library editor: {} is not read: {}", PathUtils::pathToString( jsonPath ),
+            root ? std::string( "not an object" ) : root.error() );
+        MR::pushNotification(
+            { .text = fmt::format(
+                  f_tr( "Cannot load {}: {}" ), PathUtils::pathToString( jsonPath.filename() ),
+                  root ? std::string( "not an object" ) : root.error() ),
+              .type = MR::NotificationType::Error } );
+        return;
+    }
+    if ( root->isMember( ATTACHMENT_BASIS ) )
+    {
+        attachmentBasis_ =
+            MLHelpers::JsonReflection::deserializeObject<DataModel::AttachmentBasis>( ( *root )[ATTACHMENT_BASIS] );
+        updateBasisGfx_();
+    }
+    if ( root->isMember( VOLUME_MODIFICATION_PARAMS ) )
+        MLHelpers::JsonReflection::deserializeObject(
+            volumeModificationParams_, ( *root )[VOLUME_MODIFICATION_PARAMS] );
+    checkExceptions_ = DataModel::AttachmentCheckExceptions::fromJson( *root, PathUtils::pathToString( jsonPath ) );
+}
+
+void AttachmentsLibraryEditorPlugin::drawCheckExceptions_()
+{
+    ImGui::Text( "%s", _tr( "Default checks:" ) );
+    ImGui::SameLine();
+    SI::UI::infoImageWithTooltip(
+        _tr( "The checks an attachment of this shape starts with when it is placed; Place Attachments can change "
+             "them for each attachment. A check runs only when it is also switched on in the Checks tab of Place "
+             "Attachments." ) );
+    AttachmentChecksUI::drawCheckExceptions( checkExceptions_, _tr( "No checks for this shape" ) );
 }
 
 void AttachmentsLibraryEditorPlugin::updatePosition_(
@@ -347,6 +366,7 @@ void AttachmentsLibraryEditorPlugin::exportOrientation_()
     }
     root[ATTACHMENT_BASIS] = MLHelpers::JsonReflection::serializeObject( basis );
     root[VOLUME_MODIFICATION_PARAMS] = MLHelpers::JsonReflection::serializeObject( volumeModificationParams_ );
+    checkExceptions_.writeInto( root );
 
     try
     {

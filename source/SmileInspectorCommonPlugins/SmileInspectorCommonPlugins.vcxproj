@@ -137,6 +137,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AttachmentCollisionsPlugin.cpp" />
+    <ClCompile Include="AttachmentChecksUI.cpp" />
     <ClCompile Include="AttachmentProblemsHighlight.cpp" />
     <ClCompile Include="DevToolsPanelPlugin.cpp" />
     <ClCompile Include="IButtonsWidget.cpp" />
@@ -253,6 +254,7 @@
   <ItemGroup>
     <ClInclude Include="AnimationPlugin.h" />
     <ClInclude Include="AttachmentCollisionsPlugin.h" />
+    <ClInclude Include="AttachmentChecksUI.h" />
     <ClInclude Include="AttachmentProblemsHighlight.h" />
     <ClInclude Include="DevToolsPanelPlugin.h" />
     <ClInclude Include="IButtonsWidget.h" />
