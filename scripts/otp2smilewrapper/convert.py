@@ -110,10 +110,13 @@ def setup_number(setup_name: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def setup_file_name_suffix(jaw_pair: JawPair, setup_name: str) -> str:
-    """``_Setup-2_Approved_u23l15``: setup name, approval status and the aligners of each jaw."""
+def setup_file_name_suffix(jaw_pair: JawPair, setup_name: str, setup_position: Optional[int] = None) -> str:
+    """``_Setup-2_Approved_u23l15``: setup name, approval status and the aligners of each jaw;
+    ``setup_position`` (``_Setup-2-p3_...``) tells apart setups whose names give the same token."""
     name_token = re.sub(r"[^\w.-]|_", "-", setup_name, flags=re.UNICODE)
     name_token = re.sub(r"-{2,}", "-", name_token).strip("-") or "Setup"
+    if setup_position is not None:
+        name_token += f"-p{setup_position}"
     status_token = REVISION_STATUS_TOKENS.get(jaw_pair.revision_status, jaw_pair.revision_status)
     return (f"_{name_token}_{status_token}"
             f"_u{jaw_pair.jaw_aligner_count(upper=True)}l{jaw_pair.jaw_aligner_count(upper=False)}")
@@ -301,8 +304,16 @@ def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, fo
         selected = select_stage_ranges(select_setups(named_setups, setup_selection), setup_selection,
                                        stage_start, stage_end)
         written_zips = []
+        used_setup_zips = set()
         for setup_name, jaw_pair, (range_start, range_end) in selected:
             setup_zip = insert_before_wrap_suffix(out_zip, setup_file_name_suffix(jaw_pair, setup_name) + out_zip_suffix)
+            if setup_zip in used_setup_zips:
+                setup_position = pairs.index(jaw_pair) + 1
+                print(f"warning: setup '{setup_name}' gives the archive name of another setup; "
+                      f"its position {setup_position} is added to it", file=sys.stderr)
+                setup_zip = insert_before_wrap_suffix(
+                    out_zip, setup_file_name_suffix(jaw_pair, setup_name, setup_position) + out_zip_suffix)
+            used_setup_zips.add(setup_zip)
             print(f"setup '{setup_name}' ({jaw_pair.revision_status})", file=sys.stderr)
             written_zips += convert_setup(jaw_pair, setup_name, setup_zip, case_number, created_date,
                                           format_version, reorient, range_start, range_end)

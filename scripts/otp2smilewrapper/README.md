@@ -41,6 +41,8 @@ e.g. `0908379921_Setup-2_Approved_u23l15_23-12-2026T10-00-00.+0300Z_wrap.zip`. `
 (`getTeethStagesCount - 1`: the last stage the jaw's teeth are staged for, 0 for a jaw whose present
 teeth do not move). They describe the whole setup, whatever `--stage-start` / `--stage-end` say.
 With `-o x_wrap.zip` the setup part is inserted before `_wrap`: `x_Setup-2_Approved_u23l15_wrap.zip`.
+Two setups whose names give the same file name (`Setup 2`, `Setup_2`) are told apart by the
+position of the second in the case: `_Setup-2-p3_...` (stderr says so).
 
 `--stage-start` / `--stage-end` export an inclusive OTP stage range (default: all
 stages). Output stages are re-indexed from 0, and an attachment is applied when it
