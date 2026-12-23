@@ -6,8 +6,10 @@
 
 #include "MRMesh/MRProgressCallback.h"
 #include "MRPch/MRTBB.h"
-#include "MRViewer/MRCommandLoop.h"
-#include "MRViewer/MRViewerInstance.h"
+
+#if defined( __EMSCRIPTEN__ ) && defined( __EMSCRIPTEN_PTHREADS__ )
+#include <emscripten/threading.h>
+#endif
 
 #include <atomic>
 #include <condition_variable>
@@ -35,16 +37,113 @@ Background& sBackground()
     return background;
 }
 
-std::atomic<bool> sStopRequested = false;
+// Loop of main thread: installed one, what waits for it before install, and whether it ever comes
+struct MainLoopState
+{
+    // read without lock; written under mutex. Installed loop is never destroyed
+    std::atomic<Threading::IMainLoop*> loop = nullptr;
+    std::atomic<std::thread::id> threadWithoutLoop;
+
+    std::mutex mutex;
+    std::vector<std::function<void()>> pending;
+    bool withoutLoop = false;
+    bool pendingLogged = false;
+    bool droppedLogged = false;
+};
+
+// Never destroyed: background may post among statics at very end
+MainLoopState& sMainLoopState()
+{
+    static auto* state = new MainLoopState;
+    return *state;
+}
+
+std::atomic<bool> gStopRequested = false;
 
 // Set on the main thread, called from any
-std::mutex sOwnEventHandlerMutex;
-std::function<void()> sOwnEventHandler;
+std::mutex gOwnEventHandlerMutex;
+std::function<void()> gOwnEventHandler;
+
+// Posts @p command to installed loop; before install keeps it for loop, in process without loop drops it
+void sPostToMainLoop( std::function<void()> command )
+{
+    auto& state = sMainLoopState();
+    if ( auto* loop = state.loop.load() )
+    {
+        loop->post( std::move( command ) );
+        return;
+    }
+    std::unique_lock lock( state.mutex );
+    if ( auto* loop = state.loop.load() )
+    {
+        lock.unlock();
+        loop->post( std::move( command ) );
+        return;
+    }
+    if ( !state.withoutLoop )
+    {
+        // once: application whose window installs no loop shows it here, its commands never run
+        if ( !state.pendingLogged )
+        {
+            state.pendingLogged = true;
+            Logs::warn( "A command for the main thread waits: no loop of it is installed yet" );
+        }
+        state.pending.push_back( std::move( command ) );
+        return;
+    }
+    if ( !state.droppedLogged )
+    {
+        state.droppedLogged = true;
+        Logs::warn( "A command for the main thread is dropped: this process runs no loop of it" );
+    }
+}
 
 } // namespace
 
 namespace Threading
 {
+
+void installMainLoop( std::unique_ptr<IMainLoop> loop )
+{
+    if ( !loop )
+        MLHelpers::fatalError( "installMainLoop: no loop given" );
+    auto& state = sMainLoopState();
+    std::lock_guard lock( state.mutex );
+    if ( state.loop.load() || state.withoutLoop )
+        MLHelpers::fatalError( "installMainLoop: main thread has its loop already, or runs without one" );
+    auto* installed = loop.release();
+    for ( auto& command : state.pending )
+        installed->post( std::move( command ) );
+    state.pending.clear();
+    state.loop = installed;
+}
+
+void setMainThreadWithoutLoop()
+{
+    auto& state = sMainLoopState();
+    std::lock_guard lock( state.mutex );
+    if ( state.loop.load() )
+        MLHelpers::fatalError( "setMainThreadWithoutLoop: main thread has its loop already" );
+    state.withoutLoop = true;
+    state.pending.clear();
+    state.threadWithoutLoop = std::this_thread::get_id();
+}
+
+bool isMainThread()
+{
+#if defined( __EMSCRIPTEN__ ) && defined( __EMSCRIPTEN_PTHREADS__ )
+    // Not loop's answer: CommandLoop::getMainThreadId locks its mutex, and frame asking it under lock of event queue
+    // deadlocks with worker posting command. Loop runs on browser thread, no PROXY_TO_PTHREAD
+    return emscripten_is_main_browser_thread();
+#elif defined( __EMSCRIPTEN__ )
+    return true;
+#else
+    const auto& state = sMainLoopState();
+    if ( const auto* loop = state.loop.load() )
+        return loop->isMainThread();
+    return state.threadWithoutLoop.load() == std::this_thread::get_id();
+#endif
+}
 
 struct MainThread::Queue
 {
@@ -77,7 +176,7 @@ void MainThread::post( std::function<void()> command ) const
         command();
         return;
     case Kind::Viewer:
-        MR::CommandLoop::appendCommand( std::move( command ) );
+        sPostToMainLoop( std::move( command ) );
         return;
     case Kind::OwnQueue:
         {
@@ -145,8 +244,8 @@ bool MainThread::isLoopRunning() const
         return false;
     case Kind::Viewer:
         {
-            const auto& viewer = MR::getViewerInstance();
-            return viewer.isLaunched() && viewer.getLaunchParams().startEventLoop;
+            const auto* loop = sMainLoopState().loop.load();
+            return loop && loop->isRunning();
         }
     case Kind::OwnQueue:
         return true;
@@ -156,8 +255,10 @@ bool MainThread::isLoopRunning() const
 
 void MainThread::wake() const
 {
-    if ( kind_ == Kind::Viewer )
-        MR::Viewer::instanceRef().postEmptyEvent();
+    if ( kind_ != Kind::Viewer )
+        return;
+    if ( auto* loop = sMainLoopState().loop.load() )
+        loop->wake();
 }
 
 bool MainThread::isOnMainThread_() const
@@ -176,16 +277,16 @@ bool MainThread::isOnMainThread_() const
 
 void setOwnEventHandler( std::function<void()> handler )
 {
-    std::lock_guard lock( sOwnEventHandlerMutex );
-    sOwnEventHandler = std::move( handler );
+    std::lock_guard lock( gOwnEventHandlerMutex );
+    gOwnEventHandler = std::move( handler );
 }
 
 void notifyOwnEvent()
 {
     std::function<void()> ownEventHandler;
     {
-        std::lock_guard lock( sOwnEventHandlerMutex );
-        ownEventHandler = sOwnEventHandler;
+        std::lock_guard lock( gOwnEventHandlerMutex );
+        ownEventHandler = gOwnEventHandler;
     }
     if ( ownEventHandler )
         ownEventHandler();
@@ -206,12 +307,12 @@ void runInBackgroundImpl( const MainThread& mainThread, std::function<void()> wo
 
 void requestStop()
 {
-    sStopRequested = true;
+    gStopRequested = true;
 }
 
 bool stopRequested()
 {
-    return sStopRequested;
+    return gStopRequested;
 }
 
 void waitBackground()

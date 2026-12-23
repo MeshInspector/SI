@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -25,6 +26,15 @@ void sDrainUntil( const MainThread& mainThread, const std::atomic_bool& done )
 }
 
 } // namespace
+
+TEST( SmileInspectorTests_MainThread, ViewerWithoutLoopRunsNothing )
+{
+    // no window installs loop in tests: command neither runs on caller's thread nor counts as running loop
+    const auto posted = std::make_shared<std::atomic_bool>( false );
+    MainThread::viewer().post( [posted]() { *posted = true; } );
+    EXPECT_FALSE( *posted );
+    EXPECT_FALSE( MainThread::viewer().isLoopRunning() );
+}
 
 TEST( SmileInspectorTests_MainThread, InPlaceRunsAtOnce )
 {
