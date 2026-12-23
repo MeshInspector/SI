@@ -112,10 +112,10 @@ DATAMODELUTILS_API void approveRevisionAsync(
 // A worker, once the main thread has set the revision Rejected: saves the summary, writes the event to the history,
 // and resets the approval of the case when the revision was the approved one - the card comes back only then
 DATAMODELUTILS_API RevisionStatusResult rejectRevisionSync(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     const MR::ProgressCallback& progressCb = {} );
 DATAMODELUTILS_API void rejectRevisionAsync(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     OnRevisionStatusSaved onDone, const MR::ProgressCallback& progressCb = {} );
 DATAMODELUTILS_API void importRevisionsSummary( const RevisionSummaryInfo& revisionsSummaryJson );
 DATAMODELUTILS_API MR::Expected<std::vector<WebServices::CMSFileInfo>> collectRevisionsToMerge(

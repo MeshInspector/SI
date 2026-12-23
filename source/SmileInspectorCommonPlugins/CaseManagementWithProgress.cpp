@@ -636,17 +636,18 @@ void approveRevisionWithProgress(
 }
 
 void rejectRevisionWithProgress(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     std::function<void()> callbackSuccess, std::function<void( const std::string& )> callbackError )
 {
     if ( !DataModel::isCaseOpened() )
         return;
 
     sOrderRevisionStatus(
-        [revisionName, revisionUid, wasApproved]( const MR::ProgressCallback& progress )
-        { return rejectRevisionSync( revisionName, revisionUid, wasApproved, progress ); },
-        [revisionName, revisionUid, wasApproved]( OnRevisionStatusSaved onDone, const MR::ProgressCallback& progress )
-        { rejectRevisionAsync( revisionName, revisionUid, wasApproved, std::move( onDone ), progress ); },
+        [revisionName, revisionUid, wasApproved, comment]( const MR::ProgressCallback& progress )
+        { return rejectRevisionSync( revisionName, revisionUid, wasApproved, comment, progress ); },
+        [revisionName, revisionUid, wasApproved,
+         comment]( OnRevisionStatusSaved onDone, const MR::ProgressCallback& progress )
+        { rejectRevisionAsync( revisionName, revisionUid, wasApproved, comment, std::move( onDone ), progress ); },
         sCallBackVoid( std::move( callbackSuccess ), std::move( callbackError ) ) );
 }
 

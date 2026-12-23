@@ -22,6 +22,9 @@ namespace
 // The urls take the first 5% of the progress of an upload, the files the rest
 constexpr float cUploadUrlsProgress = 0.05f;
 
+// The CMS answers 400 to a reject comment over 2000 characters; as many bytes of UTF-8 are never more
+constexpr size_t cMaxRevisionCommentBytes = 2000;
+
 MR::Expected<std::string> getAccessToken()
 {
     std::string accessToken;
@@ -548,11 +551,16 @@ MR::WebRequest sSetCaseStatusApprovalRequest(
 // What happened to a setup, approve or reject, for the history the web panel writes from these events
 MR::WebRequest sRevisionEventRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& revisionName,
-    const std::string& revisionUid, const std::string& event, const std::string& logName )
+    const std::string& revisionUid, const std::string& event, const std::string& logName, std::string comment )
 {
     Json::Value body;
     body["revisionUid"] = revisionUid;
     body["revisionName"] = revisionName;
+    if ( !comment.empty() )
+    {
+        PathUtils::truncateUtf8( comment, cMaxRevisionCommentBytes );
+        body["comment"] = comment;
+    }
 
     MR::WebRequest req(
         WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/revisions/" + event );
@@ -576,7 +584,7 @@ MR::Expected<void> sParseRevisionEvent( const Json::Value& resp )
 // it is logged under
 MR::Expected<void> sRevisionEvent(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
-    const std::string& event, const std::string& logName )
+    const std::string& event, const std::string& logName, const std::string& comment )
 {
     if ( codeCMSId.empty() )
         return MR::unexpected( CASE_CMS_CODE_NOT_SET );
@@ -587,13 +595,15 @@ MR::Expected<void> sRevisionEvent(
 
     return sParseRevisionEvent(
         WebServices::sendRequestAndWait(
-            sRevisionEventRequest( *accessToken, codeCMSId, revisionName, revisionUid, event, logName ), {} ) );
+            sRevisionEventRequest( *accessToken, codeCMSId, revisionName, revisionUid, event, logName, comment ),
+            {} ) );
 }
 
 // The same without waiting: @p onDone gets the answer on the main thread
 void sRevisionEventAsync(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
-    const std::string& event, const std::string& logName, std::function<void( const MR::Expected<void>& )> onDone )
+    const std::string& event, const std::string& logName, const std::string& comment,
+    std::function<void( const MR::Expected<void>& )> onDone )
 {
     if ( codeCMSId.empty() )
     {
@@ -602,9 +612,9 @@ void sRevisionEventAsync(
     }
 
     WebServices::sendRequestWithoutWaiting(
-        [codeCMSId, revisionName, revisionUid, event,
-         logName]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
-        { return sRevisionEventRequest( accessToken, codeCMSId, revisionName, revisionUid, event, logName ); },
+        [codeCMSId, revisionName, revisionUid, event, logName,
+         comment]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        { return sRevisionEventRequest( accessToken, codeCMSId, revisionName, revisionUid, event, logName, comment ); },
         {}, [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseRevisionEvent( resp ) ); } );
 }
 
@@ -1787,27 +1797,30 @@ void findSyncingCasesAsync( std::function<void( const MR::Expected<std::vector<s
 MR::Expected<void> revisionApprove(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid )
 {
-    return sRevisionEvent( codeCMSId, revisionName, revisionUid, "approve", "CMS Revision Approve" );
+    return sRevisionEvent( codeCMSId, revisionName, revisionUid, "approve", "CMS Revision Approve", {} );
 }
 
 void revisionApproveAsync(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
     std::function<void( const MR::Expected<void>& saved )> onDone )
 {
-    sRevisionEventAsync( codeCMSId, revisionName, revisionUid, "approve", "CMS Revision Approve", std::move( onDone ) );
+    sRevisionEventAsync(
+        codeCMSId, revisionName, revisionUid, "approve", "CMS Revision Approve", {}, std::move( onDone ) );
 }
 
 MR::Expected<void> revisionReject(
-    const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid )
+    const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
+    const std::string& comment )
 {
-    return sRevisionEvent( codeCMSId, revisionName, revisionUid, "reject", "CMS Revision Reject" );
+    return sRevisionEvent( codeCMSId, revisionName, revisionUid, "reject", "CMS Revision Reject", comment );
 }
 
 void revisionRejectAsync(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
-    std::function<void( const MR::Expected<void>& saved )> onDone )
+    const std::string& comment, std::function<void( const MR::Expected<void>& saved )> onDone )
 {
-    sRevisionEventAsync( codeCMSId, revisionName, revisionUid, "reject", "CMS Revision Reject", std::move( onDone ) );
+    sRevisionEventAsync(
+        codeCMSId, revisionName, revisionUid, "reject", "CMS Revision Reject", comment, std::move( onDone ) );
 }
 
 MR::Expected<std::string> generatePublicToken( const std::string& codeCMSId )

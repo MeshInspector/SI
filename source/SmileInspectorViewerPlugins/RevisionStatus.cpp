@@ -315,7 +315,8 @@ void reject( const std::shared_ptr<DataModel::JawPair>& jawPair )
         jawPair->setRevisionStatus( DataModel::RevisionStatus::Rejected );
         CaseManagement::rejectRevisionWithProgress(
             jawPair->getRevisionName(), jawPair->getUid(), prevStatus == DataModel::RevisionStatus::Approved,
-            [callbackSuccess, revisionComment]() { callbackSuccess( revisionComment ); }, callbackError );
+            revisionComment, [callbackSuccess, revisionComment]() { callbackSuccess( revisionComment ); },
+            callbackError );
     };
 
     if ( sendCommentBeforeReject )
