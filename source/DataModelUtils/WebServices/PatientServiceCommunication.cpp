@@ -69,9 +69,9 @@ MR::WebRequest sUploadUrlsRequest(
 
 // The urls of the answer, in the order the files were asked for, and the token the completion is to name
 MR::Expected<S3FileDataResults> sParseUploadUrls(
-    const Json::Value& resp, const std::vector<std::string>& filePathsOnServer )
+    const WebServices::Response& resp, const std::vector<std::string>& filePathsOnServer )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -112,7 +112,7 @@ void sGetS3FileDataToUploadAsync(
     WebServices::sendRequestWithoutWaiting(
         [codeCMSId, filePathsOnServer, revision]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sUploadUrlsRequest( accessToken, codeCMSId, filePathsOnServer, revision ); }, {},
-        [onDone = std::move( onDone ), filePathsOnServer]( const Json::Value& resp )
+        [onDone = std::move( onDone ), filePathsOnServer]( const WebServices::Response& resp )
         { onDone( sParseUploadUrls( resp, filePathsOnServer ) ); } );
 }
 
@@ -137,9 +137,9 @@ MR::WebRequest sUploadCompleteRequest(
 }
 
 // The public token and the link to the patient viewer the completion answers with
-MR::Expected<WebServices::PatientService::UploadedPreview> sParseUploadComplete( const Json::Value& resp )
+MR::Expected<WebServices::PatientService::UploadedPreview> sParseUploadComplete( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -176,7 +176,8 @@ void sUploadCompleteAsync(
     WebServices::sendRequestWithoutWaiting(
         [codeCMSId, uploadData]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sUploadCompleteRequest( accessToken, codeCMSId, uploadData ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseUploadComplete( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseUploadComplete( resp ) ); } );
 }
 
 // Where each file goes on the service: its own name unless the caller gave another
@@ -251,12 +252,12 @@ MR::WebRequest sFilesDataRequest( const std::string& codeCMSId, const std::strin
     return req;
 }
 
-MR::Expected<std::vector<WebServices::PatientService::FileData>> sParseFilesData( const Json::Value& resp )
+MR::Expected<std::vector<WebServices::PatientService::FileData>> sParseFilesData( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     // the public token comes from the link, so a refusal here is about the link rather than the user
-    switch ( resp["code"].asInt() )
+    switch ( resp.code )
     {
     case 0:
         return MR::unexpected(
@@ -428,7 +429,8 @@ void getFilesDataAsync(
     }
     auto req = sFilesDataRequest( codeCMSId, publicToken );
     req.setAsync( true );
-    req.send( [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseFilesData( resp ) ); } );
+    req.send( fromJsonCallback( [onDone = std::move( onDone )]( const WebServices::Response& resp )
+                                { onDone( sParseFilesData( resp ) ); } ) );
 }
 
 } // namespace PatientService

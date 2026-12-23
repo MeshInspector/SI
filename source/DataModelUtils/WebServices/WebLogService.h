@@ -1,6 +1,8 @@
 #pragma once
 #include "../exports.h"
 
+#include "Response.h"
+
 #include "Utils/TaskLoopTimer.h"
 #include "Utils/WebLogger.h"
 
@@ -56,7 +58,7 @@ private:
     bool sendBatchMetric_( std::vector<Logs::Metric>&& batch, const std::string& accessToken );
     // how server answered batch of @p count entries; a refusal, first failure of a series and first success after it
     // are logged
-    Answer answer_( const Json::Value& response, const size_t count, const char* what, Backoff& backoff );
+    Answer answer_( const Response& response, const size_t count, const char* const what, Backoff& backoff );
     // a failure puts the next try off - 2, 4, 8 ... periods, up to 5 minutes -, a batch taken brings ticks back
     void noteAttempt_( Backoff& backoff, const bool reached, const std::string& failure );
     void noteNoToken_( const std::string& error );

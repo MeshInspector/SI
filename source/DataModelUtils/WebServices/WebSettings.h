@@ -2,6 +2,8 @@
 
 #include "../exports.h"
 
+#include "Response.h"
+
 namespace WebServices
 {
 
@@ -107,14 +109,13 @@ DATAMODELUTILS_API bool resetToothChartWithAiSegmentation();
 DATAMODELUTILS_API const std::vector<long>& getRepeatRequaredResponseCodes();
 DATAMODELUTILS_API std::string serializeJson( const Json::Value& json );
 DATAMODELUTILS_API Json::Value serializeVector3f( const MR::Vector3f& v );
-DATAMODELUTILS_API MR::Expected<Json::Value> parseResponse( const Json::Value& response );
+DATAMODELUTILS_API MR::Expected<Json::Value> parseResponse( const Response& response );
 DATAMODELUTILS_API MR::Expected<void> parseResponseWithRequiredCode(
-    const Json::Value& resp, int expectedHttpCode = 200 );
+    const Response& resp, const int expectedHttpCode = 200 );
 DATAMODELUTILS_API MR::Expected<void> parseResponseWithRequiredCodes(
-    const Json::Value& resp, const std::vector<int>& expectedHttpCodes );
-// The payload of a response with the expected code: its "text" parsed as json. The code is checked the way
-// parseResponseWithRequiredCode checks it, so a caller that needs the answer asks once.
+    const Response& resp, const std::vector<int>& expectedHttpCodes );
+// Text of response parsed as json; code is checked as parseResponseWithRequiredCode does
 DATAMODELUTILS_API MR::Expected<Json::Value> parseResponsePayloadWithRequiredCode(
-    const Json::Value& resp, int expectedHttpCode = 200 );
+    const Response& resp, const int expectedHttpCode = 200 );
 
 } // namespace WebServices

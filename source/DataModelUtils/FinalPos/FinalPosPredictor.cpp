@@ -193,7 +193,7 @@ MR::Expected<Json::Value> sPostUntilAnswered(
         if ( !parseRes )
             return MR::unexpected( fmt::format( "AI Final Position: /predict failed: {}", parseRes.error() ) );
 
-        const int httpCode = rawResp["code"].asInt();
+        const int httpCode = rawResp.code;
         Json::Value answer = FinalPosPredictionUtils::extractWebRequestBody( rawResp );
 
         if ( httpCode == 200 )

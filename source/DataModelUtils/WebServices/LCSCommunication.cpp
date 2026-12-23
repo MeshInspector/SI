@@ -450,7 +450,8 @@ std::unordered_map<std::string, std::string> sJsonHeaders()
 }
 
 // State of case in list of cases LCS keeps; @p status gets status as LCS wrote it
-CaseSyncState sParseCaseSyncState( const Json::Value& resp, const std::string& codeCMSId, std::string& status )
+CaseSyncState sParseCaseSyncState(
+    const WebServices::Response& resp, const std::string& codeCMSId, std::string& status )
 {
     status.clear();
     const auto cases = WebServices::parseResponsePayloadWithRequiredCode( resp, 200 );
@@ -468,9 +469,9 @@ CaseSyncState sParseCaseSyncState( const Json::Value& resp, const std::string& c
 }
 
 // Folder in answer of LCS. Errors that reach user are msgids; what LCS answered goes to log
-MR::Expected<std::filesystem::path> sParseCaseFolder( const Json::Value& resp, const std::string& url )
+MR::Expected<std::filesystem::path> sParseCaseFolder( const WebServices::Response& resp, const std::string& url )
 {
-    if ( resp["code"].isInt() && resp["code"].asInt() == 404 )
+    if ( resp.code == 404 )
     {
         Logs::warn( "LCS answered 404 to {}", url );
         return MR::unexpected( LCS_CASE_FOLDER_NOT_FOUND );
@@ -607,7 +608,7 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
 
     // the local service answers at once or is not there: half a second
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), { .timeoutMs = 500 } );
-    Logs::Sensitive::debug( "LCS Bootstrap Token resp:{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "LCS Bootstrap Token resp:{}", resp.toString() );
 
     return WebServices::parseResponseWithRequiredCode( resp, 200 );
 }
@@ -647,7 +648,7 @@ MR::Expected<CaseFolderAnswer> LocalCacheService::askCaseFolder_( const std::str
                 Logs::warn( "LCS gave no state of case {}: {}", codeCMSId, parsed.error() );
                 return MR::unexpected( parsed.error() );
             }
-            Logs::Sensitive::warn( "LCS answered list of cases with no list: {}", stateResp.toStyledString() );
+            Logs::Sensitive::warn( "LCS answered list of cases with no list: {}", stateResp.toString() );
             return MR::unexpected( LCS_UNEXPECTED_ANSWER );
         }
     }
@@ -686,7 +687,7 @@ void LocalCacheService::askCaseSyncState_()
             return req;
         },
         { .timeoutMs = cSyncStateTimeoutMs, .wakeViewer = false },
-        [this, codeCMSId = caseSync_.codeCMSId, request]( const Json::Value& resp )
+        [this, codeCMSId = caseSync_.codeCMSId, request]( const WebServices::Response& resp )
         {
             // later request is under way - for another case, or for this one opened again - and answers for itself
             if ( request != lastCaseSyncRequest_ )

@@ -41,7 +41,7 @@ WebServices::RequestWaitSettings sLogRequestSettings()
 
 // Desktop: worker of background waits for each batch, one at a time. Wasm, both builds: tick comes on main thread,
 // where batch is not waited for - browser sends it, and frame of its response is not counted as activity
-void sSendBatch( MR::WebRequest req, const std::function<void( const Json::Value& )>& onResponse )
+void sSendBatch( MR::WebRequest req, const WebServices::ResponseCallback& onResponse )
 {
 #ifdef __EMSCRIPTEN__
     WebServices::sendRequestAsync( std::move( req ), sLogRequestSettings().timeoutMs, onResponse );
@@ -244,17 +244,15 @@ void WebLogService::sendBatches_( const std::string& accessToken )
 }
 
 WebLogService::Answer WebLogService::answer_(
-    const Json::Value& response, const size_t count, const char* what, Backoff& backoff )
+    const WebServices::Response& response, const size_t count, const char* const what, Backoff& backoff )
 {
-    const int code = response.isObject() ? response["code"].asInt() : 0;
+    const int code = response.code;
     if ( code >= 200 && code < 300 )
     {
         noteAttempt_( backoff, true, {} );
         return Answer::Taken;
     }
-    const auto failure = fmt::format(
-        "{} of {} entries, code {}, {}", what, count, code,
-        response.isObject() ? response["error"].asString() : std::string() );
+    const auto failure = fmt::format( "{} of {} entries, code {}, {}", what, count, code, response.error );
     // refused for what it is: sent again it is refused again, and holds back all that came after it. The server
     // answers, so tries go back to every tick - but nothing was sent
     if ( code == 400 || code == 413 || code == 422 )
@@ -332,12 +330,12 @@ bool WebLogService::sendBatch_( std::vector<Logs::Log>&& batch, const std::strin
     ++inFlight_;
     sSendBatch(
         std::move( req ),
-        [this, sent, taken]( const Json::Value& resp )
+        [this, sent, taken]( const WebServices::Response& resp )
         {
             if ( inFlight_ > 0 )
                 --inFlight_;
             if ( Logs::isLevelEnabled( spdlog::level::trace ) )
-                Logs::trace( "Logs response: {}", resp.toStyledString() );
+                Logs::trace( "Logs response: {}", resp.toString() );
             const auto answer = answer_( resp, sent->size(), "batch of logs", logsBackoff_ );
             if ( answer == Answer::Failed )
                 Logs::WebLogger::instance().returnBatch( std::move( *sent ) );
@@ -372,12 +370,12 @@ bool WebLogService::sendBatchMetric_( std::vector<Logs::Metric>&& batch, const s
     ++inFlight_;
     sSendBatch(
         std::move( req ),
-        [this, sent, taken]( const Json::Value& resp )
+        [this, sent, taken]( const WebServices::Response& resp )
         {
             if ( inFlight_ > 0 )
                 --inFlight_;
             if ( Logs::isLevelEnabled( spdlog::level::debug ) )
-                Logs::debug( "Metrics response: {}", resp.toStyledString() );
+                Logs::debug( "Metrics response: {}", resp.toString() );
             const auto answer = answer_( resp, sent->size(), "batch of metrics", metricsBackoff_ );
             if ( answer == Answer::Failed )
                 Logs::WebLogger::instance().returnBatchMetric( std::move( *sent ) );

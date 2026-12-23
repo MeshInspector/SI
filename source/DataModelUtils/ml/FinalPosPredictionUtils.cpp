@@ -300,16 +300,9 @@ std::vector<ToothWork> prepareToothWorks(
     return toothWorks;
 }
 
-Json::Value extractWebRequestBody( const Json::Value& rawResp )
+Json::Value extractWebRequestBody( const WebServices::Response& rawResp )
 {
-    if ( rawResp.isMember( "text" ) && rawResp["text"].isString() && !rawResp["text"].asString().empty() )
-    {
-        const auto parsed = MR::deserializeJsonValue( rawResp["text"].asString() );
-        if ( parsed )
-            return *parsed;
-        return Json::Value{};
-    }
-    return rawResp;
+    return MR::deserializeJsonValue( rawResp.text ).value_or( Json::Value{} );
 }
 
 } // namespace FinalPosPredictionUtils

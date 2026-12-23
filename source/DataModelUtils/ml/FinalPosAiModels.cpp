@@ -45,7 +45,7 @@ MR::WebRequest sModelsRequest( const std::string& accessToken )
 namespace FinalPosAiModels
 {
 
-Models parseModels( const Json::Value& rawResp, const WebServices::FinalPosApiType api )
+Models parseModels( const WebServices::Response& rawResp, const WebServices::FinalPosApiType api )
 {
     const auto parseRes = WebServices::parseResponseWithRequiredCode( rawResp, 200 );
     if ( !parseRes )
@@ -82,7 +82,7 @@ void fetchModels( std::function<void( const Models& models )> onDone )
     WebServices::sendRequestWithoutWaiting(
         []( const std::string& accessToken ) -> MR::Expected<MR::WebRequest> { return sModelsRequest( accessToken ); },
         { .timeoutMs = sModelsTimeoutMs() },
-        [onDone = std::move( onDone )]( const Json::Value& rawResp )
+        [onDone = std::move( onDone )]( const WebServices::Response& rawResp )
         {
             const auto models = parseModels( rawResp, WebServices::getWebJobsParams().finalPosApi );
             if ( !models )

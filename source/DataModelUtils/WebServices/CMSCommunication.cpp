@@ -94,9 +94,9 @@ MR::WebRequest sS3FileDataRequest(
 
 // The urls of the answer, in the order the files were asked for
 MR::Expected<std::vector<WebServices::S3FileDataResult>> sParseS3FileData(
-    const Json::Value& resp, const std::vector<std::string>& filePathsOnServer )
+    const WebServices::Response& resp, const std::vector<std::string>& filePathsOnServer )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -144,7 +144,7 @@ void sGetS3FileDataAsync(
             return sS3FileDataRequest(
                 sCmsFilesService( ignoreLock ), accessToken, codeCMSId, filePathsOnServer, upload );
         },
-        {}, [filePathsOnServer, onDone = std::move( onDone )]( const Json::Value& resp )
+        {}, [filePathsOnServer, onDone = std::move( onDone )]( const WebServices::Response& resp )
         { onDone( sParseS3FileData( resp, filePathsOnServer ) ); } );
 }
 
@@ -166,9 +166,9 @@ MR::WebRequest sUploadCompleteRequest(
     return req;
 }
 
-MR::Expected<void> sParseUploadComplete( const Json::Value& resp )
+MR::Expected<void> sParseUploadComplete( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
         return MR::unexpected( parseRes.error() );
@@ -194,7 +194,8 @@ void sUploadCompleteAsync(
     WebServices::sendRequestWithoutWaiting(
         [codeCMSId, uploadData, ignoreLock]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sUploadCompleteRequest( sCmsFilesService( ignoreLock ), accessToken, codeCMSId, uploadData ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseUploadComplete( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseUploadComplete( resp ) ); } );
 }
 
 MR::Expected<void> deleteFile( const std::string& codeCMSId, const std::string& fileUid )
@@ -210,7 +211,7 @@ MR::Expected<void> deleteFile( const std::string& codeCMSId, const std::string& 
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -249,9 +250,9 @@ MR::WebRequest sCaseExportRequest(
 }
 
 // The charges of an export from the answer of the CMS, logged
-MR::Expected<WebServices::CaseExportResult> sParseCaseExportResponse( const Json::Value& resp )
+MR::Expected<WebServices::CaseExportResult> sParseCaseExportResponse( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -283,9 +284,10 @@ MR::WebRequest sResetCaseExportCounterRequest( const std::string& accessToken, c
 }
 
 // The counter reset from the answer of the CMS; an error is logged
-MR::Expected<WebServices::CaseExportResetResult> sParseResetCaseExportCounterResponse( const Json::Value& resp )
+MR::Expected<WebServices::CaseExportResetResult> sParseResetCaseExportCounterResponse(
+    const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -371,9 +373,9 @@ std::string sFailedToGetUploadUrls( const std::vector<std::string>& filePathsOnS
 }
 
 // What S3 answered a file was put to it with, the progress of the file finished first
-MR::Expected<void> sParseUploadResponse( const Json::Value& resp, const MR::ProgressCallback& progressCb )
+MR::Expected<void> sParseUploadResponse( const WebServices::Response& resp, const MR::ProgressCallback& progressCb )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     if ( !MR::reportProgress( progressCb, 1.f ) )
         return MR::unexpected( MR::stringOperationCanceled() );
     const auto parseRes = WebServices::parseResponseWithRequiredCodes( resp, { 200, 201 } );
@@ -455,9 +457,9 @@ MR::WebRequest sSetCaseStatusRequest(
 }
 
 // The case card the server answers a change of the case with
-MR::Expected<WebServices::CaseDataResult> sParseCaseData( const Json::Value& resp )
+MR::Expected<WebServices::CaseDataResult> sParseCaseData( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -482,9 +484,10 @@ MR::WebRequest sGetCaseInfoRequest( const std::string& accessToken, const std::s
 }
 
 // The card of the case, its failure told the user with the code of the case
-MR::Expected<WebServices::CaseDataResult> sParseCaseInfo( const Json::Value& resp, const std::string& codeCMSId )
+MR::Expected<WebServices::CaseDataResult> sParseCaseInfo(
+    const WebServices::Response& resp, const std::string& codeCMSId )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -514,7 +517,7 @@ MR::WebRequest sGetApplicationLinksRequest( const std::string& accessToken, cons
 }
 
 // Read by hand: answer carries links of patient viewer too, which are not taken yet
-MR::Expected<WebServices::ApplicationLinks> sParseApplicationLinks( const Json::Value& resp )
+MR::Expected<WebServices::ApplicationLinks> sParseApplicationLinks( const WebServices::Response& resp )
 {
     const auto payload = WebServices::parseResponsePayloadWithRequiredCode( resp, 200 );
     if ( !payload )
@@ -563,9 +566,9 @@ MR::WebRequest sRevisionEventRequest(
     return req;
 }
 
-MR::Expected<void> sParseRevisionEvent( const Json::Value& resp )
+MR::Expected<void> sParseRevisionEvent( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
         return MR::unexpected( parseRes.error() );
@@ -605,7 +608,8 @@ void sRevisionEventAsync(
         [codeCMSId, revisionName, revisionUid, event,
          logName]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sRevisionEventRequest( accessToken, codeCMSId, revisionName, revisionUid, event, logName ); },
-        {}, [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseRevisionEvent( resp ) ); } );
+        {}, [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseRevisionEvent( resp ) ); } );
 }
 
 // What the server takes as "sort" for @p order: field of file and direction
@@ -646,9 +650,9 @@ MR::WebRequest sCaseFilesListRequest(
     return req;
 }
 
-MR::Expected<WebServices::CMSFilesInfoResult> sParseCaseFilesList( const Json::Value& resp )
+MR::Expected<WebServices::CMSFilesInfoResult> sParseCaseFilesList( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -726,7 +730,7 @@ MR::Expected<S3FileDataResult> getS3FileDataByUid(
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -781,7 +785,7 @@ MR::Expected<CaseDataResult> createCase( const DataModel::CaseMetadata& caseMeta
     req.setBody( body.toStyledString() );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( parseRes.has_value() )
@@ -821,7 +825,7 @@ void getCaseInfoAsync(
     sendRequestWithoutWaiting(
         [codeCMSId]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sGetCaseInfoRequest( accessToken, codeCMSId ); }, {},
-        [onDone = std::move( onDone ), codeCMSId]( const Json::Value& resp )
+        [onDone = std::move( onDone ), codeCMSId]( const WebServices::Response& resp )
         { onDone( sParseCaseInfo( resp, codeCMSId ) ); } );
 }
 
@@ -867,7 +871,7 @@ void setCaseStatusAsync(
     sendRequestWithoutWaiting(
         [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sSetCaseStatusRequest( accessToken, codeCMSId, status ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseData( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp ) { onDone( sParseCaseData( resp ) ); } );
 }
 
 void chargeCaseExportAsync(
@@ -890,7 +894,7 @@ void chargeCaseExportAsync(
     sendRequestWithoutWaiting(
         [codeCMSId, caseTypes]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sCaseExportRequest( accessToken, codeCMSId, caseTypes ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp )
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             const auto charged = sParseCaseExportResponse( resp );
             if ( !charged )
@@ -944,7 +948,7 @@ void resetCaseExportCounterAsync( const std::string& codeCMSId, ResetCaseExportC
     sendRequestWithoutWaiting(
         [codeCMSId]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sResetCaseExportCounterRequest( accessToken, codeCMSId ); }, {},
-        [callback = std::move( callback )]( const Json::Value& resp )
+        [callback = std::move( callback )]( const WebServices::Response& resp )
         {
             auto reset = sParseResetCaseExportCounterResponse( resp );
             if ( callback )
@@ -978,7 +982,7 @@ void setCaseStatusApprovalAsync(
     sendRequestWithoutWaiting(
         [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sSetCaseStatusApprovalRequest( accessToken, codeCMSId, status ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseData( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp ) { onDone( sParseCaseData( resp ) ); } );
 }
 
 MR::Expected<CMSFilesInfoResult> getCaseFilesList(
@@ -1009,7 +1013,8 @@ void getCaseFilesListAsync(
     sendRequestWithoutWaiting(
         [codeCMSId, searchTerm, params]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
         { return sCaseFilesListRequest( accessToken, codeCMSId, searchTerm, params ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseFilesList( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseCaseFilesList( resp ) ); } );
 }
 
 MR::Expected<void> uploadFile(
@@ -1038,7 +1043,8 @@ void uploadFileAsync(
     sendRequestWithoutWaiting(
         [url, filePath, progress]() -> MR::Expected<MR::WebRequest>
         { return S3::uploadWithPresignedUrl( url, filePath, progress ); }, { .timeoutMs = S3::cTimeout },
-        [onDone, progressCb]( const Json::Value& resp ) { onDone( sParseUploadResponse( resp, progressCb ) ); } );
+        [onDone, progressCb]( const WebServices::Response& resp )
+        { onDone( sParseUploadResponse( resp, progressCb ) ); } );
 }
 
 MR::Expected<CMSFile> uploadFileToServerSync(
@@ -1215,9 +1221,9 @@ void downloadFile( const DownloadParams& params )
     if ( !params.token.empty() )
         req.setHeaders( { { "Authorization", "Basic " + params.token } } );
 
-    auto postDownloadCallback = [params]( const Json::Value& resp )
+    auto postDownloadCallback = [params]( const WebServices::Response& resp )
     {
-        Logs::Sensitive::debug( "Response: {}", resp.toStyledString() );
+        Logs::Sensitive::debug( "Response: {}", resp.toString() );
 
         const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 200 );
         std::string error;
@@ -1247,7 +1253,7 @@ void downloadFile( const DownloadParams& params )
     }
     else
     {
-        req.send( [postDownloadCallback]( const Json::Value& r ) { postDownloadCallback( r ); } );
+        req.send( WebServices::fromJsonCallback( postDownloadCallback ) );
     }
 }
 
@@ -1493,7 +1499,7 @@ MR::Expected<CMSFileDownloadResult> downloadFileFromServerByUidSync(
     if ( !MR::reportProgress( progressCb, 0.f ) )
         return MR::unexpected( MR::stringOperationCanceled() );
 
-    const auto fileName = MR::pathFromUtf8( dataForDownloading.filePath ).filename();
+    const auto fileName = PathUtils::stringToPath( dataForDownloading.filePath ).filename();
     const std::filesystem::path filePath = folder / fileName;
 
     const auto resDownload = downloadFile( dataForDownloading.url, filePath, {}, progressCb );
@@ -1569,7 +1575,7 @@ MR::Expected<void> deleteFilesOnServer(
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -1596,7 +1602,7 @@ MR::Expected<std::vector<CaseDataResult>> getCasesList(
     req.setLogName( "CMS Get Cases List" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1623,7 +1629,7 @@ MR::Expected<std::vector<CaseDataResult>> getCasesByName( const std::string& cas
     req.setLogName( "CMS Get Cases By Name" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1651,7 +1657,7 @@ MR::Expected<std::vector<CaseDataResult>> getCasesByExternalId(
     req.setLogName( "CMS Get Cases By ExternalId" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1681,7 +1687,7 @@ MR::Expected<CaseLockResult> lockCase( const std::string& codeCMSId )
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1711,7 +1717,7 @@ MR::Expected<void> unlockCase( const std::string& codeCMSId )
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -1736,7 +1742,7 @@ MR::Expected<CaseLockResult> getLockCaseInfo( const std::string& codeCMSId )
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1762,7 +1768,7 @@ void findSyncingCasesAsync( std::function<void( const MR::Expected<std::vector<s
             return req;
         },
         {},
-        [onDone = std::move( onDone )]( const Json::Value& resp )
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             const auto answer = parseResponsePayloadWithRequiredCode( resp, 200 );
             if ( !answer )
@@ -1831,7 +1837,7 @@ MR::Expected<std::string> generatePublicToken( const std::string& codeCMSId )
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1886,7 +1892,7 @@ MR::Expected<CaseMeteredActionResult> performMeteredAction( const std::string& c
     // still a charge
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), { .timeoutMs = 60000 } );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )

@@ -205,6 +205,9 @@
     <ClInclude Include="WebServices\WebLogService.h">
       <Filter>WebServices</Filter>
     </ClInclude>
+    <ClInclude Include="WebServices\Response.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
     <ClInclude Include="WebServices\WebRequestFuture.h">
       <Filter>WebServices</Filter>
     </ClInclude>
@@ -415,6 +418,9 @@
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\WebLogService.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\Response.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\WebRequestFuture.cpp">

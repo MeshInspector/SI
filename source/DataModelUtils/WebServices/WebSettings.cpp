@@ -88,87 +88,63 @@ Json::Value serializeVector3f( const MR::Vector3f& v )
     return out;
 }
 
-MR::Expected<Json::Value> parseResponse( const Json::Value& response )
+MR::Expected<Json::Value> parseResponse( const Response& response )
 {
-    const auto code = response["code"].asInt();
+    if ( ( response.code < 200 || response.code > 399 ) && !response.error.empty() )
+        return MR::unexpected( response.error );
 
-    std::string mayBeError;
-    if ( response["error"].isString() )
-        mayBeError = response["error"].asString();
-
-    if ( ( code < 200 || code > 399 ) && !mayBeError.empty() )
-        return MR::unexpected( mayBeError );
-
-    if ( code == 0 )
+    if ( response.code == 0 )
         return MR::unexpected( "Bad internet connection." );
 
-    std::string text;
-    if ( !response["text"].isString() )
+    auto root = MR::deserializeJsonValue( response.text );
+    if ( root && root->isObject() && ( *root )["message"].isString() )
+        return MR::unexpected( ( *root )["message"].asString() );
+
+    // refused whatever body is: json of refusal is no answer
+    if ( response.code == 403 )
+        return MR::unexpected( "Connection to " + response.url + " is forbidden (403)." );
+
+    if ( !root )
     {
-        if ( code == 403 )
-            return MR::unexpected( "Connection to " + response["url"].asString() + " is forbidden (403)." );
-        if ( code == 404 )
+        if ( response.code == 404 )
             return MR::unexpected( "Not found (404)" );
 
-        return MR::unexpected( mayBeError.empty() ? "Unknown error." : mayBeError );
+        return MR::unexpected( response.error.empty() ? "Unknown error." : response.error );
     }
-
-    text = response["text"].asString();
-
-    auto rootRes = MR::deserializeJsonValue( text );
-    if ( !rootRes )
-    {
-        if ( code == 403 )
-            return MR::unexpected( "Connection to " + response["url"].asString() + " is forbidden (403)." );
-        if ( code == 404 )
-            return MR::unexpected( "Not found (404)" );
-
-        return MR::unexpected( mayBeError.empty() ? "Unknown error." : mayBeError );
-    }
-    auto& root = *rootRes;
-
-    if ( root.isObject() && root["message"].isString() )
-        return MR::unexpected( root["message"].asString() );
     return root;
 }
 
-MR::Expected<void> parseResponseWithRequiredCode( const Json::Value& resp, int expectedHttpCode )
+MR::Expected<void> parseResponseWithRequiredCode( const Response& resp, const int expectedHttpCode )
 {
     return parseResponseWithRequiredCodes( resp, { expectedHttpCode } );
 }
 
-MR::Expected<void> parseResponseWithRequiredCodes( const Json::Value& resp, const std::vector<int>& expectedHttpCodes )
+MR::Expected<void> parseResponseWithRequiredCodes( const Response& resp, const std::vector<int>& expectedHttpCodes )
 {
-    const int code = resp["code"].asInt();
-    if ( std::find( expectedHttpCodes.begin(), expectedHttpCodes.end(), code ) != expectedHttpCodes.end() )
+    if ( std::find( expectedHttpCodes.begin(), expectedHttpCodes.end(), resp.code ) != expectedHttpCodes.end() )
         return {};
 
     const auto res = WebServices::parseResponse( resp );
     if ( !res )
         return MR::unexpected( res.error() );
 
-    std::string errMsg = fmt::format( "Received HTTP code {}", resp["code"].asInt() );
-    if ( resp["text"].isString() )
-    {
-        const auto& text = resp["text"].asString();
-        if ( !text.empty() )
-            errMsg += "\n" + resp["text"].asString();
-    }
+    std::string errMsg = fmt::format( "Received HTTP code {}", resp.code );
+    if ( !resp.text.empty() )
+        errMsg += "\n" + resp.text;
 
     return MR::unexpected( errMsg );
 }
 
 // parseResponse is deliberately not used on the success path: it turns a "message" field of the body into an
 // error, and a payload that carries one is an answer, not a failure.
-MR::Expected<Json::Value> parseResponsePayloadWithRequiredCode( const Json::Value& resp, int expectedHttpCode )
+MR::Expected<Json::Value> parseResponsePayloadWithRequiredCode( const Response& resp, const int expectedHttpCode )
 {
     if ( const auto res = parseResponseWithRequiredCode( resp, expectedHttpCode ); !res )
         return MR::unexpected( res.error() );
 
-    const auto text = resp["text"].asString();
-    auto payload = MR::deserializeJsonValue( text );
+    auto payload = MR::deserializeJsonValue( resp.text );
     if ( !payload )
-        return MR::unexpected( fmt::format( "Could not parse response: {}\n{}", text, payload.error() ) );
+        return MR::unexpected( fmt::format( "Could not parse response: {}\n{}", resp.text, payload.error() ) );
     return payload;
 }
 

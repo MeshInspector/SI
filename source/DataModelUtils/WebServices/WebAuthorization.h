@@ -1,6 +1,8 @@
 #pragma once
 #include "../exports.h"
 
+#include "Response.h"
+
 #include "Utils/PlatformDepended.h"
 
 #include <atomic>
@@ -35,7 +37,7 @@ struct SignInTokens
     std::string refreshToken;
 };
 
-DATAMODELUTILS_API MR::Expected<SignInTokens> parseSignInResponse( const Json::Value& response );
+DATAMODELUTILS_API MR::Expected<SignInTokens> parseSignInResponse( const Response& response );
 
 DATAMODELUTILS_API bool isSessionExpiredError( const std::string& error );
 
@@ -307,25 +309,21 @@ private:
 };
 
 DATAMODELUTILS_API void signInEmail(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& password, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void signUp(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& password, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void confirmSignUp(
-    const std::string& email, const std::string& code, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& code, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void resendConfirmationCode(
-    const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async );
+    const std::string& email, const ResponseCallback& cb, const bool async );
 
-DATAMODELUTILS_API void forget(
-    const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async );
+DATAMODELUTILS_API void forget( const std::string& email, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void confirmForget(
-    const std::string& email, const std::string& password, const std::string& code,
-    std::function<void( const Json::Value& response )> cb, const bool async );
+    const std::string& email, const std::string& password, const std::string& code, const ResponseCallback& cb,
+    const bool async );
 
 } // namespace WebServices

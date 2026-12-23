@@ -68,9 +68,7 @@ int deleteFromCms( const std::string& cmsId )
     if ( !request )
         return 0;
     request->request.setMethod( MR::WebRequest::Method::Delete );
-    // MR::WebRequest answers with the status under "code" (RequestSync::responseCode reads another shape)
-    const auto response = WebServices::sendRequestAndWait( request->request, { .timeoutMs = 30000 } );
-    return response["code"].isInt() ? response["code"].asInt() : 0;
+    return WebServices::sendRequestAndWait( request->request, { .timeoutMs = 30000 } ).code;
 }
 
 } // namespace
