@@ -1,28 +1,20 @@
-# One-off full MSVC Code Analysis (/analyze) of SmileInspector's own projects.
-#
-# Nothing in the repository is changed: the analysis settings go into a props file generated under
-# build\analyze\ and are injected through MSBuild's ForceImportBeforeCppTargets. They apply only to
-# projects outside thirdparty\, so MeshLib is built as usual (and not rebuilt if already built).
-# Our projects are compiled into a separate intermediate folder (build\analyze\temp\), so the normal
-# build in build\temp\ is not invalidated; the linked binaries still land in the usual OutDir.
+# MSVC Code Analysis (/analyze) of our projects - everything outside thirdparty\. The settings are injected through
+# ForceImportBeforeCppTargets; our projects compile into build\analyze\temp\, apart from the normal build.
 #
 #   -Configuration  Release (default) or Debug
-#   -RuleSet        a ruleset name from VS's "Rule Sets" folder or a full path;
-#                   NativeRecommendedRules.ruleset by default (includes the SDL security rules)
-#   -Jobs           projects built in parallel (MSBuild -m:N); 0 = one per core. /analyze is
-#                   memory hungry and every project already runs /MP8, so lower this if RAM runs out
-#   -Incremental    keep the results of the previous run and re-analyze only what changed
+#   -RuleSet        ruleset name or path, NativeRecommendedRules.ruleset by default
+#   -Jobs           MSBuild -m:N, 0 = one per core; lower it if RAM runs out
+#   -Incremental    keep the previous run and re-analyze only what changed
+#   -ReportOnly     make the report again from the SARIF logs of the last run, without building
 #
-# Output in build\analyze\report\:
-#   analyze-warnings.log   every warning of the build, as MSBuild printed it
-#   findings.csv           analysis warnings (C6xxx, C26xxx, C28xxx, C33xxx) of our code, deduplicated
-#   sarif\                 per-file SARIF logs written by the compiler
-#   analyze.binlog         full MSBuild binary log, for when something goes wrong
+# Output in build\analyze\report\: findings.csv (our findings, deduplicated, from the SARIF logs of every unit),
+# sarif\, analyze-warnings.log, analyze.binlog.
 param(
     [ValidateSet("Release", "Debug")][string]$Configuration = "Release",
     [string]$RuleSet = "NativeRecommendedRules.ruleset",
     [int]$Jobs = 0,
-    [switch]$Incremental
+    [switch]$Incremental,
+    [switch]$ReportOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,42 +25,45 @@ $tempDir = Join-Path $analyzeDir "temp\"
 $reportDir = Join-Path $analyzeDir "report"
 $propsFile = Join-Path $analyzeDir "msvc_analyze.props"
 
-# --- Visual Studio, MSBuild and the ruleset ---------------------------------------------------
-$programFilesX86 = ${env:ProgramFiles(x86)}
-if (-not $programFilesX86) { $programFilesX86 = "C:\Program Files (x86)" }
-$vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
-if (-not (Test-Path $vswhere)) { throw "vswhere.exe not found: is Visual Studio installed?" }
-$vsPath = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath
-if (-not $vsPath) { throw "No Visual Studio with MSBuild found" }
-$msbuild = Join-Path $vsPath "MSBuild\Current\Bin\MSBuild.exe"
-if (-not (Test-Path $msbuild)) { throw "MSBuild.exe not found under $vsPath" }
-
-if (Test-Path $RuleSet) {
-    $ruleSetPath = (Resolve-Path $RuleSet).Path
+$warningsLog = Join-Path $reportDir "analyze-warnings.log"
+$exitCode = 0
+$timer = [System.Diagnostics.Stopwatch]::new()
+if ($ReportOnly) {
+    if (-not (Test-Path $tempDir)) { throw "No analysis to report in $tempDir" }
 } else {
-    $ruleSetPath = Join-Path $vsPath "Team Tools\Static Analysis Tools\Rule Sets\$RuleSet"
-    if (-not (Test-Path $ruleSetPath)) { throw "Ruleset not found: $ruleSetPath" }
-}
+    # --- Visual Studio, MSBuild and the ruleset ---------------------------------------------------
+    $programFilesX86 = ${env:ProgramFiles(x86)}
+    if (-not $programFilesX86) { $programFilesX86 = "C:\Program Files (x86)" }
+    $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $vswhere)) { throw "vswhere.exe not found: is Visual Studio installed?" }
+    $vsPath = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath
+    if (-not $vsPath) { throw "No Visual Studio with MSBuild found" }
+    $msbuild = Join-Path $vsPath "MSBuild\Current\Bin\MSBuild.exe"
+    if (-not (Test-Path $msbuild)) { throw "MSBuild.exe not found under $vsPath" }
 
-# --- Folders ------------------------------------------------------------------------------------
-if (-not $Incremental -and (Test-Path $analyzeDir)) {
-    Write-Host "Removing the previous analysis in $analyzeDir"
-    Remove-Item -Recurse -Force $analyzeDir
-}
-New-Item -ItemType Directory -Force $tempDir, $reportDir | Out-Null
+    if (Test-Path $RuleSet) {
+        $ruleSetPath = (Resolve-Path $RuleSet).Path
+    } else {
+        $ruleSetPath = Join-Path $vsPath "Team Tools\Static Analysis Tools\Rule Sets\$RuleSet"
+        if (-not (Test-Path $ruleSetPath)) { throw "Ruleset not found: $ruleSetPath" }
+    }
 
-# --- The props injected into every C++ project ---------------------------------------------------
-# Imported by Microsoft.Cpp.targets after the project's own settings, so it overrides them.
-# Item metadata is evaluated after all properties, so the PCH path in common.props
-# ($(TempOutDir)Precompiled\...) follows the overridden TempOutDir as well.
-$thirdParty = Join-Path $repo "thirdparty"
-$vcpkgInstalled = if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT "installed" } else { "" }
-$excludePaths = (@($thirdParty, $vcpkgInstalled) | Where-Object { $_ }) -join ";"
-$ruleSetXml = [System.Security.SecurityElement]::Escape($ruleSetPath)
-$tempDirXml = [System.Security.SecurityElement]::Escape($tempDir)
-$excludeXml = [System.Security.SecurityElement]::Escape($excludePaths)
+    # --- Folders ------------------------------------------------------------------------------------
+    if (-not $Incremental -and (Test-Path $analyzeDir)) {
+        Write-Host "Removing the previous analysis in $analyzeDir"
+        Remove-Item -Recurse -Force $analyzeDir
+    }
+    New-Item -ItemType Directory -Force $tempDir, $reportDir | Out-Null
 
-@"
+    # --- The props injected into every C++ project ---------------------------------------------------
+    $thirdParty = Join-Path $repo "thirdparty"
+    $vcpkgInstalled = if ($env:VCPKG_ROOT) { Join-Path $env:VCPKG_ROOT "installed" } else { "" }
+    $excludePaths = (@($thirdParty, $vcpkgInstalled) | Where-Object { $_ }) -join ";"
+    $ruleSetXml = [System.Security.SecurityElement]::Escape($ruleSetPath)
+    $tempDirXml = [System.Security.SecurityElement]::Escape($tempDir)
+    $excludeXml = [System.Security.SecurityElement]::Escape($excludePaths)
+
+    @"
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
@@ -90,60 +85,89 @@ $excludeXml = [System.Security.SecurityElement]::Escape($excludePaths)
 </Project>
 "@ | Set-Content -Encoding UTF8 $propsFile
 
-# --- Build ----------------------------------------------------------------------------------------
-$warningsLog = Join-Path $reportDir "analyze-warnings.log"
-$binlog = Join-Path $reportDir "analyze.binlog"
-$parallel = if ($Jobs -gt 0) { "-m:$Jobs" } else { "-m" }
+    # --- Build ----------------------------------------------------------------------------------------
+    $binlog = Join-Path $reportDir "analyze.binlog"
+    $parallel = if ($Jobs -gt 0) { "-m:$Jobs" } else { "-m" }
 
-Write-Host "MSBuild : $msbuild"
-Write-Host "Ruleset : $ruleSetPath"
-Write-Host "Output  : $analyzeDir"
-Write-Host ""
+    Write-Host "MSBuild : $msbuild"
+    Write-Host "Ruleset : $ruleSetPath"
+    Write-Host "Output  : $analyzeDir"
+    Write-Host ""
 
-$timer = [System.Diagnostics.Stopwatch]::StartNew()
-& $msbuild (Join-Path $repo "source\SmileInspector.sln") $parallel -nr:false `
-    "-p:Configuration=$Configuration" "-p:Platform=x64" `
-    "-p:ForceImportBeforeCppTargets=$propsFile" `
-    "-flp1:logfile=$warningsLog;warningsonly;encoding=utf-8" `
-    "-bl:$binlog" `
-    "-clp:Summary;ErrorsOnly"
-$exitCode = $LASTEXITCODE
-$timer.Stop()
+    $timer.Start()
+    & $msbuild (Join-Path $repo "source\SmileInspector.sln") $parallel -nr:false `
+        "-p:Configuration=$Configuration" "-p:Platform=x64" `
+        "-p:ForceImportBeforeCppTargets=$propsFile" `
+        "-flp1:logfile=$warningsLog;warningsonly;encoding=utf-8" `
+        "-bl:$binlog" `
+        "-clp:Summary;ErrorsOnly"
+    $exitCode = $LASTEXITCODE
+    $timer.Stop()
+}
 
 # --- Report ---------------------------------------------------------------------------------------
-$sarifDir = Join-Path $reportDir "sarif"
-New-Item -ItemType Directory -Force $sarifDir | Out-Null
-Get-ChildItem $tempDir -Recurse -Include "*.sarif", "*.nativecodeanalysis.xml" -ErrorAction SilentlyContinue |
-    ForEach-Object {
-        $project = $_.FullName.Substring($tempDir.Length).Split([IO.Path]::DirectorySeparatorChar)[0]
-        Copy-Item $_.FullName (Join-Path $sarifDir "$project.$($_.Name)")
-    }
+$tracked = @{}
+foreach ($file in (git -C $repo ls-files)) { $tracked[$file.ToLowerInvariant()] = $file }
 
-$pattern = '^\s*(?:\d+>)?(?<file>.+?)\((?<line>\d+)(?:,\d+)?\): warning (?<code>C(?:6|26|28|33)\d{3}): (?<msg>.*?)(?: \[(?<proj>[^\]]+)\])?\s*$'
+function Get-LocalPath($run, $location) {
+    if (-not $location) { return $null }
+    $uri = if ($location.PSObject.Properties['uri']) { $location.uri }
+           elseif ($null -ne $location.index) { $run.artifacts[$location.index].location.uri }
+    if (-not $uri) { return $null }
+    return [IO.Path]::GetFullPath(([Uri]$uri).LocalPath)
+}
+
+function Get-RepoPath([string]$path) {
+    if (-not $path -or -not $path.StartsWith("$repo\", [StringComparison]::OrdinalIgnoreCase)) { return $null }
+    $relative = $path.Substring($repo.Length + 1).Replace('\', '/')
+    $known = $tracked[$relative.ToLowerInvariant()]
+    if ($known) { return $known } else { return $relative }
+}
+
+$sarifDir = Join-Path $reportDir "sarif"
+if (Test-Path $sarifDir) { Remove-Item -Recurse -Force $sarifDir }
+New-Item -ItemType Directory -Force $sarifDir | Out-Null
+
 $findings = @{}
-if (Test-Path $warningsLog) {
-    foreach ($line in Get-Content $warningsLog -Encoding UTF8) {
-        if ($line -notmatch $pattern) { continue }
-        $file = $Matches.file.Trim()
-        if ($file.ToLowerInvariant().Contains("\thirdparty\")) { continue }
-        $key = "$file|$($Matches.line)|$($Matches.code)"
+$stale = 0
+foreach ($log in Get-ChildItem $tempDir -Recurse -Filter "*.nativecodeanalysis.sarif" -ErrorAction SilentlyContinue) {
+    $project = $log.FullName.Substring($tempDir.Length).Split([IO.Path]::DirectorySeparatorChar)[0]
+    $run = (Get-Content $log.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).runs[0]
+
+    $target = $run.artifacts | Where-Object { $_.roles -contains "analysisTarget" } | Select-Object -First 1
+    $source = if ($target) { Get-LocalPath $run $target.location }
+    if ($source -and -not (Test-Path $source)) { $stale++; continue }
+
+    Copy-Item $log.FullName (Join-Path $sarifDir "$project.$($log.Name)")
+    foreach ($result in $run.results) {
+        if ($result.ruleId -notmatch '^C(6|26|28|33)\d{3}$') { continue }
+        $physical = $result.locations[0].physicalLocation
+        $file = Get-RepoPath (Get-LocalPath $run $physical.artifactLocation)
+        if (-not $file -or $file.StartsWith("thirdparty/")) { continue }
+        $line = [int]$physical.region.startLine
+        $key = "$($file.ToLowerInvariant())|$line|$($result.ruleId)"
         if ($findings.ContainsKey($key)) { continue }
         $findings[$key] = [pscustomobject]@{
-            Code    = $Matches.code
-            File    = $file.Replace("$repo\", "")
-            Line    = [int]$Matches.line
-            Message = $Matches.msg
-            Project = if ($Matches.proj) { [IO.Path]::GetFileNameWithoutExtension($Matches.proj) } else { "" }
+            Code    = $result.ruleId
+            File    = $file
+            Line    = $line
+            Message = $result.message.text
+            Project = $project
         }
     }
 }
-$list = $findings.Values | Sort-Object Code, File, Line
+if ($stale) { Write-Host "Left out $stale SARIF logs of translation units no longer on the disk" }
+
+$list = @($findings.Values | Sort-Object Code, File, Line)
 $csv = Join-Path $reportDir "findings.csv"
-$list | Export-Csv -NoTypeInformation -Encoding UTF8 $csv
+if ($list.Count) { $list | Export-Csv -NoTypeInformation -Encoding UTF8 $csv }
+else { Set-Content -Encoding UTF8 $csv '"Code","File","Line","Message","Project"' }
 
 Write-Host ""
-Write-Host ("Duration : {0:hh\:mm\:ss}" -f $timer.Elapsed)
-Write-Host "MSBuild  : exit code $exitCode"
+if (-not $ReportOnly) {
+    Write-Host ("Duration : {0:hh\:mm\:ss}" -f $timer.Elapsed)
+    Write-Host "MSBuild  : exit code $exitCode"
+}
 Write-Host "Findings : $($list.Count) unique analysis warnings in our code -> $csv"
 if ($list.Count -gt 0) {
     $list | Group-Object Code | Sort-Object Count -Descending |

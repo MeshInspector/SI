@@ -15,8 +15,6 @@ A package is asked about by what OSV.dev indexes:
 A vcpkg port is asked about through the source it is built from (its GENERATED_FROM package). The rest - a tarball
 of a project's own site, a package with no source given - OSV.dev cannot be asked about; coverage.csv lists it.
 
-Only the standard library and git: the job runs on a bare runner.
-
 Usage:
     python3 scripts/devops/osv_sca_report.py --sbom-dir sbom --out report --tag v1.2.3.4-dev
 """

@@ -1,24 +1,11 @@
 """Publishes the report of the MSVC static analysis (security-analysis.yml) to Confluence.
 
-One page per analyzed release, "SAST <tag>", under the page of its kind: Security Reports / SAST / Release SAST for
-production and next, Security Reports / SAST / Dev SAST for the rest. A second run on the same tag updates that page
-and its attachments instead of making another. The page holds the number of findings, the run it came from, the
-findings themselves and, attached, the report: StaticAnalysis_<version>.zip (the SARIF logs), findings.csv and
-run-info.txt.
+Creates or updates the page "SAST <tag>" under --parent-path (found by title, or given as --parent-id) with the
+findings and the report files attached, and puts its row on top of the index table of the parent page, after the
+anchor macro "sast-reports" (added on the first run).
 
-The parent page keeps an index of them: a table after the anchor macro "sast-reports", a row per release - version,
-number of findings, date, commit, link to the page - the newest on top; a release run again gets its row replaced.
-The anchor and the table are added at the end of the page the first time; the rest of the page is left as people
-wrote it, and the table can be moved anywhere on the page together with its anchor.
-
-The parent page is found by its title, which Confluence keeps unique within a space, and checked to sit under the
-folders of the path; a page id given with --parent-id skips the lookup.
-
-The bot authenticates with a scoped API token of an Atlassian service account, which only the API gateway
-(api.atlassian.com/ex/confluence/<cloud id>) accepts. The token needs read:page:confluence, write:page:confluence,
-read:folder:confluence (for the check of the path, which is skipped without it), read:attachment:confluence and write:attachment:confluence.
-
-Only the standard library: the job runs on a bare runner.
+The scoped token of the service account works only through api.atlassian.com/ex/confluence/<cloud id>. It needs
+read:page, write:page, read:attachment, write:attachment and, to check the path, read:folder (all :confluence).
 
 Usage:
     ATLASSIAN_EMAIL=... ATLASSIAN_TOKEN=... python3 scripts/devops/confluence_sast_report.py \
@@ -109,11 +96,7 @@ def multipart(boundary, files):
 
 
 def resolve_parent(confluence, space_id, path):
-    """The id of the last page of path, checked to sit under the rest of it.
-
-    The check walks up the parentId of each item: the ancestors endpoint needs a scope of its own
-    (read:hierarchical-content:confluence). A parent the token may not read ends the check with a warning only:
-    the title alone already names one page of the space."""
+    """The id of the last page of path, checked to sit under the rest of it as far as the token may read."""
     *folders, title = [part.strip() for part in path.split("/") if part.strip()]
     page = confluence.find_page(space_id, title)
     if not page:
@@ -252,7 +235,7 @@ def updated_index(body, title, row, index_anchor=INDEX_ANCHOR, index_header=INDE
 
 
 def update_index(confluence, parent_id, title, row, run_url, index_anchor=INDEX_ANCHOR, index_header=INDEX_HEADER):
-    # another run may write the page in between: its version then no longer follows ours, and we read it again
+    # 409: another run wrote the page in between
     for _ in range(5):
         parent = confluence.request("GET", f"/api/v2/pages/{parent_id}", {"body-format": "storage"})
         body = updated_index(parent["body"]["storage"]["value"], title, row, index_anchor, index_header)
@@ -299,7 +282,6 @@ def publish(confluence, args, title, body, attachments, row, index_anchor=INDEX_
         if os.path.exists(path):
             with open(path, "rb") as file:
                 files.append((os.path.basename(path), file.read()))
-    # PUT creates an attachment or adds a version to the one of the same name
     confluence.request("PUT", f"/rest/api/content/{page['id']}/child/attachment", files=files)
     print(f"Attached {', '.join(name for name, _ in files)}")
 

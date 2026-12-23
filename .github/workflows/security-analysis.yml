@@ -1,42 +1,21 @@
 name: Security analysis
 
-# MSVC Code Analysis of our projects (scripts/run_msvc_analyze.ps1), its report attached to the draft release of the
-# analyzed commit as StaticAnalysis_<app_version>.zip: the per-file SARIF logs, findings.csv and the warnings log.
+# MSVC static analysis (scripts/run_msvc_analyze.ps1) of a commit. The report goes to the commit's draft release as
+# StaticAnalysis_<version>.zip and to Confluence (scripts/devops/confluence_sast_report.py): Security Reports / SAST /
+# Release SAST for production and next, Dev SAST for the rest.
 #
-# Which draft: every commit of main gets a git tag v1.2.3.4-<env>d and a draft release v1.2.3.4-<env> from
-# versioning-release.yml (production: v1.2.3.4d and v1.2.3.4). The draft is found by the tag on the analyzed commit,
-# unless the caller names it.
+# SCA: the SBOMs of a draft (scripts/sbom) checked against OSV.dev (scripts/devops/osv_sca_report.py); the report
+# goes to the draft as SCA_<app_version>.zip and to Confluence: Security Scan / SCA / Release SCA or Dev SCA. Without
+# a tag, the newest draft of the environment from a branch that holds every SBOM of SCA_REQUIRED.
 #
-# - nightly: the last commit of main, dev; skipped when its draft already holds the report
-# - by hand: the head of the branch chosen in "Use workflow from", or a commit given, in the environment chosen
-# - from another workflow: the same, with the tag of the draft passed when the caller has it. entrypoint.yml runs it
-#   so for every production and next build (job security-analysis), after versioning-and-release-url.
-#
-# The report is also published to Confluence (scripts/devops/confluence_sast_report.py): a page "SAST <tag>" with the
-# number of findings and the report files attached, and a row for it in the index table of its parent page -
-# Security Reports / SAST / Release SAST for production and next, Security Reports / SAST / Dev SAST for the rest.
-# Needs the secret ATLASSIAN_CI_BOT_API_TOKEN and the vars ATLASSIAN_* / CONFLUENCE_*; without the token the step is
-# skipped with a warning. The parent pages are found by title unless CONFLUENCE_SAST_RELEASE_PAGE_ID /
-# CONFLUENCE_SAST_DEV_PAGE_ID name them.
-#
-# Analysis warnings do not fail the run; a build error does. A full run is 40-55 min in CI, MeshLib's build from
-# scratch included.
-#
-# SCA: the third-party packages of the SBOMs of a draft (scripts/sbom/README.md) checked against OSV.dev
-# (scripts/devops/osv_sca_report.py), the report attached to the draft as SCA_<app_version>.zip and published as a
-# page "SCA <tag>" under Security Scan / SCA / Release SCA (production, next) or Dev SCA (the rest), with a row in
-# the index table of that parent page as SAST has; the parent pages are found by title unless
-# CONFLUENCE_SCA_RELEASE_PAGE_ID / CONFLUENCE_SCA_DEV_PAGE_ID name them. The draft is the tag
-# given, else the newest draft of the environment built from a branch that holds every SBOM of SCA_REQUIRED. It does
-# not build and runs nightly even on a draft it has seen: OSV.dev learns of new vulnerabilities every day.
-# entrypoint.yml runs it for production and next once the Windows and macOS builds have uploaded their SBOMs.
+# Runs weekly on main (dev), by hand, and from entrypoint.yml for production and next builds.
 
 env:
   SCA_REQUIRED: SmileInspector_windows_*.spdx.json SmileInspector_mac_*.spdx.json
 
 on:
   schedule:
-    - cron: '0 1 * * *' # 01:00 UTC
+    - cron: '0 1 * * 1' # Mondays, 01:00 UTC
 
   workflow_dispatch:
     inputs:
@@ -60,7 +39,7 @@ on:
           - next
         default: dev
       ref:
-        description: Commit to analyze (empty = head of the chosen branch)
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the head of the chosen branch)
         required: false
         type: string
         default: ''
@@ -83,7 +62,7 @@ on:
         type: string
         default: dev
       ref:
-        description: Commit to analyze (empty = the caller's commit)
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the caller's commit)
         required: false
         type: string
         default: ''
@@ -120,7 +99,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # On a small runner, so a commit without a draft fails in seconds instead of after the build
   resolve-release:
     if: ${{ inputs.analysis != 'sca' }}
     timeout-minutes: 10
@@ -139,39 +117,63 @@ jobs:
           token: ${{ secrets.CHECKOUT_TOKEN }}
           submodules: false
 
+      # The draft's git tag (<tag>d) must be on the analyzed commit
       - name: Find the draft release of the commit
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENVIRONMENT: ${{ inputs.environment || 'dev' }}
           TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          sha=$(git rev-parse HEAD)
-          echo "commit: ${sha}, environment: ${ENVIRONMENT}"
+          head=$(git rev-parse HEAD)
+          case "${ENVIRONMENT}" in
+            production) suffix='' ;;
+            dev|qa|next) suffix="-${ENVIRONMENT}" ;;
+            *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
+          esac
 
-          tag="${TAG}"
-          if [[ -z "${tag}" ]]; then
-            case "${ENVIRONMENT}" in
-              production) suffix='' ;;
-              dev|qa|next) suffix="-${ENVIRONMENT}" ;;
-              *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
-            esac
-            # the git tag carries a trailing "d" so that github does not take it for the release itself;
-            # an annotated tag is listed twice, the second time as tag^{} with the commit it points to
-            git_tag=$(git ls-remote --tags origin \
-              | awk -v sha="${sha}" '$1 == sha { sub("^refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2 }' \
-              | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}d\$" | sort -uV | tail -n 1 || true)
+          # "<commit> <tag>", annotated tags peeled
+          tags=$(git ls-remote --tags origin | awk '
+            { name = $2; sub("^refs/tags/", "", name); peeled = sub("\\^\\{\\}$", "", name)
+              if (peeled || !(name in commit)) commit[name] = $1 }
+            END { for (name in commit) print commit[name], name }')
+
+          if [[ -z "${TAG}" ]]; then
+            sha="${head}"
+            git_tag=$(awk -v sha="${sha}" '$1 == sha { print $2 }' <<< "${tags}" \
+              | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}d\$" | sort -V | tail -n 1 || true)
             if [[ -z "${git_tag}" ]]; then
               echo "::error::Commit ${sha} has no ${ENVIRONMENT} tag (v1.2.3.4${suffix}d): its build made no draft release"
               exit 1
             fi
             tag="${git_tag%d}"
+          else
+            tag="${TAG}"
+            if [[ -n "${suffix}" && "${tag}" != *"${suffix}" ]] || [[ -z "${suffix}" && "${tag}" =~ -(dev|qa|next)$ ]]; then
+              echo "::error::Release ${tag} is not one of the ${ENVIRONMENT} environment"
+              exit 1
+            fi
+            sha=$(awk -v name="${tag}d" '$2 == name { print $1 }' <<< "${tags}")
+            if [[ -z "${sha}" ]]; then
+              echo "::error::No git tag ${tag}d: the commit of release ${tag} is unknown"
+              exit 1
+            fi
+            if [[ -n "${REF}" && "${head}" != "${sha}" ]]; then
+              echo "::error::Release ${tag} was built from ${sha}, not from ${REF} (${head})"
+              exit 1
+            fi
           fi
+          echo "commit: ${sha}, environment: ${ENVIRONMENT}, release: ${tag}"
 
-          if ! gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json tagName > /dev/null; then
+          if ! draft=$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft); then
             echo "::error::No release ${tag}"
+            exit 1
+          fi
+          if [[ "${draft}" != 'true' ]]; then
+            echo "::error::Release ${tag} is published: the report goes to drafts only"
             exit 1
           fi
 
@@ -202,7 +204,7 @@ jobs:
     outputs:
       findings: ${{ steps.report.outputs.findings }}
     steps:
-      # the same preparation as build-test-windows.yml: see the comments there
+      # the same preparation as build-test-windows.yml
       - name: Stop processes an earlier job left in the workspace
         run: |
           $workspace = "${{ github.workspace }}\"
@@ -259,7 +261,6 @@ jobs:
           Write-Host "vcpkg root: $root, revision: '$tag', required: '$env:VCPKG_VERSION'"
           if ($tag -ne $env:VCPKG_VERSION) { throw "vcpkg revision mismatch at $root" }
 
-      # read only: the binary cache is filled by build-test-windows.yml
       - name: Update vcpkg packages
         run: .\thirdparty\install.bat
 
@@ -318,7 +319,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload --clobber ${{ needs.resolve-release.outputs.tag }} ${{ needs.resolve-release.outputs.asset }}
 
-      # the MSBuild binary log is too big for the release and only needed when the analysis itself fails
       - name: Keep the binary log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -410,7 +410,6 @@ jobs:
       sha: ${{ steps.resolve.outputs.sha }}
       asset: ${{ steps.resolve.outputs.asset }}
     steps:
-      # every branch and tag, commits only: a draft of a pull request is told by its commit, on no branch
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -427,7 +426,7 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment || 'dev' }}
           TAG: ${{ inputs.tag }}
         run: |
-          set -euo pipefail -f # -f: the patterns of SCA_REQUIRED are matched against names, not files
+          set -euo pipefail -f # no globbing: SCA_REQUIRED patterns match asset names
           has_sboms() {
             local names
             names=$(gh release view "$1" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')
@@ -481,7 +480,6 @@ jobs:
       ASSET: ${{ needs.sca-resolve.outputs.asset }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      # the scripts of this run, not of the draft: a draft made before them is checked too
       - name: Checkout
         uses: actions/checkout@v7
         with:

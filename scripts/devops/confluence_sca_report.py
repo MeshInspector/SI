@@ -1,14 +1,8 @@
 """Publishes the report of the check of third-party packages against OSV.dev (security-analysis.yml, job sca).
 
-One page per release, "SCA <tag>", under Security Scan / SCA / Release SCA for production and next, under
-Security Scan / SCA / Dev SCA for the rest; a run on the same tag again updates that page. The page holds the
-vulnerabilities found by severity and package, the packages OSV.dev could not be asked about and, attached, the
-report: SCA_<version>.zip (the report with the SBOMs it read), findings.csv, coverage.csv and run-info.txt.
-
-The parent page keeps an index of them after the anchor "sca-reports", kept as the SAST one is: a row per release -
-version, vulnerabilities, date, commit, link to the page - the newest on top.
-
-The pages, the token and its scopes are those of the SAST report: see confluence_sast_report.py.
+Creates or updates the page "SCA <tag>" under --parent-path with the vulnerabilities, the packages OSV.dev could not
+be asked about and the report files attached, and puts its row on top of the index table of the parent page, after
+the anchor macro "sca-reports". Pages, token and scopes as in confluence_sast_report.py.
 
 Usage:
     ATLASSIAN_EMAIL=... ATLASSIAN_TOKEN=... python3 scripts/devops/confluence_sca_report.py \

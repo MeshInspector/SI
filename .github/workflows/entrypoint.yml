@@ -109,16 +109,14 @@ jobs:
       app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
     secrets: inherit
 
-  # MSVC static analysis of a production or next build, its report on the draft release and on the Release SAST page of
-  # Security Reports / SAST in Confluence. On a runner of its own, beside the build: it builds what it analyzes.
-  # dev is analyzed nightly by the workflow itself.
+  # dev is analyzed weekly by security-analysis.yml itself
   security-analysis:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'production' || needs.setenv.outputs.environment == 'next') }}
     needs:
       - setenv
       - versioning-and-release-url
     permissions:
-      contents: write # the upload to the release
+      contents: write
     uses: ./.github/workflows/security-analysis.yml
     with:
       analysis: sast
@@ -126,8 +124,7 @@ jobs:
       tag: ${{ needs.versioning-and-release-url.outputs.tag }}
     secrets: inherit
 
-  # The SBOMs of a production or next build checked against OSV.dev, once the Windows and macOS builds have uploaded
-  # theirs; a wasm or Linux build still running then is left out.
+  # SCA of production and next; only the Windows and macOS SBOMs are waited for
   security-sca:
     if: ${{ !cancelled() && !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'production' || needs.setenv.outputs.environment == 'next') && needs.windows-build-and-test.result == 'success' && needs.mac-build-and-test.result == 'success' }}
     needs:
@@ -136,7 +133,7 @@ jobs:
       - windows-build-and-test
       - mac-build-and-test
     permissions:
-      contents: write # the upload to the release
+      contents: write
     uses: ./.github/workflows/security-analysis.yml
     with:
       analysis: sca
