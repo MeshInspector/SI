@@ -430,7 +430,7 @@ void AuthorizationNativeWindow::requestSignIn_()
         MR::getViewerInstance().incrementForceRedrawFrames( 4, true );
     };
 
-    MR::WebRequest::ResponseCallback callback = [this, setAuthed]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [this, setAuthed]( const WebServices::Response& response )
     {
         processing_ = false;
         const auto tokens = WebServices::parseSignInResponse( response );
@@ -471,10 +471,10 @@ void AuthorizationNativeWindow::requestSignIn_()
 void AuthorizationNativeWindow::requestSignUp_()
 {
     processing_ = true;
-    MR::WebRequest::ResponseCallback callback = [&]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [&]( const WebServices::Response& response )
     {
         processing_ = false;
-        auto parseRes = MR::parseResponse( response );
+        auto parseRes = WebServices::parseResponse( response );
         if ( !parseRes.has_value() )
         {
             error_ = parseRes.error();
@@ -509,10 +509,10 @@ void AuthorizationNativeWindow::requestSignUp_()
 void AuthorizationNativeWindow::requestConfirmSignUp_()
 {
     processing_ = true;
-    MR::WebRequest::ResponseCallback callback = [&]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [&]( const WebServices::Response& response )
     {
         processing_ = false;
-        auto parseRes = MR::parseResponse( response );
+        auto parseRes = WebServices::parseResponse( response );
         if ( !parseRes.has_value() )
         {
             error_ = parseRes.error();
@@ -536,10 +536,10 @@ void AuthorizationNativeWindow::requestConfirmSignUp_()
 void AuthorizationNativeWindow::requestResendConfirm_()
 {
     processing_ = true;
-    MR::WebRequest::ResponseCallback callback = [&]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [&]( const WebServices::Response& response )
     {
         processing_ = false;
-        auto parseRes = MR::parseResponse( response );
+        auto parseRes = WebServices::parseResponse( response );
         if ( !parseRes.has_value() )
         {
             error_ = parseRes.error();
@@ -561,10 +561,10 @@ void AuthorizationNativeWindow::requestResendConfirm_()
 void AuthorizationNativeWindow::requestForgot_()
 {
     processing_ = true;
-    MR::WebRequest::ResponseCallback callback = [&]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [&]( const WebServices::Response& response )
     {
         processing_ = false;
-        auto parseRes = MR::parseResponse( response );
+        auto parseRes = WebServices::parseResponse( response );
         if ( !parseRes.has_value() )
         {
             error_ = parseRes.error();
@@ -596,10 +596,10 @@ void AuthorizationNativeWindow::requestForgot_()
 void AuthorizationNativeWindow::requestConfirmForgot_()
 {
     processing_ = true;
-    MR::WebRequest::ResponseCallback callback = [&]( const Json::Value& response )
+    WebServices::ResponseCallback callback = [&]( const WebServices::Response& response )
     {
         processing_ = false;
-        auto parseRes = MR::parseResponse( response );
+        auto parseRes = WebServices::parseResponse( response );
         if ( !parseRes.has_value() )
         {
             error_ = parseRes.error();

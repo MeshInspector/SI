@@ -81,20 +81,20 @@ int sMillisecondsLeft( std::chrono::steady_clock::time_point deadline )
     return int( std::max<long long>( 0, millisecondsLeft ) );
 }
 
-bool sIsTransientDownloadFailure( const Json::Value& response )
+bool sIsTransientDownloadFailure( const WebServices::Response& response )
 {
-    const int code = response["code"].asInt();
+    const int code = response.code;
     // wasm puts the status text of any answer into "error", so a 4xx with an error is still an answer
-    const bool transferBroke = code == 0 || ( !response["error"].asString().empty() && code < 400 );
+    const bool transferBroke = code == 0 || ( !response.error.empty() && code < 400 );
     const bool serverMayRecover = code >= 500 || code == 403 || code == 408 || code == 429;
     // in wasm the fetch the wait gave up on goes on and would write the file of the next attempt
-    return ( transferBroke || serverMayRecover ) && !response["requestStillRunning"].asBool();
+    return ( transferBroke || serverMayRecover ) && !response.requestStillRunning;
 }
 
 // The server prefixes every file name with the task uid
 std::string sToothPartName( const std::filesystem::path& path )
 {
-    const std::string fileName = MR::utf8string( path.filename() );
+    const std::string fileName = PathUtils::pathToString( path.filename() );
     const size_t toothPos = fileName.find( "tooth_" );
     return toothPos == std::string::npos ? fileName : fileName.substr( toothPos );
 }
@@ -277,7 +277,7 @@ AICBCTSegmentationManager::Params AICBCTSegmentationManager::getParams_() const
 
     Params p;
     p.api = cfg.api;
-    p.resultsCacheFolder = MR::pathFromUtf8( cfg.resultsCacheFolder );
+    p.resultsCacheFolder = PathUtils::stringToPath( cfg.resultsCacheFolder );
     p.downloadTimeoutSeconds = cfg.downloadTimeoutSeconds;
     p.downloadNoResponseTimeoutSeconds = cfg.downloadNoResponseTimeoutSeconds;
     p.pollStatusTimeGapSeconds = cfg.pollStatusTimeGapSeconds;
@@ -866,13 +866,13 @@ MR::Expected<void, AICBCTSegmentationManager::TakeResultsError> AICBCTSegmentati
     MR::WebRequest req( url );
     req.setMethod( MR::WebRequest::Method::Get );
     req.setOutputPath( outPath );
-    Json::Value resp = WebServices::sendRequestAndWait(
+    WebServices::Response resp = WebServices::sendRequestAndWait(
         std::move( req ),
         { .timeoutMs = timeoutMs,
           .noResponseTimeoutMs = 1000 * getParams_().downloadNoResponseTimeoutSeconds,
           .downloadProgress = MR::subprogress( progress, 0.2f, 0.5f ),
           .isCanceled = sCanceledOrStopping } );
-    Logs::Sensitive::info( "Download response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Download response: {}", resp.toString() );
 
     MR::reportProgress( progress, 0.5f );
 
@@ -1158,7 +1158,7 @@ MR::Expected<AICBCTSegmentationManager::LoadedData> AICBCTSegmentationManager::p
             if ( !entry.is_directory() )
             {
                 const std::filesystem::path file = entry.path();
-                std::string baseName = MR::utf8string( file.stem() );
+                std::string baseName = PathUtils::pathToString( file.stem() );
                 std::smatch match;
                 if ( std::regex_search( baseName, match, regExpTeeth ) )
                 {

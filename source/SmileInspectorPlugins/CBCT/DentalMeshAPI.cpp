@@ -186,7 +186,8 @@ MR::Expected<bool> authTokenCheck()
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -213,7 +214,8 @@ MR::Expected<std::vector<TaskStatus>> queryActiveTasks()
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -245,7 +247,8 @@ MR::Expected<int> getQueueLength()
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -299,7 +302,8 @@ MR::Expected<std::string> submitCBCTTask(
 
     req->setBody( root.toStyledString() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp, 201 /* 201 here! */ );
     if ( mayBePayload.has_value() )
@@ -331,10 +335,11 @@ MR::Expected<bool> taskExists( const std::string& taskGUID )
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     // Only a definitive 404 means "no such task"; propagate every other failure.
-    if ( resp["code"].isInt() && resp["code"].asInt() == 404 )
+    if ( resp.code == 404 )
         return false;
     if ( auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp ); !mayBePayload )
         return MR::unexpected( mayBePayload.error() );
@@ -347,7 +352,7 @@ MR::Expected<TaskStatusFull> checkTaskStatus( const std::string& taskGUID )
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp =
+    const WebServices::Response resp =
         WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sStatusRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
@@ -370,7 +375,8 @@ MR::Expected<TaskStatusFull> abortTask( const std::string& taskGUID )
     if ( !req )
         return MR::unexpected( req.error() );
 
-    const Json::Value resp = WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+    const WebServices::Response resp =
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )

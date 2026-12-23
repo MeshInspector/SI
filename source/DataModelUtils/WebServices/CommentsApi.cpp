@@ -43,9 +43,9 @@ MR::Expected<MR::WebRequest> sCommentsRequest(
     return req;
 }
 
-MR::Expected<WebServices::CommentsPage> sParseCommentsPage( const Json::Value& resp )
+MR::Expected<WebServices::CommentsPage> sParseCommentsPage( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -82,9 +82,9 @@ MR::Expected<MR::WebRequest> sPostCommentRequest(
     return req;
 }
 
-MR::Expected<WebServices::CommentRecord> sParseComment( const Json::Value& resp )
+MR::Expected<WebServices::CommentRecord> sParseComment( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -128,9 +128,9 @@ MR::Expected<MR::WebRequest> sPostTagsRequest(
     return req;
 }
 
-MR::Expected<void> sParseTagsPosted( const Json::Value& resp )
+MR::Expected<void> sParseTagsPosted( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
     return WebServices::parseResponseWithRequiredCodes( resp, { 200, 201 } );
 }
 
@@ -139,12 +139,12 @@ MR::Expected<void> sParseTagsPosted( const Json::Value& resp )
 template <typename T>
 void sSendWithToken(
     std::function<MR::Expected<MR::WebRequest>( const std::string& accessToken )> makeRequest,
-    std::function<MR::Expected<T>( const Json::Value& resp )> parse,
+    std::function<MR::Expected<T>( const WebServices::Response& resp )> parse,
     std::function<void( const MR::Expected<T>& outcome )> onDone )
 {
     WebServices::sendRequestWithoutWaiting(
         std::move( makeRequest ), {},
-        [parse = std::move( parse ), onDone = std::move( onDone )]( const Json::Value& resp )
+        [parse = std::move( parse ), onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             // parsed for nobody too: what came is logged there
             const auto outcome = parse( resp );
@@ -256,7 +256,7 @@ MR::Expected<CommentRecord> modifyComment(
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -318,9 +318,9 @@ MR::Expected<bool> deleteComment( const std::string& codeCMSId, const std::strin
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
-    if ( resp["code"] != 204 )
+    if ( resp.code != 204 )
     {
         return MR::unexpected( "not valid response code" );
     }
@@ -398,7 +398,7 @@ MR::Expected<bool> deleteTags( const std::string& codeCMSId, const std::string& 
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCodes( resp, { 200, 204 } );
     if ( !parseRes )
@@ -426,7 +426,7 @@ MR::Expected<CommentTagItems> getTags( const std::string& codeCMSId, const std::
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = parseResponse( resp );
     if ( !parseRes.has_value() )

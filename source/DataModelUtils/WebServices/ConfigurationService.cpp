@@ -71,11 +71,11 @@ WebServices::ConfigService::ConfigurationAnswer sConfigurationAnswer(
 }
 
 MR::Expected<std::optional<WebServices::ConfigService::ConfigurationInfo>> sParseConfiguration(
-    const Json::Value& resp )
+    const WebServices::Response& resp )
 {
-    Logs::Sensitive::trace( "{}", resp.toStyledString() );
+    Logs::Sensitive::trace( "{}", resp.toString() );
     // the code is taken from the response itself: parseResponse turns it into a sentence and loses it
-    return sConfigurationAnswer( resp["code"].asInt(), WebServices::parseResponse( resp ) );
+    return sConfigurationAnswer( resp.code, WebServices::parseResponse( resp ) );
 }
 
 MR::Expected<std::optional<WebServices::ConfigService::ConfigurationInfo>> sGetEffectiveConfiguration(
@@ -95,7 +95,8 @@ void sGetEffectiveConfigurationAsync(
     // nobody waits for it in front of the screen: the frame of its answer is no activity of the user
     WebServices::sendRequestAsync(
         sEffectiveConfigurationRequest( appName, configName, maxVersion, token ), {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseConfiguration( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseConfiguration( resp ) ); } );
 }
 
 // One request about all @p configNames: each an item of its own, as sEffectiveConfigurationRequest asks about one
@@ -145,12 +146,12 @@ WebServices::ConfigService::ConfigurationAnswer sBulkItemAnswer( const Json::Val
 // or another environment, answers 404 or 405 to the whole - is an error as any other failure of the request: whoever
 // asked asks about each file by itself
 MR::Expected<std::vector<WebServices::ConfigService::ConfigurationAnswer>> sParseBulkConfigurations(
-    const Json::Value& resp, const std::vector<std::string>& configNames )
+    const WebServices::Response& resp, const std::vector<std::string>& configNames )
 {
-    Logs::Sensitive::trace( "{}", resp.toStyledString() );
+    Logs::Sensitive::trace( "{}", resp.toString() );
 
     // read before parseResponse, which turns the code into a sentence and loses it
-    if ( const auto code = resp["code"].asInt(); code == 404 || code == 405 )
+    if ( const auto code = resp.code; code == 404 || code == 405 )
         return MR::unexpected( std::string( "The configuration service has no bulk request" ) );
 
     const auto parsed = WebServices::parseResponse( resp );
@@ -401,7 +402,7 @@ void getConfigurationsAsync(
     // nobody waits for it in front of the screen: the frame of its answer is no activity of the user
     WebServices::sendRequestAsync(
         sBulkConfigurationsRequest( appName, configNames, maxVersion, token ), {},
-        [configNames, onDone = std::move( onDone )]( const Json::Value& resp )
+        [configNames, onDone = std::move( onDone )]( const WebServices::Response& resp )
         { onDone( sParseBulkConfigurations( resp, configNames ) ); } );
 }
 

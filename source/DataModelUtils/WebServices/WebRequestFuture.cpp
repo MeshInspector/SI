@@ -34,20 +34,15 @@ constexpr auto cPollGap = std::chrono::milliseconds( 50 );
 constexpr auto cConfirmGap = std::chrono::seconds( 1 );
 #endif // only the wasm wait below reads these four
 
-Json::Value sFailedResponse( const std::string& error )
+Response sFailedResponse( const std::string& error )
 {
-    Json::Value resp;
-    resp["code"] = 0; // the code parseResponse() reads as "the request did not happen"
-    resp["error"] = error;
-    return resp;
+    return { .error = error };
 }
 
 #ifdef __EMSCRIPTEN__
-Json::Value sGivenUpResponse( const std::string& error )
+Response sGivenUpResponse( const std::string& error )
 {
-    Json::Value resp = sFailedResponse( error );
-    resp["requestStillRunning"] = true;
-    return resp;
+    return { .error = error, .requestStillRunning = true };
 }
 #endif
 
@@ -60,7 +55,7 @@ bool sCanceled( const RequestWaitSettings& settings )
 // Answer known at once - request that cannot be made, token that cannot be had, caller that has cancelled - is handed
 // over with next command of main thread, never inside the call that asked. Its frame is no activity of user, as that
 // of a response is not. Application that is ending gets none
-void sAnswerLater( std::function<void( const Json::Value& response )> onResponse, Json::Value response )
+void sAnswerLater( std::function<void( const Response& response )> onResponse, Response response )
 {
     if ( !onResponse )
         return;
@@ -89,8 +84,8 @@ std::shared_ptr<std::atomic<bool>> sPingMainLoop()
 WebRequestFuture::WebRequestFuture( MR::WebRequest request, const bool wakeViewer /*= true*/ )
   : state_( std::make_shared<State>() )
 {
-    request.send(
-        [state = state_, wakeViewer]( const Json::Value& response )
+    request.send( fromJsonCallback(
+        [state = state_, wakeViewer]( const Response& response )
         {
             {
                 std::unique_lock lock( state->mutex );
@@ -102,20 +97,20 @@ WebRequestFuture::WebRequestFuture( MR::WebRequest request, const bool wakeViewe
             // to be sure that all handlers will receive the result, post one more event
             if ( wakeViewer )
                 Threading::MainThread::wake();
-        } );
+        } ) );
 }
 
-std::optional<Json::Value> WebRequestFuture::operator()()
+std::optional<Response> WebRequestFuture::operator()()
 {
     return execute_( true );
 }
 
-Json::Value WebRequestFuture::get()
+Response WebRequestFuture::get()
 {
     return *execute_( false );
 }
 
-std::optional<Json::Value> WebRequestFuture::execute_( bool async )
+std::optional<Response> WebRequestFuture::execute_( const bool async )
 {
     std::unique_lock lock( state_->mutex );
     if ( !state_->response && !async )
@@ -123,7 +118,7 @@ std::optional<Json::Value> WebRequestFuture::execute_( bool async )
     return state_->response;
 }
 
-Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSettings& settings )
+Response sendRequestAndWait( MR::WebRequest request, const RequestWaitSettings& settings )
 {
     if ( settings.timeoutMs )
         request.setTimeout( *settings.timeoutMs );
@@ -229,33 +224,28 @@ Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSetting
     request.setAsync( false );
 
     // shared, not captured by reference: the platform may answer after this function has returned
-    auto resp = std::make_shared<Json::Value>();
-    request.send( [resp]( const Json::Value& received ) { *resp = received; } );
-    if ( resp->isNull() )
+    auto resp = std::make_shared<std::optional<Response>>();
+    request.send( fromJsonCallback( [resp]( const Response& received ) { *resp = received; } ) );
+    if ( !*resp )
         return sFailedResponse( _tr( "The request got no response" ) );
-    return *resp;
+    return **resp;
 }
 
 void sendRequestAsync(
     MR::WebRequest request, const std::optional<int> timeoutMs,
-    std::function<void( const Json::Value& response )> onResponse )
+    std::function<void( const Response& response )> onResponse )
 {
     if ( timeoutMs )
         request.setTimeout( *timeoutMs );
     request.setAsync( true );
     // the command loop posts an event for the response, and nobody watches it: its frame is no activity
     Threading::notifyOwnEvent();
-    request.send(
-        [onResponse = std::move( onResponse )]( const Json::Value& response )
-        {
-            if ( onResponse )
-                onResponse( response );
-        } );
+    request.send( fromJsonCallback( std::move( onResponse ) ) );
 }
 
 void sendRequestWithoutWaiting(
     std::function<MR::Expected<MR::WebRequest>()> makeRequest, RequestWaitSettings settings,
-    std::function<void( const Json::Value& response )> onResponse )
+    std::function<void( const Response& response )> onResponse )
 {
 #ifdef __EMSCRIPTEN__
     // browser sends request without thread, both builds: it is made in place, and no worker is held for it
@@ -271,7 +261,7 @@ void sendRequestWithoutWaiting(
     Threading::runInBackground(
         [makeRequest = std::move( makeRequest ), settings = std::move( settings ), wakeViewer]()
         {
-            auto response = [&]() -> Json::Value
+            auto response = [&]() -> Response
             {
                 auto request = makeRequest();
                 if ( !request )
@@ -289,7 +279,7 @@ void sendRequestWithoutWaiting(
                 Threading::notifyOwnEvent();
             return response;
         },
-        [onResponse = std::move( onResponse )]( const Json::Value& response )
+        [onResponse = std::move( onResponse )]( const Response& response )
         {
             if ( onResponse )
                 onResponse( response );
@@ -298,8 +288,7 @@ void sendRequestWithoutWaiting(
 }
 
 void sendRequestWithoutWaiting(
-    MR::WebRequest request, RequestWaitSettings settings,
-    std::function<void( const Json::Value& response )> onResponse )
+    MR::WebRequest request, RequestWaitSettings settings, std::function<void( const Response& response )> onResponse )
 {
 #ifdef __EMSCRIPTEN__
     // the browser sends it asynchronously and answers through the command loop: no worker is held to wait for it.
@@ -316,7 +305,7 @@ void sendRequestWithoutWaiting(
     sendRequestAsync(
         std::move( request ), timeoutMs,
         [isCanceled = std::move( settings.isCanceled ),
-         onResponse = std::move( onResponse )]( const Json::Value& response )
+         onResponse = std::move( onResponse )]( const Response& response )
         {
             if ( !onResponse || Threading::stopRequested() )
                 return;
@@ -337,7 +326,7 @@ void sendRequestWithoutWaiting(
 
 void sendRequestWithoutWaiting(
     std::function<MR::Expected<MR::WebRequest>( const std::string& accessToken )> makeRequest,
-    RequestWaitSettings settings, std::function<void( const Json::Value& response )> onResponse )
+    RequestWaitSettings settings, std::function<void( const Response& response )> onResponse )
 {
 #ifdef __EMSCRIPTEN__
     // the token renewed without waiting, both builds, and the request made with it then sent from where it came

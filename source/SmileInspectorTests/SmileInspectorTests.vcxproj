@@ -154,6 +154,7 @@
     <ClCompile Include="RealGingivaDeformersTest.cpp" />
     <ClCompile Include="RequestedFilesOrderTest.cpp" />
     <ClCompile Include="SHA256FileTest.cpp" />
+    <ClCompile Include="ResponseTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="SmileInspectorTests.cpp" />
     <ClCompile Include="CollapseWaitsTest.cpp" />

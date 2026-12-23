@@ -2,6 +2,8 @@
 
 #include "../exports.h"
 
+#include "Response.h"
+
 #include "MRMesh/MRExpected.h"
 #include "MRPch/MRJson.h"
 #include "MRViewer/MRViewerFwd.h"
@@ -23,18 +25,18 @@ public:
 
     /// try to get response
     /// returns response value if it is available, or std::nullopt otherwise
-    [[nodiscard]] DATAMODELUTILS_API std::optional<Json::Value> operator()();
+    [[nodiscard]] DATAMODELUTILS_API std::optional<Response> operator()();
 
     /// get response; will wait for the response until it is available
-    DATAMODELUTILS_API Json::Value get();
+    DATAMODELUTILS_API Response get();
 private:
-    std::optional<Json::Value> execute_( bool async );
+    std::optional<Response> execute_( const bool async );
 private:
     struct State
     {
         std::mutex mutex;
         std::condition_variable cv;
-        std::optional<Json::Value> response;
+        std::optional<Response> response;
     };
     std::shared_ptr<State> state_;
 };
@@ -58,13 +60,11 @@ struct RequestWaitSettings
     bool wakeViewer = true;
 };
 
-/// Send the request and return its response. Off the main thread in the WASM build it goes asynchronously
-/// and is waited for: a synchronous request there freezes the browser, gets no timeout and, for a download,
-/// answers only after send() has returned. There the deadline is confirmed by the main loop, which delivers the
-/// response: while it stands still - background tab, sleeping laptop - the wait goes on. Elsewhere it stays
-/// synchronous. A response the wasm wait gave up on - deadline or isCanceled - carries "requestStillRunning": true:
-/// nothing stops the request itself, which may still write its output file.
-DATAMODELUTILS_API Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSettings& settings );
+/// Sends request and waits for response. Wasm, off main thread: sent asynchronously, as synchronous one freezes browser
+/// and gets no timeout; deadline counts only while main loop runs, so background tab or sleeping laptop is waited out.
+/// Response given up there, by deadline or isCanceled, has requestStillRunning: request goes on and may still write
+/// its output file. Elsewhere request is synchronous.
+DATAMODELUTILS_API Response sendRequestAndWait( MR::WebRequest request, const RequestWaitSettings& settings );
 
 /// Send the request asynchronously, for a caller that cannot or need not wait - the single threaded wasm build, whose
 /// only thread is the main one. @p onResponse gets the response on the main thread, through MR::CommandLoop, after
@@ -72,7 +72,7 @@ DATAMODELUTILS_API Json::Value sendRequestAndWait( MR::WebRequest request, const
 /// thread of its own for every such request
 DATAMODELUTILS_API void sendRequestAsync(
     MR::WebRequest request, const std::optional<int> timeoutMs,
-    std::function<void( const Json::Value& response )> onResponse = {} );
+    std::function<void( const Response& response )> onResponse = {} );
 
 /// The pair of sendRequestAndWait for a caller that does not wait: returns at once, and @p onResponse gets the
 /// response on the main thread. On the desktop a worker waits for it through sendRequestAndWait, and the request is
@@ -87,19 +87,18 @@ DATAMODELUTILS_API void sendRequestAsync(
 /// its response comes - a request sent cannot be stopped
 DATAMODELUTILS_API void sendRequestWithoutWaiting(
     std::function<MR::Expected<MR::WebRequest>()> makeRequest, RequestWaitSettings settings,
-    std::function<void( const Json::Value& response )> onResponse );
+    std::function<void( const Response& response )> onResponse );
 /// The same for a request made with the session's access token, handed to @p makeRequest, which builds it whole - the
 /// headers of MR::WebRequest are set all at once, so none is added after. The token is renewed without waiting in wasm,
 /// both builds, holding no worker (WebAuthorization::getAccessTokenAsync); the desktop renews it on the worker that
 /// waits for the request. A token that cannot be had answers as a failed response with its error
 DATAMODELUTILS_API void sendRequestWithoutWaiting(
     std::function<MR::Expected<MR::WebRequest>( const std::string& accessToken )> makeRequest,
-    RequestWaitSettings settings, std::function<void( const Json::Value& response )> onResponse );
+    RequestWaitSettings settings, std::function<void( const Response& response )> onResponse );
 /// The same for a request already made - one that carries no token of the session (a presigned url, a public
 /// endpoint, an authorization of its own): a token taken while making it on the main thread could have been renewed
 /// there synchronously. In wasm it goes by sendRequestAsync at once, holding no worker; the desktop waits on one
 DATAMODELUTILS_API void sendRequestWithoutWaiting(
-    MR::WebRequest request, RequestWaitSettings settings,
-    std::function<void( const Json::Value& response )> onResponse );
+    MR::WebRequest request, RequestWaitSettings settings, std::function<void( const Response& response )> onResponse );
 
 } // namespace WebServices

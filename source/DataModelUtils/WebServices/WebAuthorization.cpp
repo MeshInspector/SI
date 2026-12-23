@@ -88,11 +88,11 @@ WebServices::RequestWaitSettings sAuthWaitSettings()
 // where it freezes the browser, gets no timeout at all and, when the network drops, leaves its task
 // unfinished - the thread that sent it then waits forever. sendRequestAndWait goes asynchronously
 // there and gives up on its own deadline; on the desktop it stays synchronous, as it always was
-void sendAuthRequest( MR::WebRequest request, const MR::WebRequest::ResponseCallback& cb, const bool async )
+void sendAuthRequest( MR::WebRequest request, const WebServices::ResponseCallback& cb, const bool async )
 {
     if ( async )
     {
-        request.send( cb );
+        request.send( WebServices::fromJsonCallback( cb ) );
         return;
     }
 
@@ -164,9 +164,9 @@ struct PermissionsAnswer
     bool answered = false;
 };
 
-PermissionsAnswer sParsePermissions( const Json::Value& response )
+PermissionsAnswer sParsePermissions( const WebServices::Response& response )
 {
-    const auto parseRes = MR::parseResponse( response );
+    const auto parseRes = WebServices::parseResponse( response );
     if ( !parseRes )
         return { .permissions = MR::unexpected( parseRes.error() ) };
     if ( !parseRes->isObject() )
@@ -223,11 +223,11 @@ using PermissionsDone = std::function<void( MR::Expected<WebServices::WebAuthori
 // @p makeRequest only builds its request, and waits for nothing. On the desktop the next attempt is asked from the
 // callback while the server has not answered; wasm tries once (cAttemptsWithoutWaiting). @p onDone on the main thread
 void sRequestPermissionsAsync(
-    const char* what, PermissionsRequestMaker makeRequest, PermissionsDone onDone, const int attempt = 0,
+    const char* const what, PermissionsRequestMaker makeRequest, PermissionsDone onDone, const int attempt = 0,
     std::string errors = {} )
 {
     auto onResponse = [what, makeRequest, attempt, errors = std::move( errors ),
-                       onDone = std::move( onDone )]( const Json::Value& response ) mutable
+                       onDone = std::move( onDone )]( const WebServices::Response& response ) mutable
     {
         auto answer = sParsePermissions( response );
         if ( answer.permissions )
@@ -269,10 +269,10 @@ struct SignInAnswer
     bool networkError = false;
 };
 
-SignInAnswer sParseSignInAnswer( const Json::Value& response )
+SignInAnswer sParseSignInAnswer( const WebServices::Response& response )
 {
     SignInAnswer answer{ .tokens = WebServices::parseSignInResponse( response ) };
-    answer.networkError = response.isMember( "code" ) && response["code"].asInt() == 0;
+    answer.networkError = response.code == 0;
     if ( !answer.tokens )
         answer.sessionExpired = WebServices::isSessionExpiredError( answer.tokens.error() );
     return answer;
@@ -311,8 +311,8 @@ MR::WebRequest sJsonRequest( const std::string& path, const Json::Value& body, c
 }
 
 void sendJsonRequest(
-    const std::string& path, const Json::Value& body, const char* logName, MR::WebRequest::ResponseCallback cb,
-    const bool async )
+    const std::string& path, const Json::Value& body, const char* const logName,
+    const WebServices::ResponseCallback& cb, const bool async )
 {
     sendAuthRequest( sJsonRequest( path, body, logName ), cb, async );
 }
@@ -331,7 +331,7 @@ MR::WebRequest signInTokenRequest( const std::string& refreshToken, const std::s
 }
 
 void signInEmail(
-    const std::string& email, const std::string& password, MR::WebRequest::ResponseCallback cb, const bool async )
+    const std::string& email, const std::string& password, const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -350,11 +350,11 @@ void signOut( const std::string& refreshToken, const std::string& clientId )
     if ( !clientId.empty() )
         body["clientId"] = clientId;
 
-    sendJsonRequest( "/auth/logout", body, "signOut", []( const Json::Value& ) {}, true );
+    sendJsonRequest( "/auth/logout", body, "signOut", []( const WebServices::Response& ) {}, true );
 }
 
 void signUp(
-    const std::string& email, const std::string& password, MR::WebRequest::ResponseCallback cb, const bool async )
+    const std::string& email, const std::string& password, const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -364,7 +364,7 @@ void signUp(
 }
 
 void confirmSignUp(
-    const std::string& email, const std::string& code, MR::WebRequest::ResponseCallback cb, const bool async )
+    const std::string& email, const std::string& code, const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -373,7 +373,7 @@ void confirmSignUp(
     sendJsonRequest( "/auth/signup/confirm", body, "confirmSignUp", cb, async );
 }
 
-void resendConfirmationCode( const std::string& email, MR::WebRequest::ResponseCallback cb, const bool async )
+void resendConfirmationCode( const std::string& email, const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -381,7 +381,7 @@ void resendConfirmationCode( const std::string& email, MR::WebRequest::ResponseC
     sendJsonRequest( "/auth/signup/resend", body, "resendConfirmationCode", cb, async );
 }
 
-void forget( const std::string& email, MR::WebRequest::ResponseCallback cb, const bool async )
+void forget( const std::string& email, const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -390,8 +390,8 @@ void forget( const std::string& email, MR::WebRequest::ResponseCallback cb, cons
 }
 
 void confirmForget(
-    const std::string& email, const std::string& password, const std::string& code, MR::WebRequest::ResponseCallback cb,
-    const bool async )
+    const std::string& email, const std::string& password, const std::string& code,
+    const WebServices::ResponseCallback& cb, const bool async )
 {
     Json::Value body;
     body["login"] = email;
@@ -406,7 +406,7 @@ void confirmForget(
 namespace WebServices
 {
 
-MR::Expected<SignInTokens> parseSignInResponse( const Json::Value& response )
+MR::Expected<SignInTokens> parseSignInResponse( const WebServices::Response& response )
 {
     const auto parseRes = parseResponse( response );
     if ( !parseRes.has_value() )
@@ -1442,7 +1442,8 @@ void WebAuthorization::requestAccessTokenAsync_( SignInAttempt state, AccessToke
     auto request = AuthApi::signInTokenRequest( state.refreshToken, state.clientId );
     WebServices::sendRequestWithoutWaiting(
         std::move( request ), sAuthWaitSettings(),
-        [this, state = std::move( state ), onDone = std::move( onDone )]( const Json::Value& response ) mutable
+        [this, state = std::move( state ),
+         onDone = std::move( onDone )]( const WebServices::Response& response ) mutable
         {
             // signed out or in as somebody else meanwhile: neither its refusal nor its network error is of the session
             if ( !isSessionToken_( state.refreshToken ) )
@@ -1601,40 +1602,36 @@ int WebAuthorization::Token::expiredInMs() const
 }
 
 void signInEmail(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async )
+    const std::string& email, const std::string& password, const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::signInEmail( email, password, cb, async );
 }
 
 void signUp(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async )
+    const std::string& email, const std::string& password, const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::signUp( email, password, cb, async );
 }
 
 void confirmSignUp(
-    const std::string& email, const std::string& code, std::function<void( const Json::Value& response )> cb,
-    const bool async )
+    const std::string& email, const std::string& code, const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::confirmSignUp( email, code, cb, async );
 }
 
-void resendConfirmationCode(
-    const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async )
+void resendConfirmationCode( const std::string& email, const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::resendConfirmationCode( email, cb, async );
 }
 
-void forget( const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async )
+void forget( const std::string& email, const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::forget( email, cb, async );
 }
 
 void confirmForget(
     const std::string& email, const std::string& password, const std::string& code,
-    std::function<void( const Json::Value& response )> cb, const bool async )
+    const WebServices::ResponseCallback& cb, const bool async )
 {
     AuthApi::confirmForget( email, password, code, cb, async );
 }

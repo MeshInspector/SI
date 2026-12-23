@@ -1,6 +1,8 @@
 #pragma once
 #include "../exports.h"
 
+#include "Response.h"
+
 #include "MRMesh/MRExpected.h"
 #include "MRMesh/MRMatrix4.h"
 #include "MRMesh/MRVector3.h"
@@ -21,36 +23,8 @@ public:
     DATAMODELUTILS_API explicit RequestSync( std::string url, int timeoutMs = cDefaultTimeoutMs );
     MR::WebRequest request;
 
-    DATAMODELUTILS_API Json::Value post();
-    DATAMODELUTILS_API Json::Value get();
-
-    // returns "status_code" from response or 0 in case is it's impossible
-    static int responseCode( const Json::Value& resp )
-    {
-        const std::string statusTag = "status_code";
-        if ( resp[statusTag] && resp[statusTag].isInt() )
-            return resp[statusTag].asInt();
-
-        return 0;
-    }
-
-    static bool checkResponseStatus( const Json::Value& resp )
-    {
-        // assume any 2XX code is Ok
-        if ( ( responseCode( resp ) / 100 ) * 100 == 200 )
-            return true;
-
-        return false;
-    }
-
-    static std::string content( const Json::Value& resp )
-    {
-        const std::string contentTag = "text";
-        if ( resp[contentTag] && resp[contentTag].isString() )
-            return resp[contentTag].asString();
-
-        return "";
-    }
+    DATAMODELUTILS_API Response post();
+    DATAMODELUTILS_API Response get();
 private:
     int timeoutMs_ = cDefaultTimeoutMs;
 };
