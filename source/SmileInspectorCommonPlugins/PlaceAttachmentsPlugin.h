@@ -187,8 +187,6 @@ private:
     void drawAttachmentChecksButton_( const std::shared_ptr<DataModel::Attachment>& attachment );
     // The checks of the attachment whose button was clicked last, drawn after the table
     void drawAttachmentChecksPopup_();
-    // The tooth, the explanation mark, the close cross and the type of the attachment
-    void drawAttachmentChecksPopupHeader_( const DataModel::Attachment& attachment );
     void drawAttachmentChecksPopupContent_( const std::shared_ptr<DataModel::Attachment>& attachment );
     // Gives the checks to the attachment, or to all of its shape, as one undo
     void applyAttachmentChecks_(

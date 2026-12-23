@@ -13472,8 +13472,167 @@ msgstr ""
 "- «Применить ко всем аттачментам этой формы» задаёт эти проверки всем аттачментам кейса той же формы.\n"
 "- Изменение отменяется через «Отменить»."
 
-msgid "Default checks:"
-msgstr "Проверки по умолчанию:"
+msgid "Close the case to edit attachment libraries."
+msgstr "Закройте кейс, чтобы редактировать библиотеки аттачментов."
+
+msgid "Unsaved changes"
+msgstr "Несохранённые изменения"
+
+msgid "Close the editor and lose them?"
+msgstr "Закрыть редактор и потерять их?"
+
+msgid "Close anyway"
+msgstr "Всё равно закрыть"
+
+msgid "Folder"
+msgstr "Папка"
+
+msgid "Zip"
+msgstr "Zip"
+
+msgid "Save library"
+msgstr "Сохранить библиотеку"
+
+msgid "The library the application uses by default."
+msgstr "Библиотека, которую приложение использует по умолчанию."
+
+msgid "The library is edited in its own folder already."
+msgstr "Библиотека уже редактируется в своей папке."
+
+msgid "Name"
+msgstr "Имя"
+
+msgid "Volume modification"
+msgstr "Изменение объёма"
+
+msgid "B"
+msgstr "Б"
+
+msgid "V"
+msgstr "О"
+
+msgid "Chk"
+msgstr "Пр."
+
+msgid "Basis: + the shape has one, - it is placed as its mesh stands."
+msgstr "Базис: + у формы он есть, - форма ставится так, как стоит её меш."
+
+msgid "Volume modification: + additive, - subtractive, 0 nothing."
+msgstr "Изменение объёма: + добавление, - вычитание, 0 без изменения."
+
+msgid "What the library was opened from."
+msgstr "Откуда открыта библиотека."
+
+msgid "Copy the path of the library"
+msgstr "Скопировать путь к библиотеке"
+
+msgid "The folder of the shape inside the library, a library of its own in the application; a new one is made. Empty for the root of the library, which a zip keeps in a folder named after it."
+msgstr "Папка формы внутри библиотеки; в приложении это отдельная библиотека. Новая папка создаётся. Пусто - корень библиотеки, который zip хранит в папке с его именем."
+
+msgid "The name is empty or holds a character a file name cannot."
+msgstr "Имя пустое или содержит символ, недопустимый в имени файла."
+
+msgid "The folder must lie inside the library."
+msgstr "Папка должна быть внутри библиотеки."
+
+msgid "Rename / move"
+msgstr "Переименовать / переместить"
+
+msgid "Renames the mesh and its json, and moves them to the folder above."
+msgstr "Переименовывает меш и его json и перемещает их в указанную папку."
+
+msgid "Default checks of the shape {}"
+msgstr "Проверки по умолчанию формы {}"
+
+msgid "Folder: {}"
+msgstr "Папка: {}"
+
+msgid "Cannot move {}: {}"
+msgstr "Не удалось переместить {}: {}"
+
+msgid "Nothing changed since the shape was saved."
+msgstr "С последнего сохранения форма не менялась."
+
+msgid "Type another name or folder first."
+msgstr "Сначала введите другое имя или папку."
+
+msgid "{} is moved without its json, which stays as {}: {}"
+msgstr "{} перемещён без своего json, который остался как {}: {}"
+
+msgid "none"
+msgstr "нет"
+
+msgid "{} of {}"
+msgstr "{} из {}"
+
+msgid "No checks for an attachment of this shape."
+msgstr "Для аттачмента этой формы проверок нет."
+
+msgid "Every check applies to an attachment of this shape."
+msgstr "К аттачменту этой формы применяются все проверки."
+
+msgid "Switched off for an attachment of this shape:{}"
+msgstr "Отключено для аттачмента этой формы:{}"
+
+msgid "Default checks: how many of them apply. The icon is orange when some are switched off, and crossed out when the shape takes no checks."
+msgstr "Проверки по умолчанию: сколько из них применяется. Значок оранжевый, если часть отключена, и перечёркнут, если у формы нет проверок."
+
+msgid "Default checks: {}"
+msgstr "Проверки по умолчанию: {}"
+
+msgid "Set up"
+msgstr "Настроить"
+
+msgid "Which checks an attachment of this shape starts with when it is placed."
+msgstr "С какими проверками аттачмент этой формы ставится на зуб."
+
+msgid "Deletes the shape from the library: its mesh and its json."
+msgstr "Удаляет форму из библиотеки: её меш и json."
+
+msgid "The library is in a temporary folder: the shape is gone from it once it is saved."
+msgstr "Библиотека во временной папке: форма исчезнет из неё при сохранении."
+
+msgid "The library is edited in its own folder: the files are deleted from the disk for good."
+msgstr "Библиотека редактируется в своей папке: файлы будут удалены с диска безвозвратно."
+
+msgid "Delete the shape"
+msgstr "Удаление формы"
+
+msgid "Delete {} from the library?"
+msgstr "Удалить {} из библиотеки?"
+
+msgid "Cannot delete {}: {}"
+msgstr "Не удалось удалить {}: {}"
+
+msgid "Add attachment to library"
+msgstr "Добавить аттачмент в библиотеку"
+
+msgid "Copies the mesh, and the json beside it if there is one, into the library. Without a library open, a new one is started in a temporary folder."
+msgstr "Копирует меш в библиотеку вместе с json рядом с ним, если он есть. Если библиотека не открыта, создаётся новая во временной папке."
+
+msgid "Copies the library into an empty folder and goes on editing it there."
+msgstr "Копирует библиотеку в пустую папку, и дальнейшее редактирование идёт уже там."
+
+msgid "The library is in a temporary folder: save it to a zip or a folder to keep the changes."
+msgstr "Библиотека во временной папке: чтобы не потерять изменения, сохраните её в zip или в папку."
+
+msgid "No attachment meshes in the library yet."
+msgstr "В библиотеке пока нет мешей аттачментов."
+
+msgid "Library"
+msgstr "Библиотека"
+
+msgid "Basis"
+msgstr "Базис"
+
+msgid "Attachment: {}"
+msgstr "Аттачмент: {}"
+
+msgid "No basis yet: the shape is placed as its mesh stands."
+msgstr "Базиса пока нет: форма ставится так, как лежит её меш."
+
+msgid "Revert"
+msgstr "Отменить изменения"
 
 msgid "The checks an attachment of this shape starts with when it is placed; Place Attachments can change them for each attachment. A check runs only when it is also switched on in the Checks tab of Place Attachments."
 msgstr "Проверки, с которыми аттачмент этой формы ставится на зуб; в расстановке аттачментов их можно изменить для каждого аттачмента. Проверка выполняется, только если она включена и на вкладке «Проверки» расстановки аттачментов."
@@ -13481,5 +13640,56 @@ msgstr "Проверки, с которыми аттачмент этой фор
 msgid "No checks for this shape"
 msgstr "Без проверок для этой формы"
 
+msgid "The changes of the attachment {} are not saved."
+msgstr "Изменения аттачмента {} не сохранены."
+
+msgid "The library is in a temporary folder, and its changes are not saved to a zip or a folder."
+msgstr "Библиотека во временной папке, и её изменения не сохранены в zip или в папку."
+
+msgid "Go on and lose them?"
+msgstr "Продолжить и потерять их?"
+
+msgid "Lose them"
+msgstr "Потерять"
+
+msgid "Cannot create a temporary folder."
+msgstr "Не удаётся создать временную папку."
+
+msgid "Cannot unpack {}: {}"
+msgstr "Не удаётся распаковать {}: {}"
+
+msgid "The default attachments library {} is not available."
+msgstr "Библиотека аттачментов по умолчанию {} недоступна."
+
+msgid "{} is not a mesh."
+msgstr "{} - не меш."
+
+msgid "New library"
+msgstr "Новая библиотека"
+
+msgid "The library already has {}."
+msgstr "В библиотеке уже есть {}."
+
+msgid "Cannot copy {} into the library: {}"
+msgstr "Не удаётся скопировать {} в библиотеку: {}"
+
+msgid "Cannot prepare the zip: {}"
+msgstr "Не удаётся подготовить zip: {}"
+
+msgid "Cannot write {}: {}"
+msgstr "Не удаётся записать {}: {}"
+
+msgid "The library is saved to {}"
+msgstr "Библиотека сохранена в {}"
+
+msgid "Pick an empty folder: the library is copied into it."
+msgstr "Выберите пустую папку: библиотека копируется в неё."
+
+msgid "Cannot copy the library into {}: {}"
+msgstr "Не удаётся скопировать библиотеку в {}: {}"
+
 msgid "Cannot load {}: {}"
 msgstr "Не удаётся загрузить {}: {}"
+
+msgid "Cannot write {}"
+msgstr "Не удаётся записать {}"
