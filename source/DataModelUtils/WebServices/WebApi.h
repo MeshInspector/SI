@@ -55,8 +55,10 @@ private:
     int timeoutMs_ = cDefaultTimeoutMs;
 };
 
-DATAMODELUTILS_API RequestSync makeAuthorizedRequest(
-    const std::string& url, int timeoutMs, const std::unordered_map<std::string, std::string>& extraHeaders = {} );
+// Request with access token of session; no token, web authorization off included, is error and nothing is sent
+DATAMODELUTILS_API MR::Expected<RequestSync> makeAuthorizedRequest(
+    const std::string& url, const int timeoutMs,
+    const std::unordered_map<std::string, std::string>& extraHeaders = {} );
 
 // workflow-jobs-service keeps a job's scans and result in the CMS case, so a local case has none to give
 MR::Expected<std::string> caseCodeForAiJob();
@@ -232,6 +234,6 @@ private:
     Id jobId_;
     int timeout_ = 1000; // msec
 
-    RequestSync prepareRequest( const std::string& urlPath, bool useJobId = true );
+    MR::Expected<RequestSync> prepareRequest_( const std::string& urlPath, const bool useJobId = true );
 };
 } // namespace WebServices
