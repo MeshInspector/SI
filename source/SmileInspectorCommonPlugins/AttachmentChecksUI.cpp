@@ -1,9 +1,12 @@
 #include "AttachmentChecksUI.h"
 
 #include "SIUIElements.h"
+#include "UIStyleGuards.h"
 #include "UIUtils.h"
 
 #include "DataModelUtils/AttachmentsCorrectness.h"
+
+#include "MRViewer/MRRibbonConstants.h"
 
 namespace AttachmentChecksUI
 {
@@ -79,6 +82,79 @@ bool drawCheckExceptions( DataModel::AttachmentCheckExceptions& exceptions, cons
     }
     ImGui::EndDisabled();
     return changed;
+}
+
+static const char* sChecksButtonStyle( const DataModel::AttachmentCheckExceptions& exceptions )
+{
+    if ( exceptions.noChecks() )
+        return SI::UI::cAttachmentChecksButtonNoChecksStyle;
+    return exceptions.any() ? SI::UI::cAttachmentChecksButtonSomeOffStyle : SI::UI::cAttachmentChecksButtonStyle;
+}
+
+bool drawChecksButton(
+    const DataModel::AttachmentCheckExceptions& exceptions, const char* id, const float size,
+    const std::string& tooltip )
+{
+    const char* buttonStyle = sChecksButtonStyle( exceptions );
+    // the flat style of an icon instead of the frame of a dialog button
+    HelpersUI::WithStyle iconButtonStyle( buttonStyle );
+    return ImGuiHelpers::buttonIconicSvg(
+        exceptions.noChecks() ? SI::UI::cAttachmentChecksOffIcon : SI::UI::cAttachmentChecksIcon, { size, size }, id,
+        { size, size },
+        { .tooltip = tooltip.c_str(),
+          .iconColor = SI::UI::styleColor( buttonStyle, HelpersUI::Style::iconColorKey ) } );
+}
+
+int appliedCheckCount( const DataModel::AttachmentCheckExceptions& exceptions )
+{
+    if ( exceptions.noChecks() )
+        return 0;
+    return int( std::ranges::count_if(
+        DataModel::cAttachmentChecks,
+        [&exceptions]( const DataModel::AttachmentCheck check ) { return !exceptions.isSwitchedOff( check ); } ) );
+}
+
+bool drawChecksIconWithCount( const DataModel::AttachmentCheckExceptions& exceptions, const float size )
+{
+    const MR::Color tint = SI::UI::styleColor( sChecksButtonStyle( exceptions ), HelpersUI::Style::iconColorKey );
+    const ImVec2 corner = ImGui::GetCursorScreenPos();
+    const auto image = ImGuiHelpers::loadIconSVG(
+        exceptions.noChecks() ? SI::UI::cAttachmentChecksOffIcon : SI::UI::cAttachmentChecksIcon, { size, size },
+        tint );
+    if ( image )
+        ImGui::Image( *image, { size, size } );
+    else
+        ImGui::Dummy( { size, size } );
+    ImGui::SameLine( 0.f, ImGui::GetStyle().ItemInnerSpacing.x );
+    ImGui::TextUnformatted( std::to_string( appliedCheckCount( exceptions ) ).c_str() );
+    // asked of the mouse: a picture and a text are no items ImGui hovers under a selectable row
+    return ImGui::IsMouseHoveringRect( corner, ImGui::GetItemRectMax() );
+}
+
+bool beginChecksWindow(
+    const char* popupId, const std::string& title, const char* explanation, const std::string& subtitle )
+{
+    if ( !ImGui::BeginPopup( popupId ) )
+        return false;
+
+    ImGui::TextUnformatted( title.c_str() );
+    ImGui::SameLine();
+    SI::UI::infoImageWithTooltip( explanation );
+
+    // read after SameLine: past an item the cursor already stands on the next line, at the left edge
+    ImGui::SameLine();
+    const float closeButtonWidth = MR::StyleConsts::Modal::exitBtnSize * MR::UI::scale();
+    ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), ImGui::GetWindowContentRegionMax().x - closeButtonWidth ) );
+    ImGui::ModalExitButton();
+
+    SI::UI::hintText( subtitle );
+    SI::UI::separator( true );
+    return true;
+}
+
+void endChecksWindow()
+{
+    ImGui::EndPopup();
 }
 
 } // namespace AttachmentChecksUI

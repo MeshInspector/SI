@@ -206,13 +206,6 @@ std::string sAttachmentChecksExplanation()
         "- A change is undone with Undo." );
 }
 
-const char* sChecksButtonStyle( const DataModel::AttachmentCheckExceptions& exceptions )
-{
-    if ( exceptions.noChecks() )
-        return SI::UI::cAttachmentChecksButtonNoChecksStyle;
-    return exceptions.any() ? SI::UI::cAttachmentChecksButtonSomeOffStyle : SI::UI::cAttachmentChecksButtonStyle;
-}
-
 bool sCheckChoiceCombo(
     const char* label, const std::string& firstChoice, const std::string& secondChoice, const char* tooltip,
     bool& firstChosen )
@@ -2314,19 +2307,8 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentRow_(
 void PlaceAttachmentsPlugin::drawAttachmentChecksButton_( const std::shared_ptr<DataModel::Attachment>& attachment )
 {
     const DataModel::AttachmentCheckExceptions& exceptions = attachment->getCheckExceptions();
-    const float buttonSize = sCopyButtonSize();
-    const char* buttonStyle = sChecksButtonStyle( exceptions );
-    bool clicked = false;
-    {
-        // An icon inside a table cell: the flat style instead of the dialog button frame
-        HelpersUI::WithStyle iconButtonStyle( buttonStyle );
-        clicked = ImGuiHelpers::buttonIconicSvg(
-            exceptions.noChecks() ? SI::UI::cAttachmentChecksOffIcon : SI::UI::cAttachmentChecksIcon,
-            { buttonSize, buttonSize }, "##AttachmentChecks", { buttonSize, buttonSize },
-            { .tooltip = sChecksButtonTooltip( exceptions ).c_str(),
-              .iconColor = SI::UI::styleColor( buttonStyle, HelpersUI::Style::iconColorKey ) } );
-    }
-    if ( clicked )
+    if ( AttachmentChecksUI::drawChecksButton(
+             exceptions, "##AttachmentChecks", sCopyButtonSize(), sChecksButtonTooltip( exceptions ) ) )
     {
         checksPopupAttachment_ = attachment;
         openChecksPopup_ = true;
@@ -2342,47 +2324,31 @@ void PlaceAttachmentsPlugin::drawAttachmentChecksPopup_()
         ImGui::OpenPopup( cPopupId );
         openChecksPopup_ = false;
     }
-    if ( !ImGui::BeginPopup( cPopupId ) )
-        return;
 
     // the history keeps an attachment that undo took away alive, so being alive is not enough
     const auto attachment = checksPopupAttachment_.lock();
     const bool attachmentPlaced = attachment &&
         std::ranges::any_of( placedAttachments_, [&attachment]( const PlacedAttachmentData& placed )
                              { return placed.attachment.lock() == attachment; } );
+    const std::string title = attachmentPlaced
+        ? fmt::format( f_tr( "Checks of the attachment on tooth {}" ), toString( sAttachmentToothId( *attachment ) ) )
+        : std::string();
+    const std::string subtitle = attachmentPlaced
+        ? fmt::format(
+              f_tr( "Attachment type: {} (library {})" ), attachment->getShapeName(), attachment->getLibraryName() )
+        : std::string();
+    if ( !AttachmentChecksUI::beginChecksWindow( cPopupId, title, sAttachmentChecksExplanation().c_str(), subtitle ) )
+        return;
     if ( attachmentPlaced )
         drawAttachmentChecksPopupContent_( attachment );
     else
         ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
-}
-
-void PlaceAttachmentsPlugin::drawAttachmentChecksPopupHeader_( const DataModel::Attachment& attachment )
-{
-    ImGui::TextUnformatted(
-        fmt::format( f_tr( "Checks of the attachment on tooth {}" ), toString( sAttachmentToothId( attachment ) ) )
-            .c_str() );
-    ImGui::SameLine();
-    SI::UI::infoImageWithTooltip( sAttachmentChecksExplanation().c_str() );
-
-    const float closeButtonWidth = MR::StyleConsts::Modal::exitBtnSize * MR::UI::scale();
-    ImGui::SameLine(
-        std::max(
-            ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x,
-            ImGui::GetWindowContentRegionMax().x - closeButtonWidth ) );
-    ImGui::ModalExitButton();
-
-    SI::UI::hintText(
-        fmt::format(
-            f_tr( "Attachment type: {} (library {})" ), attachment.getShapeName(), attachment.getLibraryName() ) );
-    SI::UI::separator( true );
+    AttachmentChecksUI::endChecksWindow();
 }
 
 void PlaceAttachmentsPlugin::drawAttachmentChecksPopupContent_(
     const std::shared_ptr<DataModel::Attachment>& attachment )
 {
-    drawAttachmentChecksPopupHeader_( *attachment );
-
     const std::string editingDisableReason = attachmentEditingDisableReason_();
     ImGui::BeginDisabled( !editingDisableReason.empty() );
     DataModel::AttachmentCheckExceptions exceptions = attachment->getCheckExceptions();

@@ -15,6 +15,29 @@
 namespace
 {
 
+// The reflection throws on a field it cannot read: a bad block leaves the shape with the default parameters
+DataModel::VolumeModificationParams sReadVolumeModificationParams(
+    const Json::Value& paramsJson, const std::filesystem::path& jsonPath )
+{
+    DataModel::VolumeModificationParams params;
+#ifndef __EMSCRIPTEN__
+    try
+#endif
+    {
+        MLHelpers::JsonReflection::deserializeObject( params, paramsJson );
+    }
+#ifndef __EMSCRIPTEN__
+    catch ( const std::exception& e )
+    {
+        Logs::warn(
+            "Attachments library json: the volume parameters of {} are not read: {}",
+            PathUtils::pathToString( jsonPath ), e.what() );
+        params = {};
+    }
+#endif
+    return params;
+}
+
 std::vector<std::shared_ptr<DataModel::AttachmentsLibrary>> sCollectShapesRecursive(
     const std::filesystem::path& folder, const std::string& baseName )
 {
@@ -78,17 +101,16 @@ std::vector<std::shared_ptr<DataModel::AttachmentsLibrary>> sCollectShapesRecurs
                         // We do not need to remember it in the shape.
                         // Just correctly oriented mesh is what we need.
                         loadedMesh->transform( xf );
-
-                        // Other params from json
-                        MLHelpers::JsonReflection::deserializeObject( params, root[VOLUME_MODIFICATION_PARAMS] );
                     }
                     else
                     {
-                        // 09.07.2025 updated library json, else branch can be deleted soon.
-                        Logs::warn(
-                            "Attachments library json has no basis, it predates the 09.07.2025 format: {}",
+                        Logs::info(
+                            "Attachments library json has no basis, the mesh is taken as it stands: {}",
                             PathUtils::pathToString( path ) );
                     }
+                    // the library editor writes them for a shape without a basis as well
+                    if ( root.isMember( VOLUME_MODIFICATION_PARAMS ) )
+                        params = sReadVolumeModificationParams( root[VOLUME_MODIFICATION_PARAMS], path );
                 }
 
                 std::shared_ptr<DataModel::AttachmentShape> shape = std::make_shared<DataModel::AttachmentShape>();
