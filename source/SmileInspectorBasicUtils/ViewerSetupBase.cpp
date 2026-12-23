@@ -26,6 +26,8 @@ public:
     void wake() override { MR::Viewer::instanceRef().postEmptyEvent(); }
 
     bool isMainThread() const override { return MR::CommandLoop::getMainThreadId() == std::this_thread::get_id(); }
+
+    bool drawsWindow() const override { return true; }
 };
 
 } // namespace
@@ -35,7 +37,7 @@ namespace AppUtils
 
 ViewerSetupBase::ViewerSetupBase()
 {
-    Threading::installMainLoop( std::make_unique<ViewerMainLoop>() );
+    Threading::installMainLoop( std::make_shared<ViewerMainLoop>() );
 }
 
 } // namespace AppUtils

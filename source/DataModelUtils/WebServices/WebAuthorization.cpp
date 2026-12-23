@@ -107,7 +107,7 @@ int sAttemptsHere()
 #ifdef __EMSCRIPTEN__
     const bool drawsWindow = Threading::isSingleThread() || Threading::isMainThread();
 #else
-    const bool drawsWindow = Threading::MainThread::viewer().isLoopRunning() && Threading::isMainThread();
+    const bool drawsWindow = Threading::MainThread::viewer().drawsWindow() && Threading::isMainThread();
 #endif
     return drawsWindow ? 1 : cCountOfRequestsAttempts;
 }

@@ -293,8 +293,10 @@ std::string signInRefusedReason()
     return {};
 }
 
-Loop::Loop() : mainThread_( Threading::MainThread::ownQueue() )
-{}
+Loop::Loop() : queue_( std::make_shared<Threading::QueueMainLoop>() )
+{
+    Threading::installMainLoop( queue_ );
+}
 
 MR::Expected<void> Loop::runUntil(
     const std::function<bool()>& done, const std::optional<std::chrono::milliseconds> timeout )
@@ -306,7 +308,7 @@ MR::Expected<void> Loop::runUntil(
             return MR::unexpected(
                 fmt::format(
                     "did not end in {} s", std::chrono::duration_cast<std::chrono::seconds>( *timeout ).count() ) );
-        mainThread_.drain( std::chrono::milliseconds( 100 ) );
+        queue_->drain( std::chrono::milliseconds( 100 ) );
     }
     return {};
 }

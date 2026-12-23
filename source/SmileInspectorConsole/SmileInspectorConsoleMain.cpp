@@ -5,7 +5,6 @@
 #include "DataModelUtils/Console/ConsoleRun.h"
 #include "DataModelUtils/Console/ConsoleScenario.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
-#include "DataModelUtils/Threading.h"
 
 #include "Settings/AppConfig.h"
 
@@ -188,9 +187,6 @@ void sSetupConsoleEnvironment(
     int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel,
     const Json::Value& taskConfig )
 {
-    // no viewer and no loop of it: this thread is the main one, and a command left for that loop is refused
-    Threading::setMainThreadWithoutLoop();
-
     std::vector<std::string> configFiles = { "GeneralConfig.json", "SmileInspectorConsoleConfig.json" };
     if ( !configDir.empty() )
     {
@@ -331,6 +327,8 @@ int main( int argc, char** argv )
     if ( const auto finished = ConsoleTask::finishRunArgs( runArgs, readHostTask ); !finished )
         return sUsageError( finished.error() );
 
+    // loop of main thread before anything is posted to it: setup starts services that do
+    ConsoleTask::Loop loop;
     sSetupConsoleEnvironment( argc, argv, host.configDir, host.logLevel, ConsoleTask::runConfig() );
-    return static_cast<int>( SmileInspectorConsole::runScenario( std::move( runArgs.request ) ) );
+    return static_cast<int>( SmileInspectorConsole::runScenario( std::move( runArgs.request ), loop ) );
 }
