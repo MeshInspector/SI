@@ -4,22 +4,6 @@
     "UseDocking": false,
     "NewCase": {
       "keepOriginalScansInCase": true
-    },
-    "personal": {
-      "InitialScansCleanUp": {
-        "applyByDefault": true,
-        "siFixIterations": 10,
-        "fixTunnelsIterations": 3,
-        "maxTunnelLength": 50.0,
-        "expandTunnelArea": 1,
-        "MaximumTriangleAspectRatioIfDecimate": 5.0,
-        "MaximumTrianglesNumberPerScanPerCaseType": [
-          [ "Orthodontical", 100000 ],
-          [ "Retainer", 100000 ],
-          [ "Nightguards", 100000 ],
-          [ "Veneer", 100000 ]
-        ]
-      }
     }
   }
 }
