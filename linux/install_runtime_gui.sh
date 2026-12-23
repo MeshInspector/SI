@@ -14,9 +14,10 @@ if [ "$(id -u)" -eq 0 ]; then
     sudo() { "$@"; }
 fi
 sudo apt-get update
+# Without Recommends: only what the binaries load - no Vulkan drivers, icon themes or systemd in an image.
 
 # OpenGL
-sudo apt-get install -y \
+sudo apt-get install -y --no-install-recommends \
     libgl1 libglx0 libopengl0 libegl1 libglvnd0
 
 echo ""

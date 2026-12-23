@@ -1,8 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
-
 #include "Utils/CaseType.h"
 
 #include <functional>
@@ -28,16 +26,16 @@ enum class CaseStatusApproval
 
 DATAMODELUTILS_API std::string getCaseStatusAsString( const CaseStatus caseStatus );
 DATAMODELUTILS_API CaseStatus getCaseStatusByString( const std::string& caseStatus );
+// Status of case card: NEW, or none - never saved in CMS, its case is made of its scans
+DATAMODELUTILS_API bool isNewCase( const std::optional<std::string>& status );
 DATAMODELUTILS_API std::string getCaseStatusApprovalAsString( const CaseStatusApproval caseStatus );
 DATAMODELUTILS_API CaseStatusApproval getCaseStatusApprovalByString( const std::string& caseStatus );
-// A worker: hands the opened CMS case back as finished, as an unattended service ends its work - charges the export
-// billed as @p billedAs (no charge without it), saves the case to the CMS, sets it DONE and unlocks it; a failed charge
-// keeps it locked for a retry. The network is waited for on the worker; the case is read and told it was saved only
-// through @p mainThread, so a console passes a MainThread of its own instead of the viewer's command loop.
-// @p updatePermissions asks the permissions again after the charge, which may take one away - for whoever goes on
-// working, not a console that exits
+// Worker: hands opened CMS case back - charges export billed as @p billedAs (none without it), saves case to CMS,
+// sets it @p status, with @p unlock unlocks it; failed charge keeps it locked for retry. Case is read on main
+// thread.
+// @p updatePermissions asks permissions again after charge - for whoever goes on working, not console that exits
 DATAMODELUTILS_API MR::Expected<void> completeCaseInCmsSync(
-    const std::optional<Utils::CaseType> billedAs, const bool updatePermissions,
-    const Threading::MainThread& mainThread );
+    const std::optional<Utils::CaseType> billedAs, const CaseStatus status, const bool unlock,
+    const bool updatePermissions );
 
 } // namespace CaseManagement

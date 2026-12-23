@@ -153,6 +153,7 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClInclude Include="RenderDentalObject.h" />
     <ClInclude Include="ScanDeviationColoring.h" />
     <ClInclude Include="ScansColoringComputer.h" />
+    <ClInclude Include="ViewerSetupBase.h" />
     <ClInclude Include="VisibilityUtils.h" />
   </ItemGroup>
   <ItemGroup>
@@ -175,6 +176,7 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClCompile Include="RenderDentalObject.cpp" />
     <ClCompile Include="ScanDeviationColoring.cpp" />
     <ClCompile Include="ScansColoringComputer.cpp" />
+    <ClCompile Include="ViewerSetupBase.cpp" />
     <ClCompile Include="VisibilityUtils.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

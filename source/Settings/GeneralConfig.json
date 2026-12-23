@@ -3984,7 +3984,10 @@
       "checkCloseToGumDistance": 1.0, // mm; distance threshold for checkCloseToGum
       "checkCloseToNeighbor": true, // correctness check: report attachments closer than checkCloseToNeighborDistance mm to a neighboring tooth or its attachments
       "checkCloseToNeighborDistance": 1.7, // mm; distance threshold for checkCloseToNeighbor
-      "tooCloseHighlight": "Off", // too-close highlight mode of the Attachments dialog; values: FillAndOutline, FillOnly, OutlineOnly, Off; with highlightProblemsInScene the scene owns the fill and only the outline is drawn
+      "checkAllProblems": false, // correctness check: every problem of an attachment (slower); false stops checking an attachment at its first problem
+      "checkAllStages": true, // correctness check over every stage, a problem shown with the first stage it is found on; false checks the current stage only (the gingiva is checked on the current stage always)
+      "tooCloseHighlight": "OutlineOnly", // how the Attachments dialog marks attachments with any problem found; values: FillAndOutline, FillOnly, OutlineOnly, Off; fill and outline mark the same attachments; with highlightProblemsInScene the scene owns the fill and only the outline is drawn
+      "problemHighlightVisibility": "WhileDialogOpen", // when the problem highlight of the Attachments dialog is shown; values: WhileDialogOpen, Always (kept up to date with the dialog closed)
       "highlightProblemsInScene": false, // highlight problem attachments in the scene at the shown stage
       "selectAndChangeStageOnClick": true, // clicking a row of the attachments list selects it and switches to a stage it is shown on
       "autoPlacementLogLevel": "info", // level (info, debug, trace; off disables) of the log of every rule of every tooth an automatic placement checks: pass/fail, the movement against the thresholds, placed or skipped and why
@@ -4144,7 +4147,7 @@
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
           "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
-          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "workflowJobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.qa.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; web application url
         "WebViewerUrl": "https://viewer.qa.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url
@@ -4188,7 +4191,7 @@
           "HttpSessionTimeout": 60000, // ms
           "SegmentationApi": "workflowJobs", // segmentation API flavor; enum: jobs | workflowJobs
           "ArticulationApi": "workflowJobs", // articulation API flavor; enum: jobs | workflowJobs
-          "FinalPosApi": "jobs" // AI Final Position API flavor; enum: jobs | workflowJobs
+          "FinalPosApi": "workflowJobs" // AI Final Position API flavor; enum: jobs | workflowJobs
         },
         "WebAppUrl": "https://app.smileinspector.io/", // DEPRECATED: not read yet; to be the fallback of the case link the server gives (appLink), where it gives none; web application url
         "WebViewerUrl": "https://viewer.smileinspector.io/", // DEPRECATED: the link the server gives is taken, this builds one only when it gives none; web viewer url
@@ -4590,8 +4593,8 @@
         "AttachmentSubtractive": [ 241, 161, 161, 255 ], // RGBA 0-255 color of attachments that cut material from the tooth
         "AttachmentOther": [ 255, 25, 25, 255 ], // RGBA 0-255 color of attachments that are neither additive nor subtractive
         "AttachmentCorrected": [ 245, 176, 66, 255 ], // preview of an attachment extruded to adhere to the tooth
-        "AttachmentTooClose": [ 255, 25, 25, 255 ], // RGBA 0-255 highlight color for attachments too close to gum or a neighboring tooth
-        "AttachmentTooCloseOutline": [ 255, 120, 0, 255 ], // RGBA 0-255 outline color for attachments too close to gum or a neighboring tooth
+        "AttachmentTooClose": [ 255, 25, 25, 255 ], // RGBA 0-255 fill color for attachments with a problem found
+        "AttachmentTooCloseOutline": [ 255, 120, 0, 255 ], // RGBA 0-255 outline color for attachments with a problem found
         "AttachmentTooCloseOutlineCreaseAngle": 40, // degrees; strong crease threshold — seed edges for hysteresis
         "AttachmentTooCloseOutlineCreaseWeakAngle": 20, // degrees; weaker edges are drawn only when they continue a strong one
         "AttachmentTooCloseOutlineMinLength": 1.0, // mm; crease fragments shorter than this are not drawn
@@ -7690,6 +7693,41 @@
         "modifier": "SHIFT", // modifier(s): null/none, or one or an array of CONTROL, SHIFT, ALT, SUPER (macOS remaps CONTROL to Cmd)
         "userName": "Movements table: Real / Current axes", // display name of the shortcut in the shortcuts list
         "order": 33 // position of this shortcut inside its category in the shortcuts window; ties are sorted by key
+      },
+      "SetToothAxesOriginCenter": { // Dental Object Control origin: set to tooth center
+        "category": "Movements",
+        "key": "1",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Tooth center",
+        "order": 34
+      },
+      "SetToothAxesOriginCrown": { // Dental Object Control origin: set to crown top
+        "category": "Movements",
+        "key": "2",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Crown top",
+        "order": 35
+      },
+      "SetToothAxesOriginRoot": { // Dental Object Control origin: set to root bottom
+        "category": "Movements",
+        "key": "3",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Root bottom",
+        "order": 36
+      },
+      "SetToothAxesOriginMesial": { // Dental Object Control origin: set to mesial edge
+        "category": "Movements",
+        "key": "4",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Mesial edge",
+        "order": 37
+      },
+      "SetToothAxesOriginDistal": { // Dental Object Control origin: set to distal edge
+        "category": "Movements",
+        "key": "5",
+        "modifier": "SHIFT",
+        "userName": "Dental Object Control origin: Distal edge",
+        "order": 38
       }
     }
   }

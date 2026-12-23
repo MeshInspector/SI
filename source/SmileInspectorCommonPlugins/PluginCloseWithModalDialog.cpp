@@ -96,8 +96,11 @@ void PluginCloseWithModalDialog::drawModalDialog_()
             }
             // answered whichever way: the callback ran or never will - a Yes with no okYesCallback, a plugin that would
             // not close. Kept, it would run at some later close of the plugin, for whatever is open then
-            callBackAfterDisable_ = nullptr;
-            MR::CommandLoop::appendCommand( [this]() { connectionPreDraw_.disconnect(); } );
+            if ( !showDialog_ )
+            {
+                callBackAfterDisable_ = nullptr;
+                MR::CommandLoop::appendCommand( [this]() { connectionPreDraw_.disconnect(); } );
+            }
         }
     }
 }

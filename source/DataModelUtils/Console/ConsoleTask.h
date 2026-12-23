@@ -1,11 +1,12 @@
 #pragma once
-#include "exports.h"
+#include "../exports.h"
 
 // Desktop only: wasm has no command line to give a task
 #ifndef __EMSCRIPTEN__
 
-#include "MainThread.h"
-#include "Workflow/WorkflowState.h"
+#include "DataModelUtils/CaseManagementStatus.h"
+#include "DataModelUtils/MainThread.h"
+#include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "Utils/PathUtils.h"
 
@@ -16,6 +17,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -72,6 +74,35 @@ DATAMODELUTILS_API bool matchesFlag( std::string_view arg, std::string_view flag
 
 // Value of @p flag at argv[i]: of "--flag=value", or the next argument, @p i stepping over it
 DATAMODELUTILS_API MR::Expected<std::string> takeFlagValue( int argc, char** argv, int& i, std::string_view flag );
+
+// Run of any scenario on local configuration, with no account: web authorization turned off for process
+inline constexpr const char* NO_SIGN_IN_FLAG = "--no-sign-in";
+inline constexpr const char* NO_SIGN_IN_KEY = "no_sign_in";
+
+// Case of any run: file, folder of them, CMS case or list of them; lock_case - lock CMS case while run works, as
+// window does
+inline constexpr const char* CASE_FLAG = "--case";
+inline constexpr const char* CASE_KEY = "case";
+inline constexpr const char* CASES_ROOT_FLAG = "--cases-root";
+inline constexpr const char* CASES_ROOT_KEY = "cases_root";
+inline constexpr const char* CASE_ID_FLAG = "--case-id";
+inline constexpr const char* CASE_ID_KEY = "case_id";
+inline constexpr const char* CASE_IDS_FLAG = "--case-ids";
+inline constexpr const char* CASE_IDS_KEY = "case_ids";
+inline constexpr const char* LOCK_CASE_FLAG = "--lock-case";
+inline constexpr const char* LOCK_CASE_KEY = "lock_case";
+
+// Exit code of console run, same in every application that runs one
+enum class ExitCode : int
+{
+    Success = 0,
+    Failure = 1,
+    // bad flags or task, scenario application does not have
+    WrongArguments = 2,
+    AuthorizationFailed = 3,
+    // run asked for but never ended: crash or abnormal exit
+    NotCompleted = 4,
+};
 
 // Option of a run: --flag on command line (--flag value or --flag=value), "key" in task.json. One of the setters
 // takes it; a switch (on, onOptional) has no value
@@ -144,6 +175,14 @@ void readOptions( Reader& task, const std::vector<Option<Args>>& options, Args& 
             task.path( option.key, path );
             option.path( args, path );
         }
+        else if ( value.isArray() )
+        {
+            for ( const Json::Value& item : value )
+                if ( !item.isString() )
+                    task.fail( std::string( "\"" ) + option.key + "\": expected an array of strings" );
+                else if ( auto error = option.text( args, item.asString() ); !error.empty() )
+                    task.fail( std::move( error ) );
+        }
         else if ( !value.isString() && !value.isNumeric() )
             task.fail( std::string( "\"" ) + option.key + "\": expected a string" );
         else if ( auto error = option.text( args, value.asString() ); !error.empty() )
@@ -151,11 +190,97 @@ void readOptions( Reader& task, const std::vector<Option<Args>>& options, Args& 
     }
 }
 
+// Ids of --case-ids "a,b" or of one item of "case_ids" array, appended to @p ids; empty id is error
+DATAMODELUTILS_API std::string appendCaseIds( const std::string& text, std::vector<std::string>& ids );
+
+// @p options and flags of case into Args::casePath, Args::casesRoot, Args::caseId, Args::caseIds, Args::lockCase:
+// --case, --cases-root, --case-id, --case-ids, --lock-case, and their keys in task
+template <typename Args>
+std::vector<Option<Args>> withCaseOptions( std::vector<Option<Args>> options )
+{
+    options.push_back(
+        { .flag = CASE_FLAG,
+          .key = CASE_KEY,
+          .path = []( Args& args, const std::filesystem::path& value ) { args.casePath = value; } } );
+    options.push_back(
+        { .flag = CASES_ROOT_FLAG,
+          .key = CASES_ROOT_KEY,
+          .path = []( Args& args, const std::filesystem::path& value ) { args.casesRoot = value; } } );
+    options.push_back(
+        { .flag = CASE_ID_FLAG,
+          .key = CASE_ID_KEY,
+          .text = []( Args& args, const std::string& value )
+          {
+              args.caseId = value;
+              return value.empty() ? std::string( "empty case id" ) : std::string{};
+          } } );
+    options.push_back(
+        { .flag = CASE_IDS_FLAG,
+          .key = CASE_IDS_KEY,
+          .text = []( Args& args, const std::string& value ) { return appendCaseIds( value, args.caseIds ); } } );
+    options.push_back( { .flag = LOCK_CASE_FLAG, .key = LOCK_CASE_KEY, .onOptional = &Args::lockCase } );
+    return options;
+}
+
+// CMS cases run asked for: case_id or case_ids, not both; none without sign-in
+DATAMODELUTILS_API MR::Expected<std::vector<std::string>> cmsCaseIds(
+    const std::string& caseId, const std::vector<std::string>& caseIds, const bool noSignIn );
+
+// @p options and flags of session into Args::session, never read from task: --email, --refresh-token, --accessToken,
+// --service-token
+template <typename Args>
+std::vector<Option<Args>> withSessionOptions( std::vector<Option<Args>> options )
+{
+    options.push_back(
+        { .flag = "--email",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.email = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--refresh-token",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.refreshToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--accessToken",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.accessToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    options.push_back(
+        { .flag = "--service-token",
+          .text =
+              []( Args& args, const std::string& value )
+          {
+              args.session.serviceToken = value;
+              return std::string{};
+          },
+          .flagOnly = true } );
+    return options;
+}
+
+// Refresh token and email go together: alone, either signs in with saved session of GUI, maybe of other account
+DATAMODELUTILS_API MR::Expected<void> checkSession( const WebServices::StartupSession& session );
+
 // Names of @p object not in @p known, as json array
 DATAMODELUTILS_API Json::Value unknownMembers( const Json::Value& object, const std::vector<std::string>& known );
 
 // Step of workflow a run may stop after: None is no step
 DATAMODELUTILS_API MR::Expected<WorkflowType> parseStopAfter( const std::string& name );
+
+// Status result saved to CMS is set to: any but NEW, whose case is made of scans again, and UNKNOWN, no status at all
+DATAMODELUTILS_API MR::Expected<CaseManagement::CaseStatus> parseCaseStatus( const std::string& name );
 
 // report.json of a run: written once it ends, well or not
 struct Report
@@ -180,31 +305,35 @@ struct Report
 // Why no session can come any more, with nobody to sign in; empty while one still may
 DATAMODELUTILS_API std::string signInRefusedReason();
 
-// Loop of a console: a queue of its own on this thread, its main one. What workers hand to the main thread runs while
-// the loop waits for the work of the console - which is posted to it too, a step at a time
+// Loop of console: queue of its own on this thread, installed as loop of main thread - one per process, made before
+// anything is posted. Runs what workers hand to main thread while it waits for console's work, posted to it step by
+// step
 class Loop
 {
 public:
     DATAMODELUTILS_API Loop();
 
-    const Threading::MainThread& mainThread() const { return mainThread_; }
-
     // Drains the queue until @p done holds; without @p timeout there is no limit
     DATAMODELUTILS_API MR::Expected<void> runUntil(
         const std::function<bool()>& done, std::optional<std::chrono::milliseconds> timeout = {} );
 private:
-    Threading::MainThread mainThread_;
+    std::shared_ptr<Threading::QueueMainLoop> queue_;
 };
 
 // What the start of the application does with its viewer, for a console: starts sign-in with @p session - the saved
 // one of the GUI when it holds no token - and the configuration of account and user from Configuration Service, all of
-// it coming back to @p loop; the token starts sending logs to the server, as in the application. Waits for nothing:
+// it coming back to main thread; the token starts sending logs to the server, as in the application. Waits for nothing:
 // Application::whenInitialized on the loop starts the work, its onWaiting tells a refused sign-in
 // (signInRefusedReason); @p onRequiredFailed, on the loop, a file of the account that never came. A failure that may
 // pass, a network one, is left to the authorization task to retry. Background it starts is ended by stopBackground
 DATAMODELUTILS_API void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed );
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed );
+
+// Application::whenInitialized for console run: @p onReady once configuration and rights of account came; @p onFailed
+// once sign-in is refused or they did not come in 5 min. Waiting ends early once @p keepWaiting turns false
+DATAMODELUTILS_API void whenAccountReady(
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting = {} );
 
 // Ends background work of startSignInWithConfiguration - authorization task, downloads - and waits for it, then sends
 // the logs collected, before exit; @p loop runs meanwhile, so that a worker handing something to the main thread is not

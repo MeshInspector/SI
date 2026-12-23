@@ -4,7 +4,6 @@
 #include "SmileInspectorVersion.h"
 
 #ifndef __EMSCRIPTEN__
-#include "ScreenshotsBatchMode.h"
 #endif
 
 #ifndef EMSCRIPTEN
@@ -12,7 +11,7 @@
 #endif
 
 #include "DataModelUtils/Application.h"
-#include "DataModelUtils/MainThread.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/WebLogService.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
@@ -48,19 +47,19 @@ void setupEnvironment()
 namespace
 {
 
-// A batch mode moved to SmileInspectorConsole: an old script that still asks the application for it is told where,
-// rather than the flag passed to the viewer and the window opened instead. Empty - none is asked for
+// Old batch flag, now a scenario: an old script that still asks for it is told the run that replaced it, rather than
+// the flag passed to the viewer and the window opened instead. Empty - none is asked for
 std::string sMovedBatchMode( const int argc, char** argv )
 {
     constexpr std::pair<std::string_view, std::string_view> cMoved[] = {
-        { "--import-cases", "SmileInspectorConsole -import-cases --cases-root <dir>" },
-        { "--export-for-ml",
-          "SmileInspectorConsole -save --cases-root <dir> --export-folder <dir>/ml-export --ml-basis" },
-        { "--alveolar-stats", "SmileInspectorConsole -alveolar-stats --cases-root <dir>" } };
+        { "--import-cases", "--run import-cases --cases-root <dir>" },
+        { "--export-for-ml", "--run save --no-sign-in --cases-root <dir> --export-folder <dir>/ml-export --ml-basis" },
+        { "--alveolar-stats", "--run alveolar-stats --no-sign-in --cases-root <dir>" } };
     for ( int i = 1; i < argc; ++i )
-        for ( const auto& [flag, console] : cMoved )
+        for ( const auto& [flag, run] : cMoved )
             if ( argv[i] == flag )
-                return std::string( flag ) + " moved to " + std::string( console ) + ".";
+                return std::string( flag ) + " is a scenario now: " + std::string( run ) +
+                    ", here or in SmileInspectorConsole.";
     return {};
 }
 
@@ -105,25 +104,13 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
         std::cerr << moved << '\n';
         return 2;
     }
-    std::string screenshotsBatchErr;
-    if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv.data(), screenshotsBatchErr ) )
-    {
-        std::cerr << screenshotsBatchErr << '\n';
-        return 2;
-    }
     std::string consoleRunErr;
     if ( !SmileInspectorApp::consumeConsoleRunArgs( argc, argv.data(), consoleRunErr ) )
     {
         std::cerr << consoleRunErr << '\n';
         return 2;
     }
-    const int batchRequests =
-        SmileInspectorApp::hasScreenshotsBatchRequest() + SmileInspectorApp::hasConsoleRunRequest();
-    if ( batchRequests > 1 )
-    {
-        std::cerr << "Use only one of --screenshots / --run.\n";
-        return 2;
-    }
+    const bool consoleRun = SmileInspectorApp::hasConsoleRunRequest();
 
     const auto sharedMemoryName = WebServices::deepLinkSharedMemoryName( applicationName );
 
@@ -131,8 +118,8 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     // instance and exits here; so does a "case" link when an instance that takes it runs, otherwise this run opens it
     if ( WebServices::processDeepLink( argc, argv.data(), sharedMemoryName, applicationName ) )
         return 0;
-    // a case link started while this run goes on comes here; a batch run leaves them to an interactive one
-    if ( batchRequests == 0 )
+    // case link started while run goes on comes here; run leaves them to interactive one
+    if ( !consoleRun )
         WebServices::acceptCaseLinks( sharedMemoryName );
 
     bool showConsole = false;
@@ -161,26 +148,21 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     sApplyConsoleRunWindow( launchParams );
 
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
-    SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
+    // installs loop of main thread: before anything is posted to it
+    const SmileInspectorApp::ViewerSetup viewerSetup(
+        applicationVersion, applicationCodeOrigin, argc, argv.data(), !consoleRun );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
 
-    const int viewerRc = MR::launchDefaultViewer(
-        launchParams,
-        SmileInspectorApp::ViewerSetup(
-            applicationVersion, applicationCodeOrigin, argc, argv.data(),
-            !SmileInspectorApp::hasConsoleRunRequest() ) );
+    const int viewerRc = MR::launchDefaultViewer( launchParams, viewerSetup );
     WebServices::stopDeepLinkListener();
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
-    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
-        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
-    if ( SmileInspectorApp::hasConsoleRunRequest() )
-        return static_cast<int>( SmileInspectorApp::ConsoleRunExitCode::NotCompleted );
+    if ( consoleRun )
+        return static_cast<int>( ConsoleTask::ExitCode::NotCompleted );
     return viewerRc;
 }
 #else // Unix
@@ -189,19 +171,12 @@ int main( int argc, char** argv )
     Utils::System::setupInitialLocale();
     setupEnvironment();
 
-    // --screenshots and --run: desktop only, wasm has no command line to ask for them
+    // --run: desktop only, wasm has no command line to ask for it
     bool consoleRun = false;
-    int batchRequests = 0;
 #ifndef __EMSCRIPTEN__
     if ( const auto moved = sMovedBatchMode( argc, argv ); !moved.empty() )
     {
         std::cerr << moved << '\n';
-        return 2;
-    }
-    std::string screenshotsBatchErr;
-    if ( !SmileInspectorApp::consumeScreenshotsBatchArgs( argc, argv, screenshotsBatchErr ) )
-    {
-        std::cerr << screenshotsBatchErr << '\n';
         return 2;
     }
     std::string consoleRunErr;
@@ -211,18 +186,12 @@ int main( int argc, char** argv )
         return 2;
     }
     consoleRun = SmileInspectorApp::hasConsoleRunRequest();
-    batchRequests = SmileInspectorApp::hasScreenshotsBatchRequest() + consoleRun;
 #endif
-    if ( batchRequests > 1 )
-    {
-        std::cerr << "Use only one of --screenshots / --run.\n";
-        return 2;
-    }
 
 #if defined( __APPLE__ ) && !defined( VIEWER_ONLY )
-    // before the window: macOS hands the link that launched the application while it finishes launching. A batch run
-    // leaves links to an interactive one
-    if ( batchRequests == 0 )
+    // before window: macOS hands link that launched application while it finishes launching; run leaves links to
+    // interactive one
+    if ( !consoleRun )
         WebServices::receiveDeepLinks();
 #endif
 
@@ -256,27 +225,27 @@ int main( int argc, char** argv )
     sApplyConsoleRunWindow( launchParams );
     AppConfig::Files::setConfigFromCommandLine(
         int( cfgArgv.size() ), cfgArgv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleConsoleRunIfNeeded();
-    SmileInspectorApp::scheduleScreenshotsBatchIfNeeded( Threading::MainThread::viewer() );
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
 
-    const int viewerRc = MR::launchDefaultViewer(
-        launchParams,
-        SmileInspectorApp::ViewerSetup( applicationVersion, applicationCodeOrigin, argc, argv, !consoleRun ) );
+    // installs loop of main thread: before anything is posted to it
+    const SmileInspectorApp::ViewerSetup viewerSetup(
+        applicationVersion, applicationCodeOrigin, argc, argv, !consoleRun );
+#ifndef __EMSCRIPTEN__
+    SmileInspectorApp::scheduleConsoleRunIfNeeded();
+#endif
+
+    const int viewerRc = MR::launchDefaultViewer( launchParams, viewerSetup );
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
 #ifndef __EMSCRIPTEN__
     if ( const auto consoleRc = SmileInspectorApp::consoleRunExitCode() )
         return *consoleRc;
-    if ( const auto screenshotsRc = SmileInspectorApp::screenshotsBatchExitCode() )
-        return *screenshotsRc;
     // A console run was requested but never reported success/failure (crash or abnormal exit): treat as failure so a
     // requested run returns 0 only when it explicitly succeeded.
     if ( consoleRun )
-        return static_cast<int>( SmileInspectorApp::ConsoleRunExitCode::NotCompleted );
+        return static_cast<int>( ConsoleTask::ExitCode::NotCompleted );
 #endif
     return viewerRc;
 }

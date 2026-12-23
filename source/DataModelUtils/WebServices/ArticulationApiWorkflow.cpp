@@ -1,26 +1,27 @@
 #include "ArticulationApiWorkflow.h"
 
-#include "CMSCommunication.h"
-
 #include "Utils/SensitiveLogger.h"
 
 #include "MRMesh/MRSerializer.h"
-#include "MRMesh/MRUniqueTemporaryFolder.h"
 
-namespace WebServices
-{
 namespace
 {
 
-const std::string clientName = "AI articulation (workflowJobs)";
-const std::string cResultExtension = ".json";
+constexpr const char* CLIENT_NAME = "AI articulation (workflowJobs)";
+constexpr const char* RESULT_EXTENSION = ".json";
 
-std::string articulationEndpoint()
+WebServices::WorkflowJobs::Service sArticulationService( const int timeoutMs )
 {
-    return getEnvironment().webApiUrl + "/articulation";
+    return {
+        .url = WebServices::getEnvironment().webApiUrl + "/articulation", .name = CLIENT_NAME, .timeoutMs = timeoutMs };
 }
 
-std::optional<std::string> jawRole( JawType jawType )
+bool sIsResult( const std::string& name )
+{
+    return std::filesystem::path( name ).extension() == RESULT_EXTENSION;
+}
+
+std::optional<std::string> sJawRole( const JawType jawType )
 {
     switch ( jawType )
     {
@@ -33,41 +34,25 @@ std::optional<std::string> jawRole( JawType jawType )
     }
 }
 
-MR::Expected<void> uploadStream( std::istream& data, const std::string& url )
-{
-    // [todo] - do not use intermediate files at future when WebRequest will be ready
-    const auto tmpFolder = MR::UniqueTemporaryFolder();
-    const std::filesystem::path tempFile = tmpFolder / u8"temp_forupload.tmp";
-    {
-        std::ofstream tf( tempFile, std::ios::binary );
-        tf << data.rdbuf();
-    }
-
-    const auto res = WebServices::uploadFile( tempFile, url );
-    if ( !res )
-        return MR::unexpected( res.error() );
-    return {};
-}
-
-MR::Expected<MR::AffineXf3f> parseTransform( const Json::Value& report )
+MR::Expected<MR::AffineXf3f> sParseTransform( const Json::Value& report )
 {
     const std::string status = report["status"].isString() ? report["status"].asString() : std::string{};
     if ( status != "ok" )
     {
         const std::string error = report["error"].isString() ? report["error"].asString() : "unknown error";
-        return MR::unexpected( fmt::format( "{}: the service reported a failed run: {}", clientName, error ) );
+        return MR::unexpected( fmt::format( "{}: the service reported a failed run: {}", CLIENT_NAME, error ) );
     }
 
     const auto& matrix = report["transform"]["matrix"];
     if ( !matrix.isArray() || matrix.size() != 3 )
-        return MR::unexpected( fmt::format( "{}: the result carries no 3x4 transform matrix", clientName ) );
+        return MR::unexpected( fmt::format( "{}: the result carries no 3x4 transform matrix", CLIENT_NAME ) );
 
     MR::AffineXf3f xf;
     for ( int r = 0; r < 3; ++r )
     {
         const auto& row = matrix[r];
         if ( !row.isArray() || row.size() != 4 )
-            return MR::unexpected( fmt::format( "{}: the result carries no 3x4 transform matrix", clientName ) );
+            return MR::unexpected( fmt::format( "{}: the result carries no 3x4 transform matrix", CLIENT_NAME ) );
         for ( int c = 0; c < 3; ++c )
             xf.A[r][c] = row[c].asFloat();
         xf.b[r] = row[3].asFloat();
@@ -75,12 +60,16 @@ MR::Expected<MR::AffineXf3f> parseTransform( const Json::Value& report )
 
     const auto& network = report["network"];
     if ( network.isObject() && network["asked"].isBool() && !network["asked"].asBool() )
-        Logs::warn( "{}: the articulation network was not asked; the answer is the coarse alignment only", clientName );
+        Logs::warn(
+            "{}: the articulation network was not asked; the answer is the coarse alignment only", CLIENT_NAME );
 
     return xf;
 }
 
 } // namespace
+
+namespace WebServices
+{
 
 const WorkflowArticulationParams& getWorkflowArticulationParams()
 {
@@ -89,7 +78,7 @@ const WorkflowArticulationParams& getWorkflowArticulationParams()
 
 ArticulationApiWorkflow::ArticulationApiWorkflow(
     const WebJobsParams& params, const WorkflowArticulationParams& workflowParams )
-  : endpoint_( articulationEndpoint() ), timeout_( params.timeout ), pollTimeout_( workflowParams.pollTimeout ),
+  : service_( sArticulationService( params.timeout ) ), pollTimeout_( workflowParams.pollTimeout ),
     articulationModelId_( workflowParams.articulationModelId ), occlusalModelId_( workflowParams.occlusalModelId ),
     postprocess_( workflowParams.postprocess ), downloadDebugArtifacts_( workflowParams.downloadDebugArtifacts )
 {}
@@ -105,237 +94,111 @@ MR::Expected<void> ArticulationApiWorkflow::createJob(
     if ( !caseCode )
         return MR::unexpected( caseCode.error() );
 
-    Json::Value reqBody;
-    reqBody["caseCode"] = *caseCode;
-    reqBody["files"] = Json::Value( Json::arrayValue );
+    Json::Value body;
+    body["caseCode"] = *caseCode;
+    body["files"] = Json::Value( Json::arrayValue );
     for ( const auto& scan : scans )
     {
-        const auto role = jawRole( scan.jawType );
+        const auto role = sJawRole( scan.jawType );
         if ( !role )
-            return MR::unexpected( fmt::format( "{}: scan '{}' has no jaw type", clientName, scan.filename ) );
+            return MR::unexpected( fmt::format( "{}: scan '{}' has no jaw type", CLIENT_NAME, scan.filename ) );
 
         Json::Value file;
         file["name"] = scan.filename;
         file["role"] = *role;
         if ( scan.occlusalDir )
             file["occlusalDirection"] = serializeVector3f( *scan.occlusalDir );
-        reqBody["files"].append( file );
+        body["files"].append( file );
     }
-    reqBody["referenceId"] = referenceId;
+    body["referenceId"] = referenceId;
 
-    auto req = makeAuthorizedRequest( endpoint_, timeout_ );
-    req.request.setBody( serializeJson( reqBody ) );
-    Logs::Sensitive::info( "Request: createJob(): {}", reqBody.toStyledString() );
+    const auto created = WorkflowJobs::createJob( service_, body );
+    if ( !created )
+        return MR::unexpected( created.error() );
+    jobId_ = created->id;
 
-    auto resp = req.post();
-    Logs::Sensitive::info( "Response: createJob(): {}", resp.toStyledString() );
-
-    const auto respRes = WebServices::parseResponse( resp );
-    if ( !respRes )
-        return MR::unexpected( fmt::format( "Can't create articulation job: {}", respRes.error() ) );
-
-    const auto& respText = respRes.value();
-    if ( !respText["id"].isString() )
-        return MR::unexpected( "Can't create articulation job because 'id' field does not exist" );
-    jobId_ = respText["id"].asString();
-
-    uploadUrls_.resize( scans.size() );
-    for ( const auto& file : respText["files"] )
+    for ( const auto& scan : scans )
     {
-        if ( !file["name"].isString() || !file["uploadUrl"].isString() )
-            continue;
-        for ( size_t i = 0; i < scans.size(); ++i )
-        {
-            if ( scans[i].filename == file["name"].asString() )
-                uploadUrls_[i] = file["uploadUrl"].asString();
-        }
-    }
-    for ( size_t i = 0; i < scans.size(); ++i )
-    {
-        if ( uploadUrls_[i].empty() )
+        uploadUrls_.push_back( created->uploadUrl( scan.filename ) );
+        if ( uploadUrls_.back().empty() )
             return MR::unexpected(
-                fmt::format(
-                    "{}: job {} response misses upload url for '{}'", clientName, jobId_, scans[i].filename ) );
+                fmt::format( "{}: job {} answer misses upload url for '{}'", CLIENT_NAME, jobId_, scan.filename ) );
     }
-
-    Logs::info( "{}: job created; id: {}", clientName, jobId_ );
     return {};
 }
 
-MR::Expected<void> ArticulationApiWorkflow::uploadScan( size_t scanIndex, std::istream& scanData )
+MR::Expected<void> ArticulationApiWorkflow::uploadScan( const size_t scanIndex, std::istream& scanData )
 {
     if ( scanIndex >= uploadUrls_.size() )
-        return MR::unexpected( fmt::format( "{}: no upload url for scan {}", clientName, scanIndex ) );
-    return uploadStream( scanData, uploadUrls_[scanIndex] );
+        return MR::unexpected( fmt::format( "{}: no upload url for scan {}", CLIENT_NAME, scanIndex ) );
+    return WorkflowJobs::uploadStream( scanData, uploadUrls_[scanIndex] );
 }
 
 MR::Expected<void> ArticulationApiWorkflow::startJob()
 {
-    auto req =
-        makeAuthorizedRequest( endpoint_ + "/" + jobId_ + "/start", timeout_, { { "Idempotency-Key", jobId_ } } );
-    Json::Value reqBody;
+    Json::Value body;
     if ( !articulationModelId_.empty() )
-        reqBody["articulationModelId"] = articulationModelId_;
+        body["articulationModelId"] = articulationModelId_;
     if ( !occlusalModelId_.empty() )
-        reqBody["occlusalModelId"] = occlusalModelId_;
-    reqBody["metadata"]["postprocess"] = postprocess_;
-    req.request.setBody( serializeJson( reqBody ) );
-    Logs::Sensitive::info( "Request: startJob(): {}", reqBody.toStyledString() );
-
-    auto resp = req.post();
-    Logs::Sensitive::info( "Response: startJob(): {}", resp.toStyledString() );
-
-    if ( auto res = WebServices::parseResponseWithRequiredCode( resp ); !res )
-        return MR::unexpected( fmt::format( "Can't start articulation job {}: {}", jobId_, res.error() ) );
-
-    Logs::info( "{}: job {} started", clientName, jobId_ );
-    return {};
+        body["occlusalModelId"] = occlusalModelId_;
+    body["metadata"]["postprocess"] = postprocess_;
+    return WorkflowJobs::startJob( service_, jobId_, body );
 }
 
 MR::Expected<IArticulationApiClient::StatusInfo> ArticulationApiWorkflow::fetchStatus()
 {
-    auto req = makeAuthorizedRequest( endpoint_ + "/" + jobId_, timeout_ );
-    auto resp = req.get();
-    Logs::Sensitive::info( "Response: fetchStatus(): {}", resp.toStyledString() );
-
-    const auto respRes = WebServices::parseResponse( resp );
-    if ( !respRes )
-        return MR::unexpected( fmt::format( "Articulation job {} check status error: {}", jobId_, respRes.error() ) );
-
-    const auto& respText = respRes.value();
-    const std::string statusStr = respText["status"].asString();
-    const auto status = magic_enum::enum_cast<JobStatus>( statusStr );
-    if ( !status )
-        return MR::unexpected( fmt::format( "Articulation job {}: unknown status '{}'", jobId_, statusStr ) );
+    const auto job = WorkflowJobs::getJob( service_, jobId_ );
+    if ( !job )
+        return MR::unexpected( job.error() );
 
     StatusInfo out;
-    out.status = *status;
-    if ( *status == JobStatus::Failed )
+    out.status = job->status;
+    if ( job->status == WorkflowJobs::Status::Failed )
     {
-        if ( respText["error"].isString() )
-            out.error = respText["error"].asString();
-        Logs::error( "{}: job {} failed: {}", clientName, jobId_, out.error );
-        return out;
+        out.error = job->error;
+        Logs::error( "{}: job {} failed: {}", CLIENT_NAME, jobId_, out.error );
     }
-
-    if ( *status == JobStatus::Completed )
+    else if ( job->status == WorkflowJobs::Status::Completed )
     {
-        outputs_.clear();
-        for ( const auto& output : respText["output"] )
-        {
-            OutputFile file;
-            if ( output["name"].isString() )
-                file.name = output["name"].asString();
-            if ( output["downloadUrl"].isString() )
-                file.downloadUrl = output["downloadUrl"].asString();
-            Logs::info( "{}: job {} output: {}", clientName, jobId_, file.name );
-            outputs_.push_back( std::move( file ) );
-        }
+        for ( const auto& file : job->output )
+            Logs::info( "{}: job {} output: {}", CLIENT_NAME, jobId_, file.name );
+        outputs_ = job->output;
     }
     return out;
 }
 
 MR::Expected<MR::AffineXf3f> ArticulationApiWorkflow::downloadUpperJawWorldMotion()
 {
-    const OutputFile* result = nullptr;
-    for ( const auto& file : outputs_ )
-    {
-        if ( std::filesystem::path( file.name ).extension() == cResultExtension )
-        {
-            result = &file;
-            break;
-        }
-    }
-    if ( !result || result->downloadUrl.empty() )
-        return MR::unexpected( fmt::format( "{}: job {} has no {} result", clientName, jobId_, cResultExtension ) );
+    const auto* result = WorkflowJobs::findOutput( outputs_, sIsResult );
+    if ( !result )
+        return MR::unexpected( fmt::format( "{}: job {} has no {} result", CLIENT_NAME, jobId_, RESULT_EXTENSION ) );
 
     std::stringstream resultStream( std::ios::in | std::ios::out );
-    if ( auto res = retrieveFile( result->downloadUrl, resultStream ); !res )
+    if ( auto res = WorkflowJobs::downloadToStream( result->downloadUrl, resultStream, service_.timeoutMs ); !res )
         return MR::unexpected( res.error() );
 
     if ( downloadDebugArtifacts_ )
     {
-        std::error_code ec;
-        auto debugFolder = std::filesystem::temp_directory_path( ec );
-        debugFolder /= fmt::format( "SmileInspectorArticulation_{}", jobId_ );
-        std::filesystem::create_directories( debugFolder, ec );
-        {
-            const auto savePath = debugFolder / std::filesystem::path( result->name ).filename();
-            std::ofstream reportFile( savePath, std::ios::binary );
-            reportFile << resultStream.str();
-            if ( reportFile.good() )
-                debugArtifactsFolder_ = debugFolder;
-        }
-        for ( const auto& file : outputs_ )
-        {
-            if ( &file == result || file.downloadUrl.empty() )
-                continue;
-            const auto savePath = debugFolder / std::filesystem::path( file.name ).filename();
-            if ( auto res = WebServices::downloadFile( file.downloadUrl, savePath, {}, {}, timeout_ ) )
-            {
-                Logs::info( "{}: debug artifact saved: {}", clientName, PathUtils::pathToString( savePath ) );
-                debugArtifactsFolder_ = debugFolder;
-            }
-            else
-            {
-                Logs::error( "{}: failed to download debug artifact {}: {}", clientName, file.name, res.error() );
-            }
-        }
+        const auto folder = WorkflowJobs::debugFolder( "SmileInspectorArticulation", jobId_ );
+        std::ofstream reportFile( folder / std::filesystem::path( result->name ).filename(), std::ios::binary );
+        reportFile << resultStream.str();
+        if ( reportFile.good() )
+            debugArtifactsFolder_ = folder;
+        if ( WorkflowJobs::saveDebugOutputs( service_, outputs_, result, folder ) )
+            debugArtifactsFolder_ = folder;
     }
 
     auto jsonRes = MR::deserializeJsonValue( resultStream.str() );
     if ( !jsonRes )
-        return MR::unexpected( fmt::format( "{}: cannot parse file with job result", clientName ) );
+        return MR::unexpected( fmt::format( "{}: cannot parse file with job result", CLIENT_NAME ) );
     Logs::Sensitive::info( "Articulation report: {}", jsonRes->toStyledString() );
 
-    return parseTransform( jsonRes.value() );
+    return sParseTransform( jsonRes.value() );
 }
 
-MR::Expected<void> ArticulationApiWorkflow::retrieveFile( const std::string& downloadUrl, std::ostream& output ) const
+MR::Expected<std::vector<WorkflowJobs::ModelInfo>> ArticulationApiWorkflow::listModels()
 {
-    // [todo] remove intermediate file save when WebRequest will be able to expose direct STD streams support
-    const auto tmpFolder = MR::UniqueTemporaryFolder();
-    const std::filesystem::path savePath = tmpFolder / u8"download.tmp";
-
-    const auto resDownload = WebServices::downloadFile( downloadUrl, savePath, {}, {}, timeout_ );
-    if ( !resDownload )
-        return MR::unexpected( resDownload.error() );
-
-    std::ifstream tempFile( savePath, std::ios_base::binary | std::ios_base::in );
-    if ( !tempFile.good() )
-        return MR::unexpected( "retrieveFile is not good" );
-
-    output << tempFile.rdbuf();
-    output.flush();
-    return {};
-}
-
-MR::Expected<std::vector<ArticulationApiWorkflow::ModelInfo>> ArticulationApiWorkflow::listModels()
-{
-    auto req = makeAuthorizedRequest( articulationEndpoint() + "/models", getWebJobsParams().timeout );
-    auto resp = req.get();
-
-    const auto respRes = WebServices::parseResponse( resp );
-    if ( !respRes )
-        return MR::unexpected( fmt::format( "Can't list articulation models: {}", respRes.error() ) );
-
-    std::vector<ModelInfo> out;
-    for ( const auto& model : respRes.value()["models"] )
-    {
-        ModelInfo info;
-        if ( model["id"].isString() )
-            info.id = model["id"].asString();
-        if ( model["type"].isString() )
-            info.type = model["type"].asString();
-        if ( model["name"].isString() )
-            info.name = model["name"].asString();
-        if ( model["deprecated"].isBool() )
-            info.deprecated = model["deprecated"].asBool();
-        if ( model["default"].isBool() )
-            info.isDefault = model["default"].asBool();
-        out.push_back( std::move( info ) );
-    }
-    return out;
+    return WorkflowJobs::listModels( sArticulationService( getWebJobsParams().timeout ) );
 }
 
 } // namespace WebServices

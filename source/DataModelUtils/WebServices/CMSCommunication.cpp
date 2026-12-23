@@ -878,7 +878,7 @@ void chargeCaseExportAsync(
         Logs::error( "Failed to charge case export on CMS: {}", error );
         // with next command of main thread, as answer of request comes: never inside this call
         if ( onDone )
-            Threading::MainThread::viewer().postOwn(
+            Threading::MainThread::postOwn(
                 [onDone, error]()
                 {
                     // as every answer of a request: none once the application is ending
@@ -933,7 +933,7 @@ void resetCaseExportCounterAsync( const std::string& codeCMSId, ResetCaseExportC
     {
         Logs::error( "Failed to reset case export counter on CMS: {}", CASE_CMS_CODE_NOT_SET );
         if ( callback )
-            Threading::MainThread::viewer().postOwn(
+            Threading::MainThread::postOwn(
                 [callback]()
                 {
                     if ( !Threading::stopRequested() )

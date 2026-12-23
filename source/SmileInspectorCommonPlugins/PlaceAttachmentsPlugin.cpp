@@ -1,6 +1,7 @@
 #include "PlaceAttachmentsPlugin.h"
 
 #include "AttachmentCollisionsPlugin.h"
+#include "AttachmentProblemsHighlight.h"
 #include "DeveloperModePlugin.h"
 #include "ExperimentalMRS/ExperimentalCompassPlugin.h"
 #include "Gui2D.h"
@@ -38,9 +39,6 @@
 
 #include "MRMesh/MRChangeSceneAction.h"
 #include "MRMesh/MRChangeXfAction.h"
-#include "MRMesh/MRMeshComponents.h"
-#include "MRMesh/MRMeshMath.h"
-#include "MRMesh/MRRegionBoundary.h"
 #include "MRMesh/MRSceneRoot.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRFileDialog.h"
@@ -108,6 +106,42 @@ void sTableCellTextColored( const ImVec4& color, const std::string& text, const 
     ImGuiHelpers::setEnabledTooltipIfHovered( tooltip.c_str() );
 }
 
+bool sProblemInvolves(
+    const AttachmentsCorrectness::Problem& problem, const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment;
+}
+
+bool sAnyProblemInvolves(
+    const std::vector<AttachmentsCorrectness::Problem>& problems,
+    const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    for ( const auto& problem : problems )
+    {
+        if ( sProblemInvolves( problem, attachment ) )
+            return true;
+    }
+    return false;
+}
+
+std::vector<std::shared_ptr<DataModel::Attachment>> sPartnersInProblems(
+    const std::vector<AttachmentsCorrectness::Problem>& problems,
+    const std::shared_ptr<DataModel::Attachment>& attachment )
+{
+    std::vector<std::shared_ptr<DataModel::Attachment>> partners;
+    for ( const auto& problem : problems )
+    {
+        if ( !sProblemInvolves( problem, attachment ) )
+            continue;
+
+        const auto firstAttachment = problem.attachment.lock();
+        const auto partner = firstAttachment == attachment ? problem.otherAttachment.lock() : firstAttachment;
+        if ( partner && std::ranges::find( partners, partner ) == partners.end() )
+            partners.push_back( partner );
+    }
+    return partners;
+}
+
 std::string sProblemsOfAttachment(
     const std::shared_ptr<DataModel::Attachment>& attachment,
     const std::vector<AttachmentsCorrectness::Problem>& problems )
@@ -115,7 +149,7 @@ std::string sProblemsOfAttachment(
     std::string text;
     for ( const auto& problem : problems )
     {
-        if ( problem.attachment.lock() != attachment && problem.otherAttachment.lock() != attachment )
+        if ( !sProblemInvolves( problem, attachment ) )
             continue;
 
         if ( !text.empty() )
@@ -123,44 +157,6 @@ std::string sProblemsOfAttachment(
         text += problem.text;
     }
     return text;
-}
-
-MR::UndirectedEdgeBitSet sCreaseEdgesWithHysteresis(
-    const MR::Mesh& mesh, const MR::Matrix3f& localLinearA, float strongDeg, float weakDeg, float minLength )
-{
-    const float toRad = MR::PI_F / 180.f;
-    const auto& topology = mesh.topology;
-    const auto strongEdges = MR::findCreaseEdges( topology, mesh.points, strongDeg * toRad );
-    const auto weakEdges = MR::findCreaseEdges( topology, mesh.points, weakDeg * toRad );
-
-    const auto components = MR::MeshComponents::getAllComponentsUndirectedEdges( mesh, weakEdges );
-    MR::UndirectedEdgeBitSet result( topology.undirectedEdgeSize() );
-    for ( const auto& component : components )
-    {
-        bool hasStrongEdge = false;
-        float physicalLength = 0.f;
-        for ( const MR::UndirectedEdgeId undirEdge : component )
-        {
-            if ( strongEdges.test( undirEdge ) )
-                hasStrongEdge = true;
-            physicalLength += ( localLinearA * mesh.edgeVector( MR::EdgeId( undirEdge ) ) ).length();
-        }
-        if ( hasStrongEdge && physicalLength >= minLength )
-            result |= component;
-    }
-    return result;
-}
-
-MR::UndirectedEdgeBitSet sSilhouetteEdges(
-    const MR::Mesh& mesh, const MR::AffineXf3f& meshToWorld, const MR::Viewport& mainViewport )
-{
-    const MR::FaceBitSet frontFaces = mainViewport.findCameraLookingFaces( mesh, meshToWorld );
-    const auto boundaryLoops = MR::findLeftBoundary( mesh.topology, &frontFaces );
-    MR::UndirectedEdgeBitSet silhouette( mesh.topology.undirectedEdgeSize() );
-    for ( const auto& loop : boundaryLoops )
-        for ( const MR::EdgeId edgeId : loop )
-            silhouette.set( edgeId.undirected() );
-    return silhouette;
 }
 
 Workflow::Attachments::Step* sAttachmentsStep()
@@ -173,6 +169,51 @@ bool sCheckCheckbox( const char* label, const char* tooltip, bool& checkOn )
     const bool changed = SI::UI::checkbox( label, &checkOn );
     ImGuiHelpers::setEnabledTooltipIfHovered( tooltip );
     return changed;
+}
+
+bool sCheckChoiceCombo(
+    const char* label, const std::string& firstChoice, const std::string& secondChoice, const char* tooltip,
+    bool& firstChosen )
+{
+    int choice = firstChosen ? 0 : 1;
+    const bool changed = SI::UI::combo( label, &choice, { firstChoice, secondChoice } );
+    ImGuiHelpers::setEnabledTooltipIfHovered( tooltip );
+    if ( changed )
+        firstChosen = choice == 0;
+    return changed;
+}
+
+bool sCheckStagesCombo( bool& checkAllStages )
+{
+    return sCheckChoiceCombo(
+        _tr( "Stages to check" ), s_tr( "Whole treatment plan" ), s_tr( "Current stage only" ),
+        _tr( "Whole treatment plan: a problem found on any stage is shown on every stage, with the first stage it "
+             "was found on. Current stage only: faster, shows the problems of the current stage." ),
+        checkAllStages );
+}
+
+bool sCheckProblemsCombo( bool& checkAllProblems )
+{
+    bool firstProblemOnly = !checkAllProblems;
+    const bool changed = sCheckChoiceCombo(
+        _tr( "Problems of an attachment" ), s_tr( "The first one found" ),
+        s_tr( "All of them (may slow the checks down)" ),
+        _tr( "The first one found: an attachment is not checked any further once it has a problem. All of them: "
+             "every problem is looked for, the list shows how many an attachment has and its tooltip names them." ),
+        firstProblemOnly );
+    checkAllProblems = !firstProblemOnly;
+    return changed;
+}
+
+std::string sProblemCellText(
+    const std::shared_ptr<DataModel::Attachment>& attachment,
+    const std::vector<AttachmentsCorrectness::Problem>& problems )
+{
+    const auto problemCount = std::count_if(
+        problems.begin(), problems.end(), [&attachment]( const AttachmentsCorrectness::Problem& problem )
+        { return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment; } );
+    return problemCount > 1 ? fmt::format( f_tr( "Problems: {}" ), problemCount )
+                            : AttachmentsCorrectness::shortProblemText( attachment, problems );
 }
 
 // Changed only as the slider is let go: every change reruns the checks over all stages
@@ -269,8 +310,7 @@ void PlaceAttachmentsPlugin::connectDataOnEnable_()
             }
             if ( event.type() == Event::Type::ConfigParamsChanged )
             {
-                if ( tooCloseHighlightFromConfig_() != configTooCloseHighlight_ )
-                    readTooCloseHighlightFromConfig_();
+                AttachmentProblemsHighlight::instance().adoptConfigChanges();
                 if ( DataModel::checkCaseOpened() )
                     refreshProblems_();
                 return;
@@ -312,7 +352,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginEnable_()
     defaultScaling_ = MR::Vector3f::diagonal( 1.f );
 
     selectAndChangeStageOnClick_ = MLHelpers::getConfig<bool, "technical.Attachments.selectAndChangeStageOnClick">();
-    readTooCloseHighlightFromConfig_();
+    AttachmentProblemsHighlight::instance().setDialogOpen( true );
     editedCheckSettings_ = AttachmentsCorrectness::sessionCheckSettings();
     showOnlyProblemAttachments_ = false;
     copiedRange_.reset();
@@ -381,7 +421,7 @@ bool PlaceAttachmentsPlugin::onSmilePluginDisable_()
     placedAttachments_.clear();
     selectedPlacedAttachment_.reset();
     problems_.clear();
-    applyProblemColors_();
+    AttachmentProblemsHighlight::instance().setDialogOpen( false );
 
     return true;
 }
@@ -682,24 +722,6 @@ void PlaceAttachmentsPlugin::preDraw_()
     }
 
     updateCorrectedAttachmentsPreviewIfNeeded_();
-
-    if ( ( tooCloseHighlight_ == TooCloseHighlight::FillAndOutline ||
-           tooCloseHighlight_ == TooCloseHighlight::OutlineOnly ) &&
-         !tooCloseAttachments_.empty() )
-    {
-        const auto& mainViewport = MR::Viewer::instanceRef().viewport_list[0];
-        if ( outlineSilhouetteStale_ || mainViewport.getParameters() != lastOutlineCameraParams_ )
-        {
-            lastOutlineCameraParams_ = mainViewport.getParameters();
-            outlineSilhouetteStale_ = false;
-            for ( const auto& weakAttachment : tooCloseAttachments_ )
-                if ( const auto attachment = weakAttachment.lock() )
-                    if ( const auto it =
-                             tooCloseOutlineData_.find( std::weak_ptr<DataModel::Attachment>( attachment ) );
-                         it != tooCloseOutlineData_.end() )
-                        updateTooCloseOutline_( attachment, it->second, mainViewport );
-        }
-    }
 }
 
 void PlaceAttachmentsPlugin::postDraw_()
@@ -1494,18 +1516,35 @@ void PlaceAttachmentsPlugin::runCorrectnessCheck_()
     } );
 }
 
+void PlaceAttachmentsPlugin::recheckPartnerLeftWithoutProblems_(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& partner,
+    const AttachmentsCorrectness::CheckSettings& settings )
+{
+    // In first-problem-only mode the pair with the rechecked one settled the partner, the rest of it was never searched
+    if ( sAnyProblemInvolves( problems_, partner ) )
+        return;
+
+    const auto found = AttachmentsCorrectness::checkAttachment( jawPair, partner, settings );
+    problems_.insert( problems_.end(), found.begin(), found.end() );
+}
+
 void PlaceAttachmentsPlugin::recheckAttachment_( const std::shared_ptr<DataModel::Attachment>& attachment )
 {
     if ( !attachment || !DataModel::checkCaseOpened() )
         return;
 
+    const std::vector<std::shared_ptr<DataModel::Attachment>> partners = sPartnersInProblems( problems_, attachment );
     std::erase_if(
         problems_, [&attachment]( const AttachmentsCorrectness::Problem& problem )
-        { return problem.attachment.lock() == attachment || problem.otherAttachment.lock() == attachment; } );
+        { return sProblemInvolves( problem, attachment ); } );
 
-    const auto found = AttachmentsCorrectness::checkAttachment(
-        DataModel::getActiveJawPair(), attachment, AttachmentsCorrectness::sessionCheckSettings() );
+    const std::shared_ptr<DataModel::JawPair> jawPair = DataModel::getActiveJawPair();
+    const AttachmentsCorrectness::CheckSettings settings = AttachmentsCorrectness::sessionCheckSettings();
+    const auto found = AttachmentsCorrectness::checkAttachment( jawPair, attachment, settings );
     problems_.insert( problems_.end(), found.begin(), found.end() );
+
+    for ( const auto& partner : partners )
+        recheckPartnerLeftWithoutProblems_( jawPair, partner, settings );
 
     problemsStale_ = true;
     applyProblemColors_();
@@ -1514,132 +1553,9 @@ void PlaceAttachmentsPlugin::recheckAttachment_( const std::shared_ptr<DataModel
         MR::pushNotification( { .text = found.front().text, .type = MR::NotificationType::Warning } );
 }
 
-void PlaceAttachmentsPlugin::updateTooCloseOutline_(
-    const std::shared_ptr<DataModel::Attachment>& attachment, TooCloseOutlineData& data,
-    const MR::Viewport& mainViewport )
-{
-    const auto* meshPtr = attachment->meshPtr();
-    if ( !meshPtr )
-        return;
-    const MR::Matrix3f localLinearA = attachment->xf().A;
-    if ( data.creaseStale || localLinearA != data.cachedLocalLinearA || meshPtr != data.cachedMeshPtr )
-    {
-        const float strongDeg = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineCreaseAngle">();
-        const float weakDeg = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineCreaseWeakAngle">();
-        const float minLength = MLHelpers::getConfig<
-            float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineMinLength">();
-        data.creaseEdges = sCreaseEdgesWithHysteresis( *meshPtr, localLinearA, strongDeg, weakDeg, minLength );
-        data.cachedLocalLinearA = localLinearA;
-        data.cachedMeshPtr = meshPtr;
-        data.creaseStale = false;
-    }
-    auto silhouette = sSilhouetteEdges( *meshPtr, attachment->worldXf( mainViewport.id ), mainViewport );
-    silhouette |= data.creaseEdges;
-    attachment->selectEdges( silhouette );
-}
-
-void PlaceAttachmentsPlugin::setTooCloseOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on )
-{
-    if ( on )
-    {
-        const MR::Color outlineColor =
-            MLHelpers::getConfig<MR::Color, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutline">();
-        const float outlineWidth =
-            MLHelpers::getConfig<float, "technical.VisualProperties.ObjectsColors.AttachmentTooCloseOutlineWidth">();
-        const auto& mainViewport = MR::Viewer::instanceRef().viewport_list[0];
-        const MR::ViewportMask mainViewportMask( mainViewport.id );
-
-        const auto attachmentKey = std::weak_ptr<DataModel::Attachment>( attachment );
-        auto& outlineData = tooCloseOutlineData_[attachmentKey];
-        if ( !outlineData.xfConnection.connected() )
-        {
-            outlineData.xfConnection =
-                attachment->worldXfChangedSignal.connect( [this]() { outlineSilhouetteStale_ = true; } );
-            outlineData.meshConnection = attachment->meshChangedSignal.connect(
-                [this, &outlineData]( uint32_t )
-                {
-                    outlineData.creaseStale = true;
-                    outlineSilhouetteStale_ = true;
-                } );
-        }
-        updateTooCloseOutline_( attachment, outlineData, mainViewport );
-        attachment->setSelectedEdgesColor( outlineColor );
-        attachment->setEdgeWidth( outlineWidth );
-        attachment->setVisualizeProperty( true, MR::MeshVisualizePropertyType::SelectedEdges, mainViewportMask );
-        attachment->setVisualizeProperty(
-            true, MR::MeshVisualizePropertyType::PolygonOffsetFromCamera, mainViewportMask );
-        lastOutlineCameraParams_ = mainViewport.getParameters();
-    }
-    else
-    {
-        attachment->setVisualizeProperty(
-            false, MR::MeshVisualizePropertyType::SelectedEdges, MR::ViewportMask::all() );
-        attachment->setVisualizeProperty(
-            false, MR::MeshVisualizePropertyType::PolygonOffsetFromCamera, MR::ViewportMask::all() );
-        attachment->selectEdges( {} );
-        tooCloseOutlineData_.erase( std::weak_ptr<DataModel::Attachment>( attachment ) );
-    }
-}
-
-PlaceAttachmentsPlugin::TooCloseHighlight PlaceAttachmentsPlugin::tooCloseHighlightFromConfig_()
-{
-    return magic_enum::enum_cast<TooCloseHighlight>(
-               MLHelpers::getConfig<std::string, "technical.Attachments.tooCloseHighlight">() )
-        .value_or( TooCloseHighlight::Off );
-}
-
-void PlaceAttachmentsPlugin::readTooCloseHighlightFromConfig_()
-{
-    configTooCloseHighlight_ = tooCloseHighlightFromConfig_();
-    tooCloseHighlight_ = configTooCloseHighlight_;
-}
-
 void PlaceAttachmentsPlugin::applyProblemColors_()
 {
-    std::erase_if( tooCloseOutlineData_, []( const auto& entry ) { return entry.first.expired(); } );
-
-    const bool sceneHighlightOwnsColors = AttachmentsProblemsColoring::isEnabled();
-
-    std::vector<AttachmentsCorrectness::Problem> tooCloseProblems;
-    std::set<std::shared_ptr<DataModel::Attachment>> nowTooClose;
-    if ( tooCloseHighlight_ != TooCloseHighlight::Off )
-    {
-        for ( const auto& problem : problems_ )
-        {
-            if ( problem.type != AttachmentsCorrectness::ProblemType::CloseToGum &&
-                 problem.type != AttachmentsCorrectness::ProblemType::CloseToNeighborTooth )
-                continue;
-            tooCloseProblems.push_back( problem );
-            if ( const auto attachment = problem.attachment.lock() )
-                nowTooClose.insert( attachment );
-            if ( problem.type == AttachmentsCorrectness::ProblemType::CloseToNeighborTooth )
-                if ( const auto otherAttachment = problem.otherAttachment.lock() )
-                    nowTooClose.insert( otherAttachment );
-        }
-    }
-
-    for ( const auto& weakAttachment : tooCloseAttachments_ )
-        if ( const auto attachment = weakAttachment.lock() )
-            if ( !nowTooClose.count( attachment ) )
-                setTooCloseOutline_( attachment, false );
-
-    if ( !sceneHighlightOwnsColors )
-    {
-        const bool withFill = tooCloseHighlight_ == TooCloseHighlight::FillAndOutline ||
-            tooCloseHighlight_ == TooCloseHighlight::FillOnly;
-        AttachmentsProblemsColoring::paint(
-            DataModel::getActiveJawPair(),
-            withFill ? tooCloseProblems : std::vector<AttachmentsCorrectness::Problem>{} );
-    }
-
-    const bool withOutline =
-        tooCloseHighlight_ == TooCloseHighlight::FillAndOutline || tooCloseHighlight_ == TooCloseHighlight::OutlineOnly;
-    for ( const auto& attachment : nowTooClose )
-        setTooCloseOutline_( attachment, withOutline );
-
-    tooCloseAttachments_.assign( nowTooClose.begin(), nowTooClose.end() );
+    AttachmentProblemsHighlight::instance().show( DataModel::getActiveJawPair(), problems_ );
 }
 
 void PlaceAttachmentsPlugin::searchLibraryAndShapeFromSelected_()
@@ -1999,7 +1915,9 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
     auto& settings = editedCheckSettings_;
 
     SI::UI::sectionHeaderInline( _tr( "Problems to report" ) );
-    bool changed = sCheckCheckbox(
+    bool changed = sCheckStagesCombo( settings.checkAllStages );
+    changed |= sCheckProblemsCombo( settings.checkAllProblems );
+    changed |= sCheckCheckbox(
         _tr( "Contact with the tooth" ), _tr( "An attachment that does not touch its tooth, or is sunk into it." ),
         settings.checkToothContact );
     changed |= sCheckCheckbox(
@@ -2023,6 +1941,8 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
         settings.checkCloseToGum );
     changed |=
         sCheckDistanceSlider( gumDistanceLabel, slidersWidth, settings.checkCloseToGum, settings.closeToGumDistance );
+    SI::UI::hintText(
+        _tr( "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long." ) );
     changed |= sCheckCheckbox(
         _tr( "Too close to a neighboring tooth" ),
         _tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." ),
@@ -2042,10 +1962,10 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
             collisionsPlugin->enable( on );
         }
     }
-    drawTooCloseHighlightCombo_();
+    drawProblemHighlightCombo_();
 }
 
-void PlaceAttachmentsPlugin::drawTooCloseHighlightCombo_()
+void PlaceAttachmentsPlugin::drawProblemHighlightCombo_()
 {
     const std::vector<std::string> highlightModes = {
         s_tr( "Fill and outline" ),
@@ -2053,12 +1973,21 @@ void PlaceAttachmentsPlugin::drawTooCloseHighlightCombo_()
         s_tr( "Outline only" ),
         s_tr( "Off" ),
     };
-    int mode = static_cast<int>( tooCloseHighlight_ );
-    if ( SI::UI::combo( _tr( "Too close highlight" ), &mode, highlightModes ) )
-    {
-        tooCloseHighlight_ = static_cast<TooCloseHighlight>( mode );
-        applyProblemColors_();
-    }
+    AttachmentProblemsHighlight& highlight = AttachmentProblemsHighlight::instance();
+    int mode = static_cast<int>( highlight.look() );
+    if ( SI::UI::combo( _tr( "Problem highlight" ), &mode, highlightModes ) )
+        highlight.setLook( static_cast<AttachmentProblemsHighlight::Look>( mode ) );
+
+    const std::vector<std::string> visibilityModes = {
+        s_tr( "While the Attachments tool is open" ),
+        s_tr( "Always, even with the tool closed" ),
+    };
+    int visibility = static_cast<int>( highlight.visibility() );
+    if ( SI::UI::combo( _tr( "Show the highlight" ), &visibility, visibilityModes ) )
+        highlight.setVisibility( static_cast<AttachmentProblemsHighlight::Visibility>( visibility ) );
+    ImGuiHelpers::setEnabledTooltipIfHovered(
+        _tr( "With the tool closed, the attachments are checked again as the stage, the teeth or the attachments "
+             "change, with the settings of the Checks tab." ) );
 }
 
 void PlaceAttachmentsPlugin::drawSelectedAttachmentSection_( const std::string& editingDisableReason )
@@ -2268,7 +2197,7 @@ void PlaceAttachmentsPlugin::drawPlacedAttachmentRow_(
     if ( !attachment || !attachment->parent() )
         return;
 
-    const std::string problemText = AttachmentsCorrectness::shortProblemText( attachment, problems_ );
+    const std::string problemText = sProblemCellText( attachment, problems_ );
     if ( showOnlyProblemAttachments_ && problemText.empty() )
         return;
 

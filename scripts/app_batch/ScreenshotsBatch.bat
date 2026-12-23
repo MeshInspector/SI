@@ -19,6 +19,6 @@ if not exist "SmileInspectorApp.exe" (
   exit /b 1
 )
 
-REM SmileInspectorApp.exe --screenshots "<папка с .zip кейсами>" [--full-batch] [--final-pos-model "<имя модели>"]
-SmileInspectorApp.exe --screenshots "%CASES_DIR%" --final-pos-model "PNPP v15.1" -config.technical.Plugins.Save.PreviewScreenshots.AllSetups false
+REM SmileInspectorApp.exe --screenshots "<папка с .zip кейсами>" [--full-batch]
+SmileInspectorApp.exe --screenshots "%CASES_DIR%" -config.technical.Plugins.Save.PreviewScreenshots.AllSetups false
 exit /b %ERRORLEVEL%

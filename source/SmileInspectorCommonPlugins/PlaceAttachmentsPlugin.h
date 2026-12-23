@@ -80,8 +80,8 @@ private:
     void drawPlacementAndDisplaySettings_();
     // Which problems the checks report, with their distances, and how the scene shows them
     void drawChecksTab_();
-    // the mode of the too-close highlight, beside Show collisions
-    void drawTooCloseHighlightCombo_();
+    // the look and the visibility of the problem highlight, beside Show collisions
+    void drawProblemHighlightCombo_();
     // what the Checks tab shows; goes to the session as a checkbox is clicked or a slider is let go
     AttachmentsCorrectness::CheckSettings editedCheckSettings_;
     // puts the depths the user chose, if any, over those of the configuration: the additive and the subtractive
@@ -194,17 +194,6 @@ private:
 
     bool selectAndChangeStageOnClick_ = true;
     bool showOnlyProblemAttachments_ = false;
-    enum class TooCloseHighlight
-    {
-        FillAndOutline,
-        FillOnly,
-        OutlineOnly,
-        Off
-    };
-    TooCloseHighlight tooCloseHighlight_ = TooCloseHighlight::Off;
-    // the mode the config gave last: a config change of something else keeps the mode chosen in the dialog
-    TooCloseHighlight configTooCloseHighlight_ = TooCloseHighlight::Off;
-    static TooCloseHighlight tooCloseHighlightFromConfig_();
 
     // Set by "Copy", applied to the next placed attachment and reset afterwards.
     std::optional<DataModel::Attachment::AvailabilityRange> copiedRange_;
@@ -232,27 +221,12 @@ private:
 
     // Re-checks one attachment after it was placed, moved or re-ranged, and notifies on a problem.
     void recheckAttachment_( const std::shared_ptr<DataModel::Attachment>& attachment );
-    void setTooCloseOutline_( const std::shared_ptr<DataModel::Attachment>& attachment, bool on );
-    void readTooCloseHighlightFromConfig_();
+    // Searches anew an attachment left with no problem once its pairs with the rechecked one were dropped
+    void recheckPartnerLeftWithoutProblems_(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const std::shared_ptr<DataModel::Attachment>& partner,
+        const AttachmentsCorrectness::CheckSettings& settings );
     void applyProblemColors_();
     std::vector<AttachmentsCorrectness::Problem> problems_;
-    std::vector<std::weak_ptr<DataModel::Attachment>> tooCloseAttachments_;
-
-    struct TooCloseOutlineData
-    {
-        MR::UndirectedEdgeBitSet creaseEdges;
-        bool creaseStale = true;
-        MR::Matrix3f cachedLocalLinearA;
-        const MR::Mesh* cachedMeshPtr = nullptr;
-        boost::signals2::scoped_connection xfConnection;
-        boost::signals2::scoped_connection meshConnection;
-    };
-    void updateTooCloseOutline_(
-        const std::shared_ptr<DataModel::Attachment>& attachment, TooCloseOutlineData& data,
-        const MR::Viewport& mainViewport );
-    std::map<std::weak_ptr<DataModel::Attachment>, TooCloseOutlineData, std::owner_less<>> tooCloseOutlineData_;
-    bool outlineSilhouetteStale_ = false;
-    MR::Viewport::Parameters lastOutlineCameraParams_;
 
     // Attachments changed since the last full check, so `problems_` may be incomplete.
     bool problemsStale_ = false;

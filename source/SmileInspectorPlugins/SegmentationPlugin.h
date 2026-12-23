@@ -126,6 +126,7 @@ private:
     virtual bool hasSimpleInterface_() const override { return true; }
     virtual bool onSmilePluginEnable_() override;
     virtual bool onSmilePluginDisable_() override;
+    virtual bool shouldRunModalDialog_() override;
     // One jaw at a time, but which one is the user's to choose - the plugin only offers the next one
     // that still needs segmenting.
     virtual ActiveJaw::Usage jawUsage_() const override { return ActiveJaw::Usage::Single; }
@@ -201,7 +202,8 @@ private:
     void removeLabels_(); // remove labels
     void drawGui2D_TeethNumeration_(); // for right click teeth numeration selection every frame redraw 2D GUI.
 
-    void separateTeeth_(); // separate segmented teeth
+    void separateTeeth_( bool switchJawAfterwards ); // separate segmented teeth
+    void commitSegmentation_( bool switchJawAfterwards );
     bool trySetupToothNumerationMenu_( MR::FaceId face );
     bool setupToothNumerationMenu_( ToothID tid );
 
@@ -271,6 +273,7 @@ private:
     std::vector<ToothID> toothOrder_;
 
     bool segmentsReady_ = false;
+    bool segmentationCloseHandled_ = false;
     bool showToothMenu_ = false;
     bool handlePickPoint_ = false;
     bool handleSegmentModeOn_ = false;
@@ -294,7 +297,7 @@ private:
         std::filesystem::path lastDebugArtifactsFolder;
         std::string occlusalModelId;
         std::string cylindricalModelId;
-        std::vector<WebServices::SegmentationApiWorkflow::ModelInfo> models;
+        std::vector<WebServices::WorkflowJobs::ModelInfo> models;
         std::string modelsStatus;
         bool modelsLoading = false;
     };

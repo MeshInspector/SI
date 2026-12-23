@@ -56,6 +56,8 @@ enum class ToothMovementBasisOrigin
     Center, // origin of tooth
     Root, // bottom of root: RAP landmark, else centre of root bottom laid onto its surface
     Crown, // top of crown: IPT landmark, else centre of crown top laid onto its surface
+    Mesial,
+    Distal,
 };
 
 // Which axes the user works in is the plugins' to say (ToothAxes); what is below them takes axes it is handed,

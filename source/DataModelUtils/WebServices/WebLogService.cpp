@@ -1,6 +1,7 @@
 #include "WebLogService.h"
 
 #include "../Application.h"
+#include "../MainThread.h"
 #include "WebAuthorization.h"
 #include "WebRequestFuture.h"
 #include "WebSettings.h"
@@ -64,7 +65,7 @@ WebLogService::WebLogService()
                 // may come from another thread, the worker of this service among them when it renews the token; a
                 // token that comes before the window appears starts sending then, what is collected meanwhile waits
                 // a token is renewed every few minutes with nobody at the case: its frame is no activity
-                mainThread_.postOwn( [this] { applyConfigAndStart_(); } );
+                Threading::MainThread::postOwn( [this] { applyConfigAndStart_(); } );
             }
             else if ( event.type() == Event::Type::ConfigParamsChanged )
             {
@@ -94,11 +95,6 @@ WebLogService& WebLogService::instance()
 {
     static WebLogService sInstance;
     return sInstance;
-}
-
-void WebLogService::setMainThread( const Threading::MainThread& mainThread )
-{
-    mainThread_ = mainThread;
 }
 
 void WebLogService::start_()
@@ -151,7 +147,6 @@ void WebLogService::start_()
         std::shared_ptr<void> clearSending( nullptr, [this]( void* ) { sending_ = false; } );
         // worker waits for token and responses: nothing goes back to main thread, no frame
         Threading::runInBackground(
-            mainThread_,
             [this, clearSending]()
             {
                 const auto accessToken = WebAuthorization::instance().getAccessTokenRefreshIfNeeded();

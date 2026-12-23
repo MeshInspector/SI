@@ -19,7 +19,6 @@
 #include "MRMesh/MRSystem.h"
 
 #include <atomic>
-#include <optional>
 
 #ifdef EMSCRIPTEN
 #include <emscripten.h>
@@ -61,7 +60,6 @@ std::filesystem::path pathFolderConfiguration;
 // Wait of whenInitialized, one per process: application or console waits for itself once
 struct InitializedWait
 {
-    std::optional<Threading::MainThread> mainThread;
     std::function<void()> onReady; // empty: no wait
     std::function<bool()> onWaiting;
     std::function<bool()> extraReady;
@@ -209,12 +207,8 @@ bool isInitialized()
     return initialized;
 }
 
-void startServices( const Threading::MainThread& mainThread, const StartHooks& hooks )
+void startServices( const StartHooks& hooks )
 {
-    // before the sign-in, after which the configuration is fetched: what is fetched comes back to the main thread
-    TaskManager::instance().setMainThread( mainThread );
-    Libraries::setMainThread( mainThread );
-    ConfigServiceSync::instance().setMainThread( mainThread );
     if ( hooks.beforeSync )
         hooks.beforeSync();
     // the account's configuration is fetched on the token: listened for before any token can come, a handed over one
@@ -223,21 +217,16 @@ void startServices( const Threading::MainThread& mainThread, const StartHooks& h
     if ( hooks.beforeSignIn )
         hooks.beforeSignIn();
     // listens before the sign-in starts: the token it waits for comes from it
-    WebServices::WebLogService::instance().setMainThread( mainThread );
-    auto& auth = WebServices::WebAuthorization::instance();
-    auth.setMainThread( mainThread );
+    (void)WebServices::WebLogService::instance();
     // with a session handed over before the start, the saved token is not tried at all
-    auth.startAuthorization();
+    WebServices::WebAuthorization::instance().startAuthorization();
 }
 
-void whenInitialized(
-    const Threading::MainThread& mainThread, std::function<void()> onReady, std::function<bool()> onWaiting,
-    std::function<bool()> extraReady )
+void whenInitialized( std::function<void()> onReady, std::function<bool()> onWaiting, std::function<bool()> extraReady )
 {
     auto& wait = sInitializedWait();
     if ( wait.onReady )
         MLHelpers::fatalError( "whenInitialized: application is waited for already" );
-    wait.mainThread = mainThread;
     wait.onReady = std::move( onReady );
     wait.onWaiting = std::move( onWaiting );
     wait.extraReady = std::move( extraReady );
@@ -247,7 +236,7 @@ void whenInitialized(
         [&wait]()
         {
             if ( !wait.posted.exchange( true ) )
-                wait.mainThread->postOwn( sCheckInitialized );
+                Threading::MainThread::postOwn( sCheckInitialized );
             return true;
         },
         cCheckPeriodMs );

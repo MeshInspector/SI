@@ -1,7 +1,9 @@
 #pragma once
 
 #include "../exports.h"
+
 #include "WebSettings.h"
+#include "WorkflowJobs.h"
 
 namespace WebServices
 {
@@ -12,14 +14,6 @@ class ISegmentationApiClient
 {
 public:
     virtual ~ISegmentationApiClient() = default;
-
-    enum class JobStatus
-    {
-        Created,
-        Started,
-        Completed,
-        Failed
-    };
 
     struct ScanInput
     {
@@ -35,7 +29,7 @@ public:
 
     struct StatusInfo
     {
-        JobStatus status = JobStatus::Created;
+        WorkflowJobs::Status status = WorkflowJobs::Status::Created;
         std::string error;
     };
 

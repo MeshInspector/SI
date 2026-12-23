@@ -3,9 +3,11 @@
 #include "DataModelUtils/FinalPos/FinalPosTools.h"
 #include "DataModelUtils/ml/FinalPosPredictionUtils.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
+#include "DataModelUtils/WebServices/FinalPosApiWorkflow.h"
 #include "DataModelUtils/WebServices/WebApi.h"
 #include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
+#include "DataModelUtils/WebServices/WorkflowJobs.h"
 
 #include "DataModel/CaseObjects.h"
 #include "DataModel/TeethTransforms.h"
@@ -18,7 +20,6 @@
 
 #include "MRMesh/MRBase64.h"
 #include "MRMesh/MRPointsSave.h"
-#include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRStringConvert.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 #include "MRMesh/MRZip.h"
@@ -33,7 +34,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <thread>
 #include <utility>
 
 namespace
@@ -86,26 +86,6 @@ std::function<bool()> sPollProgress( const MR::ProgressCallback& progressCb, con
     };
 }
 
-// Waits @p duration in slices of cancelPollInterval of @p request, so the user can cancel without waiting it out;
-// false once @p reportProgress says canceled
-bool sSleepCancelable(
-    const FinalPos::PredictionRequest& request, const std::chrono::milliseconds duration,
-    const std::function<bool()>& reportProgress )
-{
-    const auto sleepUntil = std::chrono::steady_clock::now() + duration;
-    while ( std::chrono::steady_clock::now() < sleepUntil )
-    {
-        if ( !reportProgress() )
-            return false;
-        std::this_thread::sleep_for(
-            std::min<std::chrono::milliseconds>(
-                request.cancelPollInterval,
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    sleepUntil - std::chrono::steady_clock::now() ) ) );
-    }
-    return true;
-}
-
 // Body of POST /predict in one line: idempotency_key, case_id, zip_bytes_b64, model_id when picked, locked_teeth
 std::string sPredictRequestBody(
     const FinalPos::PredictionRequest& request, const std::vector<std::uint8_t>& zipBytes,
@@ -155,14 +135,16 @@ MR::Expected<std::string> sReadRequestBody(
     return body;
 }
 
-// POST /predict of @p body with session's token, as every request to services; without way it is sent
-MR::WebRequest sPredictRequest( const std::string& url, const int timeoutMs, const std::string& body )
+// POST /predict of @p body with session's token, as every request to services; no token - error, nothing sent
+MR::Expected<MR::WebRequest> sPredictRequest( const std::string& url, const int timeoutMs, const std::string& body )
 {
     auto req = WebServices::makeAuthorizedRequest( url, timeoutMs );
-    req.request.setMethod( MR::WebRequest::Method::Post );
-    req.request.setBody( body );
-    req.request.setLogName( "AI Final Position /predict" );
-    return std::move( req.request );
+    if ( !req )
+        return MR::unexpected( fmt::format( "AI Final Position: /predict not sent: {}", req.error() ) );
+    req->request.setMethod( MR::WebRequest::Method::Post );
+    req->request.setBody( body );
+    req->request.setLogName( "AI Final Position /predict" );
+    return std::move( req->request );
 }
 
 // Charge when asked, then POST /predict of @p body until answered, polling while it processes. Progress 0.25..0.95;
@@ -173,8 +155,8 @@ MR::Expected<Json::Value> sPostUntilAnswered(
     const auto serviceStart = std::chrono::steady_clock::now();
     const auto reportPollProgress = sPollProgress( progressCb, request.timeout );
 
-    // Charged once the request is sure to go: what failed locally before, or was canceled, costs nothing. On the
-    // worker thread, because the request is synchronous
+    // Charged once request is sure to go: what failed locally before, or was canceled, costs nothing. On worker
+    // thread, because request is synchronous
     if ( !reportPollProgress() )
         return MR::unexpectedOperationCanceled();
     if ( request.options.chargeMeteredAction )
@@ -185,7 +167,7 @@ MR::Expected<Json::Value> sPostUntilAnswered(
             return MR::unexpected( charged.error() );
     }
 
-    // Retry loop: 200 -> answer, 202 -> wait + retry with the same idempotency_key, errors -> report
+    // Retry loop: 200 -> answer, 202 -> wait + retry with same idempotency_key, errors -> report
     const auto pollDeadline = serviceStart + request.timeout;
     static const std::vector<int> cPredictAcceptedCodes{ 200, 202 };
     for ( int attempt = 1;; ++attempt )
@@ -193,17 +175,20 @@ MR::Expected<Json::Value> sPostUntilAnswered(
         if ( !reportPollProgress() )
             return MR::unexpectedOperationCanceled();
 
-        // waited for on this task's thread: a synchronous request would run as a synchronous XHR on the
-        // browser's thread in wasm, deaf to Cancel, and hang for good when the network drops
+        auto predict = sPredictRequest( request.predictUrl, request.httpSessionTimeoutMs, body );
+        if ( !predict )
+            return MR::unexpected( predict.error() );
+        // waited for on this task's thread: synchronous request would run as synchronous XHR on browser's thread
+        // in wasm, deaf to Cancel, and hang for good when network drops
         const auto rawResp = WebServices::sendRequestAndWait(
-            sPredictRequest( request.predictUrl, request.httpSessionTimeoutMs, body ),
+            std::move( *predict ),
             { .timeoutMs = request.httpSessionTimeoutMs,
               .isCanceled = [&reportPollProgress] { return !reportPollProgress(); } } );
         if ( !reportPollProgress() )
             return MR::unexpectedOperationCanceled();
 
-        // parseResponseWithRequiredCodes rejects transport errors (code == 0), 4xx, 5xx, and anything
-        // not in { 200, 202 } with an already-formatted error message.
+        // parseResponseWithRequiredCodes rejects transport errors (code == 0), 4xx, 5xx and anything not in
+        // { 200, 202 }, with formatted message
         const auto parseRes = WebServices::parseResponseWithRequiredCodes( rawResp, cPredictAcceptedCodes );
         if ( !parseRes )
             return MR::unexpected( fmt::format( "AI Final Position: /predict failed: {}", parseRes.error() ) );
@@ -219,16 +204,14 @@ MR::Expected<Json::Value> sPostUntilAnswered(
             Logs::info(
                 "AI Final Position: /predict service call took {} ms ({} polling attempts).", serviceDurationMs,
                 attempt );
-            // Response is small (transforms only, no payload). Log via Sensitive sink because
-            // the body echoes case_id and the prediction id.
+            // Response is small (transforms only); Sensitive sink, as body echoes case_id and prediction id
             Logs::Sensitive::info( "AI Final Position: /predict 200 response: {}", answer.toStyledString() );
             MR::reportProgress( progressCb, cPollProgressEnd );
             return answer;
         }
         else if ( httpCode != 202 )
         {
-            // parseResponseWithRequiredCodes already restricted to {200, 202}; this branch
-            // should be unreachable. Fail loudly if the invariant is ever broken.
+            // parseResponseWithRequiredCodes already restricted to { 200, 202 }: unreachable unless that changes
             return MR::unexpected(
                 fmt::format( "AI Final Position: unexpected HTTP code {} from /predict.", httpCode ) );
         }
@@ -247,7 +230,7 @@ MR::Expected<Json::Value> sPostUntilAnswered(
                     "AI Final Position: /predict still PROCESSING after {} ms; try again later.",
                     request.timeout.count() ) );
 
-        if ( !sSleepCancelable( request, request.pollInterval, reportPollProgress ) )
+        if ( !WebServices::waitCancelable( request.pollInterval, request.cancelPollInterval, reportPollProgress ) )
             return MR::unexpectedOperationCanceled();
     }
 }
@@ -343,149 +326,30 @@ MR::Expected<PredictAnswer> sAskPredict(
     return PredictAnswer{ .teeth = *validated->teethNode, .rotationMode = validated->rotationMode };
 }
 
-constexpr const char* cJobArchiveName = "final-position-request.zip";
-constexpr const char* cJobResultName = "output.json";
-
-// Id of a new job on the case of @p request and the url its archive is uploaded to
-MR::Expected<std::pair<std::string, std::string>> sCreateJob( const FinalPos::PredictionRequest& request )
-{
-    Json::Value file( Json::objectValue );
-    file["name"] = cJobArchiveName;
-    Json::Value body( Json::objectValue );
-    body["caseCode"] = request.cloudCaseId;
-    body["files"].append( std::move( file ) );
-
-    auto req = WebServices::makeAuthorizedRequest( request.jobsUrl, request.httpSessionTimeoutMs );
-    req.request.setBody( WebServices::serializeJson( body ) );
-    req.request.setLogName( "AI Final Position job create" );
-    const auto created = WebServices::parseResponsePayloadWithRequiredCode( req.post(), 201 );
-    if ( !created )
-        return MR::unexpected( fmt::format( "AI Final Position: failed to create the job: {}", created.error() ) );
-
-    const Json::Value& job = *created;
-    if ( !job["id"].isString() || job["files"].size() != 1 || !job["files"][0]["uploadUrl"].isString() )
-        return MR::unexpected(
-            std::string( "AI Final Position: the job was created without an id or an upload url." ) );
-    return std::pair{ job["id"].asString(), job["files"][0]["uploadUrl"].asString() };
-}
-
-// Starts job @p jobId with the model and the locked teeth of @p request
-MR::Expected<void> sStartJob( const FinalPos::PredictionRequest& request, const std::string& jobId )
-{
-    Json::Value body( Json::objectValue );
-    // empty - the service's default
-    if ( !request.options.modelId.empty() )
-        body["modelId"] = request.options.modelId;
-    Json::Value lockedTeeth( Json::arrayValue );
-    for ( const auto& uniId : request.lockedTeethUniversalIds )
-    {
-        if ( const auto number = MLHelpers::Strings::toNumber<int>( uniId ) )
-            lockedTeeth.append( *number );
-    }
-    body["lockedTeeth"] = std::move( lockedTeeth );
-
-    // the job id as the key: a start sent again after a lost answer is replayed instead of refused
-    auto req = WebServices::makeAuthorizedRequest(
-        request.jobsUrl + "/" + jobId + "/start", request.httpSessionTimeoutMs, { { "Idempotency-Key", jobId } } );
-    req.request.setBody( WebServices::serializeJson( body ) );
-    req.request.setLogName( "AI Final Position job start" );
-    Logs::Sensitive::info( "AI Final Position: start of job {}: {}", jobId, body.toStyledString() );
-    if ( const auto started = WebServices::parseResponseWithRequiredCode( req.post() ); !started )
-        return MR::unexpected( fmt::format( "AI Final Position: failed to start job {}: {}", jobId, started.error() ) );
-    return {};
-}
-
-// Url of output.json once job @p jobId is Completed; error when it failed or did not end within jobTimeout
-MR::Expected<std::string> sWaitJobResult(
-    const FinalPos::PredictionRequest& request, const std::string& jobId, const std::function<bool()>& reportProgress )
-{
-    const auto deadline = std::chrono::steady_clock::now() + request.jobTimeout;
-    for ( ;; )
-    {
-        if ( !reportProgress() )
-            return MR::unexpectedOperationCanceled();
-
-        auto req = WebServices::makeAuthorizedRequest( request.jobsUrl + "/" + jobId, request.httpSessionTimeoutMs );
-        req.request.setLogName( "AI Final Position job read" );
-        const auto job = WebServices::parseResponsePayloadWithRequiredCode( req.get() );
-        if ( !job )
-            return MR::unexpected( fmt::format( "AI Final Position: failed to read job {}: {}", jobId, job.error() ) );
-
-        const std::string status = ( *job )["status"].asString();
-        if ( status == "Failed" )
-            return MR::unexpected(
-                fmt::format( "AI Final Position: job {} failed: {}", jobId, ( *job )["error"].asString() ) );
-        if ( status == "Completed" )
-        {
-            for ( const auto& output : ( *job )["output"] )
-            {
-                if ( output["name"].asString().ends_with( cJobResultName ) && output["downloadUrl"].isString() )
-                    return output["downloadUrl"].asString();
-            }
-            return MR::unexpected(
-                fmt::format( "AI Final Position: job {} completed without {}.", jobId, cJobResultName ) );
-        }
-
-        if ( std::chrono::steady_clock::now() >= deadline )
-            return MR::unexpected(
-                fmt::format(
-                    "AI Final Position: job {} is still {} after {} ms; try again later.", jobId, status,
-                    request.jobTimeout.count() ) );
-        if ( !sSleepCancelable( request, request.pollInterval, reportProgress ) )
-            return MR::unexpectedOperationCanceled();
-    }
-}
-
-// Prediction as a job of workflow-jobs-service on the case: archive at @p zipPath uploaded, the model run there, its
-// answer read back from output.json; the service charges the case itself. Progress 0.25..0.95
+// Prediction as job of workflow-jobs-service on case; service charges case itself. Progress 0.25..0.95
 MR::Expected<PredictAnswer> sAskJob(
     const FinalPos::PredictionRequest& request, const std::filesystem::path& zipPath,
     const MR::ProgressCallback& progressCb )
 {
-    std::error_code ec;
-    const auto zipBytes = std::filesystem::file_size( zipPath, ec );
-    if ( ec )
-        return MR::unexpected( std::string( "AI Final Position: failed to open request zip for reading." ) );
-    if ( zipBytes > request.maxRequestZipBytes )
-        return MR::unexpected(
-            fmt::format(
-                "AI Final Position: request zip is {} bytes, exceeds server limit of {} bytes.", zipBytes,
-                request.maxRequestZipBytes ) );
+    WebServices::FinalPosJob job{
+        .jobsUrl = request.jobsUrl,
+        .caseCode = request.cloudCaseId,
+        .modelId = request.options.modelId,
+        .archive = zipPath,
+        .httpTimeoutMs = request.httpSessionTimeoutMs,
+        .jobTimeout = request.jobTimeout,
+        .pollInterval = request.pollInterval,
+        .cancelPollInterval = request.cancelPollInterval,
+    };
+    for ( const auto& uniId : request.lockedTeethUniversalIds )
+    {
+        if ( const auto number = MLHelpers::Strings::toNumber<int>( uniId ) )
+            job.lockedTeeth.push_back( *number );
+    }
 
-    const auto reportProgress = sPollProgress( progressCb, request.jobTimeout );
-    if ( !reportProgress() )
-        return MR::unexpectedOperationCanceled();
-
-    const auto job = sCreateJob( request );
-    if ( !job )
-        return MR::unexpected( job.error() );
-    const auto& [jobId, uploadUrl] = *job;
-    Logs::info( "AI Final Position: job {} created.", jobId );
-
-    if ( const auto uploaded = WebServices::uploadFile( zipPath, uploadUrl ); !uploaded )
-        return MR::unexpected(
-            fmt::format( "AI Final Position: failed to upload the archive of job {}: {}", jobId, uploaded.error() ) );
-    if ( const auto started = sStartJob( request, jobId ); !started )
-        return MR::unexpected( started.error() );
-
-    const auto resultUrl = sWaitJobResult( request, jobId, reportProgress );
-    if ( !resultUrl )
-        return MR::unexpected( resultUrl.error() );
-
-    const auto tempFolder = MR::UniqueTemporaryFolder();
-    const std::filesystem::path resultPath = std::filesystem::path( tempFolder ) / cJobResultName;
-    if ( const auto downloaded =
-             WebServices::downloadFile( *resultUrl, resultPath, {}, {}, request.httpSessionTimeoutMs );
-         !downloaded )
-        return MR::unexpected(
-            fmt::format(
-                "AI Final Position: failed to download {} of job {}: {}", cJobResultName, jobId, downloaded.error() ) );
-
-    const auto result = MR::deserializeJsonValue( resultPath );
+    const auto result = WebServices::runFinalPosJob( job, sPollProgress( progressCb, request.jobTimeout ) );
     if ( !result )
-        return MR::unexpected(
-            fmt::format( "AI Final Position: {} of job {} is not json: {}", cJobResultName, jobId, result.error() ) );
-    Logs::Sensitive::info( "AI Final Position: {} of job {}: {}", cJobResultName, jobId, result->toStyledString() );
+        return MR::unexpected( result.error() );
     MR::reportProgress( progressCb, cPollProgressEnd );
 
     std::string error;
@@ -629,7 +493,7 @@ MR::Expected<PredictionRequest> makePredictionRequest(
     request.workflowJobs = WebServices::getWebJobsParams().finalPosApi == WebServices::FinalPosApiType::workflowJobs;
     if ( request.workflowJobs )
     {
-        // the job keeps its archive and its answer in the case
+        // job keeps its archive and answer in case
         const auto caseCode = WebServices::caseCodeForAiJob();
         if ( !caseCode )
             return MR::unexpected( "AI Final Position: " + caseCode.error() );

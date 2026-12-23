@@ -26,13 +26,13 @@ using SyncPoint = Utils::Multithread::SyncPoint<bool>;
 
 // The deadline counts from when the main loop runs @p start, not from when it is queued: a background tab runs the loop
 // once a minute, and a write waiting in the queue for longer than the deadline would fail though nothing went wrong.
-// Not MainThread::runAndWait, which has no such deadline; the viewer's loop, as no MainThread is handed here yet
+// Not MainThread::runAndWait, which has no such deadline
 MR::Expected<bool> sRunOnMainThreadAndWait(
     std::function<void( const SyncPoint& )> start, const std::chrono::milliseconds timeout = SYNC_POINT_TIMEOUT )
 {
     SyncPoint started;
     SyncPoint finished;
-    Threading::MainThread::viewer().post(
+    Threading::MainThread::post(
         [started, finished, start = std::move( start )]()
         {
             started.notify( true );

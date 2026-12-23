@@ -1798,6 +1798,18 @@ void TeethMovementTableWidget::drawAxesSwitcher_( const float heightScaled )
             : atInitialStage ? s_tr( "The basis origin is the crown top on the initial stage." )
                              : s_tr( "The basis origin is the crown top before moving." );
         break;
+    case TeethTransforms::ToothMovementBasisOrigin::Mesial:
+        currentTooltip += translationInCurrentBasis
+            ? s_tr( "The basis origin is the mesial edge where the tooth stands now." )
+            : atInitialStage ? s_tr( "The basis origin is the mesial edge on the initial stage." )
+                             : s_tr( "The basis origin is the mesial edge before moving." );
+        break;
+    case TeethTransforms::ToothMovementBasisOrigin::Distal:
+        currentTooltip += translationInCurrentBasis
+            ? s_tr( "The basis origin is the distal edge where the tooth stands now." )
+            : atInitialStage ? s_tr( "The basis origin is the distal edge on the initial stage." )
+                             : s_tr( "The basis origin is the distal edge before moving." );
+        break;
     }
 
     // Real is told in the words of Current, so that the two are read side by side

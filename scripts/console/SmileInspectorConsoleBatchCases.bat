@@ -20,10 +20,10 @@ REM In :RunAll set START_FROM to a case folder name to skip all names that sort 
 REM case-sensitive ASCII). Leave START_FROM empty to process every case folder. "output" is always excluded.
 REM Progress TOTAL counts only non-skipped *objs* jobs.
 REM Batch each subfolder of CASES_ROOT:
-REM   1) SmileInspectorConsole.exe -new with explicit --upper-scan and --lower-scan
-REM   2) SmileInspectorConsole.exe -open with explicit --upper-gingiva, --lower-gingiva,
+REM   1) SmileInspectorConsole.exe -new --no-sign-in with explicit --upper-scan and --lower-scan
+REM   2) SmileInspectorConsole.exe -open --no-sign-in with explicit --upper-gingiva, --lower-gingiva,
 REM      --landmarks, --revisions (and --teeth from the same objs folder)
-REM   3) SmileInspectorConsole.exe -save --export-folder ML_EXPORT_DIR (ML export under <ML_EXPORT_DIR>\<case-stem>\)
+REM   3) SmileInspectorConsole.exe -save --no-sign-in --export-folder ML_EXPORT_DIR (ML export under <ML_EXPORT_DIR>\<case-stem>\)
 REM Assets layout:
 REM   Any subfolder of <case_dir> whose name contains "objs" and "_objs_<n>":
 REM     merged scans, cut gingiva, tooth meshes in that folder
@@ -265,7 +265,7 @@ if not exist "!LOWER_GINGIVA!" (
 
 echo Case: !SUBNAME!
 echo Mode: new
-SmileInspectorConsole.exe -new --out-dir "!OUT_DIR!" --case-name "!SUBNAME!" --patient-first "!PATIENT_FIRST!" --patient-last "!PATIENT_LAST!" !DOCTOR_ARGS! --upper-scan "!UPPER_SCAN!" --lower-scan "!LOWER_SCAN!"
+SmileInspectorConsole.exe -new --no-sign-in --out-dir "!OUT_DIR!" --case-name "!SUBNAME!" --patient-first "!PATIENT_FIRST!" --patient-last "!PATIENT_LAST!" !DOCTOR_ARGS! --upper-scan "!UPPER_SCAN!" --lower-scan "!LOWER_SCAN!"
 set "RC=!errorlevel!"
 echo [!SUBNAME!] -new exit !RC!
 >> "!LOG!" echo [!SUBNAME!] -new exit !RC!
@@ -294,7 +294,7 @@ if exist "!CASE_ZIP!" (
 
 echo Case: !SUBNAME!
 echo Mode: open
-SmileInspectorConsole.exe -open --case "!CASE_ZIP!" --upper-gingiva "!UPPER_GINGIVA!" --lower-gingiva "!LOWER_GINGIVA!" --teeth "!OBJS_DIR!" --landmarks "!LANDMARKS_JSON!" --revisions "!REVISIONS_JSON!"
+SmileInspectorConsole.exe -open --no-sign-in --case "!CASE_ZIP!" --upper-gingiva "!UPPER_GINGIVA!" --lower-gingiva "!LOWER_GINGIVA!" --teeth "!OBJS_DIR!" --landmarks "!LANDMARKS_JSON!" --revisions "!REVISIONS_JSON!"
 set "RC=!errorlevel!"
 echo [!SUBNAME!] -open exit !RC!
 >> "!LOG!" echo [!SUBNAME!] -open exit !RC!
@@ -309,7 +309,7 @@ echo [!SUBNAME!] -open OK
 
 echo Case: !SUBNAME!
 echo Mode: export
-SmileInspectorConsole.exe -save --case "!CASE_ZIP!" --export-folder "!ML_EXPORT_DIR!"
+SmileInspectorConsole.exe -save --no-sign-in --case "!CASE_ZIP!" --export-folder "!ML_EXPORT_DIR!"
 set "RC=!errorlevel!"
 echo [!SUBNAME!] -save exit !RC!
 >> "!LOG!" echo [!SUBNAME!] -save exit !RC!

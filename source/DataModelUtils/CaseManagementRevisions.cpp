@@ -3,6 +3,7 @@
 #include "CaseManagement.h"
 #include "DataModelCheckers.h"
 #include "i18n.h"
+#include "MainThread.h"
 #include "RevisionsUtils.h"
 #include "WebServices/CMSCommunication.h"
 
@@ -103,8 +104,7 @@ OnProgressStage sUncancelable( const OnProgressStage& onStage )
 void sKeepCloneWithoutSavingTheCase(
     [[maybe_unused]] const std::shared_ptr<DataModel::JawPair>& cloned,
     [[maybe_unused]] const std::function<void( const std::string& )>& onFailed,
-    [[maybe_unused]] const Threading::MainThread& mainThread, [[maybe_unused]] const OnProgressStage& onStage,
-    [[maybe_unused]] const MR::ProgressCallback& progressCb )
+    [[maybe_unused]] const OnProgressStage& onStage, [[maybe_unused]] const MR::ProgressCallback& progressCb )
 {
 #ifdef VIEWER_ONLY
     // uploaded within the opening, under its dialog: the case is not heard open before its copy is on the server
@@ -115,7 +115,7 @@ void sKeepCloneWithoutSavingTheCase(
     // user's own and not reported, as sOnSaveAfterOpenFailed does
     Logs::error( "Clone after open: uploading the copy failed" );
     if ( onFailed && exported.error() != MR::stringOperationCanceled() )
-        mainThread.runAndWait( [&onFailed, &exported]() { onFailed( exported.error() ); } );
+        Threading::MainThread::runAndWait( [&onFailed, &exported]() { onFailed( exported.error() ); } );
 #else
     Logs::error( "Clone after open: the case is not saved here, the copy stays in this session only" );
 #endif
@@ -566,9 +566,7 @@ void exportRevisionAsync(
         MR::subprogress( unstoppable, written->progressDone, 1.f ) );
 }
 
-MR::Expected<void> importRevisionSync(
-    const WebServices::CMSFileInfo& desc, const Threading::MainThread& mainThread,
-    const MR::ProgressCallback& progressCb )
+MR::Expected<void> importRevisionSync( const WebServices::CMSFileInfo& desc, const MR::ProgressCallback& progressCb )
 {
     // the folder lives until the revision is merged from it
     const MR::UniqueTemporaryFolder tmpFolder;
@@ -578,8 +576,8 @@ MR::Expected<void> importRevisionSync(
         return MR::unexpected( downloaded.error() );
 
     MR::Expected<void> merged;
-    mainThread.runAndWait( [&merged, &downloaded, &desc]()
-                           { merged = sMergeRevision( downloaded->path, desc, false ); } );
+    Threading::MainThread::runAndWait( [&merged, &downloaded, &desc]()
+                                       { merged = sMergeRevision( downloaded->path, desc, false ); } );
     return merged;
 }
 
@@ -587,12 +585,11 @@ void mergeRevisionsSync(
     const std::vector<WebServices::CMSFileInfo>& revisionsFiles, const bool lockRevision,
     const RevisionSummaryInfo& revisionsSummaryJson,
     const std::vector<WebServices::CMSFileDownloadResult>& downloadedAhead, const bool saveCaseAfterMerge,
-    const CloneAfterOpen& cloneAfterOpen, const Threading::MainThread& mainThread, const OnProgressStage& onStage,
-    const MR::ProgressCallback& progressCb )
+    const CloneAfterOpen& cloneAfterOpen, const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
 {
     std::string cloudId;
     std::vector<std::string> filesToDownload;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&cloudId, &filesToDownload, &revisionsFiles]()
         {
             cloudId = DataModel::Case::instance().getCloudCMSId();
@@ -621,7 +618,7 @@ void mergeRevisionsSync(
     const auto downloadedFiles = sDownloadedInOrder( filesToDownload, downloadedAhead, downloadedNow );
 
     MergedRevisions mergedRevisions;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&]()
         {
             mergedRevisions = sMergeDownloadedRevisions(
@@ -634,7 +631,7 @@ void mergeRevisionsSync(
     {
         if ( cloned )
             sKeepCloneWithoutSavingTheCase(
-                cloned, cloneAfterOpen.onFailed, mainThread, onStage, MR::subprogress( progressCb, .2f, 1.f ) );
+                cloned, cloneAfterOpen.onFailed, onStage, MR::subprogress( progressCb, .2f, 1.f ) );
         // nothing to save: the share of the save is done too, so the bar does not stop short
         (void)MR::reportProgress( progressCb, 1.f );
         return;
@@ -648,12 +645,12 @@ void mergeRevisionsSync(
          !saved )
     {
         // whoever asked for the copy has a screen to tell it on - the main thread's
-        mainThread.runAndWait(
+        Threading::MainThread::runAndWait(
             [&cloned, &cloneAfterOpen, &saved]()
             { sOnSaveAfterOpenFailed( cloned ? cloneAfterOpen.onFailed : nullptr, nullptr )( saved.error() ); } );
         return;
     }
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         []()
         {
             DataModel::Case::instance().setLastSavedTime( std::chrono::system_clock::now() );

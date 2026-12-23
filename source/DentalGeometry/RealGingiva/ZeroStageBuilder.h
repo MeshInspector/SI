@@ -19,7 +19,9 @@
 #include "MRMesh/MRMesh.h"
 #include "MRMesh/MRProgressCallback.h"
 
+#include <map>
 #include <memory>
+#include <vector>
 
 class IArchForm;
 
@@ -106,9 +108,38 @@ using DataModel::loadZeroStageParams;
 [[nodiscard]] DENTALGEOMETRY_API bool isBuiltAlongAnotherLine(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType );
 
-// The jaw can get a real gingiva but has none built, or one built along another line: the work of the Real Gingiva
-// step.
+// Jaw can get real gingiva and has none built: work of Real Gingiva step. Gingiva built along other line is rebuilt
+// only by hand, in dialog
 [[nodiscard]] DENTALGEOMETRY_API bool needsZeroStage(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType );
+
+// Jaws of pair that need zero stage built
+[[nodiscard]] DENTALGEOMETRY_API std::vector<JawType> jawsNeedingZeroStage(
+    const std::shared_ptr<DataModel::JawPair>& jawPair );
+
+// Cutting lines saved on gingiva scans of @p jawTypes; jaw with none is left out
+[[nodiscard]] DENTALGEOMETRY_API std::map<JawType, DataModel::RealGingivaTrimline> collectSavedTrimlines(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes );
+
+// Saved line restored, or line laid out anew by @p lineParams when there is none
+DENTALGEOMETRY_API MR::Expected<InitialTrimline> layOutLine(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
+    const DataModel::RealGingivaTrimline* savedTrimline, const InitialTrimlineParams& lineParams );
+
+// Zero stage of jaw as built, with line it was built along
+struct BuiltJaw
+{
+    JawType jawType = JawType::Unknown;
+    MR::Expected<DataModel::RealGingivaGeometry> geometry;
+    InitialTrimline trimline;
+};
+
+// Zero stage of each jaw along its edited line, else saved one, else one laid out anew; reads case, changes nothing in
+// it. Stops after jaw at which @p progressCb cancels
+DENTALGEOMETRY_API std::vector<BuiltJaw> buildZeroStages(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes,
+    const std::map<JawType, InitialTrimline>& editedTrimlines,
+    const std::map<JawType, DataModel::RealGingivaTrimline>& savedTrimlines, const InitialTrimlineParams& lineParams,
+    const ZeroStageParams& zeroStageParams, const MR::ProgressCallback& progressCb );
 
 } // namespace RealGingiva

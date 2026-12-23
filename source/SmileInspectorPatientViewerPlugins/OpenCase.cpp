@@ -66,7 +66,7 @@ void sSetTeethTransforms( const std::shared_ptr<DataModel::JawPair>& jawPair, co
         }
         std::vector<GingivaData> gingivaDatas;
         gingivaDatas.push_back( std::move( *gingivaData ) );
-        Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
+        Gingiva::applyOnMainThread( std::move( gingivaDatas ) );
     }
 }
 
@@ -336,8 +336,7 @@ void OpenCase::downloadCaseFile_( const std::string& cloudId, const std::string&
     if ( Threading::isSingleThread() )
         sDownloadPreviewAsync( cloudId, onDownloaded );
     else
-        Threading::runInBackground(
-            Threading::MainThread::viewer(), [cloudId]() { return sDownloadPreviewSync( cloudId ); }, onDownloaded );
+        Threading::runInBackground( [cloudId]() { return sDownloadPreviewSync( cloudId ); }, onDownloaded );
 }
 
 MRVIEWER_PLUGIN_REGISTRATION( OpenCase )

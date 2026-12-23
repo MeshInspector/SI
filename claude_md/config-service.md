@@ -61,7 +61,8 @@ whether the file was applied):
 * `start()` itself registers `AppConfigDiff.json`, the only file a run without a window needs;
 * `PreloadPlugin::start()` registers the look - the theme, the icons, the styles, the marks - and
   the dialog of a required file that never came. The setup calls it before the sync starts, and
-  not at all for a console run (`--run`), whose window is hidden.
+  not at all for a console run (`--run` of the application, whose window is hidden, and
+  `SmileInspectorConsole`, which has none).
 
 It starts on the token - and in wasm on the folder sync too, since the data folder exists there only
 after IndexedDB is read; on the desktop the files are fetched while the window is being made.

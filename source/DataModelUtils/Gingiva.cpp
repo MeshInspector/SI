@@ -102,14 +102,14 @@ void apply( std::vector<GingivaData>& gingivaDatas )
         apply( gingivaData );
 }
 
-void applyOnMainThread( std::vector<GingivaData> gingivaDatas, const Threading::MainThread& mainThread )
+void applyOnMainThread( std::vector<GingivaData> gingivaDatas )
 {
     if ( Threading::isMainThread() )
         apply( gingivaDatas );
     else if ( !gingivaDatas.empty() )
     {
         const auto sharedGingivaDatas = std::make_shared<std::vector<GingivaData>>( std::move( gingivaDatas ) );
-        mainThread.post( [sharedGingivaDatas]() { apply( *sharedGingivaDatas ); } );
+        Threading::MainThread::post( [sharedGingivaDatas]() { apply( *sharedGingivaDatas ); } );
     }
 }
 

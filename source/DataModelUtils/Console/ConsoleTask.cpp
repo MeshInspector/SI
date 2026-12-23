@@ -3,11 +3,11 @@
 
 #include "ConsoleTask.h"
 
-#include "Application.h"
-#include "ConfigServiceSync.h"
-#include "TaskManager.h"
-#include "WebServices/WebAuthorization.h"
-#include "WebServices/WebLogService.h"
+#include "DataModelUtils/Application.h"
+#include "DataModelUtils/ConfigServiceSync.h"
+#include "DataModelUtils/TaskManager.h"
+#include "DataModelUtils/WebServices/WebAuthorization.h"
+#include "DataModelUtils/WebServices/WebLogService.h"
 
 #include "Utils/JsonUtils.h"
 #include "Utils/PlatformDepended.h"
@@ -17,9 +17,13 @@
 #include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
+#include <cctype>
 
 namespace
 {
+
+// console run waits so long for configuration and rights of account
+constexpr auto cAccountTimeout = std::chrono::minutes( 5 );
 
 void sAddConfig(
     Json::Value& tree, const Json::Value& config, const std::vector<std::string>* allowedKeys, Json::Value& dropped,
@@ -37,6 +41,11 @@ void sAddConfig(
         else
             JsonUtils::getOrAddJsonSubtree( tree, key ) = config[name];
     }
+}
+
+bool sAuthorizedOrNotRequired()
+{
+    return !WebServices::isWebAuthorizationEnabled() || WebServices::WebAuthorization::instance().isAuthorized();
 }
 
 } // namespace
@@ -174,6 +183,61 @@ MR::Expected<WorkflowType> parseStopAfter( const std::string& name )
     return MR::unexpected( "unknown stop_after step '" + name + "'. Steps: " + steps + "." );
 }
 
+std::string appendCaseIds( const std::string& text, std::vector<std::string>& ids )
+{
+    std::string_view rest = text;
+    while ( true )
+    {
+        const size_t comma = rest.find( ',' );
+        std::string_view id = rest.substr( 0, comma );
+        while ( !id.empty() && std::isspace( static_cast<unsigned char>( id.front() ) ) )
+            id.remove_prefix( 1 );
+        while ( !id.empty() && std::isspace( static_cast<unsigned char>( id.back() ) ) )
+            id.remove_suffix( 1 );
+        if ( id.empty() )
+            return "empty case id in '" + text + "'";
+        ids.emplace_back( id );
+        if ( comma == std::string_view::npos )
+            return {};
+        rest.remove_prefix( comma + 1 );
+    }
+}
+
+MR::Expected<std::vector<std::string>> cmsCaseIds(
+    const std::string& caseId, const std::vector<std::string>& caseIds, const bool noSignIn )
+{
+    if ( !caseId.empty() && !caseIds.empty() )
+        return MR::unexpected( std::string( "give case_id or case_ids, not both." ) );
+    std::vector<std::string> ids = caseId.empty() ? caseIds : std::vector<std::string>{ caseId };
+    if ( !ids.empty() && noSignIn )
+        return MR::unexpected( std::string( "--no-sign-in signs in nowhere: a case of the CMS cannot be opened." ) );
+    return ids;
+}
+
+MR::Expected<CaseManagement::CaseStatus> parseCaseStatus( const std::string& name )
+{
+    const auto usable = []( const CaseManagement::CaseStatus s )
+    {
+        return s != CaseManagement::CaseStatus::NEW && s != CaseManagement::CaseStatus::UNKNOWN;
+    };
+    if ( const auto status = CaseManagement::getCaseStatusByString( name ); usable( status ) )
+        return status;
+    std::string statuses;
+    for ( const CaseManagement::CaseStatus s : magic_enum::enum_values<CaseManagement::CaseStatus>() )
+        if ( usable( s ) )
+            statuses += ( statuses.empty() ? "" : ", " ) + CaseManagement::getCaseStatusAsString( s );
+    return MR::unexpected( "unknown case_status '" + name + "'. Statuses: " + statuses + "." );
+}
+
+MR::Expected<void> checkSession( const WebServices::StartupSession& session )
+{
+    if ( !session.refreshToken.empty() && session.email.empty() )
+        return MR::unexpected( std::string( "--refresh-token also requires --email." ) );
+    if ( !session.email.empty() && session.refreshToken.empty() )
+        return MR::unexpected( std::string( "--email also requires --refresh-token." ) );
+    return {};
+}
+
 void Report::addWarning( const std::string& text )
 {
     warning += ( warning.empty() ? "" : "; " ) + text;
@@ -229,8 +293,10 @@ std::string signInRefusedReason()
     return {};
 }
 
-Loop::Loop() : mainThread_( Threading::MainThread::ownQueue() )
-{}
+Loop::Loop() : queue_( std::make_shared<Threading::QueueMainLoop>() )
+{
+    Threading::installMainLoop( queue_ );
+}
 
 MR::Expected<void> Loop::runUntil(
     const std::function<bool()>& done, const std::optional<std::chrono::milliseconds> timeout )
@@ -242,28 +308,26 @@ MR::Expected<void> Loop::runUntil(
             return MR::unexpected(
                 fmt::format(
                     "did not end in {} s", std::chrono::duration_cast<std::chrono::seconds>( *timeout ).count() ) );
-        mainThread_.drain( std::chrono::milliseconds( 100 ) );
+        queue_->drain( std::chrono::milliseconds( 100 ) );
     }
     return {};
 }
 
 void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed )
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed )
 {
-    const auto& mainThread = loop.mainThread();
     if ( !session.refreshToken.empty() || !session.accessToken.empty() || !session.serviceToken.empty() )
         WebServices::setStartupSession( session );
     // told on a worker of TaskManager: handed to the loop, where the run reads what it writes
     ConfigServiceSync::instance().setOnRequiredFailed(
-        [mainThread, onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
-        { mainThread.post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
+        [onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
+        { Threading::MainThread::post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
     // the data folder: nothing to mount on the desktop, the event is the folders' part of the start
     Utils::Platform::mountFolder(
         Application::dataFolder(),
-        [mainThread]()
+        []()
         {
-            mainThread.post(
+            Threading::MainThread::post(
                 []()
                 {
                     EventDataAppFolderSynchronized eventData{ Application::dataFolder() };
@@ -272,7 +336,36 @@ void startSignInWithConfiguration(
         } );
     // what the start of the application does with its viewer, on this loop; no look is fetched
     // the task of the start signs in at once, on a worker: a sign-in of this thread beside it would send a second one
-    Application::startServices( mainThread );
+    Application::startServices();
+}
+
+void whenAccountReady(
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting )
+{
+    Application::whenInitialized(
+        std::move( onReady ),
+        [onFailed = std::move( onFailed ), keepWaiting = std::move( keepWaiting ),
+         waitStart = std::chrono::steady_clock::now()]()
+        {
+            const bool waiting = !keepWaiting || keepWaiting();
+            const std::string refused = waiting ? signInRefusedReason() : std::string{};
+            const bool timedOut = waiting && std::chrono::steady_clock::now() - waitStart > cAccountTimeout;
+            if ( !refused.empty() )
+                onFailed( ExitCode::AuthorizationFailed, "authorization failed: " + refused );
+            else if ( timedOut )
+            {
+                const bool authorized = sAuthorizedOrNotRequired();
+                onFailed(
+                    authorized ? ExitCode::Failure : ExitCode::AuthorizationFailed,
+                    fmt::format(
+                        "the configuration of the account did not come in {} min{}", cAccountTimeout.count(),
+                        authorized ? "" : ", no session was obtained" ) );
+            }
+            return waiting && refused.empty() && !timedOut;
+        },
+        // configuration may come from cache before rights of account: work waits for both
+        sAuthorizedOrNotRequired );
 }
 
 void stopBackground( Loop& loop )

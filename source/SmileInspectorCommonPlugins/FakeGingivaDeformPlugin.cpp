@@ -13,7 +13,6 @@
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/Gingiva.h"
 #include "DataModelUtils/i18n.h"
-#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
 
 #include "DentalGeometry/GingivaData.h"
@@ -618,7 +617,7 @@ void FakeGingivaDeformPlugin::updateGingiva_( const std::unordered_map<JawType, 
     }
 
     Logs::trace( "updateGingiva_: flushing {} jaws", gingivaDatas.size() );
-    Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
+    Gingiva::applyOnMainThread( std::move( gingivaDatas ) );
 }
 
 MR_REGISTER_RIBBON_ITEM( FakeGingivaDeformPlugin )

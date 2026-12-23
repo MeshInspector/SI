@@ -116,7 +116,7 @@ jobs:
       - setenv
       - versioning-and-release-url
     permissions:
-      contents: write
+      contents: write # the upload to the release
     uses: ./.github/workflows/security-analysis.yml
     with:
       analysis: sast
@@ -203,7 +203,7 @@ jobs:
       - setenv
       - versioning-and-release-url
     permissions:
-      contents: read
+      contents: write # the SBOM of the console goes to the release
       id-token: write
     uses: ./.github/workflows/build-test-ubuntu.yml
     with:

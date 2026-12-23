@@ -61,7 +61,9 @@ CaseValidation::Checker getVeneerSegmentationChecker( const JawType jawType )
 
 MR::Expected<void> checkAttachments( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    const std::vector<AttachmentsCorrectness::Problem> problems = AttachmentsCorrectness::check( jawPair );
+    AttachmentsCorrectness::CheckSettings settings = AttachmentsCorrectness::checkSettingsFromConfig();
+    settings.checkAllStages = true; // an export is checked over the whole plan, whatever the dialog shows
+    const std::vector<AttachmentsCorrectness::Problem> problems = AttachmentsCorrectness::check( jawPair, settings );
     if ( problems.empty() )
         return {};
 

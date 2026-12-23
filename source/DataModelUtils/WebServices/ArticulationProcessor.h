@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../exports.h"
+
 #include "ArticulationApiClient.h"
 #include "ArticulationApiWorkflow.h"
 #include "WebSettings.h"
@@ -73,6 +74,8 @@ private:
 
     // Runs one step and says whether another one follows; only executeCycle drives it
     bool refreshState_();
+    // Tells @p cb where process stands; false if it asked to stop
+    bool reportProgress_( const JobProgressCallback& cb ) const;
 
     void updateStatusMessage_( std::string message );
     void reportRequestError_( std::string error, std::string msgPrefix = std::string{} );

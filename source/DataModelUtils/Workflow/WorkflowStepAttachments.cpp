@@ -1,6 +1,7 @@
 #include "WorkflowStepAttachments.h"
 
 #include "../LibrariesAttachmentsManager.h"
+#include "../MainThread.h"
 #include "WorkflowAvailability.h"
 
 #include "DentalGeometry/AttachmentPlacement.h"
@@ -76,12 +77,12 @@ IWorkflowState::Work Step::hasWork( const std::shared_ptr<DataModel::JawPair>& j
 }
 
 void Step::runHeadless(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& run,
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& /*run*/,
     std::function<void( MR::Expected<void> )> onDone )
 {
     // held until scene is changed, so walk and fast forward see step busy till then
     auto progressHolder = startProgressHolding_();
-    run.mainThread.post(
+    Threading::MainThread::post(
         [this, jawPair, progressHolder, onDone = std::move( onDone )]()
         {
             auto placed = placement_ ? placement_( jawPair ) : sPlaceByConfiguration( jawPair );

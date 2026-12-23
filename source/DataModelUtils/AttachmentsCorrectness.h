@@ -26,6 +26,8 @@ struct CheckSettings
     bool checkCloseToNeighbor = true;
     float closeToGumDistance = 1.0f; // mm
     float closeToNeighborDistance = 1.7f; // mm
+    bool checkAllStages = true; // false: only the current stage is checked, the gingiva is checked on it always
+    bool checkAllProblems = false; // false: an attachment is not checked any further once it has a problem
 
     bool operator==( const CheckSettings& ) const = default;
 };
@@ -51,7 +53,9 @@ enum class ProblemType
     NoToothContact,
     SunkIntoTooth,
     CloseToGum,
+    // one problem per attachment and neighboring tooth: the tooth itself, or failing that one of its attachments
     CloseToNeighborTooth,
+    CloseToNeighborAttachment,
 };
 
 struct Problem
@@ -59,8 +63,8 @@ struct Problem
     ProblemType type = ProblemType::DegenerateRange;
     ToothID tid;
     std::weak_ptr<DataModel::Attachment> attachment;
-    std::weak_ptr<DataModel::Attachment> otherAttachment; // AttachmentCollision only
-    ToothID otherTid; // OppositeJawCollision only
+    std::weak_ptr<DataModel::Attachment> otherAttachment; // AttachmentCollision, CloseToNeighborAttachment
+    ToothID otherTid; // the tooth of the opposite jaw, or the neighboring tooth
     int stageIndex = -1; // first stage the problem shows up on; -1 if not bound to a stage
     std::string text; // localized one-liner, ready to be shown
 };
@@ -90,9 +94,16 @@ DATAMODELUTILS_API RangeVerdict classifyRange( const DataModel::Attachment::Avai
 DATAMODELUTILS_API ToothContactVerdict classifyToothContact(
     const MR::Mesh& attachmentMesh, const MR::Mesh& toothMesh, const MR::AffineXf3f& attachmentToTooth );
 
-// All problems of `jawPair`, each (attachment, counterpart, type) reported once. Logs every problem.
+enum class CheckLog
+{
+    Problems, // a summary and every problem
+    TraceSummary // a summary at the trace level only: a check repeated in the background
+};
+
+// All problems of `jawPair`, each (attachment, counterpart, type) reported once.
 DATAMODELUTILS_API std::vector<Problem> check(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings = checkSettingsFromConfig() );
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const CheckSettings& settings = checkSettingsFromConfig(),
+    CheckLog log = CheckLog::Problems );
 
 // Only the problems `attachment` is a part of.
 DATAMODELUTILS_API std::vector<Problem> checkAttachment(

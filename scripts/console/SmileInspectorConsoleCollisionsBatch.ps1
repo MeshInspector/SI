@@ -33,7 +33,7 @@ foreach ($staging in $Stagings) {
     New-Item -ItemType Directory -Force -Path $stagingOut | Out-Null
     foreach ($case in $cases) {
         Write-Host "[$staging] $($case.Name)"
-        & $Exe -collisions --case $case.FullName --export-folder $stagingOut --staging $staging --config-dir $ConfigDir
+        & $Exe -collisions --no-sign-in --case $case.FullName --export-folder $stagingOut --staging $staging --config-dir $ConfigDir
         if ($LASTEXITCODE -ne 0) {
             Write-Host "  FAILED exit=$LASTEXITCODE"
             $failed++

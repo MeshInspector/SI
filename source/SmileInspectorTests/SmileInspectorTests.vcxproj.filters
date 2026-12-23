@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClInclude Include="TestMainLoop.h" />
     <ClInclude Include="XfTestAssertions.h" />
   </ItemGroup>
   <ItemGroup>
@@ -16,11 +17,15 @@
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="WorkflowStepArticulationTest.cpp" />
     <ClCompile Include="WorkflowStepOcclusalFacialTest.cpp" />
+    <ClCompile Include="ConsoleTaskTest.cpp" />
     <ClCompile Include="WorkflowStepSegmentationTest.cpp" />
     <ClCompile Include="WorkflowRunOrderTest.cpp" />
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />
     <ClCompile Include="WorkflowStepFinalPositionTest.cpp" />
+    <ClCompile Include="FinalPosPredictTest.cpp" />
     <ClCompile Include="WorkflowStepMatchTeethTest.cpp" />
+    <ClCompile Include="WorkflowJobsTest.cpp" />
+    <ClCompile Include="WorkflowStepRealGingivaGeneratorTest.cpp" />
     <ClCompile Include="WorkflowStepStagingTest.cpp" />
     <ClCompile Include="SHA256FileTest.cpp" />
     <ClCompile Include="CutRootsByGingivaTest.cpp" />

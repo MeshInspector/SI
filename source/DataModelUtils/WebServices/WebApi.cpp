@@ -113,24 +113,21 @@ Json::Value RequestSync::get()
     return sendRequestAndWait( request, { .timeoutMs = timeoutMs_ } );
 }
 
-RequestSync makeAuthorizedRequest(
-    const std::string& url, int timeoutMs, const std::unordered_map<std::string, std::string>& extraHeaders )
+MR::Expected<RequestSync> makeAuthorizedRequest(
+    const std::string& url, const int timeoutMs, const std::unordered_map<std::string, std::string>& extraHeaders )
 {
-    std::string token;
-    if ( WebServices::isWebAuthorizationEnabled() )
+    if ( !WebServices::isWebAuthorizationEnabled() )
+        return MR::unexpected( std::string( "No access token: web authorization is off" ) );
+    const auto token = WebServices::WebAuthorization::instance().getAccessTokenRefreshIfNeeded();
+    if ( !token || token->empty() )
     {
-        if ( const auto res = WebServices::WebAuthorization::instance().getAccessTokenRefreshIfNeeded() )
-            token = res.value();
-        else
-            Logs::error( "{}", res.error() );
+        Logs::Sensitive::warn( "No access token: {} is not sent", url );
+        return MR::unexpected( token ? std::string( "No access token" ) : token.error() );
     }
 
     RequestSync req( url, timeoutMs );
-    std::unordered_map<std::string, std::string> headers{ { "Content-Type", "application/json" } };
-    if ( !token.empty() )
-        headers["Authorization"] = "Bearer " + token;
-    else
-        Logs::Sensitive::warn( "No access token: {} is sent without authorization", url );
+    std::unordered_map<std::string, std::string> headers{
+        { "Content-Type", "application/json" }, { "Authorization", "Bearer " + *token } };
     for ( const auto& [name, value] : extraHeaders )
         headers[name] = value;
     req.request.setHeaders( std::move( headers ) );
@@ -152,7 +149,9 @@ CloudSegmentationApi::CloudSegmentationApi( const std::string& apiUrl, const int
 MR::Expected<std::vector<CloudSegmentationApi::FileUploadInfo>> CloudSegmentationApi::initiateSession(
     const std::string& jobType, const std::vector<std::filesystem::path>& files )
 {
-    auto req = prepareRequest( "", false );
+    auto req = prepareRequest_( "", false );
+    if ( !req )
+        return MR::unexpected( req.error() );
 
     Json::Value reqBody;
     reqBody["jobType"] = jobType;
@@ -163,10 +162,10 @@ MR::Expected<std::vector<CloudSegmentationApi::FileUploadInfo>> CloudSegmentatio
         file["name"] = PathUtils::pathToString( path.filename() );
         reqBody["files"].append( file );
     }
-    req.request.setBody( serializeJson( reqBody ) );
+    req->request.setBody( serializeJson( reqBody ) );
     Logs::Sensitive::info( "Request: {}", reqBody.toStyledString() );
 
-    Json::Value resp = req.post();
+    Json::Value resp = req->post();
 
     Logs::Sensitive::info( "Response: initiateSession(): {}", resp.toStyledString() );
 
@@ -243,7 +242,9 @@ MR::Expected<void> CloudSegmentationApi::executeFileUpload(
 MR::Expected<CloudSegmentationApi::Id> CloudSegmentationApi::initiateSegmentationTask(
     const SegmentationTaskStartInfo& info )
 {
-    auto req = prepareRequest( "/segmentation" );
+    auto req = prepareRequest_( "/segmentation" );
+    if ( !req )
+        return MR::unexpected( req.error() );
     Json::Value reqBody;
     if ( info.occlusionDir )
     {
@@ -270,10 +271,10 @@ MR::Expected<CloudSegmentationApi::Id> CloudSegmentationApi::initiateSegmentatio
     default:
         break;
     }
-    req.request.setBody( serializeJson( reqBody ) );
+    req->request.setBody( serializeJson( reqBody ) );
     Logs::Sensitive::info( "Response: initiateSegmentationTask(): {}", reqBody.toStyledString() );
 
-    auto resp = req.post();
+    auto resp = req->post();
 
     Logs::Sensitive::info( "Response: initiateSegmentationTask(): {}", resp.toStyledString() );
 
@@ -292,9 +293,11 @@ MR::Expected<CloudSegmentationApi::Id> CloudSegmentationApi::initiateSegmentatio
 MR::Expected<CloudSegmentationApi::SegmentationTaskInfo> CloudSegmentationApi::fetchSegmentationStatus()
 {
     std::string respText;
-    auto req = prepareRequest( "/status" );
+    auto req = prepareRequest_( "/status" );
+    if ( !req )
+        return MR::unexpected( req.error() );
 
-    auto resp = req.get();
+    auto resp = req->get();
 
     Logs::Sensitive::info( "Response: fetchSegmentationStatus(): {}", resp.toStyledString() );
 
@@ -308,7 +311,9 @@ MR::Expected<CloudSegmentationApi::SegmentationTaskInfo> CloudSegmentationApi::f
 MR::Expected<CloudSegmentationApi::TaskId> CloudSegmentationApi::initiateArticulationTask(
     const ArticulationTaskStartInfo& info )
 {
-    auto req = prepareRequest( "/articulation" );
+    auto req = prepareRequest_( "/articulation" );
+    if ( !req )
+        return MR::unexpected( req.error() );
 
     auto jsonBody = MLHelpers::JsonReflection::serializeObject( info );
     if ( !info.lower.occlusalDirection )
@@ -319,8 +324,8 @@ MR::Expected<CloudSegmentationApi::TaskId> CloudSegmentationApi::initiateArticul
     {
         jsonBody["upper"].removeMember( "occlusalDirection" );
     }
-    req.request.setBody( serializeJson( jsonBody ) );
-    auto resp = req.post();
+    req->request.setBody( serializeJson( jsonBody ) );
+    auto resp = req->post();
 
     Logs::Sensitive::info( "Response: initiateArticulationTask(): {}", resp.toStyledString() );
 
@@ -342,9 +347,11 @@ MR::Expected<CloudSegmentationApi::ArticulationTaskInfo> CloudSegmentationApi::f
 {
     std::string respText;
 
-    auto req = prepareRequest( "/status" );
+    auto req = prepareRequest_( "/status" );
+    if ( !req )
+        return MR::unexpected( req.error() );
 
-    auto resp = req.get();
+    auto resp = req->get();
 
     Logs::Sensitive::info( "Response: fetchArticulationStatus(): {}", resp.toStyledString() );
 
@@ -383,7 +390,7 @@ MR::Expected<void> CloudSegmentationApi::retrieveFile( const std::string& url, s
     return retrieveFile( url, f );
 }
 
-RequestSync CloudSegmentationApi::prepareRequest( const std::string& urlPath, bool useJobId )
+MR::Expected<RequestSync> CloudSegmentationApi::prepareRequest_( const std::string& urlPath, const bool useJobId )
 {
     std::string url = useJobId ? ( apiEndpoint_ + "/" + jobId_ + urlPath ) : ( apiEndpoint_ + urlPath );
     return makeAuthorizedRequest( url, timeout_ );

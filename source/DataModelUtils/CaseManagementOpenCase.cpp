@@ -3,6 +3,7 @@
 #include "CaseManagement.h"
 #include "CasePrefetch.h"
 #include "i18n.h"
+#include "MainThread.h"
 #include "Threading.h"
 #include "WebServices/LCSCommunication.h"
 
@@ -23,12 +24,11 @@ struct ServerCaseSession
 
 // the half of CaseManagement::loadCaseSync / openCaseSync that has to run on the main thread
 MR::Expected<void> sAttachOnMainThread(
-    const CaseManagement::ParsedCase& parsed, const bool toScene, const bool sendSignal,
-    const Threading::MainThread& mainThread )
+    const CaseManagement::ParsedCase& parsed, const bool toScene, const bool sendSignal )
 {
     MR::Expected<void> res;
     // runs at once when the caller is already the main thread, so it costs nothing there
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&]()
         {
             if ( toScene )
@@ -208,15 +208,14 @@ MR::Expected<ServerCaseSession> sLockForOpening( const std::string& cloudId, con
 }
 
 // Opening failed after CasePreload: the lock it took is given back, and whoever heard of the case hears it is gone
-std::string sFailOpening(
-    const std::string& cloudId, const bool locked, const Threading::MainThread& mainThread, std::string error )
+std::string sFailOpening( const std::string& cloudId, const bool locked, std::string error )
 {
     if ( locked )
     {
         if ( const auto resUnlock = WebServices::unlockCase( cloudId ); !resUnlock )
             Logs::warn( "Case {} is not unlocked: {}", cloudId, resUnlock.error() );
     }
-    mainThread.runAndWait( []() { DataModel::signal()( { Event::Type::CasePostClosed } ); } );
+    Threading::MainThread::runAndWait( []() { DataModel::signal()( { Event::Type::CasePostClosed } ); } );
     return error;
 }
 
@@ -225,7 +224,7 @@ std::string sFailOpening(
 MR::Expected<void> sReadAndAttach(
     const CaseManagement::OpenCaseFromServerParams& params, const WebServices::CMSFileDownloadResult& download,
     const bool isPreview, const std::optional<WebServices::ApplicationLinks>& links,
-    const Threading::MainThread& mainThread, const MR::ProgressCallback& progressCb )
+    const MR::ProgressCallback& progressCb )
 {
     const auto caseFileType = isPreview ? DataModel::CaseFileType::PreviewDoctor : DataModel::CaseFileType::Default;
     const auto parsed = CaseManagement::readCase( download.path, caseFileType, /*openCaseLocally=*/false, progressCb );
@@ -233,7 +232,7 @@ MR::Expected<void> sReadAndAttach(
         return MR::unexpected( parsed.error() );
 
     MR::Expected<void> attached;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&attached, &parsed, &params, &download, &links]()
         {
             attached = CaseManagement::attachCase( *parsed );
@@ -323,8 +322,8 @@ void sFetchSummaryIfMissing(
 // people and sends CaseOpened. The value is the warning for the user
 MR::Expected<std::string> sOpenDownloadedCase(
     const CaseManagement::OpenCaseFromServerParams& params, ServerCaseSession session,
-    const WebServices::CMSFileDownloadResult& download, const bool isPreview, const Threading::MainThread& mainThread,
-    const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
+    const WebServices::CMSFileDownloadResult& download, const bool isPreview, const OnProgressStage& onStage,
+    const MR::ProgressCallback& progressCb )
 {
     const std::string& cloudId = params.desc.code;
     if ( download.status == "REUPLOAD" )
@@ -334,7 +333,9 @@ MR::Expected<std::string> sOpenDownloadedCase(
     if ( onStage )
         onStage( { .name = _t( "Open case" ), .cancelable = !params.previewFile } );
 
-    const bool removeOldFiles = !params.previewFile;
+    // only holder of lock writes to server: merged case saved, replaced revisions deleted
+    const bool writeToServer = !params.previewFile && !params.ignoreLock;
+    const bool removeOldFiles = writeToServer;
     auto prefetched = sPrefetchedRevisions( params, removeOldFiles );
     if ( prefetched )
         sFetchSummaryIfMissing( *prefetched, cloudId, params.ignoreLock, session.warning );
@@ -347,18 +348,18 @@ MR::Expected<std::string> sOpenDownloadedCase(
     const float readShare = mayMerge ? .5f : 1.f;
     // waited for here, on the worker: links are in place by the time CaseOpened is heard
     const auto links = CaseManagement::getApplicationLinksSync( cloudId );
-    if ( const auto attached = sReadAndAttach(
-             params, download, isPreview, links, mainThread, MR::subprogress( progressCb, 0.f, readShare ) );
+    if ( const auto attached =
+             sReadAndAttach( params, download, isPreview, links, MR::subprogress( progressCb, 0.f, readShare ) );
          !attached )
-        return MR::unexpected( sFailOpening( cloudId, session.locked, mainThread, attached.error() ) );
+        return MR::unexpected( sFailOpening( cloudId, session.locked, attached.error() ) );
 
     // a preview is the doctor's: what is merged into it is locked, and it is not saved
     CaseManagement::mergeRevisionsSync(
         revisions.files, /*lockRevision=*/params.previewFile, revisions.summary, revisions.downloaded,
-        /*saveCaseAfterMerge=*/!params.previewFile, params.cloneAfterOpen, mainThread, onStage,
+        /*saveCaseAfterMerge=*/writeToServer, params.cloneAfterOpen, onStage,
         MR::subprogress( progressCb, readShare, 1.f ) );
 
-    mainThread.runAndWait( []() { DataModel::signal()( Event::Type::CaseOpened ); } );
+    Threading::MainThread::runAndWait( []() { DataModel::signal()( Event::Type::CaseOpened ); } );
     return session.warning;
 }
 
@@ -370,7 +371,6 @@ struct OpenDownloadedCaseState
     WebServices::CMSFileDownloadResult download;
     bool isPreview = false;
     std::shared_ptr<MR::UniqueTemporaryFolder> folder; // holds the case file until it is read
-    Threading::MainThread mainThread;
     OnProgressStage onStage;
     MR::ProgressCallback progressCb;
     std::function<void( const MR::Expected<std::string>& opened )> onDone;
@@ -386,12 +386,11 @@ void sReadAndMergeAsync(
     const bool mayMerge = !s.revisionsFiles.empty() || !s.params.cloneAfterOpen.parentUid.empty();
     const float readShare = mayMerge ? .5f : 1.f;
     // no links: main thread may not wait for them, and preview of doctor viewer shows none
-    if ( const auto attached = sReadAndAttach(
-             s.params, s.download, s.isPreview, {}, s.mainThread, MR::subprogress( s.progressCb, 0.f, readShare ) );
+    if ( const auto attached =
+             sReadAndAttach( s.params, s.download, s.isPreview, {}, MR::subprogress( s.progressCb, 0.f, readShare ) );
          !attached )
     {
-        s.onDone(
-            MR::unexpected( sFailOpening( s.params.desc.code, s.session.locked, s.mainThread, attached.error() ) ) );
+        s.onDone( MR::unexpected( sFailOpening( s.params.desc.code, s.session.locked, attached.error() ) ) );
         return;
     }
 
@@ -556,24 +555,24 @@ MR::Expected<void> attachCase( const ParsedCase& parsed, const bool sendSignal )
 
 MR::Expected<void> loadCaseSync(
     const std::filesystem::path& path, const DataModel::CaseFileType caseFileType, const bool openCaseLocally,
-    const Threading::MainThread& mainThread, const MR::ProgressCallback& progressCb )
+    const MR::ProgressCallback& progressCb )
 {
     const auto parsed = readCase( path, caseFileType, openCaseLocally, progressCb );
     if ( !parsed )
         return MR::unexpected( parsed.error() );
 
-    return sAttachOnMainThread( *parsed, /*toScene=*/false, /*sendSignal=*/false, mainThread );
+    return sAttachOnMainThread( *parsed, /*toScene=*/false, /*sendSignal=*/false );
 }
 
 MR::Expected<void> openCaseSync(
     const std::filesystem::path& path, const DataModel::CaseFileType caseFileType, const bool openCaseLocally,
-    const Threading::MainThread& mainThread, const bool sendSignal, const MR::ProgressCallback& progressCb )
+    const bool sendSignal, const MR::ProgressCallback& progressCb )
 {
     const auto parsed = readCase( path, caseFileType, openCaseLocally, progressCb );
     if ( !parsed )
         return MR::unexpected( parsed.error() );
 
-    return sAttachOnMainThread( *parsed, /*toScene=*/true, sendSignal, mainThread );
+    return sAttachOnMainThread( *parsed, /*toScene=*/true, sendSignal );
 }
 
 MR::Expected<DownloadedCaseFile> downloadCaseFileFromServerSync(
@@ -609,9 +608,8 @@ void downloadCaseFileFromServerAsync(
         progressCb );
 }
 
-MR::Expected<std::string> openCaseFromServerSync(
-    const OpenCaseFromServerParams& params, const Threading::MainThread& mainThread, const OnProgressStage& onStage,
-    const MR::ProgressCallback& progressCb )
+MR::Expected<OpenedFromServer> openCaseFromServerSync(
+    const OpenCaseFromServerParams& params, const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
 {
     const std::string& cloudId = params.desc.code;
     // Cancel while the case file comes, in the main application only; the doctor viewer offers none
@@ -619,7 +617,7 @@ MR::Expected<std::string> openCaseFromServerSync(
         onStage( { .name = _t( "Synchronizing case" ), .cancelable = !params.previewFile } );
     auto session = sLockForOpening( cloudId, params.ignoreLock );
     if ( !session )
-        return MR::unexpected( sFailOpening( cloudId, false, mainThread, session.error() ) );
+        return MR::unexpected( sFailOpening( cloudId, false, session.error() ) );
 
     // nothing fetched ahead - the main application, a case not of the link: the file and the revisions are fetched now
     // that the case is locked, by the tasks of TaskManager, side by side
@@ -628,7 +626,7 @@ MR::Expected<std::string> openCaseFromServerSync(
     if ( prefetchedNow )
         withPrefetched.prefetched = sPrefetchNow( params, onStage, progressCb );
     if ( withPrefetched.prefetched->canceled )
-        return MR::unexpected( sFailOpening( cloudId, session->locked, mainThread, MR::stringOperationCanceled() ) );
+        return MR::unexpected( sFailOpening( cloudId, session->locked, MR::stringOperationCanceled() ) );
 
     // a file that did not come just now is not asked for again: the same requests would fail the same way. One
     // fetched ahead may have failed long before, and is
@@ -638,17 +636,20 @@ MR::Expected<std::string> openCaseFromServerSync(
                         : downloadCaseFileFromServerSync(
                               cloudId, params.previewFile, params.ignoreLock, MR::subprogress( progressCb, 0.f, .4f ) );
     if ( !downloaded )
-        return MR::unexpected( sFailOpening( cloudId, session->locked, mainThread, downloaded.error() ) );
+        return MR::unexpected( sFailOpening( cloudId, session->locked, downloaded.error() ) );
 
-    return sOpenDownloadedCase(
-        withPrefetched, std::move( *session ), downloaded->download, downloaded->isPreview, mainThread, onStage,
+    const bool locked = session->locked;
+    auto warning = sOpenDownloadedCase(
+        withPrefetched, std::move( *session ), downloaded->download, downloaded->isPreview, onStage,
         MR::subprogress( progressCb, .4f, 1.f ) );
+    if ( !warning )
+        return MR::unexpected( std::move( warning.error() ) );
+    return OpenedFromServer{ .warning = std::move( *warning ), .locked = locked };
 }
 
 void openCaseFromServerAsync(
-    const OpenCaseFromServerParams& params, const Threading::MainThread& mainThread,
-    std::function<void( const MR::Expected<std::string>& opened )> onDone, const OnProgressStage& onStage,
-    const MR::ProgressCallback& progressCb )
+    const OpenCaseFromServerParams& params, std::function<void( const MR::Expected<std::string>& opened )> onDone,
+    const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
 {
     // the case itself would have to be saved after the merge, and nothing here may wait for that
     if ( !params.previewFile )
@@ -661,13 +662,13 @@ void openCaseFromServerAsync(
     auto session = sLockForOpening( cloudId, params.ignoreLock );
     if ( !session )
     {
-        onDone( MR::unexpected( sFailOpening( cloudId, false, mainThread, session.error() ) ) );
+        onDone( MR::unexpected( sFailOpening( cloudId, false, session.error() ) ) );
         return;
     }
 
     const bool locked = session->locked;
-    const auto open = [params, session = std::move( *session ), mainThread, onDone, onStage,
-                       progressCb]( DownloadedCaseFile downloaded )
+    const auto open =
+        [params, session = std::move( *session ), onDone, onStage, progressCb]( DownloadedCaseFile downloaded )
     {
         sOpenDownloadedCaseAsync(
             std::make_shared<OpenDownloadedCaseState>( OpenDownloadedCaseState{
@@ -676,7 +677,6 @@ void openCaseFromServerAsync(
                 .download = std::move( downloaded.download ),
                 .isPreview = downloaded.isPreview,
                 .folder = std::move( downloaded.folder ),
-                .mainThread = mainThread,
                 .onStage = onStage,
                 .progressCb = MR::subprogress( progressCb, .4f, 1.f ),
                 .onDone = onDone } ) );
@@ -689,11 +689,11 @@ void openCaseFromServerAsync(
 
     downloadCaseFileFromServerAsync(
         cloudId, params.previewFile, params.ignoreLock,
-        [open, cloudId, locked, mainThread, onDone]( const MR::Expected<DownloadedCaseFile>& downloaded )
+        [open, cloudId, locked, onDone]( const MR::Expected<DownloadedCaseFile>& downloaded )
         {
             if ( !downloaded )
             {
-                onDone( MR::unexpected( sFailOpening( cloudId, locked, mainThread, downloaded.error() ) ) );
+                onDone( MR::unexpected( sFailOpening( cloudId, locked, downloaded.error() ) ) );
                 return;
             }
             open( *downloaded );
@@ -703,8 +703,7 @@ void openCaseFromServerAsync(
 
 MR::Expected<std::string, RestoreFromBackupError> restoreCaseFromBackupSync(
     const std::filesystem::path& folder, const std::optional<WebServices::CaseDataResult>& card,
-    const CloneAfterOpen& cloneAfterOpen, const Threading::MainThread& mainThread, const OnProgressStage& onStage,
-    const MR::ProgressCallback& progressCb )
+    const CloneAfterOpen& cloneAfterOpen, const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
 {
     const std::string cloudId = card ? card->code : std::string{};
     ServerCaseSession session;
@@ -718,8 +717,7 @@ MR::Expected<std::string, RestoreFromBackupError> restoreCaseFromBackupSync(
             Logs::warn(
                 "Case {} of autosave backup {} is not locked: {}", cloudId, PathUtils::pathToString( folder ),
                 locked.error() );
-            return MR::unexpected(
-                RestoreFromBackupError{ .error = sFailOpening( cloudId, false, mainThread, locked.error() ) } );
+            return MR::unexpected( RestoreFromBackupError{ .error = sFailOpening( cloudId, false, locked.error() ) } );
         }
         session = std::move( *locked );
     }
@@ -730,7 +728,7 @@ MR::Expected<std::string, RestoreFromBackupError> restoreCaseFromBackupSync(
         Logs::error( "Autosave backup {} is not restored: {}", PathUtils::pathToString( folder ), error );
         auto translated = translateError( error );
         if ( card )
-            translated = sFailOpening( cloudId, session.locked, mainThread, std::move( translated ) );
+            translated = sFailOpening( cloudId, session.locked, std::move( translated ) );
         return MR::unexpected( RestoreFromBackupError{ .error = std::move( translated ), .copyUnreadable = true } );
     };
 
@@ -757,7 +755,7 @@ MR::Expected<std::string, RestoreFromBackupError> restoreCaseFromBackupSync(
     const auto links = getApplicationLinksSync( cloudId );
     // attached on the main thread as attachCase does, but with the error still in English
     std::string attachError;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&]()
         {
             auto& theCase = DataModel::Case::instance();
@@ -780,21 +778,18 @@ MR::Expected<std::string, RestoreFromBackupError> restoreCaseFromBackupSync(
     if ( card )
         mergeRevisionsSync(
             revisions.files, /*lockRevision=*/false, revisions.summary, revisions.downloaded,
-            /*saveCaseAfterMerge=*/false, cloneAfterOpen, mainThread, onStage,
-            MR::subprogress( progressCb, readShare, 1.f ) );
+            /*saveCaseAfterMerge=*/false, cloneAfterOpen, onStage, MR::subprogress( progressCb, readShare, 1.f ) );
 
-    mainThread.runAndWait( []() { DataModel::signal()( Event::Type::CaseOpened ); } );
+    Threading::MainThread::runAndWait( []() { DataModel::signal()( Event::Type::CaseOpened ); } );
     return session.warning;
 }
 
-void closeCaseSync(
-    const bool unlockAfterClose, const std::optional<CaseManagement::CaseStatus> setCaseStatus,
-    const Threading::MainThread& mainThread )
+void closeCaseSync( const bool unlockAfterClose, const std::optional<CaseManagement::CaseStatus> setCaseStatus )
 {
     // the scene and the case are the main thread's: what is closed there, and the case of the CMS it was
     bool opened = false;
     std::string cloudId;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&]()
         {
             if ( !DataModel::isCaseOpened() )
@@ -830,7 +825,7 @@ void closeCaseSync(
         }
     }
 
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         []()
         {
             DataModel::Case::instance().reset();
@@ -841,7 +836,7 @@ void closeCaseSync(
 void closeCase( const bool unlockAfterClose, const std::optional<CaseManagement::CaseStatus> setCaseStatus )
 {
     // right where it is called: the main thread of a window, or the thread of a console with no loop of a viewer
-    closeCaseSync( unlockAfterClose, setCaseStatus, Threading::MainThread{} );
+    closeCaseSync( unlockAfterClose, setCaseStatus );
 }
 
 } // namespace CaseManagement

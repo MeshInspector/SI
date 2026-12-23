@@ -136,21 +136,6 @@ bool isFastForwardInProgress()
     return fastForward && fastForward->isInProgress();
 }
 
-void FastForwardPlugin::setStopAfterWorkflow( const std::optional<WorkflowType> stopAfter )
-{
-    stopAfterWorkflow_ = stopAfter;
-}
-
-void FastForwardPlugin::setCloseDialogWhenFinished( const bool close )
-{
-    closeDialogWhenFinished_ = close;
-}
-
-void FastForwardPlugin::setOnFinished( std::function<void( const FastForwardResult& )> onFinished )
-{
-    onFinished_ = std::move( onFinished );
-}
-
 bool FastForwardPlugin::action()
 {
     stopThread_.store( true, std::memory_order_relaxed );
@@ -162,55 +147,28 @@ bool FastForwardPlugin::action()
     // The pair the run works on, taken once: the whole run speaks of it, whatever becomes active meanwhile
     const auto jawPair = DataModel::getActiveJawPair();
     // every step goes through the main loop, which a hidden tab would put to sleep; taken here, on the main thread,
-    // to be held before this frame's sleep, and kept until onFinished runs
+    // to be held before this frame's sleep, and kept until run ends
     auto keepAwake = std::make_shared<Utils::MainLoopKeepAwake>();
 
     thread_.run(
         [this, jawPair, keepAwake = std::move( keepAwake )]
         {
-            const auto onFinished = onFinished_; // copy: invoked (marshaled to main thread) when the worker exits
-            FastForwardResult result;
             MR::StateBasePlugin* lastBasePlugin = nullptr;
             MR_FINALLY
             {
                 inProgress_.store( false, std::memory_order_relaxed );
                 Logs::info( "Fast Forward completed" );
-                // Asked by caller with no screen, who goes on by steps with no dialog: dialog this run drove is
-                // closed before caller hears of its end, as next dialog would close it in window
-                MR::StateBasePlugin* const toClose = closeDialogWhenFinished_ ? lastBasePlugin : nullptr;
-                if ( onFinished || toClose )
-                    MR::CommandLoop::appendCommand(
-                        [onFinished, result, keepAwake, toClose]() mutable
-                        {
-                            if ( toClose && toClose->isActive() && !toClose->enable( false ) && result.error.empty() )
-                                result.error = fmt::format(
-                                    "Fast Forward could not close plugin after its work; plugin: {}", toClose->name() );
-                            if ( onFinished )
-                                onFinished( result );
-                        },
-                        MR::CommandLoop::StartPosition::AfterWindowAppear );
             };
-            // Said once: in the log and in what the run reports
-            const auto fail = [&result]( std::string message )
+            const auto fail = []( const std::string& message )
             {
                 Logs::error( "{}", message );
-                result.error = std::move( message );
             };
 
             std::shared_ptr<std::mutex> mtx = std::make_shared<std::mutex>();
             std::shared_ptr<std::condition_variable> cv = std::make_shared<std::condition_variable>();
             std::shared_ptr<bool> action_completed = std::make_shared<bool>( false );
 
-            // stop-after limit: treat stages past the target as no work.
-            auto getNextReady = [this, &jawPair]() -> SmileBasePlugin*
-            {
-                auto* p = sGetNextFastForwardReadyPlugin( jawPair );
-                return p && stopAfterWorkflow_ &&
-                        Workflow::isStepPast( jawPair, p->getWorkflowType(), *stopAfterWorkflow_ )
-                    ? nullptr
-                    : p;
-            };
-            auto basePlugin = getNextReady();
+            auto basePlugin = sGetNextFastForwardReadyPlugin( jawPair );
 
             int workNumber = 0;
 
@@ -286,12 +244,11 @@ bool FastForwardPlugin::action()
                 }
 
                 Logs::info( "Fast Forward plugin work finished; plugin: {}", basePlugin->name() );
-                result.lastStep = basePlugin->getWorkflowType();
 
                 // Get next plugin
 
                 lastBasePlugin = basePlugin;
-                basePlugin = getNextReady();
+                basePlugin = sGetNextFastForwardReadyPlugin( jawPair );
                 workNumber = ( lastBasePlugin == basePlugin ) ? workNumber + 1 : 0;
             }
             // Stopped from outside - a new run or the plugin going away - is not a run gone to its end
@@ -300,10 +257,8 @@ bool FastForwardPlugin::action()
                 fail( "Fast Forward was stopped before its end" );
                 return;
             }
-            // A run that went to its end lands in the step the product lists last; headless stop-after runs
-            // open nothing, and every failure or cancel above has returned already
-            if ( !stopAfterWorkflow_ )
-                sOpenLanding( jawPair );
+            // run that went to its end lands in step product lists last; every failure or cancel above has returned
+            sOpenLanding( jawPair );
         } );
     return true;
 }

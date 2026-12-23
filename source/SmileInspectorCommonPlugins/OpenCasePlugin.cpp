@@ -321,7 +321,7 @@ auto sAnswerOutsideCall( Done done, std::shared_ptr<bool> insideCall )
     return [done = std::move( done ), insideCall = std::move( insideCall )]( const MR::Expected<Answer>& answer )
     {
         if ( *insideCall )
-            Threading::MainThread::viewer().post( [done, answer]() { done( answer ); } );
+            Threading::MainThread::post( [done, answer]() { done( answer ); } );
         else
             done( answer );
     };
@@ -422,13 +422,6 @@ constexpr size_t cIsoSecondsLength = 19;
 std::string_view sIsoSeconds( const std::string& iso )
 {
     return iso.size() < cIsoSecondsLength ? std::string_view{} : std::string_view( iso ).substr( 0, cIsoSecondsLength );
-}
-
-bool sIsNewCase( const std::optional<std::string>& status )
-{
-    if ( !status || CaseManagement::getCaseStatusByString( *status ) == CaseManagement::CaseStatus::NEW )
-        return true;
-    return false;
 }
 
 struct TargetSetup
@@ -1366,8 +1359,9 @@ void OpenCasePlugin::drawCasesListTable_(
                 drawTextInCell( patientName );
 
                 drawTextInCell(
-                    sIsNewCase( desc.status ) ? CaseManagement::getCaseStatusAsString( CaseManagement::CaseStatus::NEW )
-                                              : desc.status.value_or( "" ) );
+                    CaseManagement::isNewCase( desc.status )
+                        ? CaseManagement::getCaseStatusAsString( CaseManagement::CaseStatus::NEW )
+                        : desc.status.value_or( "" ) );
                 bool isLocked = sIsCaseLockedByAnotherUser( desc ) || sIsCaseLockedByCurrentUser( desc );
                 drawCheckBox( fontSize, 12.f, menuScaling, num, isLocked );
                 drawTextInCell( getTimeText( desc.createdAt.value_or( "" ) ), true );
@@ -1420,7 +1414,7 @@ void OpenCasePlugin::drawCasesListTable_(
                              { widthPull, desiredRawHeightWithoutCellPaddings }, tooltip.c_str(),
                              disableReason.c_str() ) )
                     {
-                        if ( sIsNewCase( desc.status ) )
+                        if ( CaseManagement::isNewCase( desc.status ) )
                             createCaseFile_( desc );
                         else
                             downloadCaseFile_( desc );
@@ -2058,7 +2052,7 @@ void OpenCasePlugin::offerStartupBackup_( std::vector<std::filesystem::path> ski
 
 std::function<void()> OpenCasePlugin::openerOf_( const WebServices::CaseDataResult& desc )
 {
-    if ( !sIsNewCase( desc.status ) )
+    if ( !CaseManagement::isNewCase( desc.status ) )
         return [this, desc]()
         {
             openCaseFromServer_( desc );

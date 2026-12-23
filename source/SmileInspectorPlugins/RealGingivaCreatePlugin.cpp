@@ -13,8 +13,7 @@
 #include "SmileInspectorBasicUtils/PlatformUI.h"
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
+#include "DataModelUtils/Workflow/WorkflowStepRealGingivaGenerator.h"
 
 #include "DataModel/CaseObjects.h"
 #include "DataModel/GingivaScan.h"
@@ -30,45 +29,6 @@
 
 namespace
 {
-
-std::vector<JawType> sJawsNeedingZeroStage( const std::shared_ptr<DataModel::JawPair>& jawPair )
-{
-    std::vector<JawType> jawTypes;
-    for ( const JawType jawType : DataModel::getActiveJawTypes() )
-        if ( RealGingiva::needsZeroStage( jawPair, jawType ) )
-            jawTypes.push_back( jawType );
-    return jawTypes;
-}
-
-std::map<JawType, DataModel::RealGingivaTrimline> sCollectSavedTrimlines(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes )
-{
-    std::map<JawType, DataModel::RealGingivaTrimline> savedTrimlines;
-    for ( const JawType jawType : jawTypes )
-        if ( auto savedTrimline = DataModel::getRealGingivaTrimline( jawPair, jawType ) )
-            savedTrimlines.emplace( jawType, std::move( *savedTrimline ) );
-    return savedTrimlines;
-}
-
-MR::Expected<RealGingiva::InitialTrimline> sLayOutLine(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const DataModel::RealGingivaTrimline* savedTrimline, const RealGingiva::InitialTrimlineParams& lineParams )
-{
-    return savedTrimline ? RealGingiva::restoreTrimline( jawPair, jawType, *savedTrimline )
-                         : RealGingiva::buildInitialTrimline( jawPair, jawType, lineParams );
-}
-
-MR::Expected<RealGingiva::InitialTrimline> sLineToBuildAlong(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const std::map<JawType, RealGingiva::InitialTrimline>& editedTrimlines,
-    const std::map<JawType, DataModel::RealGingivaTrimline>& savedTrimlines,
-    const RealGingiva::InitialTrimlineParams& lineParams )
-{
-    if ( const auto editedIt = editedTrimlines.find( jawType ); editedIt != editedTrimlines.end() )
-        return editedIt->second;
-    const auto savedIt = savedTrimlines.find( jawType );
-    return sLayOutLine( jawPair, jawType, savedIt != savedTrimlines.end() ? &savedIt->second : nullptr, lineParams );
-}
 
 enum class MarginSmoothingMethod
 {
@@ -173,6 +133,39 @@ float sRightHalfOfRow()
     return ImGui::GetCursorPosX() + 0.5f * ImGui::GetContentRegionAvail().x;
 }
 
+// Question about jaw left not built along its current line and settings; @p text says what is asked
+HelpersUI::ModalDialogData sUnbuiltJawDialog( const JawType jawType, std::string text )
+{
+    HelpersUI::ModalDialogData dialog;
+    dialog.name = jawType == JawType::Upper ? s_tr( "The gingiva of the upper jaw is not built" )
+                                            : s_tr( "The gingiva of the lower jaw is not built" );
+    dialog.texts = { std::move( text ) };
+    return dialog;
+}
+
+Workflow::RealGingivaGenerator::Step* sStep()
+{
+    return dynamic_cast<Workflow::RealGingivaGenerator::Step*>( Workflow::getStep( WorkflowType::RealGingiva ) );
+}
+
+// with nothing to build: chosen jaw if it has gingiva or scan to show, else first such jaw, else chosen one
+JawType sJawToShow( const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes )
+{
+    const auto hasSomethingToShow = [&jawPair]( const JawType jawType )
+    {
+        return DataModel::hasZeroStageGingiva( jawPair, jawType ) || RealGingiva::canBuildZeroStage( jawPair, jawType );
+    };
+    const JawType chosenJaw = ActiveJaw::jaw();
+    if ( std::ranges::find( jawTypes, chosenJaw ) != jawTypes.end() && hasSomethingToShow( chosenJaw ) )
+        return chosenJaw;
+    for ( const JawType jawType : jawTypes )
+    {
+        if ( hasSomethingToShow( jawType ) )
+            return jawType;
+    }
+    return chosenJaw;
+}
+
 } // namespace
 
 RealGingivaCreatePlugin::RealGingivaCreatePlugin() : SmileBasePlugin( "Real Gingiva Create", WorkflowType::RealGingiva )
@@ -181,23 +174,6 @@ RealGingivaCreatePlugin::RealGingivaCreatePlugin() : SmileBasePlugin( "Real Ging
 RealGingivaCreatePlugin::~RealGingivaCreatePlugin() noexcept
 {
     lineLayoutTasks_.wait();
-}
-
-std::string RealGingivaCreatePlugin::disableReason_() const
-{
-    if ( const auto checkCaseOpened = DataModel::checkCaseOpened(); !checkCaseOpened )
-        return checkCaseOpened.error();
-    if ( const auto checkScansAdjusted = DataModel::checkScansFacialOcclusalAdjusted(); !checkScansAdjusted )
-        return checkScansAdjusted.error();
-
-    const auto& jawPair = DataModel::getActiveJawPair();
-    if ( const auto checkTeethExists = DataModel::checkTeethExists( jawPair ); !checkTeethExists )
-        return checkTeethExists.error();
-
-    if ( !DataModel::getArch( jawPair, JawType::Upper ) && !DataModel::getArch( jawPair, JawType::Lower ) )
-        return _tr( "No teeth arch" );
-
-    return "";
 }
 
 void RealGingivaCreatePlugin::showJaw_( const JawType jawType )
@@ -289,7 +265,7 @@ void RealGingivaCreatePlugin::layOutLine_(
          lineParams = params_.initialTrimline]() -> std::function<void()>
         {
             auto trimline = std::make_shared<MR::Expected<RealGingiva::InitialTrimline>>(
-                sLayOutLine( jawPair, jawType, savedTrimline ? &*savedTrimline : nullptr, lineParams ) );
+                RealGingiva::layOutLine( jawPair, jawType, savedTrimline ? &*savedTrimline : nullptr, lineParams ) );
             return [this, jawType, trimline]()
             {
                 onLineLaidOut_( jawType, std::move( *trimline ), false );
@@ -337,20 +313,29 @@ bool RealGingivaCreatePlugin::onSmilePluginEnable_()
     const std::vector<JawType> jawTypes = DataModel::getActiveJawTypes();
     if ( jawTypes.empty() )
         return false;
+    leaveWithoutBuild_ = false;
+    reviewSkipped_ = false;
     jawsPassedByNext_.clear();
-    activeJaw_ = nextJawToPass_();
-    if ( activeJaw_ == JawType::Unknown )
-        activeJaw_ = ActiveJaw::jaw();
+    activeJaw_ = nextJawToBuild_();
+    const bool nothingToBuild = activeJaw_ == JawType::Unknown;
+    if ( nothingToBuild )
+        activeJaw_ = sJawToShow( jawPair_, jawTypes );
     if ( std::ranges::find( jawTypes, activeJaw_ ) == jawTypes.end() )
         activeJaw_ = jawTypes.front();
     ActiveJaw::set( activeJaw_ );
 
     showJaw_( activeJaw_ );
+    if ( nothingToBuild && configParams_.reviewResultOnNext )
+        showResultForReview_();
+    if ( const auto step = sStep() )
+        step->setStartWork( [this]() { isFastForwardInProgress() ? buildForRun_() : passActiveJaw_(); } );
     return true;
 }
 
 bool RealGingivaCreatePlugin::onSmilePluginDisable_()
 {
+    if ( const auto step = sStep() )
+        step->setStartWork( std::nullopt );
     forgetLineLayouts_();
     // the layout reads the scans of the pair, which may go with the case once the plugin is closed
     lineLayoutTasks_.wait();
@@ -409,7 +394,7 @@ void RealGingivaCreatePlugin::startEditing_( const JawType jawType )
           {
               forgetLineLayouts_();
               trimline.keyVerts = keyVerts;
-              changedJaws_.insert( jawType );
+              markChanged_( jawType );
               saveLine_( jawType, trimline, _t( "Edit the cutting line" ) );
           },
           // a layout coming in mid-drag would start the editor anew and drop the point held
@@ -488,6 +473,8 @@ bool RealGingivaCreatePlugin::leaveBothJaws_()
 
 void RealGingivaCreatePlugin::showBothJaws_()
 {
+    if ( bothJawsShown_ )
+        return;
     // the line is edited on one jaw only, and the usage lets nothing choose both then
     if ( !previewing_ )
     {
@@ -506,23 +493,35 @@ void RealGingivaCreatePlugin::goToJaw_( const JawType jawType )
 {
     if ( jawType == JawType::Unknown || jawType == activeJaw_ )
         return;
-    const bool leftJawNeedsBuild =
-        needsBuild_( activeJaw_ ) || ( isLineLayoutBusy_() && RealGingiva::canBuildZeroStage( jawPair_, activeJaw_ ) );
-    if ( leftJawNeedsBuild )
+    if ( activeJawNeedsBuild_() )
         askToBuildLeftJaw_( jawType );
     else
         switchToJaw_( jawType, false );
 }
 
+bool RealGingivaCreatePlugin::activeJawNeedsBuild_() const
+{
+    // jaw Next went on from without building is not asked about on switch either
+    return nextBuilds_( activeJaw_ ) ||
+        ( isLineLayoutBusy_() && RealGingiva::canBuildZeroStage( jawPair_, activeJaw_ ) );
+}
+
+bool RealGingivaCreatePlugin::activeJawUnbuiltOrChanged_() const
+{
+    // as step counts it, and changes of this session; gingiva left along older line was asked about then
+    return RealGingiva::canBuildZeroStage( jawPair_, activeJaw_ ) &&
+        ( RealGingiva::needsZeroStage( jawPair_, activeJaw_ ) || changedJaws_.contains( activeJaw_ ) ||
+          isLineLayoutBusy_() );
+}
+
 void RealGingivaCreatePlugin::askToBuildLeftJaw_( const JawType nextJaw )
 {
-    HelpersUI::ModalDialogData dialog;
+    HelpersUI::ModalDialogData dialog = sUnbuiltJawDialog(
+        activeJaw_,
+        s_tr(
+            "It is not built yet, or not along its current cutting line and settings. Build it before going to the "
+            "other jaw?" ) );
     dialog.dialogType = HelpersUI::ModalDialogType::YesNoCancel;
-    dialog.name = activeJaw_ == JawType::Upper ? s_tr( "The gingiva of the upper jaw is not built" )
-                                               : s_tr( "The gingiva of the lower jaw is not built" );
-    dialog.texts = { s_tr(
-        "It is not built yet, or not along its current cutting line and settings. Build it before going to the "
-        "other jaw?" ) };
     dialog.yesButtonName = _t( "Build" );
     dialog.noButtonName = _t( "Switch without building" );
     dialog.cancelButtonName = _t( "Stay" );
@@ -541,7 +540,7 @@ void RealGingivaCreatePlugin::switchToJaw_( const JawType jawType, const bool bu
     forgetLineLayouts_();
     // ordered before the new jaw's settings are loaded, which the build takes as they are now
     if ( buildLeftJaw )
-        buildZeroStages_( { activeJaw_ }, sShowBuildErrorUnlessCanceled, layoutInFlight );
+        buildZeroStages_( { activeJaw_ }, params_, sShowBuildErrorUnlessCanceled, layoutInFlight );
     else if ( layoutInFlight )
         jawTrimlines_.erase( activeJaw_ ); // the line held is one shown mid-drag, never saved
     activeJaw_ = jawType;
@@ -896,7 +895,7 @@ void RealGingivaCreatePlugin::onLineLaidOutLive_(
     {
         // a result is shown while the control is still dragged, and saved only once it is the last one
         const bool isLast = !lineLayoutPending_;
-        changedJaws_.insert( jawType );
+        markChanged_( jawType );
         onLineLaidOut_( jawType, std::move( trimline ), isLast && std::exchange( saveLaidOutLine_, false ) );
     }
     if ( lineLayoutPending_ )
@@ -952,8 +951,8 @@ bool RealGingivaCreatePlugin::hasCuttingLine_( const JawType jawType ) const
 }
 
 void RealGingivaCreatePlugin::buildZeroStages_(
-    const std::vector<JawType>& jawTypes, std::function<void( const MR::Expected<void>& )> onApplied,
-    const bool layOutLinesAnew )
+    const std::vector<JawType>& jawTypes, const ConfigParams& params,
+    std::function<void( const MR::Expected<void>& )> onApplied, const bool layOutLinesAnew )
 {
     // held until the result is applied, so Fast Forward waits for the build
     auto progressHolder = startProgressHolding_();
@@ -962,23 +961,13 @@ void RealGingivaCreatePlugin::buildZeroStages_(
         [this, jawPair = jawPair_, jawTypes,
          editedTrimlines = layOutLinesAnew ? std::map<JawType, RealGingiva::InitialTrimline>{} : jawTrimlines_,
          savedTrimlines = layOutLinesAnew ? std::map<JawType, DataModel::RealGingivaTrimline>{}
-                                          : sCollectSavedTrimlines( jawPair_, jawTypes ),
-         lineParams = params_.initialTrimline, zeroStageParams = params_.zeroStage, progressHolder,
+                                          : RealGingiva::collectSavedTrimlines( jawPair_, jawTypes ),
+         lineParams = params.initialTrimline, zeroStageParams = params.zeroStage, progressHolder,
          onApplied = std::move( onApplied )]() -> std::function<void()>
         {
-            auto builtJaws = std::make_shared<std::vector<BuiltJaw>>();
-            const float jawShare = 1.f / float( jawTypes.size() );
-            for ( size_t i = 0; i < jawTypes.size(); ++i )
-            {
-                const MR::ProgressCallback jawProgress = MR::subprogress(
-                    MR::ProgressBar::callBackSetProgress, float( i ) * jawShare, float( i + 1 ) * jawShare );
-                builtJaws->push_back( buildJaw_(
-                    jawPair, jawTypes[i],
-                    sLineToBuildAlong( jawPair, jawTypes[i], editedTrimlines, savedTrimlines, lineParams ),
-                    zeroStageParams, jawProgress ) );
-                if ( MR::ProgressBar::isCanceled() )
-                    break;
-            }
+            auto builtJaws = std::make_shared<std::vector<RealGingiva::BuiltJaw>>( RealGingiva::buildZeroStages(
+                jawPair, jawTypes, editedTrimlines, savedTrimlines, lineParams, zeroStageParams,
+                MR::ProgressBar::callBackSetProgress ) );
             return [this, jawPair, builtJaws, progressHolder, onApplied]()
             {
                 onApplied( applyZeroStages_( jawPair, *builtJaws ) );
@@ -986,27 +975,8 @@ void RealGingivaCreatePlugin::buildZeroStages_(
         } );
 }
 
-RealGingivaCreatePlugin::BuiltJaw RealGingivaCreatePlugin::buildJaw_(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    MR::Expected<RealGingiva::InitialTrimline> trimline, const RealGingiva::ZeroStageParams& zeroStageParams,
-    const MR::ProgressCallback& progress )
-{
-    BuiltJaw builtJaw{ .jawType = jawType };
-    if ( trimline )
-    {
-        builtJaw.geometry =
-            RealGingiva::buildZeroStageGingiva( jawPair, jawType, *trimline, zeroStageParams, progress );
-        builtJaw.trimline = std::move( *trimline );
-    }
-    else
-    {
-        builtJaw.geometry = MR::unexpected( std::move( trimline.error() ) );
-    }
-    return builtJaw;
-}
-
 MR::Expected<void> RealGingivaCreatePlugin::applyZeroStages_(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<BuiltJaw>& builtJaws )
+    const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<RealGingiva::BuiltJaw>& builtJaws )
 {
     if ( jawPair != jawPair_ )
     {
@@ -1017,7 +987,7 @@ MR::Expected<void> RealGingivaCreatePlugin::applyZeroStages_(
     MR::ScopeHistory historyScope( _t( "Build the real gingiva" ) );
     std::string errors;
     bool canceled = false;
-    for ( BuiltJaw& builtJaw : builtJaws )
+    for ( RealGingiva::BuiltJaw& builtJaw : builtJaws )
     {
         if ( !builtJaw.geometry && builtJaw.geometry.error() == MR::stringOperationCanceled() )
         {
@@ -1072,8 +1042,10 @@ bool RealGingivaCreatePlugin::putIntoCase_(
 
 bool RealGingivaCreatePlugin::needsBuild_( const JawType jawType ) const
 {
+    // dialog builds also jaw whose gingiva is not along its line or settings; step builds only jaw with none
     return RealGingiva::canBuildZeroStage( jawPair_, jawType ) &&
-        ( RealGingiva::needsZeroStage( jawPair_, jawType ) || changedJaws_.contains( jawType ) );
+        ( RealGingiva::needsZeroStage( jawPair_, jawType ) ||
+          RealGingiva::isBuiltAlongAnotherLine( jawPair_, jawType ) || changedJaws_.contains( jawType ) );
 }
 
 void RealGingivaCreatePlugin::applyActiveJaw_()
@@ -1081,7 +1053,7 @@ void RealGingivaCreatePlugin::applyActiveJaw_()
     if ( needsBuild_( activeJaw_ ) )
     {
         buildZeroStages_(
-            { activeJaw_ }, std::bind_front( &RealGingivaCreatePlugin::onAppliedByUser_, this, activeJaw_ ) );
+            { activeJaw_ }, params_, std::bind_front( &RealGingivaCreatePlugin::onAppliedByUser_, this, activeJaw_ ) );
     }
     else if ( DataModel::hasZeroStageGingiva( jawPair_, activeJaw_ ) )
     {
@@ -1102,49 +1074,30 @@ void RealGingivaCreatePlugin::onAppliedByUser_( const JawType jawType, const MR:
         showPreview_();
 }
 
+void RealGingivaCreatePlugin::markChanged_( const JawType jawType )
+{
+    changedJaws_.insert( jawType );
+    // changed again after Next went on without building it: Next asks anew
+    jawsPassedByNext_.erase( jawType );
+}
+
 void RealGingivaCreatePlugin::onZeroStageSettingChanged_()
 {
-    changedJaws_.insert( activeJaw_ );
+    markChanged_( activeJaw_ );
     rebuildPreviewOnRelease_ = previewing_;
 }
 
-void RealGingivaCreatePlugin::buildJawsNeedingZeroStage_()
+bool RealGingivaCreatePlugin::nextBuilds_( const JawType jawType ) const
 {
-    const std::vector<JawType> jawTypes = sJawsNeedingZeroStage( jawPair_ );
-    if ( jawTypes.empty() )
-    {
-        Logs::warn( "Real gingiva: no jaw needs its real gingiva built" );
-        return;
-    }
-    buildZeroStages_( jawTypes, std::bind_front( &RealGingivaCreatePlugin::onBuiltAsStepWork_, this ) );
+    return needsBuild_( jawType ) && !jawsPassedByNext_.contains( jawType );
 }
 
-void RealGingivaCreatePlugin::onBuiltAsStepWork_( const MR::Expected<void>& applied )
-{
-    if ( applied )
-        return;
-    // a run that is told nothing asks the step again, and builds the same jaws anew
-    if ( applied.error() == MR::stringOperationCanceled() )
-    {
-        cancelProgress_();
-        return;
-    }
-    failProgress_( applied.error() );
-    if ( isFastForwardInProgress() )
-        return;
-    MR::pushNotification(
-        { .text = s_tr( "The real gingiva was not built" ) + "\n" + applied.error(),
-          .type = MR::NotificationType::Error } );
-}
-
-JawType RealGingivaCreatePlugin::nextJawToPass_() const
+JawType RealGingivaCreatePlugin::nextJawToBuild_() const
 {
     const std::vector<JawType> jawTypes = DataModel::getActiveJawTypes();
     for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
     {
-        if ( std::ranges::find( jawTypes, jawType ) != jawTypes.end() &&
-             RealGingiva::canBuildZeroStage( jawPair_, jawType ) &&
-             ( !jawsPassedByNext_.contains( jawType ) || needsBuild_( jawType ) ) )
+        if ( std::ranges::find( jawTypes, jawType ) != jawTypes.end() && nextBuilds_( jawType ) )
             return jawType;
     }
     return JawType::Unknown;
@@ -1152,13 +1105,94 @@ JawType RealGingivaCreatePlugin::nextJawToPass_() const
 
 void RealGingivaCreatePlugin::passActiveJaw_()
 {
+    // jaw still being built would be built second time
+    if ( isInProgress() )
+        return;
     const JawType passedJaw = activeJaw_;
-    jawsPassedByNext_.insert( passedJaw );
-    if ( needsBuild_( passedJaw ) )
-        buildZeroStages_(
-            { passedJaw }, std::bind_front( &RealGingivaCreatePlugin::onJawBuiltForNext_, this, passedJaw ) );
-    else
+    if ( !nextBuilds_( passedJaw ) )
+    {
         goOnFromPassedJaw_();
+        return;
+    }
+    if ( !buildDisableReason_().empty() )
+    {
+        Logs::warn(
+            "Real gingiva: Next did not build the {} jaw, its cutting line is not ready", toString( activeJaw_ ) );
+        return;
+    }
+    // first build goes without asking; jaw built and changed here is asked about
+    if ( DataModel::hasZeroStageGingiva( jawPair_, passedJaw ) )
+        askToBuildPassedJaw_( passedJaw );
+    else
+        buildPassedJaw_( passedJaw );
+}
+
+void RealGingivaCreatePlugin::askToBuildPassedJaw_( const JawType jawType )
+{
+    HelpersUI::ModalDialogData dialog = sUnbuiltJawDialog(
+        jawType,
+        s_tr( "It is not built yet, or not along its current cutting line and settings. Build it before going on?" ) );
+    dialog.dialogType = HelpersUI::ModalDialogType::YesNoCancel;
+    dialog.yesButtonName = _t( "Build" );
+    dialog.noButtonName = _t( "Go on without building" );
+    dialog.cancelButtonName = _t( "Stay" );
+    dialog.okYesCallback = std::bind_front( &RealGingivaCreatePlugin::buildPassedJaw_, this, jawType );
+    dialog.noCallback = std::bind_front( &RealGingivaCreatePlugin::passWithoutBuild_, this, jawType );
+    HelpersUI::ImGuiShowModalDialog( dialog );
+}
+
+void RealGingivaCreatePlugin::passWithoutBuild_( const JawType jawType )
+{
+    // answer comes frames after question, plugin may be closed or on other jaw by then
+    if ( !isActive() || jawType != activeJaw_ )
+        return;
+    Logs::info( "Real gingiva: Next went on from the {} jaw without building it", toString( jawType ) );
+    jawsPassedByNext_.insert( jawType );
+    goOnFromPassedJaw_();
+}
+
+void RealGingivaCreatePlugin::buildPassedJaw_( const JawType jawType )
+{
+    // answer comes frames after question, plugin may be closed or on other jaw by then
+    if ( !isActive() || jawType != activeJaw_ )
+        return;
+    buildZeroStages_(
+        { jawType }, params_, std::bind_front( &RealGingivaCreatePlugin::onJawBuiltForNext_, this, jawType ) );
+}
+
+void RealGingivaCreatePlugin::buildForRun_()
+{
+    // jaws still being built would be built second time
+    if ( isInProgress() )
+        return;
+    const std::vector<JawType> jawTypes = RealGingiva::jawsNeedingZeroStage( jawPair_ );
+    if ( jawTypes.empty() )
+    {
+        Logs::warn( "Real gingiva: the run found no jaw that needs its real gingiva built" );
+        return;
+    }
+    // run builds jaws with no gingiva, by config as console does, not by settings dialog shows for one jaw
+    buildZeroStages_( jawTypes, configParams_, std::bind_front( &RealGingivaCreatePlugin::onBuiltForRun_, this ) );
+}
+
+void RealGingivaCreatePlugin::onBuiltForRun_( const MR::Expected<void>& applied )
+{
+    if ( applied )
+    {
+        if ( !isActive() )
+            return;
+        // run built by config: dialog shows settings gingiva is built with, not ones edited before run
+        loadZeroStageParams_( activeJaw_ );
+        // dialog stays open when run lands in non-blocking step: it shows result, as after Next
+        if ( configParams_.reviewResultOnNext )
+            showResultForReview_();
+        return;
+    }
+    // run that is told nothing asks step again, and builds same jaws anew
+    if ( applied.error() == MR::stringOperationCanceled() )
+        cancelProgress_();
+    else
+        failProgress_( applied.error() );
 }
 
 void RealGingivaCreatePlugin::onJawBuiltForNext_( const JawType jawType, const MR::Expected<void>& applied )
@@ -1168,7 +1202,8 @@ void RealGingivaCreatePlugin::onJawBuiltForNext_( const JawType jawType, const M
         goOnFromPassedJaw_();
         return;
     }
-    jawsPassedByNext_.erase( jawType );
+    // Next by hand is no run: failure is shown, not left on step for next run to take as its own
+    Logs::warn( "Real gingiva: Next left the {} jaw not built", toString( jawType ) );
     sShowBuildErrorUnlessCanceled( applied );
 }
 
@@ -1176,7 +1211,7 @@ void RealGingivaCreatePlugin::goOnFromPassedJaw_()
 {
     if ( !isActive() )
         return;
-    const JawType nextJaw = nextJawToPass_();
+    const JawType nextJaw = nextJawToBuild_();
     if ( nextJaw != JawType::Unknown )
     {
         if ( !ActiveJaw::set( nextJaw ) )
@@ -1191,7 +1226,7 @@ void RealGingivaCreatePlugin::goOnFromPassedJaw_()
         const auto workflow = WorkflowPlugin::instance();
         if ( workflow && !workflow->action() )
             Logs::warn(
-                "Real gingiva: every jaw is passed, but the workflow cannot go on: {}", workflow->isAvailable( {} ) );
+                "Real gingiva: every jaw is built, but the workflow cannot go on: {}", workflow->isAvailable( {} ) );
     }
 }
 
@@ -1199,21 +1234,29 @@ void RealGingivaCreatePlugin::showResultForReview_()
 {
     if ( !DataModel::hasZeroStageGingiva( jawPair_, activeJaw_ ) )
     {
-        Logs::warn(
-            "Real gingiva: every jaw is passed, but the {} jaw has no gingiva to show", toString( activeJaw_ ) );
+        Logs::warn( "Real gingiva: no jaw to build, but the {} jaw has no gingiva to show", toString( activeJaw_ ) );
         return;
     }
     showPreview_();
-    // the choice of both jaws comes back as JawTypeSelected, which shows them
+    // choice of both jaws comes back as JawTypeSelected, which shows them; made on open, it comes before plugin listens
     const bool hasTwoJaws = DataModel::getActiveJawTypes().size() > 1;
     if ( hasTwoJaws )
+    {
         ActiveJaw::set( ActiveJaw::Choice::Both );
+        // set tells whether choice changed, not what it became: other single-jaw plugin narrows both to one
+        if ( ActiveJaw::isChosen( JawType::Upper ) && ActiveJaw::isChosen( JawType::Lower ) )
+            showBothJaws_();
+    }
     if ( hasTwoJaws && !bothJawsShown_ )
+    {
+        // not offered again, or Next would never leave step
+        reviewSkipped_ = true;
         Logs::warn(
             "Real gingiva: both jaws could not be chosen to show the result, the {} jaw shown",
             toString( activeJaw_ ) );
+    }
     else
-        Logs::info( "Real gingiva: every jaw is passed, the result is shown before the step is left" );
+        Logs::info( "Real gingiva: every jaw is built, the result is shown before the step is left" );
 }
 
 std::vector<JawType> RealGingivaCreatePlugin::jawsToReset_() const
@@ -1255,7 +1298,7 @@ void RealGingivaCreatePlugin::onResetPressed_()
         Logs::info( "Real gingiva of the {} jaw reset", toString( jawType ) );
     }
     // after both jaws the plugin starts over as it opens; set before the choice of both is narrowed to it
-    const JawType firstJaw = nextJawToPass_();
+    const JawType firstJaw = nextJawToBuild_();
     activeJaw_ = jawTypes.size() > 1 && firstJaw != JawType::Unknown ? firstJaw : jawTypes.front();
     loadJawParams_( activeJaw_ );
     showLine_();
@@ -1273,35 +1316,55 @@ void RealGingivaCreatePlugin::removeRealGingivaWithHistory_( const JawType jawTy
 
 RealGingivaCreatePlugin::Work RealGingivaCreatePlugin::hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    Work work;
     if ( !isAvailable() )
-        return work;
-    if ( isActive() && !isFastForwardInProgress() )
+        return {};
+    // Next of open dialog: what needs building, then both jaws shown, then leaving; run and closed dialog ask step
+    if ( !isActive() || isFastForwardInProgress() )
     {
-        if ( nextJawToPass_() == JawType::Unknown )
-            return work;
-        work.hasWork = true;
-        // a jaw still being built would be passed and built a second time
-        work.workDefinition = isInProgress() ? s_tr( "The real gingiva is being built" ) : buildDisableReason_();
-        if ( work.workDefinition.empty() )
-        {
-            work.callback = std::bind_front( &RealGingivaCreatePlugin::passActiveJaw_, this );
-            work.callbackDefinition = s_tr( "Build the gingiva of this jaw and go on to the next" );
-            work.stayInPluginAfterWorkFinished = true;
-        }
-        return work;
+        const auto step = sStep();
+        return step ? step->hasWork( jawPair ) : Work{};
     }
-    if ( sJawsNeedingZeroStage( jawPair ).empty() )
-        return work;
-
+    const bool toReview = configParams_.reviewResultOnNext && DataModel::getActiveJawTypes().size() > 1 &&
+        !bothJawsShown_ && !reviewSkipped_ && DataModel::hasZeroStageGingiva( jawPair_, activeJaw_ );
+    if ( nextJawToBuild_() == JawType::Unknown && !toReview )
+        return {};
+    Work work;
     work.hasWork = true;
-    work.workDefinition = "Real gingiva is not built yet";
-    if ( isActive() )
-    {
-        work.callback = std::bind_front( &RealGingivaCreatePlugin::buildJawsNeedingZeroStage_, this );
-        work.callbackDefinition = "Build the real gingiva of every jaw that has none";
-    }
+    // jaw still being built would be built second time; Next building active jaw with no line would do nothing
+    if ( isInProgress() )
+        work.workDefinition = s_tr( "The real gingiva is being built" );
+    else if ( nextBuilds_( activeJaw_ ) )
+        work.workDefinition = buildDisableReason_();
+    if ( !work.workDefinition.empty() )
+        return work;
+    work.callback = std::bind_front( &RealGingivaCreatePlugin::passActiveJaw_, this );
+    work.callbackDefinition = "Build what needs it, then show both jaws.";
+    work.stayInPluginAfterWorkFinished = true;
     return work;
+}
+
+bool RealGingivaCreatePlugin::shouldRunModalDialog_()
+{
+    if ( SmileBasePlugin::shouldRunModalDialog_() )
+        return true;
+    // run has nobody to ask; Next builds what needs it before leaving, so this is closing
+    // Next already told to go on without building it asks no more
+    if ( isFastForwardInProgress() || leaveWithoutBuild_ || jawsPassedByNext_.contains( activeJaw_ ) ||
+         !activeJawUnbuiltOrChanged_() )
+        return false;
+
+    modalDialogData_ = sUnbuiltJawDialog(
+        activeJaw_,
+        s_tr( "It is not built yet, or not along its current cutting line and settings. Leave without building it?" ) );
+    modalDialogData_.dialogType = HelpersUI::ModalDialogType::YesNo;
+    // closing asks again after answer: this time it closes
+    modalDialogData_.okYesCallback = [this]()
+    {
+        leaveWithoutBuild_ = true;
+    };
+    modalDialogData_.yesButtonName = s_tr( "Leave without building" );
+    modalDialogData_.noButtonName = s_tr( "Stay" );
+    return true;
 }
 
 void RealGingivaCreatePlugin::drawButtons_()

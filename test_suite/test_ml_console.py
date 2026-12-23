@@ -1,4 +1,5 @@
-"""Basic autotests for SmileInspectorConsole - the headless CLI (build/Release_x64_console).
+"""Basic autotests for the modes of SmileInspectorConsole - the headless CLI (build/Release_x64_console) - run by
+both executables: the console, and the application, which runs a mode with its window hidden.
 
 Disabled by default: set RUN_ML_CONSOLE_TESTS=1 to enable.
 """
@@ -20,7 +21,7 @@ from .constants import (
     SCANS_DIR,
     UPPER_SCAN,
 )
-from .utils.app_class import cli_output
+from .utils.app_class import SiCliApp, cli_output
 from .utils.case_data_handler import CaseDataHandler
 from .utils.case_validators import is_vector_unit
 
@@ -43,6 +44,25 @@ pytestmark = pytest.mark.skipif(
 # --------------------------------------------------------------------------------------
 # helpers
 # --------------------------------------------------------------------------------------
+
+class SiNoSignIn(SiCliApp):
+    """A mode run on the local configuration, with no account."""
+
+    def run(self, args, timeout: int | None = None):
+        return super().run([*args, "--no-sign-in"], timeout)
+
+
+@pytest.fixture(params=["console", "app"])
+def si_cli_app(request, si_exe_path, si_cli_exe_path):
+    """Every mode is a scenario both executables run: each test runs on both."""
+    return SiNoSignIn(si_cli_exe_path if request.param == "console" else si_exe_path)
+
+
+def check_output(app: SiCliApp, needle: str, process, message: str = ""):
+    """Text the console prints; the application, a window one, may have no output to read."""
+    if app.exec_path.stem == "SmileInspectorConsole":
+        check.is_in(needle, cli_output(process), message)
+
 
 def fdi_to_universal(fdi: int) -> int:
     """FDI (case data / logs) -> Universal 1-32 (every key in the ML export and in the JSONs)."""
@@ -225,11 +245,14 @@ def parser_dataset():
 def test_invalid_arguments_are_rejected(si_cli_app, tmp_path, args, description):
     # `.` placeholders above are never written to: every one of these calls must fail on
     # validation before the case is touched.
+    if si_cli_app.exec_path.stem != "SmileInspectorConsole" and not any(
+            str(arg).startswith("-") and not str(arg).startswith("--") for arg in args):
+        pytest.skip("the application asked for no mode opens its window")
     process = si_cli_app.run(args)
     assert process.returncode == 2, (
         f"{description}: expected exit code 2 (usage), got {process.returncode}\n{cli_output(process)}"
     )
-    check.is_in("SmileInspectorConsole", cli_output(process), f"{description}: usage was not printed")
+    check_output(si_cli_app, "SmileInspectorConsole", process, f"{description}: usage was not printed")
 
 
 @pytest.mark.timeout(180)
@@ -238,7 +261,7 @@ def test_missing_case_file_fails(si_cli_app, tmp_path):
     for mode in ("-open", "-reset"):
         process = si_cli_app.run([mode, "--case", missing])
         check.equal(process.returncode, 1, f"{mode} on a missing case must exit 1")
-        check.is_in("Case path is not a file", cli_output(process), f"{mode}: unexpected error text")
+        check_output(si_cli_app, "Case path is not a file", process, f"{mode}: unexpected error text")
     process = si_cli_app.export_ml(missing, tmp_path / "export")
     check.equal(process.returncode, 1, "-save on a missing case must exit 1")
     check.is_false((tmp_path / "export").exists(), "-save must not create the export folder on failure")
@@ -248,7 +271,7 @@ def test_missing_case_file_fails(si_cli_app, tmp_path):
 def test_new_case_with_unreadable_scan_fails(si_cli_app, tmp_path):
     process = si_cli_app.new_case(tmp_path, "CLI_BAD_SCAN", upper_scan=tmp_path / "no_such.ply")
     assert process.returncode == 1, f"expected exit code 1, got {process.returncode}"
-    check.is_in("Error of loading scan", cli_output(process))
+    check_output(si_cli_app, "Error of loading scan", process)
     check.is_false((tmp_path / "CLI_BAD_SCAN.zip").exists(), "no case zip may be written")
 
 
@@ -381,7 +404,7 @@ def test_open_malformed_revisions_fails(si_cli_app, case_to_tmp_path, tmp_path):
 
     process = si_cli_app.open_case(case, extra=["--revisions", broken])
     assert process.returncode == 1, f"expected exit code 1, got {process.returncode}"
-    check.is_in("malformed", cli_output(process), "the error must name the malformed staging block")
+    check_output(si_cli_app, "malformed", process, "the error must name the malformed staging block")
     check.equal(len(CaseDataHandler(case).root.revisions), 1, "a failed import must not be saved")
 
 
@@ -534,7 +557,7 @@ def test_save_with_all_parts_disabled_fails(si_cli_app, case_to_tmp_path, tmp_pa
         extra=["--no-meshes", "--no-clouds", "--no-bases", "--no-xfs", "--no-staging"],
     )
     assert process.returncode == 1, f"expected exit code 1, got {process.returncode}"
-    check.is_in("nothing to write", cli_output(process))
+    check_output(si_cli_app, "nothing to write", process)
     check.is_false(export_folder.exists(), "no output folder may be created when nothing is exported")
 
 
@@ -547,7 +570,7 @@ def test_save_case_without_final_positions_is_refused(si_cli_app, case_to_tmp_pa
 
     process = si_cli_app.export_ml(case, export_folder)
     assert process.returncode == 1, f"expected exit code 1, got {process.returncode}"
-    check.is_in("non-identity final transform", cli_output(process))
+    check_output(si_cli_app, "non-identity final transform", process)
     check.is_false(export_folder.exists(), "a skipped case must leave no output behind")
 
 

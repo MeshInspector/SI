@@ -1,8 +1,6 @@
 #pragma once
 #include "../exports.h"
 
-#include "../MainThread.h"
-
 #include "Utils/TaskLoopTimer.h"
 #include "Utils/WebLogger.h"
 
@@ -21,9 +19,6 @@ class WebLogService
 {
 public:
     DATAMODELUTILS_API static WebLogService& instance();
-    // Where a token that came from any thread starts the service: set once, before the sign-in. Every application
-    // that makes the service sets it - left unset, two tokens from two threads could start it twice
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
 
     // runLastAndStop sends what is collected before stopping - at exit, after Threading::waitBackground; on the desktop
     // in parts while server takes them, in wasm one part, not waited for. Wasm: start and stop on main thread only, as
@@ -82,7 +77,6 @@ private:
     std::atomic<std::chrono::steady_clock::rep> inFlightSince_ = 0;
     // wasm: a token asked for by getAccessTokenAsync has not come yet; main thread only
     bool tokenAwaited_ = false;
-    Threading::MainThread mainThread_;
     boost::signals2::scoped_connection dataConnection_;
 };
 

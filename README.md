@@ -405,26 +405,34 @@ cases in `case-folders` included.
 
 </details>
 
-# Headless console run (`--run`)
+# Headless console run (`--task`)
 
-Headless automation of a SmileInspector workflow, driven from the same Viewer the GUI uses (launched as a hidden window with a real GL context; on Linux run under Xvfb + software GL). Exit code is `0` only on explicit success; any error is non-zero.
+Headless automation of a SmileInspector workflow, given by a task file. `SmileInspectorConsole` runs it with no window, no display and no GL; `SmileInspector` takes the same task and runs it with a hidden window (on Linux under Xvfb + software GL). Both run the same steps, all of them below the plugins. Exit code is `0` only on explicit success; any error is non-zero.
+
+`--run <scenario>` with parameter flags is the older form, kept as an alias for callers that still pass flags; it is
+read into the same request as a task. `--screenshots <dir>` is an alias of `--run screenshots --cases-root <dir>`.
+How a run goes - sign-in, the run context, opening and closing a case, the end - is in
+[claude_md/console.md](claude_md/console.md).
 
 <details>
 <summary>Usage, scenarios, auth and config overrides</summary>
 
 ```
+SmileInspector --task <task.json> [--window-mode hide|show] [auth] [-config.<key> <value> ...]
+
+SmileInspectorConsole --task <task.json> [auth] [-config.<key> <value> ...] [--log-level <level>] [--config-dir <dir>]
+
+# older form, an alias: the keys of the task as flags
 SmileInspector --run <scenario> --upper-scan <mesh-or-url> --lower-scan <mesh-or-url> \
     [--stop-after <step>] [--scan-format <ext>] [--outputDirectory <dir>] [--create-cms-case] [--upload-result] \
-    [--window-mode hide|show] [auth] [-config.<key> <value> ...]
-
-SmileInspector --task <task.json> [--run <scenario>] [--window-mode hide|show] [auth] [-config.<key> <value> ...]
+    [--case-status <status>] [--window-mode hide|show] [auth] [-config.<key> <value> ...]
 ```
 
 ### Task file (`--task`)
 The parameters of the scenario as one json, for a service that writes it, laid out as the
 task.json of DgmlService: what moves files and cases in snake_case, the case parameters in
-camelCase. The scenario is named by `scenario` in the file, or by `--run` as DgmlService names its task by a flag;
-both given must agree. `--task` together with a parameter flag is refused. The tokens stay on the command line (see
+camelCase. The scenario is named by `scenario` in the file; a `--run` given beside `--task` must name the same one.
+`--task` together with a parameter flag is refused. The tokens stay on the command line (see
 Authorization), never in the file, and so does `--window-mode`, which only an application with a window has: the
 file is meant to be read the same by every application that runs a scenario.
 
@@ -441,6 +449,7 @@ file is meant to be read the same by every application that runs a scenario.
   "charge_export": true,
   "create_cms_case": false,
   "upload_result": false,
+  "case_status": "DONE",
   "caseName": "demo",
   "patientFirstName": "", "patientLastName": "",
   "config": { "technical.Plugins.Save.SerializeMeshFormat": ".ply" },
@@ -449,8 +458,21 @@ file is meant to be read the same by every application that runs a scenario.
 ```
 
 - Relative paths are taken from the folder of the task file; URLs and absolute paths as they are.
-- `case_id` (also `--case-id`): the CMS case to open and work on; `matching-service` saves it back. With it,
-  `scan_upper` / `scan_lower` are paths of files in that case, taken as given instead of searched for by name.
+- `case_id` (also `--case-id`): the CMS case to open and work on, opened as Open Case does; `matching-service` saves
+  it back. A NEW case is made of its scans: `scan_upper` / `scan_lower` are paths of files in that case, taken as given
+  instead of searched for by name. Any other is its saved case, continued from the first step with work left; scans
+  beside it are refused. `case` is a case file continued the same way, its result going to `output_directory` only.
+- `case` (also `--case`), `cases_root` (`--cases-root`, its `*.zip`), `case_id`, `case_ids` (also
+  `--case-ids <id,id,...>`) and `lock_case` (also `--lock-case`) are the keys of the case in every run, read the same
+  everywhere: `case_id` or `case_ids`, not both, and neither beside `no_sign_in`. Each scenario takes as many as it
+  works on and refuses the rest before any work: `save`, `alveolar-stats`, `screenshots` and `import-cases` any number,
+  `open`, `reset` and `collisions` one, `fast-forward` and `matching-service` one or scans, `new` none; `open`,
+  `reset` and `import-cases` take case files only. A run opens a case of the CMS as Open Case does; `lock_case` locks
+  it while the run works and gives the lock back after, never a lock somebody else held. Without the lock nothing is
+  written to the CMS - the revisions of other people are merged into what the run sees
+  (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A scenario that writes to the CMS -
+  `fast-forward`, `matching-service` - always locks its case. `screenshots` of cases of the CMS only, with no
+  `cases_root` to put them in, need `output_directory`; `alveolar-stats` of them needs `out_file`.
 - `stop_after` (also `--stop-after`): the workflow step the run goes up to and including - `OcclusalFacialSetup`,
   `Articulation`, `Segmentation`, `MatchTeeth`, `RealGingiva`, `FinalPos`, `Staging`, `Attachments`, … as
   `WorkflowType` names them. `Attachments` is the automatic placement of the attachment preset
@@ -464,7 +486,7 @@ file is meant to be read the same by every application that runs a scenario.
   be read, and unlocked as the run ends). The run takes the steps in the order of the list - a step the list lacks
   stands after the listed ones the path puts before it - and stops after the target in that order. Which steps run is always that list:
   `stop_after` only stops earlier. `matching-service` stops after `MatchTeeth` and refuses another step.
-- `charge_export` (default `true`): `false` saves the case to the CMS and sets it DONE without charging the export,
+- `charge_export` (default `true`): `false` saves the case to the CMS and sets its `case_status` without charging the export,
   for a service that charges the run itself (workflow-jobs-service charges `MODEL_PREPARATION`). It counts wherever
   the result goes to the CMS, as `upload_result` says. `matching-service` that saves to the CMS leaves
   `output_directory` alone; kept out of the CMS, it saves the case there instead. The flags only turn things on, so `false` is said in the task
@@ -475,9 +497,12 @@ file is meant to be read the same by every application that runs a scenario.
   of them that has no cached answer. The case is created as `matching-service` creates it: type `MODEL_PREPARATION`,
   in progress, locked. With `case_id` the case is in the CMS already and the field changes nothing.
 - `upload_result` (also `--upload-result`; `false` for `fast-forward` and `true` for `matching-service` where
-  not given): the result is saved to the CMS and the case is set DONE, charged as `charge_export` says. It needs a case in the CMS: `case_id` or `create_cms_case`.
+  not given): the result is saved to the CMS and the case is set to `case_status`, charged as `charge_export` says. It needs a case in the CMS: `case_id` or `create_cms_case`.
   `output_directory` is filled either way, when given - by `matching-service` only without the CMS. Without `upload_result` a case in the CMS is unlocked as the
   run ends and stays IN_PROGRESS, nothing saved to it: the run only took it to work on.
+- `case_status` (also `--case-status`; `DONE` where not given): the status a result saved to the CMS gets - any
+  status of a case but `NEW`, today `IN_PROGRESS` or `DONE`. `IN_PROGRESS` is for a case a later run goes on with by
+  `case_id`. The charge does not follow it: `charge_export` alone decides that.
 - `config` is a config layer, nested objects and dotted keys alike. It goes over the configuration service and the
   `-config.file` files, and under the `-config.<key>` arguments. It is where a task picks the steps of the run - an
   array replaces the account's one whole:
@@ -507,18 +532,21 @@ scenario saved to the CMS; `stopped_after` is the step the workflow reached, in 
 failure.
 
 ### Scenarios
-- `fast-forward` — a case from the two scans, or the CMS case of `--case-id`; run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `--outputDirectory` save `.zip` + `.otps`. `--create-cms-case` and `--upload-result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
-- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE`, the export reported for billing - what the matching service calls it for. Metadata flags: `--patient-first-name` / `--patient-last-name` / `--case-name` (defaults: `MATCHING` / `SERVICE` / current date).
+- `fast-forward` — a case from the two scans, the case file of `case`, or the CMS case of `case_id`; run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
+- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE`, the export reported for billing - what the matching service calls it for. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
+- `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
+  `case_id` and `case_ids` into `output_directory`, `<cases_root>/screenshots` by default. A case that does not open is a warning of the report; a folder with
+  no case fails the run.
 
 ### Scan input (local file or URL)
-`--upper-scan` / `--lower-scan` accept either a local file path or an `http(s)://` URL (a presigned S3 link or a plain one — treated the same). A URL is downloaded to a temporary file before processing, which simplifies containerized / AWS Lambda deployment (only `/tmp` is written, no local staging or S3 SDK).
+`scan_upper` / `scan_lower` (flags `--upper-scan` / `--lower-scan`) accept either a local file path or an `http(s)://` URL (a presigned S3 link or a plain one — treated the same). A URL is downloaded to a temporary file before processing, which simplifies containerized / AWS Lambda deployment (only `/tmp` is written, no local staging or S3 SDK).
 
 The scan format (extension) is resolved as:
-1. `--scan-format <ext>` (e.g. `stl` or `.ply`), if given;
+1. `scan_format` (e.g. `stl` or `.ply`; flag `--scan-format`), if given;
 2. otherwise the extension of the URL's file name (query string ignored);
 3. if neither is available, the run fails with a non-zero exit code.
 
-Local paths keep their own extension and ignore `--scan-format`.
+Local paths keep their own extension and ignore `scan_format`.
 
 ### Authorization (cloud stages need it)
 The run signs in at the start of the application, before anything else waits for a session, and nobody is there to
@@ -542,7 +570,7 @@ An account's own settings — the `AppConfigDiff.json` the configuration service
 
 For runs in bulk, do not ask the configuration service on every run: switch it off and pass the account's file instead.
 ```
-SmileInspector --run matching-service ... \
+SmileInspector --task task.json \
     -config.technical.WebServices.<environment>.WebConfigurationServiceEnabled false \
     -config.file /config/AppConfigDiff.json
 ```
@@ -572,24 +600,30 @@ With the configuration service left on, every run downloads the file anew unless
 
 ### Examples
 ```sh
-# local scans, save the result next to the case
-SmileInspector --run fast-forward --stop-after MatchTeeth \
-    --upper-scan /data/Upper.stl --lower-scan /data/Lower.stl --outputDirectory /out
+# local scans up to MatchTeeth, the result saved into output/ beside the task
+#   task.json: { "scenario": "fast-forward", "scan_upper": "Upper.stl", "scan_lower": "Lower.stl",
+#                "stop_after": "MatchTeeth", "output_directory": "output", "output_status": "report.json" }
+SmileInspector --task /data/task.json
 
 # scans by URL, format taken from the URL file name, up to Final Position
-SmileInspector --run fast-forward --stop-after FinalPos \
-    --upper-scan "https://host/Upper.stl" --lower-scan "https://host/Lower.stl" --outputDirectory /out
+#   task.json: { "scenario": "fast-forward", "scan_upper": "https://host/Upper.stl",
+#                "scan_lower": "https://host/Lower.stl", "stop_after": "FinalPos", "output_directory": "/out",
+#                "output_status": "/out/report.json" }
+SmileInspectorConsole --task /data/task.json
 
 # presigned URLs without a file extension -> the format must be given explicitly
-SmileInspector --run matching-service \
-    --upper-scan "https://s3.amazonaws.com/bucket/upper?X-Amz-Signature=..." \
-    --lower-scan "https://s3.amazonaws.com/bucket/lower?X-Amz-Signature=..." \
-    --scan-format stl \
-    --refresh-token <jwt> --email <addr>
+#   task.json: { "scenario": "matching-service", "scan_upper": "https://s3.amazonaws.com/bucket/upper?X-Amz-Signature=...",
+#                "scan_lower": "https://s3.amazonaws.com/bucket/lower?X-Amz-Signature=...", "scan_format": "stl",
+#                "output_status": "report.json" }
+SmileInspectorConsole --task /data/task.json --refresh-token <jwt> --email <addr>
+
+# the same as the first, in the older form
+SmileInspector --run fast-forward --stop-after MatchTeeth \
+    --upper-scan /data/Upper.stl --lower-scan /data/Lower.stl --outputDirectory /data/output
 ```
 
 ### Exit codes (`ConsoleRunExitCode`)
-`0` success, `1` failure, `2` unknown scenario, `3` authorization failed, `4` requested run never completed (crash / abnormal exit).
+`0` success, `1` failure, `2` wrong arguments (unknown scenario, a key refused, a case key the scenario does not take), `3` authorization failed, `4` requested run never completed (crash / abnormal exit).
 
 </details>
 

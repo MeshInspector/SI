@@ -1,3 +1,6 @@
+// Desktop only: wasm has no command line to run a mode
+#ifndef __EMSCRIPTEN__
+
 #include "CaseConsoleOps.h"
 
 #include "DataModelUtils/CaseManagement.h"
@@ -1336,29 +1339,29 @@ void sApplyDistalizationToBothJaws( const int fraction )
         activeJawPair, DataModel::StageController::instance().getFinal().index );
 }
 
-void sApplyStagingToBothJaws( const SmileInspectorConsole::StagingForCollisionReport staging )
+void sApplyStagingToBothJaws( const ConsoleTask::StagingForCollisionReport staging )
 {
-    if ( staging == SmileInspectorConsole::StagingForCollisionReport::SimpleAverageSpeed )
+    if ( staging == ConsoleTask::StagingForCollisionReport::SimpleAverageSpeed )
         sApplySimpleStrategyToBothJaws( StagingStrategies::StagingSpeed::Average );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::SimpleMaximumSpeed )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::SimpleMaximumSpeed )
         sApplySimpleStrategyToBothJaws( StagingStrategies::StagingSpeed::Maximum );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::DistalizationHalf )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::DistalizationHalf )
         sApplyDistalizationToBothJaws( 2 );
-    else if ( staging == SmileInspectorConsole::StagingForCollisionReport::DistalizationThird )
+    else if ( staging == ConsoleTask::StagingForCollisionReport::DistalizationThird )
         sApplyDistalizationToBothJaws( 3 );
 }
 
-const char* sStagingName( const SmileInspectorConsole::StagingForCollisionReport staging )
+const char* sStagingName( const ConsoleTask::StagingForCollisionReport staging )
 {
     switch ( staging )
     {
-    case SmileInspectorConsole::StagingForCollisionReport::SimpleAverageSpeed:
+    case ConsoleTask::StagingForCollisionReport::SimpleAverageSpeed:
         return "SimpleAverageSpeed";
-    case SmileInspectorConsole::StagingForCollisionReport::SimpleMaximumSpeed:
+    case ConsoleTask::StagingForCollisionReport::SimpleMaximumSpeed:
         return "SimpleMaximumSpeed";
-    case SmileInspectorConsole::StagingForCollisionReport::DistalizationHalf:
+    case ConsoleTask::StagingForCollisionReport::DistalizationHalf:
         return "DistalizationHalf";
-    case SmileInspectorConsole::StagingForCollisionReport::DistalizationThird:
+    case ConsoleTask::StagingForCollisionReport::DistalizationThird:
         return "DistalizationThird";
     default:
         return "KeepCaseStaging";
@@ -1427,9 +1430,8 @@ Json::Value sKeyPointsOfEveryTooth( const std::shared_ptr<DataModel::JawPair>& j
 }
 
 Json::Value sRunResolveAndReport(
-    const std::shared_ptr<DataModel::JawPair>& activeJawPair,
-    const SmileInspectorConsole::StagingForCollisionReport staging,
-    const SmileInspectorConsole::CollisionResolveOptions& options )
+    const std::shared_ptr<DataModel::JawPair>& activeJawPair, const ConsoleTask::StagingForCollisionReport staging,
+    const ConsoleTask::CollisionResolveOptions& options )
 {
     const float totalIPRBefore = sTotalPlannedIPR( *activeJawPair );
     Json::Value resolveJson( Json::objectValue );
@@ -1581,7 +1583,7 @@ Json::Value sRunResolveAndReport(
 
 } // namespace
 
-namespace SmileInspectorConsole
+namespace ConsoleTask
 {
 
 MR::Expected<void> addTeethFromDirectory( const std::optional<std::filesystem::path>& teethDir )
@@ -2138,10 +2140,9 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
     if ( !std::filesystem::is_regular_file( casePath ) )
         return MR::unexpected( std::string( "Case path is not a file." ) );
 
-    // the console opens a case on its own main thread, with no viewer to hand the attaching over to
     if ( const auto res = CaseManagement::openCaseSync(
              std::filesystem::absolute( casePath ), DataModel::CaseFileType::Default, /*openCaseLocally=*/true,
-             Threading::MainThread::inPlace(), /*sendSignal=*/true );
+             /*sendSignal=*/true );
          !res )
         return res;
 
@@ -2149,11 +2150,8 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
     return {};
 }
 
-MR::Expected<void> resetCaseToNewLocalState( const std::filesystem::path& casePath )
+MR::Expected<void> resetCaseToNewLocalState()
 {
-    if ( auto r = openCaseSync( casePath ); !r )
-        return r;
-
     if ( DataModel::getJawPairCount() < 1 )
         return MR::unexpected( std::string( "Case has no jaw pairs." ) );
 
@@ -2552,7 +2550,7 @@ MR::Expected<void> addStagingFromRevisionsBundle( const std::filesystem::path& r
 }
 
 MR::Expected<void> writeStagingCollisionReport(
-    const std::filesystem::path& casePath, const std::filesystem::path& outputFolder, StagingForCollisionReport staging,
+    const std::string& caseName, const std::filesystem::path& outputFolder, const StagingForCollisionReport staging,
     const std::optional<CollisionResolveOptions>& resolve )
 {
     const auto& activeJawPair = DataModel::getActiveJawPair();
@@ -2562,7 +2560,7 @@ MR::Expected<void> writeStagingCollisionReport(
     sApplyStagingToBothJaws( staging );
 
     Json::Value root( Json::objectValue );
-    root["Case"] = casePath.stem().string();
+    root["Case"] = caseName;
     root["Staging"] = sStagingName( staging );
     root["Threshold"] = StagingCollisions::collisionThreshold();
     // measured before the search, since a search that adds stages would otherwise be judged against its own result
@@ -2624,7 +2622,7 @@ MR::Expected<void> writeStagingCollisionReport(
 
     std::error_code ec;
     std::filesystem::create_directories( outputFolder, ec );
-    const std::filesystem::path reportPath = outputFolder / ( casePath.stem().string() + "-collisions.json" );
+    const std::filesystem::path reportPath = outputFolder / PathUtils::stringToPath( caseName + "-collisions.json" );
     if ( !Utils::FileIO::saveUTF8JsonToFile( root, reportPath ) )
         return MR::unexpected( fmt::format( "collision report: failed to write {}.", MR::utf8string( reportPath ) ) );
 
@@ -2658,4 +2656,6 @@ MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem
     return cases;
 }
 
-} // namespace SmileInspectorConsole
+} // namespace ConsoleTask
+
+#endif // !__EMSCRIPTEN__

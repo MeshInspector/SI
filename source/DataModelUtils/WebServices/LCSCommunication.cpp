@@ -372,7 +372,7 @@ void LocalCacheService::connect_( const unsigned choice )
         return;
     ++connecting_;
     Threading::runInBackground(
-        Threading::MainThread::viewer(), [this]() { return handOverTokens_(); },
+        [this]() { return handOverTokens_(); },
         [this, choice]( const MR::Expected<void>& res )
         {
             --connecting_;
@@ -585,6 +585,8 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
     const auto lcsUrl = url();
     if ( lcsUrl.empty() )
         return MR::unexpected( "LCS is turned off, has no address, or environment has no LCS presets" );
+    if ( !WebServices::isWebAuthorizationEnabled() )
+        return MR::unexpected( "web authorization is off: no tokens to hand over" );
 
     const auto resCredentials = sGetCreadentials();
     if ( !resCredentials )
@@ -719,9 +721,9 @@ void LocalCacheService::requestCaseSyncRefresh_()
     if ( Threading::stopRequested() )
         return;
     // nobody waits to draw it: frame of this command is not user's activity. Posted once till it runs, so loop that
-    // is not launched yet, or never is - console - holds one command at most
+    // is not launched yet holds one command at most
     if ( !caseSyncRefreshPosted_.exchange( true ) )
-        Threading::MainThread::viewer().postOwn( [this] { refreshCaseSync_(); } );
+        Threading::MainThread::postOwn( [this] { refreshCaseSync_(); } );
 }
 
 void LocalCacheService::refreshCaseSync_()

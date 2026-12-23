@@ -59,7 +59,6 @@ CaseFolder sGetCaseFolderWithProgress( const std::string& codeCMSId )
     };
     const auto asked = std::make_shared<Asked>();
     Threading::runInBackgroundImpl(
-        Threading::MainThread::viewer(),
         [asked, codeCMSId]
         {
             auto answer = sCheckCaseFolder( WebServices::LCS::getCaseFolder( codeCMSId ) );

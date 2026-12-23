@@ -5,8 +5,6 @@ import pytest
 
 from .constants import CASES_DIR, MATCHED_CASE, COMMON_CASE
 
-FINAL_POS_MODEL = "PNPP v15.1" # there is no support for default models in the batch yet
-
 @pytest.mark.timeout(180)
 def test_screenshots_batch(tmp_path, si_app):
     # 1. Copy the case files into the pytest temp folder.
@@ -16,7 +14,7 @@ def test_screenshots_batch(tmp_path, si_app):
 
     # 2. Run the screenshots batch on the temp folder.
     process = si_app.run(
-        ["--screenshots", str(tmp_path), "--final-pos-model", FINAL_POS_MODEL]
+        ["--screenshots", str(tmp_path)]
     )
     assert process.returncode == 0, f"SmileInspector execution failed, rc is {process.returncode}"
 

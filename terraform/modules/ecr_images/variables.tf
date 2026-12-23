@@ -6,8 +6,9 @@ variable "repositories" {
 
 variable "github_repository" {
   type        = string
-  description = "The only GitHub repository allowed to push, as owner/name."
-  default     = "MeshInspector/SmileInspector"
+  # the repository has immutable OIDC subjects: owner and name carry their ids
+  description = "The only GitHub repository allowed to push, as owner@id/name@id."
+  default     = "MeshInspector@80910777/SI@1492986872"
 }
 
 variable "github_environment" {

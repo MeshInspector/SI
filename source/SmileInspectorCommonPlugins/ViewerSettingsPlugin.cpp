@@ -283,6 +283,17 @@ void resetStoredToothAxes()
     sClearStored( { cToothAxesBasisJsonKey, cToothAxesOriginJsonKey } );
 }
 
+void setToothAxesOrigin( const TeethTransforms::ToothMovementBasisOrigin origin )
+{
+    Logs::info( "Tooth axes origin: {}", magic_enum::enum_name( origin ) );
+    ToothAxes::set( ToothAxes::get().basis, origin );
+    sStoreEnum( cToothAxesOriginJsonKey, origin );
+    if ( auto compass = ExperimentalCompassPlugin::instance() )
+        compass->setupCompass();
+    if ( auto table = TeethMovementTableWidget::instance() )
+        table->refresh();
+}
+
 void resetStoredToothIdFormat()
 {
     setToothIdFormat( std::nullopt );
@@ -1432,7 +1443,7 @@ void ViewerSettingsPlugin::drawToothAxesCombos_( float menuScaling )
         magic_enum::enum_count<TeethTransforms::ToothMovementBasis>() == 3,
         "name the axes added to TeethTransforms::ToothMovementBasis" );
     static_assert(
-        magic_enum::enum_count<TeethTransforms::ToothMovementBasisOrigin>() == 3,
+        magic_enum::enum_count<TeethTransforms::ToothMovementBasisOrigin>() == 5,
         "name the origin added to TeethTransforms::ToothMovementBasisOrigin" );
 
     const auto axes = ToothAxes::get();
@@ -1459,14 +1470,9 @@ void ViewerSettingsPlugin::drawToothAxesCombos_( float menuScaling )
     int origin = int( axes.origin );
     if ( SI::UI::combo(
              _tr( "Dental Object Control origin" ), &origin,
-             { _tr( "Tooth center" ), _tr( "Root bottom" ), _tr( "Crown top" ) } ) )
-    {
-        Logs::info(
-            "Tooth axes origin: {}", magic_enum::enum_name( TeethTransforms::ToothMovementBasisOrigin( origin ) ) );
-        ToothAxes::set( axes.basis, TeethTransforms::ToothMovementBasisOrigin( origin ) );
-        sStoreEnum( cToothAxesOriginJsonKey, TeethTransforms::ToothMovementBasisOrigin( origin ) );
-        changed = true;
-    }
+             { _tr( "Tooth center" ), _tr( "Root bottom" ), _tr( "Crown top" ), _tr( "Mesial edge" ),
+               _tr( "Distal edge" ) } ) )
+        ViewerSettings::setToothAxesOrigin( TeethTransforms::ToothMovementBasisOrigin( origin ) );
     ImGuiHelpers::setEnabledTooltipIfHovered( _tr( "Where the Dental Object Control stands on a tooth" ) );
 
     // only current axes turn with tooth, so only they have axes the tooth has turned to

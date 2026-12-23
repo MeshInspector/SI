@@ -2223,8 +2223,75 @@ bool isBuiltAlongAnotherLine( const std::shared_ptr<DataModel::JawPair>& jawPair
 
 bool needsZeroStage( const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
 {
-    return canBuildZeroStage( jawPair, jawType ) &&
-        ( !DataModel::hasZeroStageGingiva( jawPair, jawType ) || isBuiltAlongAnotherLine( jawPair, jawType ) );
+    return canBuildZeroStage( jawPair, jawType ) && !DataModel::hasZeroStageGingiva( jawPair, jawType );
+}
+
+std::vector<JawType> jawsNeedingZeroStage( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    std::vector<JawType> jawTypes;
+    for ( const JawType jawType : DataModel::getJawTypes( jawPair ) )
+        if ( needsZeroStage( jawPair, jawType ) )
+            jawTypes.push_back( jawType );
+    return jawTypes;
+}
+
+std::map<JawType, DataModel::RealGingivaTrimline> collectSavedTrimlines(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes )
+{
+    std::map<JawType, DataModel::RealGingivaTrimline> savedTrimlines;
+    for ( const JawType jawType : jawTypes )
+        if ( auto savedTrimline = DataModel::getRealGingivaTrimline( jawPair, jawType ) )
+            savedTrimlines.emplace( jawType, std::move( *savedTrimline ) );
+    return savedTrimlines;
+}
+
+MR::Expected<InitialTrimline> layOutLine(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
+    const DataModel::RealGingivaTrimline* savedTrimline, const InitialTrimlineParams& lineParams )
+{
+    return savedTrimline ? restoreTrimline( jawPair, jawType, *savedTrimline )
+                         : buildInitialTrimline( jawPair, jawType, lineParams );
+}
+
+std::vector<BuiltJaw> buildZeroStages(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const std::vector<JawType>& jawTypes,
+    const std::map<JawType, InitialTrimline>& editedTrimlines,
+    const std::map<JawType, DataModel::RealGingivaTrimline>& savedTrimlines, const InitialTrimlineParams& lineParams,
+    const ZeroStageParams& zeroStageParams, const MR::ProgressCallback& progressCb )
+{
+    std::vector<BuiltJaw> builtJaws;
+    const float jawShare = 1.f / float( jawTypes.size() );
+    for ( size_t i = 0; i < jawTypes.size(); ++i )
+    {
+        const JawType jawType = jawTypes[i];
+        MR::Expected<InitialTrimline> trimline;
+        if ( const auto editedIt = editedTrimlines.find( jawType ); editedIt != editedTrimlines.end() )
+        {
+            trimline = editedIt->second;
+        }
+        else
+        {
+            const auto savedIt = savedTrimlines.find( jawType );
+            trimline = layOutLine(
+                jawPair, jawType, savedIt != savedTrimlines.end() ? &savedIt->second : nullptr, lineParams );
+        }
+
+        BuiltJaw& builtJaw = builtJaws.emplace_back( BuiltJaw{ .jawType = jawType } );
+        if ( trimline )
+        {
+            builtJaw.geometry = buildZeroStageGingiva(
+                jawPair, jawType, *trimline, zeroStageParams,
+                MR::subprogress( progressCb, float( i ) * jawShare, float( i + 1 ) * jawShare ) );
+            builtJaw.trimline = std::move( *trimline );
+        }
+        else
+        {
+            builtJaw.geometry = MR::unexpected( std::move( trimline.error() ) );
+        }
+        if ( !MR::reportProgress( progressCb, float( i + 1 ) * jawShare ) )
+            break;
+    }
+    return builtJaws;
 }
 
 } // namespace RealGingiva

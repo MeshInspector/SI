@@ -24,7 +24,8 @@ public:
     RealGingivaCreatePlugin();
     virtual ~RealGingivaCreatePlugin() noexcept override;
 private:
-    virtual std::string disableReason_() const override;
+    struct ConfigParams;
+
     virtual bool onSmilePluginEnable_() override;
     virtual bool onSmilePluginDisable_() override;
     virtual void visibilityOnEnable_() override;
@@ -39,7 +40,11 @@ private:
     virtual void connectDataOnEnable_() override;
     virtual void disconnectDataOnDisable_() override;
 
+    // dialog of Workflow::RealGingivaGenerator::Step, step of path: what walk asks it asks step
+    virtual bool registersAsWorkflowStep() const override { return false; }
     virtual Work hasWork( const std::shared_ptr<DataModel::JawPair>& jawPair ) override;
+    // Leaving with active jaw not built along its current line and settings asks first; run asks nothing
+    virtual bool shouldRunModalDialog_() override;
 
     // Shows the jaw with the settings it was built with: its gingiva once built and unchanged, else its cutting line.
     void showJaw_( const JawType jawType );
@@ -78,19 +83,34 @@ private:
     bool leaveBothJaws_();
     // The cutting line of the jaw the application switched to, whoever switched it; the jaw left is applied first.
     void goToJaw_( const JawType jawType );
+    // Active jaw is not built along its current line and settings, or its line is still being laid out
+    bool activeJawNeedsBuild_() const;
+    // Leaving asks only about this: no gingiva, or changed in this session and not built
+    bool activeJawUnbuiltOrChanged_() const;
+    // Jaw needs building and Next was not told to go on without it
+    bool nextBuilds_( const JawType jawType ) const;
+    void markChanged_( const JawType jawType );
+    void passWithoutBuild_( const JawType jawType );
     // The jaw left has a line or settings it is not built with: build it, switch without building, or stay on it.
     void askToBuildLeftJaw_( const JawType nextJaw );
     void switchToJaw_( const JawType jawType, const bool buildLeftJaw );
     // Takes the application's choice back to the jaw the plugin stayed on.
     void stayOnActiveJaw_();
-    // Next: the active jaw built if it needs it, then the next jaw, then the next step of the workflow.
+    // Next while some jaw needs building: active jaw built if it needs it, then next jaw that does
     void passActiveJaw_();
+    // Jaw built and changed here: build it before going on, or stay
+    void askToBuildPassedJaw_( const JawType jawType );
+    void buildPassedJaw_( const JawType jawType );
     void onJawBuiltForNext_( const JawType jawType, const MR::Expected<void>& applied );
+    // Work of step in run: every jaw that needs it built at once, its line laid out by build when none is ready
+    void buildForRun_();
+    void onBuiltForRun_( const MR::Expected<void>& applied );
+    // Next jaw to build, or gingiva of both once none is left; Next after that leaves step
     void goOnFromPassedJaw_();
     // The gingiva of every jaw, both jaws chosen when there are two, before Next leaves the step.
     void showResultForReview_();
-    // The first jaw, upper before lower, not passed by Next or changed since; Unknown when none.
-    JawType nextJawToPass_() const;
+    // First jaw, upper before lower, that needs building; Unknown when none
+    JawType nextJawToBuild_() const;
     // The active jaw, or every jaw with a gingiva scan while both are shown.
     std::vector<JawType> jawsToReset_() const;
     // Their real gingiva and saved lines dropped, the line laid out anew: one step of the history. After both jaws the
@@ -135,23 +155,13 @@ private:
     void followLineSetting_( const bool changed );
     bool hasCuttingLine_( const JawType jawType ) const;
 
-    struct BuiltJaw
-    {
-        JawType jawType = JawType::Unknown;
-        MR::Expected<DataModel::RealGingivaGeometry> geometry;
-        RealGingiva::InitialTrimline trimline;
-    };
-    static BuiltJaw buildJaw_(
-        const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-        MR::Expected<RealGingiva::InitialTrimline> trimline, const RealGingiva::ZeroStageParams& zeroStageParams,
-        const MR::ProgressCallback& progress );
     // Builds each jaw on a worker along its edited or saved line, or one laid out anew; onApplied once it is applied.
     void buildZeroStages_(
-        const std::vector<JawType>& jawTypes, std::function<void( const MR::Expected<void>& )> onApplied,
-        const bool layOutLinesAnew = false );
+        const std::vector<JawType>& jawTypes, const ConfigParams& params,
+        std::function<void( const MR::Expected<void>& )> onApplied, const bool layOutLinesAnew = false );
     // Puts the jaws built into the case as one step of the history; the error names the jaws that failed.
     MR::Expected<void> applyZeroStages_(
-        const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<BuiltJaw>& builtJaws );
+        const std::shared_ptr<DataModel::JawPair>& jawPair, std::vector<RealGingiva::BuiltJaw>& builtJaws );
     // Replaces the jaw's real gingiva and sets the jaw to it, each change recorded for undo.
     bool putIntoCase_( const JawType jawType, const std::shared_ptr<DataModel::RealGingiva>& realGingiva );
     // The jaw has a gingiva scan and no zero stage, or its line or settings changed since it was built, in this plugin
@@ -164,10 +174,6 @@ private:
     void onZeroStageSettingChanged_();
     // The cutting line or the gingiva of the active jaw.
     void drawViewSwitcher_();
-    // The step's work for Next and Fast Forward: the jaws with no zero stage, or one built along another line.
-    void buildJawsNeedingZeroStage_();
-    // Tells the run a build that failed or was canceled.
-    void onBuiltAsStepWork_( const MR::Expected<void>& applied );
     void onRealGingivaChanged_( const EventDataRealGingivaChanged& changed );
     // After the application has shown the gingiva of the jaw's model, whatever showed it.
     void applyJawVisibilityAfterCommand_();
@@ -180,7 +186,7 @@ private:
         RealGingiva::DeformationParams deformation;
         float lineWidth = 3.f;
         MR::Color lineColor = MR::Color::black();
-        // Next shows the gingiva of both jaws once the last one is built, and leaves the step on the press after
+        // gingiva of both jaws is shown once none is left to build, and Next leaves step from there
         bool reviewResultOnNext = true;
 
         MLHELPERS_REFLECTED(
@@ -201,16 +207,20 @@ private:
     JawType activeJaw_ = JawType::Upper;
     // the jaws whose line or zero-stage settings changed in the plugin since they were built
     std::set<JawType> changedJaws_;
-    // the jaws Next went past since the plugin opened
-    std::set<JawType> jawsPassedByNext_;
     // the active jaw shows its gingiva, not its cutting line
     bool previewing_ = false;
     // both jaws are chosen and show their gingiva; the settings stay the active jaw's, and are not edited
     bool bothJawsShown_ = false;
+    // both jaws could not be chosen to show result, so Next leaves without it
+    bool reviewSkipped_ = false;
     // a zero-stage setting changed while the gingiva is shown, built again once no control is held
     bool rebuildPreviewOnRelease_ = false;
     // set while the plugin itself saves a line, whose change it already holds
     bool savingLine_ = false;
+    // closing asked and answered: leave without building, ask no more
+    bool leaveWithoutBuild_ = false;
+    // jaws Next went on from without building, in this session
+    std::set<JawType> jawsPassedByNext_;
 
     // one layout of the line at a time; a setting changed meanwhile lays it out again once that one ends
     tbb::task_group lineLayoutTasks_;

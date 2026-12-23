@@ -6,18 +6,14 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ScreenshotsBatchMode.cpp" />
+    <ClCompile Include="ScreenshotsScenario.cpp" />
     <ClCompile Include="ConsoleRunMode.cpp" />
-    <ClCompile Include="ConsoleScenario.cpp" />
-    <ClCompile Include="FastForwardScenario.cpp" />
-    <ClCompile Include="MatchingServiceScenario.cpp" />
     <ClCompile Include="SmileInspectorApp.cpp" />
     <ClCompile Include="SmileInspectorViewerSetup.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ScreenshotsBatchMode.h" />
+    <ClInclude Include="ScreenshotsScenario.h" />
     <ClInclude Include="ConsoleRunMode.h" />
-    <ClInclude Include="ConsoleScenario.h" />
     <ClInclude Include="SmileInspectorViewerSetup.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="SmileInspectorVersion.h" />

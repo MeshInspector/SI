@@ -2,6 +2,7 @@
 
 #include "ArticulationApiClient.h"
 #include "WebApi.h"
+#include "WorkflowJobs.h"
 
 namespace WebServices
 {
@@ -24,7 +25,7 @@ public:
     ArticulationApiWorkflow( const WebJobsParams& params, const WorkflowArticulationParams& workflowParams );
 
     MR::Expected<void> createJob( const std::vector<ScanInput>& scans, const std::string& referenceId ) override;
-    MR::Expected<void> uploadScan( size_t scanIndex, std::istream& scanData ) override;
+    MR::Expected<void> uploadScan( const size_t scanIndex, std::istream& scanData ) override;
     MR::Expected<void> startJob() override;
     MR::Expected<StatusInfo> fetchStatus() override;
     MR::Expected<MR::AffineXf3f> downloadUpperJawWorldMotion() override;
@@ -32,24 +33,9 @@ public:
     std::filesystem::path debugArtifactsFolder() const override { return debugArtifactsFolder_; }
     std::chrono::seconds pollTimeout() const override { return pollTimeout_; }
 
-    struct ModelInfo
-    {
-        std::string id;
-        std::string type;
-        std::string name;
-        bool deprecated = false;
-        bool isDefault = false;
-    };
-    DATAMODELUTILS_API static MR::Expected<std::vector<ModelInfo>> listModels();
+    DATAMODELUTILS_API static MR::Expected<std::vector<WorkflowJobs::ModelInfo>> listModels();
 private:
-    struct OutputFile
-    {
-        std::string name;
-        std::string downloadUrl;
-    };
-
-    std::string endpoint_;
-    int timeout_ = 60000;
+    WorkflowJobs::Service service_;
     std::chrono::seconds pollTimeout_{ 300 };
     std::string articulationModelId_;
     std::string occlusalModelId_;
@@ -59,9 +45,7 @@ private:
 
     std::string jobId_;
     std::vector<std::string> uploadUrls_;
-    std::vector<OutputFile> outputs_;
-
-    MR::Expected<void> retrieveFile( const std::string& downloadUrl, std::ostream& output ) const;
+    std::vector<WorkflowJobs::OutputFile> outputs_;
 };
 
 } // namespace WebServices

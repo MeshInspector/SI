@@ -67,27 +67,40 @@ std::shared_ptr<DataModel::Attachment> addAttachment(
     return att;
 }
 
-std::vector<AttachmentsCorrectness::Problem> runCheck( const std::shared_ptr<DataModel::JawPair>& jawPair )
+AttachmentsCorrectness::CheckSettings checkSettings( const bool allProblems )
+{
+    auto settings = AttachmentsCorrectness::checkSettingsFromConfig();
+    settings.checkAllProblems = allProblems;
+    return settings;
+}
+
+std::vector<AttachmentsCorrectness::Problem> runCheck(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const bool allProblems = true )
 {
     DataModel::initStageController( jawPair );
-    return AttachmentsCorrectness::check( jawPair );
+    return AttachmentsCorrectness::check( jawPair, checkSettings( allProblems ) );
 }
 
 std::vector<AttachmentsCorrectness::Problem> runCheckShown(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const int stage )
 {
     DataModel::initStageController( jawPair );
-    return AttachmentsCorrectness::checkShown( jawPair, stage );
+    return AttachmentsCorrectness::checkShown( jawPair, stage, checkSettings( true ) );
+}
+
+std::vector<AttachmentsCorrectness::Problem> problemsOfType(
+    const std::vector<AttachmentsCorrectness::Problem>& all, const AttachmentsCorrectness::ProblemType type )
+{
+    std::vector<AttachmentsCorrectness::Problem> result;
+    std::copy_if(
+        all.begin(), all.end(), std::back_inserter( result ), [type]( const auto& p ) { return p.type == type; } );
+    return result;
 }
 
 std::vector<AttachmentsCorrectness::Problem> closeToNeighborProblems(
     const std::vector<AttachmentsCorrectness::Problem>& all )
 {
-    std::vector<AttachmentsCorrectness::Problem> result;
-    std::copy_if(
-        all.begin(), all.end(), std::back_inserter( result ),
-        []( const auto& p ) { return p.type == AttachmentsCorrectness::ProblemType::CloseToNeighborTooth; } );
-    return result;
+    return problemsOfType( all, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth );
 }
 
 } // namespace
@@ -223,6 +236,20 @@ TEST( SmileInspectorTests_AttachmentsCorrectness, BothNeighborsTooCloseMultipleS
     EXPECT_EQ( close[1].stageIndex, 0 );
 }
 
+TEST( SmileInspectorTests_AttachmentsCorrectness, FirstProblemOnlyStopsAtTheFirstNeighbor )
+{
+    const auto jawPair = makeUpperJaw();
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ -5.5f, -0.5f, -0.5f } ) );
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    addUpperTooth( jawPair, 13, MR::makeCube( MR::Vector3f{ 1.f, 1.f, 1.f }, MR::Vector3f{ 4.5f, -0.5f, -0.5f } ) );
+    addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f{ 7.f, 1.f, 1.f }, MR::Vector3f{ -3.5f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+    EXPECT_EQ( closeToNeighborProblems( runCheck( jawPair, /*allProblems=*/false ) ).size(), 1u );
+}
+
 TEST( SmileInspectorTests_AttachmentsCorrectness, BothNeighborsTooCloseSingleStage )
 {
     const auto jawPair = makeUpperJaw();
@@ -239,6 +266,60 @@ TEST( SmileInspectorTests_AttachmentsCorrectness, BothNeighborsTooCloseSingleSta
     ASSERT_EQ( close.size(), 2u );
     EXPECT_EQ( close[0].stageIndex, 1 );
     EXPECT_EQ( close[1].stageIndex, 1 );
+}
+
+// The teeth stand 4 mm apart, each attachment 2 mm or more from the other tooth, but 0.5 mm from the other attachment
+TEST( SmileInspectorTests_AttachmentsCorrectness, NeighborAttachmentsTooCloseReportedOnceAsAttachments )
+{
+    const auto jawPair = makeUpperJaw();
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -5.5f, -0.5f, -0.5f } ) );
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    const auto attachmentOf11 = addAttachment(
+        jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -4.f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+    const auto attachmentOf12 = addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -2.5f, -0.5f, -0.5f } ),
+        MR::AffineXf3f{} );
+
+    const auto problems = runCheck( jawPair );
+    EXPECT_TRUE( closeToNeighborProblems( problems ).empty() );
+    const auto close = problemsOfType( problems, AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment );
+    ASSERT_EQ( close.size(), 1u );
+    EXPECT_EQ( close[0].stageIndex, 0 );
+    const auto reported = close[0].attachment.lock();
+    const auto other = close[0].otherAttachment.lock();
+    EXPECT_TRUE(
+        ( reported == attachmentOf11 && other == attachmentOf12 ) ||
+        ( reported == attachmentOf12 && other == attachmentOf11 ) );
+}
+
+TEST( SmileInspectorTests_AttachmentsCorrectness, NeighborAttachmentsTooCloseKeepTheToothProblemOfEither )
+{
+    const auto jawPair = makeUpperJaw();
+    addUpperTooth( jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f{ -5.5f, -0.5f, -0.5f } ) );
+    const auto tooth12 =
+        addUpperTooth( jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 1.f ), MR::Vector3f::diagonal( -0.5f ) ) );
+    tooth12->getStages().setFinalXf( MR::AffineXf3f::translation( { 0.001f, 0.f, 0.f } ) );
+    // far from tooth 12, 0.2 mm from the attachment of 12, which is 1.2 mm from tooth 11
+    const auto attachmentOf11 = addAttachment(
+        jawPair, 11, MR::makeCube( MR::Vector3f::diagonal( 0.5f ), MR::Vector3f{ -4.f, -0.25f, -0.25f } ),
+        MR::AffineXf3f{} );
+    const auto attachmentOf12 = addAttachment(
+        jawPair, 12, MR::makeCube( MR::Vector3f::diagonal( 0.5f ), MR::Vector3f{ -3.3f, -0.25f, -0.25f } ),
+        MR::AffineXf3f{} );
+
+    const auto problems = runCheck( jawPair );
+    const auto closeToTooth = problemsOfType( problems, AttachmentsCorrectness::ProblemType::CloseToNeighborTooth );
+    ASSERT_EQ( closeToTooth.size(), 1u );
+    EXPECT_EQ( closeToTooth[0].attachment.lock(), attachmentOf12 );
+    EXPECT_EQ( closeToTooth[0].otherTid, ToothID::fromFdi( 11 ) );
+    const auto closeToAttachment =
+        problemsOfType( problems, AttachmentsCorrectness::ProblemType::CloseToNeighborAttachment );
+    ASSERT_EQ( closeToAttachment.size(), 1u );
+    EXPECT_EQ( closeToAttachment[0].attachment.lock(), attachmentOf11 );
+    EXPECT_EQ( closeToAttachment[0].otherAttachment.lock(), attachmentOf12 );
 }
 
 TEST( SmileInspectorTests_AttachmentsCorrectness, CheckShownFindsProblemsOnlyAtTheirStage )

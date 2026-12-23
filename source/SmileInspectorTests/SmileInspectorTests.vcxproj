@@ -102,6 +102,7 @@
     <ClCompile Include="AttachmentPresetsTest.cpp" />
     <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
     <ClCompile Include="CaseTreeTest.cpp" />
+    <ClCompile Include="ConsoleTaskTest.cpp" />
     <ClCompile Include="ContainerUtilsTest.cpp" />
     <ClCompile Include="CutRootsByGingivaTest.cpp" />
     <ClCompile Include="DentalBitsetTest.cpp" />
@@ -119,7 +120,10 @@
     <ClCompile Include="WorkflowRunOrderTest.cpp" />
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />
     <ClCompile Include="WorkflowStepFinalPositionTest.cpp" />
+    <ClCompile Include="FinalPosPredictTest.cpp" />
     <ClCompile Include="WorkflowStepMatchTeethTest.cpp" />
+    <ClCompile Include="WorkflowJobsTest.cpp" />
+    <ClCompile Include="WorkflowStepRealGingivaGeneratorTest.cpp" />
     <ClCompile Include="WorkflowStepStagingTest.cpp" />
     <ClCompile Include="FillerUtilsTest.cpp" />
     <ClCompile Include="GingivaBaseMigrationTest.cpp" />
@@ -171,6 +175,7 @@
     <ClCompile Include="ZeroStageBuilderTest.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="TestMainLoop.h" />
     <ClInclude Include="XfTestAssertions.h" />
   </ItemGroup>
   <ItemGroup>

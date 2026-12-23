@@ -1,5 +1,16 @@
 #include "SensitiveLogger.h"
 
+#include "MRMesh/MRLog.h"
+
+#ifdef _MSC_VER
+#pragma warning( push )
+#pragma warning( disable : 4251 4275 ) // spdlog exports classes built on ones it does not, as in MRSpdlog.h
+#endif
+#include <spdlog/pattern_formatter.h>
+#ifdef _MSC_VER
+#pragma warning( pop )
+#endif
+
 #include <algorithm>
 #include <array>
 #include <regex>
@@ -168,16 +179,20 @@ struct Replacement
     const char* replacement;
 };
 
-// Compiled once: a regex costs more to build than to run
+// Parameters of url: secrets, id of patient and text typed into search of cases - a name, as a rule. Url
+// stands in dump of response too, so a value ends at quote and backslash as well. Compiled once: a regex costs
+// more to build than to run
+const std::regex& sUrlSecrets()
+{
+    static const std::regex pattern(
+        R"(([?&](?:X-Amz-Security-Token|X-Amz-Signature|X-Amz-Credential|token|access_token|refresh_token|id_token|api_key|apikey|signature|externalId|q)=)([^&\s"\\]+))",
+        std::regex::icase );
+    return pattern;
+}
+
 const std::vector<Replacement>& sReplacements()
 {
     static const std::vector<Replacement> replacements = {
-        // Parameters of url: secrets, id of patient and text typed into search of cases - a name, as a
-        // rule. Url stands in dump of response too, so a value ends at quote and backslash as well
-        { std::regex(
-              R"(([?&](?:X-Amz-Security-Token|X-Amz-Signature|X-Amz-Credential|token|access_token|refresh_token|id_token|api_key|apikey|signature|externalId|q)=)([^&\s"\\]+))",
-              std::regex::icase ),
-          "$1_MASKED_" },
         // Headers
         { std::regex( R"((Authorization\s*:\s*Bearer\s+)([^\r\n]+))", std::regex::icase ), "$1_MASKED_" },
         { std::regex( R"((Authorization\s*:\s*Basic\s+)([^\r\n]+))", std::regex::icase ), "$1_MASKED_" },
@@ -191,6 +206,31 @@ const std::vector<Replacement>& sReplacements()
     return replacements;
 }
 
+class UrlSecretsFormatter : public spdlog::formatter
+{
+public:
+    void format( const spdlog::details::log_msg& msg, spdlog::memory_buf_t& dest ) override
+    {
+        const std::string_view payload( msg.payload.data(), msg.payload.size() );
+        if ( payload.find( '?' ) == std::string_view::npos )
+        {
+            pattern_.format( msg, dest );
+            return;
+        }
+        const std::string masked = Logs::Sensitive::maskUrlSecrets( payload );
+        auto maskedMsg = msg;
+        maskedMsg.payload = masked;
+        pattern_.format( maskedMsg, dest );
+        // the color sink reads where the level stands from the message it passed
+        msg.color_range_start = maskedMsg.color_range_start;
+        msg.color_range_end = maskedMsg.color_range_end;
+    }
+
+    std::unique_ptr<spdlog::formatter> clone() const override { return std::make_unique<UrlSecretsFormatter>(); }
+private:
+    spdlog::pattern_formatter pattern_{ MR::Logger::instance().getDefaultPattern() };
+};
+
 } // namespace
 
 namespace Logs::Sensitive
@@ -199,10 +239,20 @@ namespace Logs::Sensitive
 std::string sanitize( std::string_view textView )
 {
     // values of json first: a parameter of url masked before it would take the key after it along
-    std::string text = sMaskJsonValues( textView );
+    std::string text = maskUrlSecrets( sMaskJsonValues( textView ) );
     for ( const auto& [pattern, replacement] : sReplacements() )
         text = std::regex_replace( text, pattern, replacement );
     return text;
+}
+
+std::string maskUrlSecrets( std::string_view text )
+{
+    return std::regex_replace( std::string( text ), sUrlSecrets(), "$1_MASKED_" );
+}
+
+std::unique_ptr<spdlog::formatter> makeUrlSecretsFormatter()
+{
+    return std::make_unique<UrlSecretsFormatter>();
 }
 
 } // namespace Logs::Sensitive

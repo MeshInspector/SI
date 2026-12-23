@@ -2926,6 +2926,10 @@ msgstr ""
 msgid "Switch the jaw anyway?"
 msgstr "Всё равно переключить челюсть?"
 
+#: source/SmileInspectorPlugins/SegmentationPlugin.cpp:1714
+msgid "Apply segmentation?"
+msgstr "Применить сегментацию?"
+
 #: source/SmileInspectorCommonPlugins/TeethMovementTableWidget.cpp:168
 msgid "Offset values only can be edited in final position or staging"
 msgstr ""
@@ -3163,6 +3167,12 @@ msgstr "Низ корня"
 msgid "Crown top"
 msgstr "Верх коронки"
 
+msgid "Mesial edge"
+msgstr "Мезиальный край"
+
+msgid "Distal edge"
+msgstr "Дистальный край"
+
 msgid "Where the Dental Object Control stands on a tooth"
 msgstr "Где на зубе стоит инструмент «Управление стоматологическим объектом»"
 
@@ -3222,6 +3232,24 @@ msgstr "Начало базиса — низ корня в текущем пол
 
 msgid "The basis origin is the crown top where the tooth stands now."
 msgstr "Начало базиса — верх коронки в текущем положении зуба."
+
+msgid "The basis origin is the mesial edge where the tooth stands now."
+msgstr "Начало базиса — мезиальный край в текущем положении зуба."
+
+msgid "The basis origin is the mesial edge on the initial stage."
+msgstr "Начало базиса — мезиальный край на начальном этапе."
+
+msgid "The basis origin is the mesial edge before moving."
+msgstr "Начало базиса — мезиальный край до перемещения."
+
+msgid "The basis origin is the distal edge where the tooth stands now."
+msgstr "Начало базиса — дистальный край в текущем положении зуба."
+
+msgid "The basis origin is the distal edge on the initial stage."
+msgstr "Начало базиса — дистальный край на начальном этапе."
+
+msgid "The basis origin is the distal edge before moving."
+msgstr "Начало базиса — дистальный край до перемещения."
 
 msgid ""
 "The tools below always count relative to the real dental basis (Real) - the dental axes of each tooth with the origin at its center - so their numbers may differ from the ones shown here:\n"
@@ -10458,21 +10486,29 @@ msgstr ""
 msgid "{}: present on the initial model only and disappears from aligner 1."
 msgstr "{}: присутствует только на исходной модели и исчезает с элайнера 1."
 
-msgid "{} intersects {} starting from stage {}."
-msgstr "{} пересекается с {}, начиная с этапа {}."
+msgid "at least on stage {}"
+msgstr "как минимум на этапе {}"
 
-msgid "{} intersects tooth {} of the opposite jaw starting from stage {}."
-msgstr ""
-"{} пересекается с зубом {} противоположной челюсти, начиная с этапа {}."
+msgid "on stage {}"
+msgstr "на этапе {}"
 
-msgid "{} intersects the gingiva starting from stage {}."
-msgstr "{} пересекается с десной, начиная с этапа {}."
+msgid "{} intersects {} {}."
+msgstr "{} пересекается с {} {}."
 
-msgid "{} is closer than {} mm to the gingiva starting from stage {}."
-msgstr "{} находится ближе чем на {} мм к десне, начиная с этапа {}."
+msgid "{} intersects tooth {} of the opposite jaw {}."
+msgstr "{} пересекается с зубом {} противоположной челюсти {}."
 
-msgid "{} is closer than {} mm to a neighboring tooth starting from stage {}."
-msgstr "{} находится ближе чем на {} мм к соседнему зубу, начиная с этапа {}."
+msgid "{} intersects the gingiva {}."
+msgstr "{} пересекается с десной {}."
+
+msgid "{} is closer than {} mm to the gingiva {}."
+msgstr "{} находится ближе чем на {} мм к десне {}."
+
+msgid "{} is closer than {} mm to the neighboring tooth {} {}."
+msgstr "{} находится ближе чем на {} мм к соседнему зубу {} {}."
+
+msgid "Attachments {} and {} are closer than {} mm to each other {}."
+msgstr "Аттачменты {} и {} находятся ближе чем на {} мм друг к другу {}."
 
 msgid "{}: does not touch the tooth - the attachment has no effect."
 msgstr "{}: не прилегает к зубу — аттачмент не окажет эффекта."
@@ -10501,8 +10537,11 @@ msgstr "Десна (эт. {})"
 msgid "Close to gum (st. {})"
 msgstr "Близко к десне (эт. {})"
 
-msgid "Close to neighbor (st. {})"
-msgstr "Близко к соседу (эт. {})"
+msgid "Close to tooth {} (st. {})"
+msgstr "Близко к зубу {} (эт. {})"
+
+msgid "Close to attachment of {} (st. {})"
+msgstr "Близко к аттачменту зуба {} (эт. {})"
 
 msgid "No contact"
 msgstr "Нет контакта"
@@ -10538,8 +10577,24 @@ msgstr ""
 msgid "Show only attachments with problems"
 msgstr "Показывать только аттачменты с проблемами"
 
-msgid "Too close highlight"
-msgstr "Подсветка близких аттачментов"
+msgid "Problem highlight"
+msgstr "Подсветка проблемных аттачментов"
+
+msgid "While the Attachments tool is open"
+msgstr "При открытом инструменте аттачментов"
+
+msgid "Always, even with the tool closed"
+msgstr "Всегда, даже при закрытом инструменте"
+
+msgid "Show the highlight"
+msgstr "Показывать подсветку"
+
+msgid ""
+"With the tool closed, the attachments are checked again as the stage, the teeth or the attachments "
+"change, with the settings of the Checks tab."
+msgstr ""
+"При закрытом инструменте аттачменты проверяются заново при смене этапа, зубов или аттачментов, с "
+"настройками вкладки «Проверки»."
 
 msgid "Fill and outline"
 msgstr "Заливка и обводка"
@@ -12502,8 +12557,8 @@ msgid "The case could not be saved to the CMS: {}"
 msgstr "Не удалось сохранить заказ в CMS: {}"
 
 #, c++-format
-msgid "The case could not be set DONE in the CMS: {}"
-msgstr "Не удалось перевести заказ в CMS в статус DONE: {}"
+msgid "The case could not be set {} in the CMS: {}"
+msgstr "Не удалось перевести заказ в CMS в статус {}: {}"
 
 #: source/DataModelUtils/ExportApproval.cpp
 msgid "Export is not allowed: the setup is not approved."
@@ -12911,6 +12966,18 @@ msgstr "Построить"
 msgid "Switch without building"
 msgstr "Перейти без построения"
 
+msgid "It is not built yet, or not along its current cutting line and settings. Leave without building it?"
+msgstr "Она ещё не построена или построена не по текущей линии отреза и настройкам. Выйти, не строя её?"
+
+msgid "Go on without building"
+msgstr "Продолжить без построения"
+
+msgid "Leave without building"
+msgstr "Выйти без построения"
+
+msgid "It is not built yet, or not along its current cutting line and settings. Build it before going on?"
+msgstr "Она ещё не построена или построена не по текущей линии отреза и настройкам. Построить её перед тем, как идти дальше?"
+
 #: source/SmileInspectorPlugins/RealGingivaCreatePlugin.cpp
 msgid "Remove the real gingiva of both jaws, their zero stages included, and lay the automatic cutting lines out again with the default settings"
 msgstr "Удалить реальную десну обеих челюстей вместе с их нулевыми этапами и заново построить автоматические линии отреза с настройками по умолчанию"
@@ -13291,6 +13358,44 @@ msgstr "Слишком близко к десне"
 
 msgid "An attachment closer to the gingiva than the distance below."
 msgstr "Аттачмент ближе к десне, чем расстояние ниже."
+
+msgid "Whole treatment plan"
+msgstr "Весь план лечения"
+
+msgid "Current stage only"
+msgstr "Только текущий этап"
+
+msgid "Stages to check"
+msgstr "Проверяемые этапы"
+
+msgid ""
+"Whole treatment plan: a problem found on any stage is shown on every stage, with the first stage it was "
+"found on. Current stage only: faster, shows the problems of the current stage."
+msgstr ""
+"Весь план лечения: проблема, найденная на любом этапе, показывается на всех этапах вместе с первым "
+"этапом, на котором она найдена. Только текущий этап: быстрее, показывает проблемы текущего этапа."
+
+msgid "Problems of an attachment"
+msgstr "Проблемы аттачмента"
+
+msgid "The first one found"
+msgstr "Только первая найденная"
+
+msgid "All of them (may slow the checks down)"
+msgstr "Все (проверка может замедлиться)"
+
+msgid ""
+"The first one found: an attachment is not checked any further once it has a problem. All of them: every "
+"problem is looked for, the list shows how many an attachment has and its tooltip names them."
+msgstr ""
+"Только первая найденная: аттачмент с найденной проблемой дальше не проверяется. Все: ищутся все "
+"проблемы, в списке видно их количество, а подсказка называет каждую."
+
+msgid "Problems: {}"
+msgstr "Проблем: {}"
+
+msgid "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long."
+msgstr "Десна проверяется только на текущем этапе: перестраивать её для каждого этапа слишком долго."
 
 msgid "Too close to a neighboring tooth"
 msgstr "Слишком близко к соседнему зубу"

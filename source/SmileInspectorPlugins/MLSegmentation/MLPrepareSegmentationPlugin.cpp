@@ -4,10 +4,10 @@
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
 #include "SmileInspectorCommonPlugins/UIUtils.h"
 
-#include "DentalGeometry/MLSegmentation/MLPrepareRestoreSegmentation.h"
-
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
+
+#include "DentalGeometry/MLSegmentation/MLPrepareRestoreSegmentation.h"
 
 #include "Utils/LastFolderHelper.h"
 
@@ -74,8 +74,8 @@ void startBatch(
 
                 const auto& path = caseFiles[i];
                 // the batch computes over the case and never shows it, so it is not put into the scene
-                const auto resLoad = CaseManagement::loadCaseSync(
-                    path, DataModel::CaseFileType::Default, /*openCaseLocally=*/true, Threading::MainThread::viewer() );
+                const auto resLoad =
+                    CaseManagement::loadCaseSync( path, DataModel::CaseFileType::Default, /*openCaseLocally=*/true );
                 if ( resLoad )
                 {
                     if ( const auto res = DentalGeometry::MLSegmentation::prepareSegmentationImages(

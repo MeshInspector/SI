@@ -1055,7 +1055,7 @@ void SegmentationPlugin::loadWorkflowModels_()
                                 return;
                             const bool found = std::any_of(
                                 dev.models.begin(), dev.models.end(),
-                                [&]( const WebServices::SegmentationApiWorkflow::ModelInfo& m )
+                                [&]( const WebServices::WorkflowJobs::ModelInfo& m )
                                 { return m.id == id && m.type == type; } );
                             if ( !found )
                                 Logs::error(
@@ -1672,6 +1672,9 @@ bool SegmentationPlugin::onSmilePluginDisable_()
     if ( const auto step = sSegmentationStep() )
         step->setStartWork( std::nullopt );
 
+    if ( !segmentationCloseHandled_ && segmentsReady_ && !isSegmentedAndHasCrown_( jawType_ ) )
+        commitSegmentation_( false );
+
     reset_();
 
     CameraUtils::setFrontView( viewer->viewport().id );
@@ -1695,6 +1698,30 @@ bool SegmentationPlugin::onSmilePluginDisable_()
         toothChartPlugin->setSegmentationMode( false );
     }
 
+    return true;
+}
+
+bool SegmentationPlugin::shouldRunModalDialog_()
+{
+    closeAfterPressNo_ = false;
+    if ( PluginParent::shouldRunModalDialog_() )
+        return true;
+    if ( segmentationCloseHandled_ || !segmentsReady_ || isSegmentedAndHasCrown_( jawType_ ) ||
+         isFastForwardInProgress() )
+        return false;
+    modalDialogData_ = {
+        .dialogType = HelpersUI::ModalDialogType::YesNo,
+        .name = HelpersUI::getPluginRibbonName( this ) + s_tr( " Warning!" ),
+        .texts = { s_tr( "Apply segmentation?" ) },
+        .okYesCallback =
+            [this]()
+        {
+            segmentationCloseHandled_ = true;
+            commitSegmentation_( false );
+        },
+        .noCallback = [this]() { segmentationCloseHandled_ = true; },
+    };
+    closeAfterPressNo_ = true;
     return true;
 }
 
@@ -1730,16 +1757,7 @@ std::function<void()> SegmentationPlugin::getAssignCallback_()
     {
         return [&]()
         {
-            MR::FilterHistoryByCondition(
-                [&]( const std::shared_ptr<MR::HistoryAction>& action )
-                {
-                    return bool( std::dynamic_pointer_cast<ChangePickedPointsActionSegmentation>( action ) ) ||
-                        bool( std::dynamic_pointer_cast<ToothChartActionSegmentation>( action ) );
-                } );
-
-            removeLabels_();
-            updateTeethFaces_();
-            separateTeeth_();
+            commitSegmentation_( true );
             autoAiSegmentation_();
         };
     }
@@ -1776,6 +1794,7 @@ void SegmentationPlugin::reset_()
     currentSelectionIndex_ = 0;
 
     segmentsReady_ = false;
+    segmentationCloseHandled_ = false;
     showToothMenu_ = false;
     colorMapAggregator_.reset();
     removeLabels_();
@@ -2684,6 +2703,7 @@ void SegmentationPlugin::enumerateTeeth_()
     showLabels_();
 
     segmentsReady_ = ( validTeethCount >= params_.minimumValidTeethCountForGoNext );
+    segmentationCloseHandled_ = false;
 }
 
 void SegmentationPlugin::updateLabels_()
@@ -2790,7 +2810,21 @@ void SegmentationPlugin::updateTeethFaces_()
     }
 }
 
-void SegmentationPlugin::separateTeeth_()
+void SegmentationPlugin::commitSegmentation_( const bool switchJawAfterwards )
+{
+    MR::FilterHistoryByCondition(
+        []( const std::shared_ptr<MR::HistoryAction>& action )
+        {
+            return bool( std::dynamic_pointer_cast<ChangePickedPointsActionSegmentation>( action ) ) ||
+                bool( std::dynamic_pointer_cast<ToothChartActionSegmentation>( action ) );
+        } );
+
+    removeLabels_();
+    updateTeethFaces_();
+    separateTeeth_( switchJawAfterwards );
+}
+
+void SegmentationPlugin::separateTeeth_( const bool switchJawAfterwards )
 {
     std::vector<Workflow::Segmentation::ToothContour> contours;
     contours.reserve( selections_.size() );
@@ -2809,7 +2843,8 @@ void SegmentationPlugin::separateTeeth_()
     if ( pairTurn && separateAction )
         separateAction->pairTurned( *pairTurn );
 
-    switchJawOrShowCrowns_();
+    if ( switchJawAfterwards )
+        switchJawOrShowCrowns_();
 }
 
 void SegmentationPlugin::swapTeeth_( const ToothID& toothA, const ToothID& toothB )
@@ -3182,6 +3217,7 @@ void SegmentationPlugin::resegment_( JawType jawType )
             toothChart.setStatus( tid, ToothChartStatus::Exist );
     }
 
+    segmentationCloseHandled_ = false;
     constexpr bool needReset = false;
     switchJaw_( jawType, needReset );
 
