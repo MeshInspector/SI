@@ -5,8 +5,12 @@
 #include "MRMesh/MRMeshFwd.h"
 
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <thread>
 #include <type_traits>
 #include <utility>
 
@@ -25,11 +29,33 @@ public:
     // Window draws frame and its handlers look at what has come - response that arrived while it slept
     virtual void wake() = 0;
     virtual bool isMainThread() const = 0;
+    // Draws window each turn: its thread may not stand still, and command it runs costs frame
+    virtual bool drawsWindow() const { return false; }
 };
 
 // Installs @p loop of main thread once, at start, before any window opens; what was posted to it earlier goes there
-// now. Window of application installs it (AppUtils::ViewerSetupBase); console runs without (setMainThreadWithoutLoop)
-DATAMODELUTILS_API void installMainLoop( std::unique_ptr<IMainLoop> loop );
+// now. Window of application installs it (AppUtils::ViewerSetupBase), console its queue (ConsoleTask::Loop)
+DATAMODELUTILS_API void installMainLoop( std::shared_ptr<IMainLoop> loop );
+
+// Loop of console: queue of its own, drained by thread that made it
+class QueueMainLoop : public IMainLoop
+{
+public:
+    DATAMODELUTILS_API QueueMainLoop();
+
+    DATAMODELUTILS_API void post( std::function<void()> command ) override;
+    bool isRunning() const override { return true; }
+    void wake() override {}
+    DATAMODELUTILS_API bool isMainThread() const override;
+
+    // On its thread only: runs what has been posted, waiting up to @p timeout for something if empty
+    DATAMODELUTILS_API void drain( const std::chrono::milliseconds timeout );
+private:
+    std::thread::id owner_;
+    std::mutex mutex_;
+    std::condition_variable posted_;
+    std::deque<std::function<void()>> commands_;
+};
 
 // How work gets onto the main thread. Whoever owns the loop of that thread hands this down, so that code below
 // does not have to know whether a viewer runs it, a console loop of its own, or nothing at all.
@@ -39,11 +65,12 @@ public:
     // nothing to hand over to: a command runs right where it is posted - tests and callers with no background work
     MainThread() = default;
 
+    // through @p loop not installed for process - console's queue, tests
+    explicit MainThread( std::shared_ptr<IMainLoop> loop ) : kind_( Kind::Loop ), loop_( std::move( loop ) ) {}
+
     // through loop installMainLoop was given - window of application, --run mode included. Posted before install
     // waits for it; dropped once process declared it runs without one (setMainThreadWithoutLoop)
     DATAMODELUTILS_API static MainThread viewer();
-    // a queue of its own, drained by whoever made it, on the thread it was made on - a console
-    DATAMODELUTILS_API static MainThread ownQueue();
     static MainThread inPlace() { return {}; }
 
     DATAMODELUTILS_API void post( std::function<void()> command ) const;
@@ -54,13 +81,13 @@ public:
     // Runs @p command on the main thread and waits for it; on the main thread itself runs it at once. A wait that
     // drags on is logged once a minute: the queue of the main thread is not being drained
     DATAMODELUTILS_API void runAndWait( const std::function<void()>& command ) const;
-    // Own queue only, on its thread: runs what has been posted, waiting up to @p timeout for something if empty
-    DATAMODELUTILS_API void drain( std::chrono::milliseconds timeout ) const;
     // True where a loop reads this main thread's queue over and over, so that a command left there is run soon and a
-    // thread may wait for its answer: the viewer's once it is launched with its event loop - launched without one, a
-    // console run, it reads the queue only where processCommands is called by hand -, an own queue's always, as its
-    // owner drains it; in place there is no queue
+    // thread may wait for its answer: the viewer's once it is launched with its event loop - launched with
+    // -noEventLoop, it reads queue once at launch -, console's queue always, as its owner drains it; in place
+    // there is no queue
     DATAMODELUTILS_API bool isLoopRunning() const;
+    // Loop runs and draws window: its thread may not stand still waiting
+    DATAMODELUTILS_API bool drawsWindow() const;
     // Wakes the loop of the viewer, so that it draws a frame and its handlers look at what has come - a response that
     // arrived while it slept. The other kinds have no frames to draw: nothing happens
     DATAMODELUTILS_API void wake() const;
@@ -71,14 +98,15 @@ private:
     {
         InPlace,
         Viewer,
-        OwnQueue
+        Loop
     };
-    struct Queue;
 
     bool isOnMainThread_() const;
+    // Loop this kind posts to; none in place and before install
+    IMainLoop* currentLoop_() const;
 
     Kind kind_ = Kind::InPlace;
-    std::shared_ptr<Queue> queue_;
+    std::shared_ptr<IMainLoop> loop_;
 };
 
 // The handler told of every frame of the viewer drawn for an own event - what the background brings, the pings of a

@@ -17,12 +17,12 @@ namespace
 constexpr std::chrono::milliseconds cDrainStep{ 10 };
 constexpr std::chrono::seconds cGiveUpAfter{ 10 };
 
-// Drains the queue on this thread until @p done or the test gives up
-void sDrainUntil( const MainThread& mainThread, const std::atomic_bool& done )
+// Drains @p queue on this thread until @p done or test gives up
+void sDrainUntil( QueueMainLoop& queue, const std::atomic_bool& done )
 {
     const auto giveUpAt = std::chrono::steady_clock::now() + cGiveUpAfter;
     while ( !done && std::chrono::steady_clock::now() < giveUpAt )
-        mainThread.drain( cDrainStep );
+        queue.drain( cDrainStep );
 }
 
 } // namespace
@@ -48,9 +48,17 @@ TEST( SmileInspectorTests_MainThread, InPlaceRunsAtOnce )
     EXPECT_EQ( result, 7 );
 }
 
-TEST( SmileInspectorTests_MainThread, OwnQueueRunsWhatWorkerPostedOnlyWhenDrained )
+TEST( SmileInspectorTests_MainThread, QueueDrawsNoWindow )
 {
-    const auto mainThread = MainThread::ownQueue();
+    const MainThread mainThread( std::make_shared<QueueMainLoop>() );
+    EXPECT_TRUE( mainThread.isLoopRunning() );
+    EXPECT_FALSE( mainThread.drawsWindow() );
+}
+
+TEST( SmileInspectorTests_MainThread, QueueRunsWhatWorkerPostedOnlyWhenDrained )
+{
+    const auto queue = std::make_shared<QueueMainLoop>();
+    const MainThread mainThread( queue );
     std::atomic_bool ran = false;
     std::thread::id ranOn;
     std::thread worker(
@@ -66,14 +74,15 @@ TEST( SmileInspectorTests_MainThread, OwnQueueRunsWhatWorkerPostedOnlyWhenDraine
     worker.join();
     EXPECT_FALSE( ran );
 
-    mainThread.drain( cDrainStep );
+    queue->drain( cDrainStep );
     EXPECT_TRUE( ran );
     EXPECT_EQ( ranOn, std::this_thread::get_id() );
 }
 
 TEST( SmileInspectorTests_MainThread, RunAndWaitFromWorkerWaitsForDrain )
 {
-    const auto mainThread = MainThread::ownQueue();
+    const auto queue = std::make_shared<QueueMainLoop>();
+    const MainThread mainThread( queue );
     std::atomic_bool workerDone = false;
     int value = 0;
     std::thread::id ranOn;
@@ -88,7 +97,7 @@ TEST( SmileInspectorTests_MainThread, RunAndWaitFromWorkerWaitsForDrain )
                 } );
             workerDone = true;
         } );
-    sDrainUntil( mainThread, workerDone );
+    sDrainUntil( *queue, workerDone );
     worker.join();
 
     EXPECT_TRUE( workerDone );
@@ -98,7 +107,7 @@ TEST( SmileInspectorTests_MainThread, RunAndWaitFromWorkerWaitsForDrain )
 
 TEST( SmileInspectorTests_MainThread, RunAndWaitOnMainThreadRunsAtOnce )
 {
-    const auto mainThread = MainThread::ownQueue();
+    const MainThread mainThread( std::make_shared<QueueMainLoop>() );
     bool ran = false;
     mainThread.runAndWait( [&ran]() { ran = true; } );
     EXPECT_TRUE( ran );
@@ -106,7 +115,8 @@ TEST( SmileInspectorTests_MainThread, RunAndWaitOnMainThreadRunsAtOnce )
 
 TEST( SmileInspectorTests_MainThread, RunInBackgroundWorksOffMainAndAnswersOnIt )
 {
-    const auto mainThread = MainThread::ownQueue();
+    const auto queue = std::make_shared<QueueMainLoop>();
+    const MainThread mainThread( queue );
     std::atomic_bool finished = false;
     std::thread::id workOn;
     std::thread::id doneOn;
@@ -124,7 +134,7 @@ TEST( SmileInspectorTests_MainThread, RunInBackgroundWorksOffMainAndAnswersOnIt 
             result = std::move( value );
             finished = true;
         } );
-    sDrainUntil( mainThread, finished );
+    sDrainUntil( *queue, finished );
 
     EXPECT_TRUE( finished );
     EXPECT_EQ( result, "done" );

@@ -204,7 +204,7 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   its dialog and calls the same function. A console never reaches into a plugin to borrow a helper.
 - **A console never calls a `…WithProgress`.** It calls the `…Sync` form on a worker - through
   `Threading::runInBackground` with the `MainThread` it owns: `MainThread::viewer()` in `--run`,
-  `MainThread::ownQueue()`, drained by its own loop, in `SmileInspectorConsole` - and gets the result on its main
+  `MainThread::viewer()` as well in `SmileInspectorConsole`, whose loop is its `Threading::QueueMainLoop` - and gets the result on its main
   thread. A progress dialog there would order a task only a frame of the viewer starts. What a console still
   reaches a progress bar through is the exception below and nothing else.
 - **A console never relies on `MR::CommandLoop`.** No asynchronous `MR::WebRequest` (`setAsync( true )`), no `…Async`
@@ -321,7 +321,8 @@ gone. `XfTestAssertions.h`, the gtest helper that used to sit in Geometry, lives
 | Main thread reached through the viewer's loop of its own accord, not through a `MainThread` it is handed | DataModelUtils (2026-11-27): `ExternalStorage` (`sRunOnMainThreadAndWait`) and `CommentsService` (`pollComments_`) post to `Threading::MainThread::viewer()` hard-wired - no longer to `MR::CommandLoop` directly, so the loop is called from `MainThread.cpp` alone, but still not to a `MainThread` the application hands them: neither has a `setMainThread` yet. `ExternalStorage` cannot use `MainThread::runAndWait`: its deadline counts from when the loop starts the command, not from when it is queued (a background tab of the browser runs the loop once a minute). `TaskManager`, the libraries, `ConfigServiceManager`, `WebLogService` and `WebAuthorization` are done: they post through the `MainThread` the application sets right after start (`TaskManager::setMainThread`, `Libraries::setMainThread`, `WebLogService::setMainThread`, `WebAuthorization::setMainThread`); when nobody set it, `WebAuthorization` posts to the viewer's loop, the others do it in place; `WebAuthorization::signOut` is for the main thread only and says so with `fatalError` | each service is given the `MainThread` once, where the application sets it up, and posts through it; in `SmileInspectorConsole` an `appendCommand` is dropped, so until then those services do not answer a console |
 
 Asking and waking the viewer outside `MainThread`: closed (2026-11-27). Whether the loop runs and waking it
-are `MainThread::isLoopRunning()` and `wake()`, which ask the loop of the main thread installed by the host
+are `MainThread::isLoopRunning()` and `wake()`, and whether its thread may stand still is
+`MainThread::drawsWindow()`, which ask the loop of the main thread installed by the host
 (`Threading::IMainLoop`, `installMainLoop`) and do nothing for the kinds without one (`Threading::isViewerLaunched` / `isViewerLoopLaunched` are gone).
 Own events - frames of the viewer drawn for the background, not counted as user's activity - left `WebServices` for
 `Threading` with them: `setOwnEventHandler`, `notifyOwnEvent`, `MainThread::postOwn` (was `postOwnCommand`).
@@ -330,9 +331,10 @@ state has changed - `LCS::onCaseSyncStateChanged`, as `CommentsService::addListe
 by `LastActivityTime::redrawWithoutActivity()`, which keeps those frames out of user's activity. The loop of the
 window is installed by the application: every `ViewerSetup` derives from `AppUtils::ViewerSetupBase`
 (`SmileInspectorBasicUtils`), whose constructor installs `MR::CommandLoop` and `MR::Viewer` behind `IMainLoop`;
-what is posted before goes to it once installed. The console declares it runs without one
-(`Threading::setMainThreadWithoutLoop()`: a command posted to `viewer()` is dropped and logged) and calls no
-MRViewer itself. What is left of MRViewer in DataModelUtils: `WebRequest`, i18n,
+what is posted before goes to it once installed. The console installs its queue, `Threading::QueueMainLoop`, through
+`ConsoleTask::Loop`, made in its `main` before anything is posted, and calls no MRViewer itself; a process with no
+loop at all, a test reading a case, declares so (`Threading::setMainThreadWithoutLoop()`: a command posted to
+`viewer()` is dropped and logged). What is left of MRViewer in DataModelUtils: `WebRequest`, i18n,
 and the PCH, which includes MRViewer headers for every project.
 
 History store cleared below the plugins: closed (2026-11-27). `closeCaseSync()` cleared the global `HistoryStore`
@@ -425,7 +427,8 @@ in BasicUtils: what needs DentalGeometry is the steps, and they stay where they 
 
 Partly done, in a different shape than sketched below: instead of a global `Runtime`, the main thread is a value,
 `Threading::MainThread` (`DataModelUtils/MainThread.h`), handed to whoever needs it - `viewer()` (the loop the
-window installs), `ownQueue()` (a queue the console drains with `drain()`), `inPlace()` - with
+window installs), the same in the console, whose installed loop is a `QueueMainLoop` it drains with
+`QueueMainLoop::drain()`; a `MainThread` over a loop not installed, for tests; `inPlace()` - with
 `Threading::runInBackground( mainThread, work, onDone )` beside it. Opening, creating and saving a case, the
 revisions and the console run already go through it, and DataModelUtils orders no `MR::ProgressBar` any more.
 What is left: the services that still call `MR::CommandLoop` themselves and the questions of the loop (whether it
@@ -462,8 +465,8 @@ void drain();                                   // Own: the application's loop c
   from it since SI-4428; the services left are listed in the table above).
 - **An application only picks the mode**, from flags parsed in one shared place (`-mainLoop viewer|own|none`,
   `-gui` / `-noGui`), so the next console application gets them for free. The window
-  installs its loop through `AppUtils::ViewerSetupBase`; the console runs without one
-  (`Threading::setMainThreadWithoutLoop()`) and calls no MRViewer itself.
+  installs its loop through `AppUtils::ViewerSetupBase`; the console installs its queue
+  through `ConsoleTask::Loop` and calls no MRViewer itself.
 - **Nothing below DataModelUtils calls it.** DataModel no longer needs the main thread at all (see the
   snapshot below); this is not a hook for the lower layers.
 

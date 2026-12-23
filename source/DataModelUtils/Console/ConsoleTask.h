@@ -17,6 +17,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -304,8 +305,9 @@ struct Report
 // Why no session can come any more, with nobody to sign in; empty while one still may
 DATAMODELUTILS_API std::string signInRefusedReason();
 
-// Loop of a console: a queue of its own on this thread, its main one. What workers hand to the main thread runs while
-// the loop waits for the work of the console - which is posted to it too, a step at a time
+// Loop of console: queue of its own on this thread, installed as loop of main thread - one per process, made before
+// anything is posted. Runs what workers hand to main thread while it waits for console's work, posted to it step by
+// step
 class Loop
 {
 public:
@@ -317,7 +319,8 @@ public:
     DATAMODELUTILS_API MR::Expected<void> runUntil(
         const std::function<bool()>& done, std::optional<std::chrono::milliseconds> timeout = {} );
 private:
-    Threading::MainThread mainThread_;
+    std::shared_ptr<Threading::QueueMainLoop> queue_;
+    Threading::MainThread mainThread_ = Threading::MainThread::viewer();
 };
 
 // What the start of the application does with its viewer, for a console: starts sign-in with @p session - the saved

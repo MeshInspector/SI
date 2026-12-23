@@ -12,8 +12,6 @@
 #endif
 
 #include <atomic>
-#include <condition_variable>
-#include <deque>
 #include <future>
 #include <mutex>
 #include <thread>
@@ -40,8 +38,9 @@ Background& sBackground()
 // Loop of main thread: installed one, what waits for it before install, and whether it ever comes
 struct MainLoopState
 {
-    // read without lock; written under mutex. Installed loop is never destroyed
+    // read without lock; written under mutex. Installed loop is never destroyed: state keeps it
     std::atomic<Threading::IMainLoop*> loop = nullptr;
+    std::shared_ptr<Threading::IMainLoop> installed;
     std::atomic<std::thread::id> threadWithoutLoop;
 
     std::mutex mutex;
@@ -103,7 +102,7 @@ void sPostToMainLoop( std::function<void()> command )
 namespace Threading
 {
 
-void installMainLoop( std::unique_ptr<IMainLoop> loop )
+void installMainLoop( std::shared_ptr<IMainLoop> loop )
 {
     if ( !loop )
         MLHelpers::fatalError( "installMainLoop: no loop given" );
@@ -111,11 +110,11 @@ void installMainLoop( std::unique_ptr<IMainLoop> loop )
     std::lock_guard lock( state.mutex );
     if ( state.loop.load() || state.withoutLoop )
         MLHelpers::fatalError( "installMainLoop: main thread has its loop already, or runs without one" );
-    auto* installed = loop.release();
     for ( auto& command : state.pending )
-        installed->post( std::move( command ) );
+        loop->post( std::move( command ) );
     state.pending.clear();
-    state.loop = installed;
+    state.installed = std::move( loop );
+    state.loop = state.installed.get();
 }
 
 void setMainThreadWithoutLoop()
@@ -145,26 +144,42 @@ bool isMainThread()
 #endif
 }
 
-struct MainThread::Queue
+QueueMainLoop::QueueMainLoop() : owner_( std::this_thread::get_id() )
+{}
+
+void QueueMainLoop::post( std::function<void()> command )
 {
-    std::thread::id owner = std::this_thread::get_id();
-    std::mutex mutex;
-    std::condition_variable posted;
+    {
+        std::unique_lock lock( mutex_ );
+        commands_.push_back( std::move( command ) );
+    }
+    posted_.notify_one();
+}
+
+bool QueueMainLoop::isMainThread() const
+{
+    return std::this_thread::get_id() == owner_;
+}
+
+void QueueMainLoop::drain( const std::chrono::milliseconds timeout )
+{
+    if ( !isMainThread() )
+        MLHelpers::fatalError( "QueueMainLoop::drain called off the thread that owns the queue" );
+
     std::deque<std::function<void()>> commands;
-};
+    {
+        std::unique_lock lock( mutex_ );
+        posted_.wait_for( lock, timeout, [this] { return !commands_.empty(); } );
+        commands.swap( commands_ );
+    }
+    for ( auto& command : commands )
+        command();
+}
 
 MainThread MainThread::viewer()
 {
     MainThread res;
     res.kind_ = Kind::Viewer;
-    return res;
-}
-
-MainThread MainThread::ownQueue()
-{
-    MainThread res;
-    res.kind_ = Kind::OwnQueue;
-    res.queue_ = std::make_shared<Queue>();
     return res;
 }
 
@@ -178,15 +193,9 @@ void MainThread::post( std::function<void()> command ) const
     case Kind::Viewer:
         sPostToMainLoop( std::move( command ) );
         return;
-    case Kind::OwnQueue:
-        {
-            {
-                std::unique_lock lock( queue_->mutex );
-                queue_->commands.push_back( std::move( command ) );
-            }
-            queue_->posted.notify_one();
-            return;
-        }
+    case Kind::Loop:
+        loop_->post( std::move( command ) );
+        return;
     }
     MLHelpers::fatalError( "MainThread of no known kind" );
 }
@@ -211,53 +220,31 @@ void MainThread::runAndWait( const std::function<void()>& command ) const
         Logs::warn( "A command for the main thread has waited for over a minute: is its queue drained?" );
 }
 
-void MainThread::drain( const std::chrono::milliseconds timeout ) const
-{
-    if ( kind_ != Kind::OwnQueue )
-        MLHelpers::fatalError( "MainThread::drain is for a queue of its own" );
-    if ( std::this_thread::get_id() != queue_->owner )
-        MLHelpers::fatalError( "MainThread::drain called off the thread that owns the queue" );
-
-    std::deque<std::function<void()>> commands;
-    {
-        std::unique_lock lock( queue_->mutex );
-        queue_->posted.wait_for( lock, timeout, [this] { return !queue_->commands.empty(); } );
-        commands.swap( queue_->commands );
-    }
-    for ( auto& command : commands )
-        command();
-}
-
 void MainThread::postOwn( std::function<void()> command ) const
 {
-    // only the loop of the viewer draws a frame for a command: told elsewhere, a frame of the user would be skipped
-    if ( kind_ == Kind::Viewer )
+    // only loop that draws window draws frame for command: told elsewhere, frame of user would be skipped. Before
+    // install, command of viewer waits for window's loop
+    const auto* loop = currentLoop_();
+    if ( loop ? loop->drawsWindow() : kind_ == Kind::Viewer )
         notifyOwnEvent();
     post( std::move( command ) );
 }
 
 bool MainThread::isLoopRunning() const
 {
-    switch ( kind_ )
-    {
-    case Kind::InPlace:
-        return false;
-    case Kind::Viewer:
-        {
-            const auto* loop = sMainLoopState().loop.load();
-            return loop && loop->isRunning();
-        }
-    case Kind::OwnQueue:
-        return true;
-    }
-    MLHelpers::fatalError( "MainThread of no known kind" );
+    const auto* loop = currentLoop_();
+    return loop && loop->isRunning();
+}
+
+bool MainThread::drawsWindow() const
+{
+    const auto* loop = currentLoop_();
+    return loop && loop->isRunning() && loop->drawsWindow();
 }
 
 void MainThread::wake() const
 {
-    if ( kind_ != Kind::Viewer )
-        return;
-    if ( auto* loop = sMainLoopState().loop.load() )
+    if ( auto* loop = currentLoop_() )
         loop->wake();
 }
 
@@ -269,8 +256,22 @@ bool MainThread::isOnMainThread_() const
         return true;
     case Kind::Viewer:
         return isMainThread();
-    case Kind::OwnQueue:
-        return std::this_thread::get_id() == queue_->owner;
+    case Kind::Loop:
+        return loop_->isMainThread();
+    }
+    MLHelpers::fatalError( "MainThread of no known kind" );
+}
+
+IMainLoop* MainThread::currentLoop_() const
+{
+    switch ( kind_ )
+    {
+    case Kind::InPlace:
+        return nullptr;
+    case Kind::Viewer:
+        return sMainLoopState().loop.load();
+    case Kind::Loop:
+        return loop_.get();
     }
     MLHelpers::fatalError( "MainThread of no known kind" );
 }

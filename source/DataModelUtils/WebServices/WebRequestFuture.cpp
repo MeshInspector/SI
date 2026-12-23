@@ -212,7 +212,7 @@ Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSetting
 #else
     // synchronous here as everywhere off wasm, and right on a worker or in a console; on the main thread of a window it
     // holds the window still till the answer - said, so that the log shows what is left to move off it
-    if ( Threading::MainThread::viewer().isLoopRunning() && Threading::isMainThread() )
+    if ( Threading::MainThread::viewer().drawsWindow() && Threading::isMainThread() )
         Logs::warn( "sendRequestAndWait on the main thread of the window: it stands still till the response" );
 #endif
 

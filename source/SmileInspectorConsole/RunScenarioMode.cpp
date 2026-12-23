@@ -40,11 +40,10 @@ void sStartWithAccount( ConsoleTask::RunRequest& request, ConsoleTask::Loop& loo
 namespace SmileInspectorConsole
 {
 
-ConsoleTask::ExitCode runScenario( ConsoleTask::RunRequest request )
+ConsoleTask::ExitCode runScenario( ConsoleTask::RunRequest request, ConsoleTask::Loop& loop )
 {
     // steps below plugins; application registers them at its start
     Workflow::registerDefaultSteps();
-    ConsoleTask::Loop loop;
     // no window to settle; code is kept by run, loop below ends on it
     ConsoleTask::setRunHost( { .mainThread = loop.mainThread(), .exit = []( const ConsoleTask::ExitCode ) {} } );
 
