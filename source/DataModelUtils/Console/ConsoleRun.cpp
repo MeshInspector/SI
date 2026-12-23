@@ -7,6 +7,7 @@
 
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
@@ -298,7 +299,7 @@ public:
             [this]()
             {
                 if ( !librariesCheckPosted_.exchange( true ) )
-                    host_.mainThread.post(
+                    Threading::MainThread::post(
                         [this]()
                         {
                             librariesCheckPosted_ = false;
@@ -404,11 +405,10 @@ public:
         }
         // every request to CMS - case card, lock, scans - is waited for off main thread
         Threading::runInBackground(
-            host_.mainThread,
             [cloudId = source.cmsId, lock = params_.lockCases, buildsNewCase = input_.buildsNewCase,
              upperScan = PathUtils::pathToString( params_.upperScan ),
-             lowerScan = PathUtils::pathToString( params_.lowerScan ), mainThread = host_.mainThread]()
-            { return openCmsCase_( cloudId, lock, buildsNewCase, upperScan, lowerScan, mainThread ); },
+             lowerScan = PathUtils::pathToString( params_.lowerScan )]()
+            { return openCmsCase_( cloudId, lock, buildsNewCase, upperScan, lowerScan ); },
             [this, cloudId = source.cmsId, onDone = std::move( onDone )]( const OpenedCmsCase& res )
             { onDone( onCmsCaseOpened_( cloudId, res ) ); } );
     }
@@ -422,7 +422,6 @@ public:
         if ( heldLock_.empty() )
             return onDone();
         Threading::runInBackground(
-            host_.mainThread,
             [cloudId = heldLock_]()
             {
                 if ( const auto r = WebServices::unlockCase( cloudId ); !r )
@@ -440,7 +439,6 @@ public:
     void setCmsCaseInProgress_( std::function<void( MR::Expected<void> )> onDone )
     {
         Threading::runInBackground(
-            host_.mainThread,
             [cloudId = cmsCloudId_]()
             {
                 if ( const auto r = WebServices::setCaseStatus(
@@ -475,7 +473,7 @@ public:
         }
         // scans stay where run keeps them (resolvedUpper_ / resolvedLower_, its scanTmp_) until it ends
         Threading::runInBackground(
-            host_.mainThread, [filesData]() { return CaseManagement::saveFilesToCaseSync( filesData ); },
+            [filesData]() { return CaseManagement::saveFilesToCaseSync( filesData ); },
             [onDone]( MR::Expected<void> res )
             {
                 if ( !onDone )
@@ -491,14 +489,13 @@ public:
         // CMS bills case as case type run creates it with; done, lock of run is given back, failed, it may still be
         // locked with nobody to retry - finish_ releases it then. Lock run did not take stays
         Threading::runInBackground(
-            host_.mainThread,
             [chargeExport = params_.chargeExport, caseStatus = params_.caseStatus,
-             unlock = !heldLock_.empty() && heldLock_ == cmsCloudId_, mainThread = host_.mainThread]()
+             unlock = !heldLock_.empty() && heldLock_ == cmsCloudId_]()
             {
                 // run ends with case: nothing is left to need permissions charge changes
                 return CaseManagement::completeCaseInCmsSync(
                     chargeExport ? std::optional( Utils::CaseType::ModelPreparation ) : std::nullopt, caseStatus,
-                    unlock, /*updatePermissions=*/false, mainThread );
+                    unlock, /*updatePermissions=*/false );
             },
             [this, onDone = std::move( onDone )]( MR::Expected<void> r )
             {
@@ -615,8 +612,6 @@ public:
             } );
     }
 
-    const Threading::MainThread& mainThread() const override { return host_.mainThread; }
-
     ConsoleTask::Report& report() override { return sRun().report; }
 
     void succeed( const std::string& message ) override { finish_( ConsoleTask::ExitCode::Success, message ); }
@@ -731,7 +726,7 @@ private:
         params.url = s;
         params.filePath = dst;
         Threading::runInBackground(
-            host_.mainThread, [params]() { return WebServices::downloadFileSync( params ); },
+            [params]() { return WebServices::downloadFileSync( params ); },
             [s, label, dst, out, onDone = std::move( onDone )]( MR::Expected<void> downloaded )
             {
                 if ( !downloaded )
@@ -751,7 +746,6 @@ private:
     {
         Logs::info( "Console run: running workflow steps (stop after {}).", magic_enum::enum_name( ffStopAfter_ ) );
         Workflow::HeadlessRun run;
-        run.mainThread = host_.mainThread;
         // billed as dialogs bill AI of case from CMS
         run.chargeMeteredAction = true;
         Workflow::runSteps(
@@ -810,25 +804,24 @@ private:
     // builds one
     static OpenedCmsCase openCmsCase_(
         const std::string& cloudId, const bool lock, const bool buildsNewCase, const std::string& upperScan,
-        const std::string& lowerScan, const Threading::MainThread& mainThread )
+        const std::string& lowerScan )
     {
         OpenedCmsCase res;
         const auto caseInfo = WebServices::getCaseInfo( cloudId );
         if ( !caseInfo )
             res.error = "cannot read CMS case " + cloudId + ": " + caseInfo.error();
         else if ( !CaseManagement::isNewCase( caseInfo->status ) )
-            res = openSavedCase_( *caseInfo, lock, !upperScan.empty() || !lowerScan.empty(), mainThread );
+            res = openSavedCase_( *caseInfo, lock, !upperScan.empty() || !lowerScan.empty() );
         else if ( !buildsNewCase )
             res.error = "CMS case " + cloudId + " is NEW: it has no saved case to open.";
         else
-            res = makeNewCaseOfScans_( *caseInfo, upperScan, lowerScan, mainThread );
+            res = makeNewCaseOfScans_( *caseInfo, upperScan, lowerScan );
         return res;
     }
 
     // Worker: NEW case of CMS locked, made of its scans
     static OpenedCmsCase makeNewCaseOfScans_(
-        const WebServices::CaseDataResult& caseInfo, const std::string& upperScan, const std::string& lowerScan,
-        const Threading::MainThread& mainThread )
+        const WebServices::CaseDataResult& caseInfo, const std::string& upperScan, const std::string& lowerScan )
     {
         OpenedCmsCase res;
         res.madeOfScans = true;
@@ -843,13 +836,12 @@ private:
         caseData.caseType.reset();
         // search by name may take input of AI job in case for scan
         const auto opened = upperScan.empty() && lowerScan.empty()
-            ? CaseManagement::openNewCaseFromScansOnServerSync( caseData, Utils::CaseType::Orthodontical, mainThread )
+            ? CaseManagement::openNewCaseFromScansOnServerSync( caseData, Utils::CaseType::Orthodontical )
             : CaseManagement::createCaseFromScansOnServerSync(
                   { .caseInfo = caseData,
                     .caseType = Utils::CaseType::Orthodontical,
                     .upperScan = upperScan,
-                    .lowerScan = lowerScan },
-                  mainThread );
+                    .lowerScan = lowerScan } );
         if ( !opened )
             res.error = "opening CMS case failed: " + opened.error();
         return res;
@@ -876,8 +868,7 @@ private:
     // Worker: case saved in CMS opened as in window - its file, revisions of others merged; with @p lock locked and
     // merge saved, without it nothing written to CMS
     static OpenedCmsCase openSavedCase_(
-        const WebServices::CaseDataResult& caseInfo, const bool lock, const bool scansGiven,
-        const Threading::MainThread& mainThread )
+        const WebServices::CaseDataResult& caseInfo, const bool lock, const bool scansGiven )
     {
         OpenedCmsCase res;
         const std::string status = caseInfo.status.value_or( "" );
@@ -888,8 +879,7 @@ private:
                 status );
             return res;
         }
-        const auto opened =
-            CaseManagement::openCaseFromServerSync( { .desc = caseInfo, .ignoreLock = !lock }, mainThread );
+        const auto opened = CaseManagement::openCaseFromServerSync( { .desc = caseInfo, .ignoreLock = !lock } );
         if ( !opened )
         {
             res.error = fmt::format(

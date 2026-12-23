@@ -21,6 +21,26 @@ namespace
 
 constexpr std::chrono::minutes cLongWait{ 1 };
 
+// Loop of main thread, installed once and never destroyed: background may post among statics at very end
+std::atomic<Threading::IMainLoop*> gMainLoop = nullptr;
+
+Threading::IMainLoop& sMainLoop()
+{
+    auto* loop = gMainLoop.load();
+    if ( !loop )
+        MLHelpers::fatalError( "A command for the main thread before its loop is installed (installMainLoop)" );
+    return *loop;
+}
+
+// Handler of own events: set on the main thread, called from any
+struct OwnEvents
+{
+    std::mutex mutex;
+    std::function<void()> handler;
+};
+
+OwnEvents gOwnEvents;
+
 // The background of DataModelUtils. Made on first use and gone with the other statics at the end, waiting there for
 // what still runs - as the steps of the workflow did with a task group each
 struct Background
@@ -35,67 +55,8 @@ Background& sBackground()
     return background;
 }
 
-// Loop of main thread: installed one, what waits for it before install, and whether it ever comes
-struct MainLoopState
-{
-    // read without lock; written under mutex. Installed loop is never destroyed: state keeps it
-    std::atomic<Threading::IMainLoop*> loop = nullptr;
-    std::shared_ptr<Threading::IMainLoop> installed;
-    std::atomic<std::thread::id> threadWithoutLoop;
-
-    std::mutex mutex;
-    std::vector<std::function<void()>> pending;
-    bool withoutLoop = false;
-    bool pendingLogged = false;
-    bool droppedLogged = false;
-};
-
-// Never destroyed: background may post among statics at very end
-MainLoopState& sMainLoopState()
-{
-    static auto* state = new MainLoopState;
-    return *state;
-}
-
+// Beside Background, not in it: read after it has ended too
 std::atomic<bool> gStopRequested = false;
-
-// Set on the main thread, called from any
-std::mutex gOwnEventHandlerMutex;
-std::function<void()> gOwnEventHandler;
-
-// Posts @p command to installed loop; before install keeps it for loop, in process without loop drops it
-void sPostToMainLoop( std::function<void()> command )
-{
-    auto& state = sMainLoopState();
-    if ( auto* loop = state.loop.load() )
-    {
-        loop->post( std::move( command ) );
-        return;
-    }
-    std::unique_lock lock( state.mutex );
-    if ( auto* loop = state.loop.load() )
-    {
-        lock.unlock();
-        loop->post( std::move( command ) );
-        return;
-    }
-    if ( !state.withoutLoop )
-    {
-        // once: application whose window installs no loop shows it here, its commands never run
-        if ( !state.pendingLogged )
-        {
-            state.pendingLogged = true;
-            Logs::warn( "A command for the main thread waits: no loop of it is installed yet" );
-        }
-        state.pending.push_back( std::move( command ) );
-        return;
-    }
-    if ( !state.droppedLogged )
-    {
-        state.droppedLogged = true;
-        Logs::warn( "A command for the main thread is dropped: this process runs no loop of it" );
-    }
-}
 
 } // namespace
 
@@ -106,26 +67,10 @@ void installMainLoop( std::shared_ptr<IMainLoop> loop )
 {
     if ( !loop )
         MLHelpers::fatalError( "installMainLoop: no loop given" );
-    auto& state = sMainLoopState();
-    std::lock_guard lock( state.mutex );
-    if ( state.loop.load() || state.withoutLoop )
-        MLHelpers::fatalError( "installMainLoop: main thread has its loop already, or runs without one" );
-    for ( auto& command : state.pending )
-        loop->post( std::move( command ) );
-    state.pending.clear();
-    state.installed = std::move( loop );
-    state.loop = state.installed.get();
-}
-
-void setMainThreadWithoutLoop()
-{
-    auto& state = sMainLoopState();
-    std::lock_guard lock( state.mutex );
-    if ( state.loop.load() )
-        MLHelpers::fatalError( "setMainThreadWithoutLoop: main thread has its loop already" );
-    state.withoutLoop = true;
-    state.pending.clear();
-    state.threadWithoutLoop = std::this_thread::get_id();
+    if ( gMainLoop.load() )
+        MLHelpers::fatalError( "installMainLoop: main thread has its loop already" );
+    static const auto* const installed = new std::shared_ptr<IMainLoop>( std::move( loop ) );
+    gMainLoop = installed->get();
 }
 
 bool isMainThread()
@@ -137,10 +82,8 @@ bool isMainThread()
 #elif defined( __EMSCRIPTEN__ )
     return true;
 #else
-    const auto& state = sMainLoopState();
-    if ( const auto* loop = state.loop.load() )
-        return loop->isMainThread();
-    return state.threadWithoutLoop.load() == std::this_thread::get_id();
+    const auto* loop = gMainLoop.load();
+    return loop && loop->isMainThread();
 #endif
 }
 
@@ -176,33 +119,26 @@ void QueueMainLoop::drain( const std::chrono::milliseconds timeout )
         command();
 }
 
-MainThread MainThread::viewer()
+namespace MainThread
 {
-    MainThread res;
-    res.kind_ = Kind::Viewer;
-    return res;
+
+void post( std::function<void()> command )
+{
+    sMainLoop().post( std::move( command ) );
 }
 
-void MainThread::post( std::function<void()> command ) const
+void postOwn( std::function<void()> command )
 {
-    switch ( kind_ )
-    {
-    case Kind::InPlace:
-        command();
-        return;
-    case Kind::Viewer:
-        sPostToMainLoop( std::move( command ) );
-        return;
-    case Kind::Loop:
-        loop_->post( std::move( command ) );
-        return;
-    }
-    MLHelpers::fatalError( "MainThread of no known kind" );
+    // only loop that draws window draws frame for command: told elsewhere, frame of user would be skipped
+    auto& loop = sMainLoop();
+    if ( loop.drawsWindow() )
+        notifyOwnEvent();
+    loop.post( std::move( command ) );
 }
 
-void MainThread::runAndWait( const std::function<void()>& command ) const
+void runAndWait( const std::function<void()>& command )
 {
-    if ( isOnMainThread_() )
+    if ( isMainThread() )
     {
         command();
         return;
@@ -220,87 +156,51 @@ void MainThread::runAndWait( const std::function<void()>& command ) const
         Logs::warn( "A command for the main thread has waited for over a minute: is its queue drained?" );
 }
 
-void MainThread::postOwn( std::function<void()> command ) const
+bool isLoopRunning()
 {
-    // only loop that draws window draws frame for command: told elsewhere, frame of user would be skipped. Before
-    // install, command of viewer waits for window's loop
-    const auto* loop = currentLoop_();
-    if ( loop ? loop->drawsWindow() : kind_ == Kind::Viewer )
-        notifyOwnEvent();
-    post( std::move( command ) );
-}
-
-bool MainThread::isLoopRunning() const
-{
-    const auto* loop = currentLoop_();
+    const auto* loop = gMainLoop.load();
     return loop && loop->isRunning();
 }
 
-bool MainThread::drawsWindow() const
+bool drawsWindow()
 {
-    const auto* loop = currentLoop_();
+    const auto* loop = gMainLoop.load();
     return loop && loop->isRunning() && loop->drawsWindow();
 }
 
-void MainThread::wake() const
+void wake()
 {
-    if ( auto* loop = currentLoop_() )
+    if ( auto* loop = gMainLoop.load() )
         loop->wake();
 }
 
-bool MainThread::isOnMainThread_() const
-{
-    switch ( kind_ )
-    {
-    case Kind::InPlace:
-        return true;
-    case Kind::Viewer:
-        return isMainThread();
-    case Kind::Loop:
-        return loop_->isMainThread();
-    }
-    MLHelpers::fatalError( "MainThread of no known kind" );
-}
-
-IMainLoop* MainThread::currentLoop_() const
-{
-    switch ( kind_ )
-    {
-    case Kind::InPlace:
-        return nullptr;
-    case Kind::Viewer:
-        return sMainLoopState().loop.load();
-    case Kind::Loop:
-        return loop_.get();
-    }
-    MLHelpers::fatalError( "MainThread of no known kind" );
-}
+} // namespace MainThread
 
 void setOwnEventHandler( std::function<void()> handler )
 {
-    std::lock_guard lock( gOwnEventHandlerMutex );
-    gOwnEventHandler = std::move( handler );
+    std::lock_guard lock( gOwnEvents.mutex );
+    gOwnEvents.handler = std::move( handler );
 }
 
 void notifyOwnEvent()
 {
     std::function<void()> ownEventHandler;
     {
-        std::lock_guard lock( gOwnEventHandlerMutex );
-        ownEventHandler = gOwnEventHandler;
+        std::lock_guard lock( gOwnEvents.mutex );
+        ownEventHandler = gOwnEvents.handler;
     }
     if ( ownEventHandler )
         ownEventHandler();
 }
 
-void runInBackgroundImpl( const MainThread& mainThread, std::function<void()> work, const bool own )
+void runInBackgroundImpl( std::function<void()> work, const bool own )
 {
     if ( isSingleThread() )
     {
         if ( own )
-            mainThread.postOwn( std::move( work ) );
+            MainThread::postOwn( std::move( work ) );
         else
-            mainThread.post( std::move( work ) );
+            MainThread::post( std::move( work ) );
         return;
     }
     sBackground().tasks.run( std::move( work ) );

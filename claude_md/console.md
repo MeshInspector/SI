@@ -28,7 +28,7 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
         |                                                       |
         +-- no_sign_in -> turnOffWebAuthorization()             |
         v                                                       |
- host: setRunHost{ mainThread, beforeWorkflow, exit }           |
+ host: setRunHost{ beforeWorkflow, exit }                       |
         |                                                       |
         +-- with account ----> sign-in + configuration of the --+ sign-in refused -> exit 3
         |                      account (whenAccountReady,       | configuration did not come -> exit 1 / 3

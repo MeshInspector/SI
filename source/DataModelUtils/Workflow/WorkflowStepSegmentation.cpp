@@ -1,6 +1,7 @@
 #include "WorkflowStepSegmentation.h"
 
 #include "../LibrariesTeethManager.h"
+#include "../MainThread.h"
 #include "../PermissionsUtils.h"
 #include "../SegmentationCache.h"
 #include "../WebServices/CMSCommunication.h"
@@ -266,7 +267,7 @@ void Step::runHeadless(
     };
 
     Threading::runInBackground(
-        run.mainThread, [jawPair, jawType, request]() { return runAiSegmentation( jawPair, jawType, request ); },
+        [jawPair, jawType, request]() { return runAiSegmentation( jawPair, jawType, request ); },
         [progressHolder, finish = std::move( finish )]( const AiSegmentationResult& result ) { finish( result ); } );
 }
 

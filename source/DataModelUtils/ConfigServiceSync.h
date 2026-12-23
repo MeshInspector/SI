@@ -1,7 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
 #include "TaskManager.h"
 #include "WebServices/ConfigurationService.h"
 
@@ -51,9 +50,6 @@ public:
     DATAMODELUTILS_API void registerFile( File file );
     // What a required file that never came is told by: @p onFailed gets the English message
     DATAMODELUTILS_API void setOnRequiredFailed( std::function<void( const std::string& error )> onFailed );
-    // Where the files are applied and the application initialized: the loop of the viewer unless handed another, as
-    // the setup hands it to TaskManager and the others before the sign-in
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
     // Registers the account's config and listens for the token and for the synchronized folders, which open the sync.
     // Once, by the setup, before the sign-in starts; the files of others are registered before it. With the web
     // authorization or the Configuration Service off, nothing is fetched, and the application is initialized as soon
@@ -82,7 +78,6 @@ private:
     void settle_( const File& file );
     // Main thread. All the files settled and the folders synchronized: the start is over
     void initializeIfReady_();
-    Threading::MainThread currentMainThread_();
 
     std::mutex mutex_;
     std::vector<File> files_;
@@ -93,7 +88,5 @@ private:
     bool launched_ = false; // the files of the service are being fetched
     std::set<std::string> settledFiles_; // by name: a file settled again, by a task restarted, is not counted twice
     bool initialized_ = false;
-    // where the files are applied; the loop of the viewer unless the setup hands another
-    Threading::MainThread mainThread_ = Threading::MainThread::viewer();
     boost::signals2::connection connection_; // never disconnected: the instance is never destroyed
 };

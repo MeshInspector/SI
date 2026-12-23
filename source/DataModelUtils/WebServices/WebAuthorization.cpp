@@ -107,7 +107,7 @@ int sAttemptsHere()
 #ifdef __EMSCRIPTEN__
     const bool drawsWindow = Threading::isSingleThread() || Threading::isMainThread();
 #else
-    const bool drawsWindow = Threading::MainThread::viewer().drawsWindow() && Threading::isMainThread();
+    const bool drawsWindow = Threading::MainThread::drawsWindow() && Threading::isMainThread();
 #endif
     return drawsWindow ? 1 : cCountOfRequestsAttempts;
 }
@@ -756,7 +756,7 @@ void WebAuthorization::finishSignIn_( const std::shared_ptr<SignInInFlight>& sig
         if ( Threading::isMainThread() )
             done( res );
         else
-            mainThread_.post( [done = std::move( done ), res]() { done( res ); } );
+            Threading::MainThread::post( [done = std::move( done ), res]() { done( res ); } );
     }
 }
 
@@ -959,11 +959,6 @@ void WebAuthorization::signOut()
 #endif
 }
 
-void WebAuthorization::setMainThread( const Threading::MainThread& mainThread )
-{
-    mainThread_ = mainThread;
-}
-
 WebAuthorization::Credentials WebAuthorization::getCredentials() const
 {
     std::shared_lock guard( mutex_ );
@@ -1135,8 +1130,7 @@ void WebAuthorization::getAccessTokenAsync(
     }
 #ifndef __EMSCRIPTEN__
     // the desktop sends its requests from a worker anyway: one waits for the sign-in, joining one under way
-    Threading::runInBackground(
-        mainThread_, [this]() { return getAccessTokenRefreshIfNeeded(); }, std::move( onToken ) );
+    Threading::runInBackground( [this]() { return getAccessTokenRefreshIfNeeded(); }, std::move( onToken ) );
 #else
     // the browser sends the sign-in without a thread, both builds: no worker is held to wait for /auth/refresh, nor
     // for the rights asked after it; one under way on a worker is joined, its end told on the main thread
@@ -1203,7 +1197,7 @@ void WebAuthorization::authorizeWithPublicTokenAsync(
         // The whole sign-in on a worker: the stop of the task of a saved session waits there for a sign-in under way,
         // and the rights are tried there three times with their pauses - a first sign-in, which nobody repeats
         Threading::runInBackground(
-            mainThread_, [this, token]() { return authorizeWithPublicToken( token ); }, std::move( onDone ) );
+            [this, token]() { return authorizeWithPublicToken( token ); }, std::move( onDone ) );
         return;
     }
     // The single threaded build has no worker, and no sign-in to wait for: its task is stopped in place - a session
@@ -1234,7 +1228,7 @@ void WebAuthorization::signInWithPublicToken_( const std::string& token, Permiss
     }
 
     DataModel::signal()( Event::Type::AccessTokenReceived );
-    mainThread_.post( []() { DataModel::signal()( Event::Type::Authorized ); } );
+    Threading::MainThread::post( []() { DataModel::signal()( Event::Type::Authorized ); } );
 }
 
 MR::Expected<void> WebAuthorization::decodeAccessToken_( const std::string& accessToken, Token& authToken )
@@ -1283,7 +1277,7 @@ MR::Expected<void> WebAuthorization::setAccessTokenHeadless( const std::string& 
     }
 
     DataModel::signal()( Event::Type::AccessTokenReceived );
-    mainThread_.post( []() { DataModel::signal()( Event::Type::Authorized ); } );
+    Threading::MainThread::post( []() { DataModel::signal()( Event::Type::Authorized ); } );
     Logs::info( "Headless access token accepted (account {}).", authData_.permissions.accountUid );
     return {};
 }
@@ -1409,7 +1403,7 @@ MR::Expected<bool> WebAuthorization::requestAccessToken_()
     if ( !tokens )
     {
         if ( networkError )
-            mainThread_.post( []() { DataModel::signal()( Event::Type::AuthorizationNetworkError ); } );
+            Threading::MainThread::post( []() { DataModel::signal()( Event::Type::AuthorizationNetworkError ); } );
         return MR::unexpected( errorMessage.empty() ? "Error get access token" : errorMessage );
     }
 
@@ -1493,7 +1487,7 @@ void WebAuthorization::requestAccessTokenAsync_( SignInAttempt state, AccessToke
                 return;
             }
             if ( answer.networkError )
-                mainThread_.post( []() { DataModel::signal()( Event::Type::AuthorizationNetworkError ); } );
+                Threading::MainThread::post( []() { DataModel::signal()( Event::Type::AuthorizationNetworkError ); } );
             onDone( MR::unexpected( state.errors.empty() ? "Error get access token" : state.errors ) );
         } );
 }
@@ -1570,7 +1564,7 @@ MR::Expected<void> WebAuthorization::takeSignInPermissions_(
         Logs::warn( "Permissions were not refreshed, previous ones are kept: {}", requested.error() );
 
     // a refresh comes here too, every few minutes with nobody at the case: its frame is no activity
-    mainThread_.postOwn( []() { DataModel::signal()( Event::Type::Authorized ); } );
+    Threading::MainThread::postOwn( []() { DataModel::signal()( Event::Type::Authorized ); } );
     return {};
 }
 

@@ -313,31 +313,27 @@ class Loop
 public:
     DATAMODELUTILS_API Loop();
 
-    const Threading::MainThread& mainThread() const { return mainThread_; }
-
     // Drains the queue until @p done holds; without @p timeout there is no limit
     DATAMODELUTILS_API MR::Expected<void> runUntil(
         const std::function<bool()>& done, std::optional<std::chrono::milliseconds> timeout = {} );
 private:
     std::shared_ptr<Threading::QueueMainLoop> queue_;
-    Threading::MainThread mainThread_ = Threading::MainThread::viewer();
 };
 
 // What the start of the application does with its viewer, for a console: starts sign-in with @p session - the saved
 // one of the GUI when it holds no token - and the configuration of account and user from Configuration Service, all of
-// it coming back to @p loop; the token starts sending logs to the server, as in the application. Waits for nothing:
+// it coming back to main thread; the token starts sending logs to the server, as in the application. Waits for nothing:
 // Application::whenInitialized on the loop starts the work, its onWaiting tells a refused sign-in
 // (signInRefusedReason); @p onRequiredFailed, on the loop, a file of the account that never came. A failure that may
 // pass, a network one, is left to the authorization task to retry. Background it starts is ended by stopBackground
 DATAMODELUTILS_API void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed );
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed );
 
 // Application::whenInitialized for console run: @p onReady once configuration and rights of account came; @p onFailed
 // once sign-in is refused or they did not come in 5 min. Waiting ends early once @p keepWaiting turns false
 DATAMODELUTILS_API void whenAccountReady(
-    const Threading::MainThread& mainThread, std::function<void()> onReady,
-    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting = {} );
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting = {} );
 
 // Ends background work of startSignInWithConfiguration - authorization task, downloads - and waits for it, then sends
 // the logs collected, before exit; @p loop runs meanwhile, so that a worker handing something to the main thread is not

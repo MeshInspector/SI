@@ -11,11 +11,6 @@ namespace Json
 class Value;
 }
 
-namespace Threading
-{
-class MainThread;
-}
-
 namespace SmileInspectorApp
 {
 
@@ -32,11 +27,8 @@ bool hasConsoleRunRequest();
 /// to set up, the run only says what it asked for
 bool consoleRunShowsWindow();
 
-/// Where the run comes back to from its workers and timers: the viewer's loop in the window application, the own queue
-/// in a console. Handed over by the application before scheduleConsoleRunIfNeeded
-void setConsoleRunMainThread( const Threading::MainThread& mainThread );
-
-/// Queue the scenario to start once the app is initialized. Call before launchDefaultViewer.
+/// Queue the scenario to start once the app is initialized. Call once ViewerSetup is made - it installs the loop of
+/// the main thread the run is posted to - and before launchDefaultViewer.
 void scheduleConsoleRunIfNeeded();
 
 /// Config from the `--task` file. Command-line -config.<key> values override it.

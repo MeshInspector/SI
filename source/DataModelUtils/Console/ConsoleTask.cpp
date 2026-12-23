@@ -314,22 +314,20 @@ MR::Expected<void> Loop::runUntil(
 }
 
 void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed )
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed )
 {
-    const auto& mainThread = loop.mainThread();
     if ( !session.refreshToken.empty() || !session.accessToken.empty() || !session.serviceToken.empty() )
         WebServices::setStartupSession( session );
     // told on a worker of TaskManager: handed to the loop, where the run reads what it writes
     ConfigServiceSync::instance().setOnRequiredFailed(
-        [mainThread, onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
-        { mainThread.post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
+        [onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
+        { Threading::MainThread::post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
     // the data folder: nothing to mount on the desktop, the event is the folders' part of the start
     Utils::Platform::mountFolder(
         Application::dataFolder(),
-        [mainThread]()
+        []()
         {
-            mainThread.post(
+            Threading::MainThread::post(
                 []()
                 {
                     EventDataAppFolderSynchronized eventData{ Application::dataFolder() };
@@ -338,15 +336,15 @@ void startSignInWithConfiguration(
         } );
     // what the start of the application does with its viewer, on this loop; no look is fetched
     // the task of the start signs in at once, on a worker: a sign-in of this thread beside it would send a second one
-    Application::startServices( mainThread );
+    Application::startServices();
 }
 
 void whenAccountReady(
-    const Threading::MainThread& mainThread, std::function<void()> onReady,
-    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting )
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting )
 {
     Application::whenInitialized(
-        mainThread, std::move( onReady ),
+        std::move( onReady ),
         [onFailed = std::move( onFailed ), keepWaiting = std::move( keepWaiting ),
          waitStart = std::chrono::steady_clock::now()]()
         {

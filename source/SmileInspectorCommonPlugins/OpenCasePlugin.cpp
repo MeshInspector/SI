@@ -321,7 +321,7 @@ auto sAnswerOutsideCall( Done done, std::shared_ptr<bool> insideCall )
     return [done = std::move( done ), insideCall = std::move( insideCall )]( const MR::Expected<Answer>& answer )
     {
         if ( *insideCall )
-            Threading::MainThread::viewer().post( [done, answer]() { done( answer ); } );
+            Threading::MainThread::post( [done, answer]() { done( answer ); } );
         else
             done( answer );
     };

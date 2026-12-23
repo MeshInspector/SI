@@ -1,8 +1,6 @@
 #pragma once
 #include "../exports.h"
 
-#include "../MainThread.h"
-
 #include "MRMesh/MRExpected.h"
 
 #include <functional>
@@ -33,10 +31,6 @@ namespace Workflow
 // How a step works with no dialog, unattended
 struct HeadlessRun
 {
-    // Where scene change runs, later, while network work goes to the background; the application gives
-    // MainThread::viewer(). Left in place, whole work runs at once on caller's thread - for tests and callers
-    // without event loop
-    Threading::MainThread mainThread;
     // whether case is billed for AI it asks, as dialog bills it
     bool chargeMeteredAction = false;
 };
@@ -79,8 +73,8 @@ public:
 
     // Whether step does its work with no dialog, through runHeadless; a plugin step does not
     virtual bool runsHeadless() const { return false; }
-    // Does one piece of work of step with no dialog: network off main thread, scene on it through
-    // run.mainThread. @p onDone runs once, on main thread, with error or cancel if any
+    // Does one piece of work of step with no dialog: network off main thread, scene on it, later.
+    // @p onDone runs once, on main thread, with error or cancel if any
     virtual void runHeadless(
         const std::shared_ptr<DataModel::JawPair>& /*jawPair*/, const HeadlessRun& /*run*/,
         std::function<void( MR::Expected<void> )> onDone )

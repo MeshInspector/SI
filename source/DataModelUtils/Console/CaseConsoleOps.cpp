@@ -2140,10 +2140,9 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
     if ( !std::filesystem::is_regular_file( casePath ) )
         return MR::unexpected( std::string( "Case path is not a file." ) );
 
-    // the console opens a case on its own main thread, with no viewer to hand the attaching over to
     if ( const auto res = CaseManagement::openCaseSync(
              std::filesystem::absolute( casePath ), DataModel::CaseFileType::Default, /*openCaseLocally=*/true,
-             Threading::MainThread::inPlace(), /*sendSignal=*/true );
+             /*sendSignal=*/true );
          !res )
         return res;
 

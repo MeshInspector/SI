@@ -736,7 +736,6 @@ void AutosavePlugin::init( MR::Viewer* viewer_ )
         deleteExpiredBackups_( maxAge, &AutosavePlugin::finishCleanup_ );
 #else
         Threading::runInBackground(
-            Threading::MainThread::viewer(),
             [maxAge]()
             {
                 deleteExpiredBackups_( maxAge, {} );

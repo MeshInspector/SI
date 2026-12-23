@@ -46,8 +46,6 @@ struct AppRun
     std::optional<ConsoleTask::RunRequest> request; // cleared when scenario starts
     bool requested = false;
     WinMode windowMode = WinMode::Hide;
-    // application hands its main thread over before run starts
-    std::optional<Threading::MainThread> mainThread;
     Utils::Platform::TaskLoopTimer settleTimer;
 };
 
@@ -75,9 +73,9 @@ void sSettleBeforeWorkflow( std::function<void()> next )
     Logs::info( "Console run: letting the UI settle before the workflow." );
     auto& run = sAppRun();
     run.settleTimer.start(
-        [mainThread = *run.mainThread, next = std::move( next )]()
+        [next = std::move( next )]()
         {
-            mainThread.post( next );
+            Threading::MainThread::post( next );
             return false;
         },
         cSettleMs );
@@ -240,16 +238,8 @@ void scheduleConsoleRunIfNeeded()
     // preload waits for, and no sign-in form is ever drawn
     if ( run.request )
         WebServices::setStartupSession( run.request->session );
-    if ( !run.mainThread )
-        MLHelpers::fatalError( "Console run: application has not handed its main thread over" );
-    ConsoleTask::setRunHost(
-        { .mainThread = *run.mainThread, .beforeWorkflow = sSettleBeforeWorkflow, .exit = sExitProcess } );
-    ConsoleTask::whenAccountReady( *run.mainThread, sStartRun, ConsoleTask::endRun );
-}
-
-void setConsoleRunMainThread( const Threading::MainThread& mainThread )
-{
-    sAppRun().mainThread = mainThread;
+    ConsoleTask::setRunHost( { .beforeWorkflow = sSettleBeforeWorkflow, .exit = sExitProcess } );
+    ConsoleTask::whenAccountReady( sStartRun, ConsoleTask::endRun );
 }
 
 const Json::Value& consoleRunConfig()

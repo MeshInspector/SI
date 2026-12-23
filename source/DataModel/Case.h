@@ -287,8 +287,8 @@ public:
         const CaseFileType caseFileType );
 
     // attach case to scene and send signal if needed
-    // Main thread only: it edits the scene the render walks. A worker gets there through the runAndWait of the
-    // Threading::MainThread it was handed (DataModelUtils).
+    // Main thread only: it edits the scene the render walks. A worker gets there through
+    // Threading::MainThread::runAndWait (DataModelUtils).
     DATAMODEL_API MR::Expected<void> open( const bool sendSignal = false );
 
     void lock( bool on ) { metadata_->isLocked = on; }

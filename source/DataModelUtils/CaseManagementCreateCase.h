@@ -2,7 +2,6 @@
 #include "exports.h"
 
 #include "CaseManagementScans.h"
-#include "MainThread.h"
 #include "ProgressStages.h"
 #include "WebServices/CMSCommunication.h"
 
@@ -63,16 +62,15 @@ struct NewCaseFromScansOnServerParams
     std::string lowerScan;
 };
 // A worker thread: downloads and prepares the scans - either may be stopped - then makes the case of them on the
-// main thread @p mainThread leads to, waiting for it
+// main thread, waiting for it
 DATAMODELUTILS_API MR::Expected<void> createCaseFromScansOnServerSync(
-    const NewCaseFromScansOnServerParams& params, const Threading::MainThread& mainThread,
-    const OnProgressStage& onStage = {}, const MR::ProgressCallback& progressCb = {} );
+    const NewCaseFromScansOnServerParams& params, const OnProgressStage& onStage = {},
+    const MR::ProgressCallback& progressCb = {} );
 
 // Open a New-status CMS case that has no saved .zip yet: recognize its jaw scans by name and build the working
 // case from them. Sync: a worker thread, as createCaseFromScansOnServerSync - the console run
 DATAMODELUTILS_API MR::Expected<void> openNewCaseFromScansOnServerSync(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType,
-    const Threading::MainThread& mainThread, const OnProgressStage& onStage = {},
+    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType, const OnProgressStage& onStage = {},
     const MR::ProgressCallback& progressCb = {} );
 
 } // namespace CaseManagement

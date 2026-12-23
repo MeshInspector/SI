@@ -31,7 +31,7 @@ What the split means in practice:
 - **DentalGeometry is algorithms over the case.** It computes; it does not talk to the web, the UI or the
   viewer, so a console tool can link it without dragging the web stack and MRViewer along.
 - **DataModelUtils is the lowest layer that may know about a running application**: translation, the web
-  services, the main thread - which it reaches through the `Threading::MainThread` it is handed, implemented over
+  services, the main thread - which it reaches through `Threading::MainThread`, implemented over
   `MR::CommandLoop` for a viewer and over a queue of its own for a console. It orders no progress dialog and shows
   no notification: those are the screen's, above it. It drives the algorithms of DentalGeometry and computes none
   itself: what it adds is the loading, the configuration, the web, the main thread and the objects of the case; a
@@ -124,8 +124,7 @@ What the split means in practice:
     stages go out through `onStage` - an `OnProgressStage` (`DataModelUtils/ProgressStages.h`: a msgid and
     whether it may be stopped there), or, where a service names its own, a string - and the progress through the
     `MR::ProgressCallback`, which is always the last parameter. It weighs its stages itself (`MR::subprogress`).
-    What has to happen on the main thread it does through the `Threading::MainThread` it is handed
-    (`runAndWait`), never through `MR::CommandLoop` of its own accord. It touches no `MR::ProgressBar` - not
+    What has to happen on the main thread it does through `Threading::MainThread::runAndWait`, never through `MR::CommandLoop` of its own accord. It touches no `MR::ProgressBar` - not
     even the task name.
   - `…WithProgress` is the same for the main thread of a window: one `MR::ProgressBar` task with the `…Sync`
     inside, `ProgressBarStages` turning its stages into the title and into Cancel shown only while a stage may be
@@ -147,7 +146,7 @@ What the split means in practice:
     `onDone`, after the server was told. `closeCase` stays the in-place form, for the consoles and the library editor.
   - No function decides by the thread it is on whether to block or to order a dialog: the caller says which
     by what it calls. `saveFilesToCase` used to report success at once on the main thread and drop the error.
-  - Background work without a dialog is `Threading::runInBackground( mainThread, work, onDone )` - not a
+  - Background work without a dialog is `Threading::runInBackground( work, onDone )` - not a
     `tbb::task_group` of one's own with `CommandLoop::appendCommand` for the answer.
 - **No `setAsync( true )` of one's own; on the desktop the network goes through `Threading::runInBackground`
   (SI-4461).** `MR::WebRequest` with `setAsync( true )`, and every `…Async` built on it, runs a `std::thread` of its
@@ -203,9 +202,8 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   DataModelUtils (`CaseManagement::completeCaseInCmsSync` came down from the export plugin that way); the plugin keeps
   its dialog and calls the same function. A console never reaches into a plugin to borrow a helper.
 - **A console never calls a `…WithProgress`.** It calls the `…Sync` form on a worker - through
-  `Threading::runInBackground` with the `MainThread` it owns: `MainThread::viewer()` in `--run`,
-  `MainThread::viewer()` as well in `SmileInspectorConsole`, whose loop is its `Threading::QueueMainLoop` - and gets the result on its main
-  thread. A progress dialog there would order a task only a frame of the viewer starts. What a console still
+  `Threading::runInBackground` - and gets the result on its main thread: from the loop of the hidden window in `--run`,
+  from its `Threading::QueueMainLoop` in `SmileInspectorConsole`. A progress dialog there would order a task only a frame of the viewer starts. What a console still
   reaches a progress bar through is the exception below and nothing else.
 - **A console never relies on `MR::CommandLoop`.** No asynchronous `MR::WebRequest` (`setAsync( true )`), no `…Async`
   of CaseManagement or WebServices (`openCaseFromServerAsync`, `exportRevisionAsync`, `savePreviewPatientAsync`,
@@ -229,7 +227,7 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   `fast-forward`, `matching-service` - live in `DataModelUtils/Console`, `screenshots` in the application (`ConsoleScenario`, `ConsoleRun`,
   `ModeScenarios`): the arguments and the task (`findRunScenario`, `takeRunArg`, `finishRunArgs`), the case,
   `Workflow::runSteps`, the CMS and the report are there, and each application registers the scenarios it runs and
-  gives a `ConsoleTask::RunHost` - its main thread, a pause before the steps, its exit. A scenario is asked for by
+  gives a `ConsoleTask::RunHost` - a pause before the steps, its exit. A scenario is asked for by
   `--run <name>`, by `-<name>`, the same thing said short, or by `"scenario"` in a `--task` file; a mode takes only its
   own options (`ConsoleScenarioWithOptions`), as flags or as keys of the task. `--run` of `SmileInspectorApp` keeps a
   hidden window, settles it for 2 s and ends by `TerminateProcess`; `SmileInspectorConsole` runs on
@@ -317,24 +315,24 @@ gone. `XfTestAssertions.h`, the gtest helper that used to sit in Geometry, lives
 |---|---|---|
 | Picking the active setup below the plugins | DentalGeometry: 8 `getActiveJawPair()` in 5 files, 23 `Case::instance()` in 3 files (2026-11-12) | take the `JawPair` as a parameter, one file at a time, the caller passing `getActiveJawPair()` where it did so before |
 | History actions defined below the plugins | DataModelUtils: `Workflow/WorkflowStepArticulation.cpp` defines `ChangeXfToCBCTAction` and `ChangeJawArticulationAction` and fills a vector of MRMesh actions the caller passes to `applyAiArticulation`, `pushJawXfActions` and `bakeArticulationIntoScan`; only `ArticulationPlugin` appends them | the functions say what they will change, and `ArticulationPlugin` builds the actions, the two classes moving to `SI::HistoryActions` |
-| Main loop asked and woken through the viewer hard-wired | DataModelUtils (2026-11-27): `WebAuthorization` and `WebRequestFuture` ask `MainThread::viewer().isLoopRunning()`, `WebRequestFuture` wakes through `MainThread::viewer().wake()`, and `CMSCommunication` posts by `MainThread::viewer().postOwn()` - a request has no `MainThread` handed to it | a request is given the `MainThread` of whoever sends it, as the services are; for an asynchronous `MR::WebRequest` the viewer's stays right, its response comes back through `MR::CommandLoop` |
-| Main thread reached through the viewer's loop of its own accord, not through a `MainThread` it is handed | DataModelUtils (2026-11-27): `ExternalStorage` (`sRunOnMainThreadAndWait`) and `CommentsService` (`pollComments_`) post to `Threading::MainThread::viewer()` hard-wired - no longer to `MR::CommandLoop` directly, so the loop is called from `MainThread.cpp` alone, but still not to a `MainThread` the application hands them: neither has a `setMainThread` yet. `ExternalStorage` cannot use `MainThread::runAndWait`: its deadline counts from when the loop starts the command, not from when it is queued (a background tab of the browser runs the loop once a minute). `TaskManager`, the libraries, `ConfigServiceManager`, `WebLogService` and `WebAuthorization` are done: they post through the `MainThread` the application sets right after start (`TaskManager::setMainThread`, `Libraries::setMainThread`, `WebLogService::setMainThread`, `WebAuthorization::setMainThread`); when nobody set it, `WebAuthorization` posts to the viewer's loop, the others do it in place; `WebAuthorization::signOut` is for the main thread only and says so with `fatalError` | each service is given the `MainThread` once, where the application sets it up, and posts through it; in `SmileInspectorConsole` an `appendCommand` is dropped, so until then those services do not answer a console |
 
-Asking and waking the viewer outside `MainThread`: closed (2026-11-27). Whether the loop runs and waking it
-are `MainThread::isLoopRunning()` and `wake()`, and whether its thread may stand still is
-`MainThread::drawsWindow()`, which ask the loop of the main thread installed by the host
-(`Threading::IMainLoop`, `installMainLoop`) and do nothing for the kinds without one (`Threading::isViewerLaunched` / `isViewerLoopLaunched` are gone).
+The main thread is one for the process, and so is its loop: `Threading::MainThread` (`DataModelUtils/MainThread.h`) is
+a namespace - `post`, `postOwn`, `runAndWait`, `isLoopRunning`, `drawsWindow`, `wake` - over the loop the host installs
+(`Threading::IMainLoop`, `installMainLoop`), and nobody is handed a main thread. Whether its thread may stand still is
+`drawsWindow()`. `ExternalStorage` does not use `runAndWait`: its deadline counts from when the loop starts the
+command, not from when it is queued (a background tab of the browser runs the loop once a minute).
 Own events - frames of the viewer drawn for the background, not counted as user's activity - left `WebServices` for
-`Threading` with them: `setOwnEventHandler`, `notifyOwnEvent`, `MainThread::postOwn` (was `postOwnCommand`).
+`Threading`: `setOwnEventHandler`, `notifyOwnEvent`, `MainThread::postOwn` (was `postOwnCommand`).
 Redrawing is not asked from below at all (2026-11-29): `MainThread::redraw` is gone, a service tells that its
 state has changed - `LCS::onCaseSyncStateChanged`, as `CommentsService::addListener` - and the plugin layer redraws
 by `LastActivityTime::redrawWithoutActivity()`, which keeps those frames out of user's activity. The loop of the
 window is installed by the application: every `ViewerSetup` derives from `AppUtils::ViewerSetupBase`
-(`SmileInspectorBasicUtils`), whose constructor installs `MR::CommandLoop` and `MR::Viewer` behind `IMainLoop`;
-what is posted before goes to it once installed. The console installs its queue, `Threading::QueueMainLoop`, through
-`ConsoleTask::Loop`, made in its `main` before anything is posted, and calls no MRViewer itself; a process with no
-loop at all, a test reading a case, declares so (`Threading::setMainThreadWithoutLoop()`: a command posted to
-`viewer()` is dropped and logged). What is left of MRViewer in DataModelUtils: `WebRequest`, i18n,
+(`SmileInspectorBasicUtils`), whose constructor installs `MR::CommandLoop` and `MR::Viewer` behind `IMainLoop`,
+so it is made before anything is posted - `--run` schedules its run after it. The console installs its queue,
+`Threading::QueueMainLoop`, through `ConsoleTask::Loop`, made in its `main` first, and calls no MRViewer itself; the
+unit tests install one queue for all of them (`TestMainLoop.h`), and a test runs what was posted by
+`drainTestMainLoop()`. A command posted before the loop is installed is a `fatalError`; asking about the loop then is
+not: it does not run yet. What is left of MRViewer in DataModelUtils: `WebRequest`, i18n,
 and the PCH, which includes MRViewer headers for every project.
 
 History store cleared below the plugins: closed (2026-11-27). `closeCaseSync()` cleared the global `HistoryStore`
@@ -425,15 +423,11 @@ in BasicUtils: what needs DentalGeometry is the steps, and they stay where they 
 
 ## Plan: one runtime for the main thread, chosen by the application
 
-Partly done, in a different shape than sketched below: instead of a global `Runtime`, the main thread is a value,
-`Threading::MainThread` (`DataModelUtils/MainThread.h`), handed to whoever needs it - `viewer()` (the loop the
-window installs), the same in the console, whose installed loop is a `QueueMainLoop` it drains with
-`QueueMainLoop::drain()`; a `MainThread` over a loop not installed, for tests; `inPlace()` - with
-`Threading::runInBackground( mainThread, work, onDone )` beside it. Opening, creating and saving a case, the
-revisions and the console run already go through it, and DataModelUtils orders no `MR::ProgressBar` any more.
-What is left: the services that still call `MR::CommandLoop` themselves and the questions of the loop (whether it
-runs, how to wake it) - both rows of the table above; and choosing the mode by flags. Console applications are
-multiplying and each has to run with MR::Viewer and without it, with a GUI and without one - set by flags.
+Partly done, in a different shape than sketched below: the main thread is `Threading::MainThread`, over the loop the
+application installs - the window's or a `QueueMainLoop` of its own - with `Threading::runInBackground( work, onDone )`
+beside it, and DataModelUtils orders no `MR::ProgressBar` any more. What is left: choosing the mode by flags. Console
+applications are multiplying and each has to run with MR::Viewer and without it, with a GUI and without one - set by
+flags.
 
 Two axes are mixed today and must be kept apart:
 
@@ -462,7 +456,7 @@ void drain();                                   // Own: the application's loop c
 ```
 
 - **DataModelUtils goes through `MainThread` only**, not `MR::CommandLoop` directly (`MR::ProgressBar` is gone
-  from it since SI-4428; the services left are listed in the table above).
+  from it since SI-4428).
 - **An application only picks the mode**, from flags parsed in one shared place (`-mainLoop viewer|own|none`,
   `-gui` / `-noGui`), so the next console application gets them for free. The window
   installs its loop through `AppUtils::ViewerSetupBase`; the console installs its queue

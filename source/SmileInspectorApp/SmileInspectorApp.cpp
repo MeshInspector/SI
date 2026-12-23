@@ -12,7 +12,6 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
-#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/WebLogService.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
@@ -149,12 +148,12 @@ WinMain( HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, char* /*lpCmdLine
     sApplyConsoleRunWindow( launchParams );
 
     AppConfig::Files::setConfigFromCommandLine( argc, argv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
+    // installs loop of main thread: before anything is posted to it
+    const SmileInspectorApp::ViewerSetup viewerSetup(
+        applicationVersion, applicationCodeOrigin, argc, argv.data(), !consoleRun );
     SmileInspectorApp::scheduleConsoleRunIfNeeded();
 
-    const int viewerRc = MR::launchDefaultViewer(
-        launchParams,
-        SmileInspectorApp::ViewerSetup( applicationVersion, applicationCodeOrigin, argc, argv.data(), !consoleRun ) );
+    const int viewerRc = MR::launchDefaultViewer( launchParams, viewerSetup );
     WebServices::stopDeepLinkListener();
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
@@ -226,15 +225,18 @@ int main( int argc, char** argv )
     sApplyConsoleRunWindow( launchParams );
     AppConfig::Files::setConfigFromCommandLine(
         int( cfgArgv.size() ), cfgArgv.data(), SmileInspectorApp::consoleRunConfig() );
-    SmileInspectorApp::setConsoleRunMainThread( Threading::MainThread::viewer() );
-    SmileInspectorApp::scheduleConsoleRunIfNeeded();
 #else
     AppConfig::Files::setConfigFromCommandLine( int( cfgArgv.size() ), cfgArgv.data() );
 #endif
 
-    const int viewerRc = MR::launchDefaultViewer(
-        launchParams,
-        SmileInspectorApp::ViewerSetup( applicationVersion, applicationCodeOrigin, argc, argv, !consoleRun ) );
+    // installs loop of main thread: before anything is posted to it
+    const SmileInspectorApp::ViewerSetup viewerSetup(
+        applicationVersion, applicationCodeOrigin, argc, argv, !consoleRun );
+#ifndef __EMSCRIPTEN__
+    SmileInspectorApp::scheduleConsoleRunIfNeeded();
+#endif
+
+    const int viewerRc = MR::launchDefaultViewer( launchParams, viewerSetup );
     // the logs of the session's end go out too
     WebServices::WebLogService::instance().stop( true );
 #ifndef __EMSCRIPTEN__

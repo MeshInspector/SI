@@ -1225,7 +1225,6 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     claimExportCache();
 
     Application::startServices(
-        Threading::MainThread::viewer(),
         { .beforeSync =
               [drawsStart = drawsStart_]()
           {
