@@ -119,7 +119,7 @@ COREPLUGINS_API void approveRevisionWithProgress(
 // rejectRevisionSync the same way, rejectRevisionAsync in the single threaded build; wasApproved resets the approval
 // of the case
 COREPLUGINS_API void rejectRevisionWithProgress(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     std::function<void()> callbackSuccess = nullptr,
     std::function<void( const std::string& )> callbackError = nullptr );
 

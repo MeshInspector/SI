@@ -405,13 +405,15 @@ DATAMODELUTILS_API MR::Expected<CaseLockResult> getLockCaseInfo( const std::stri
 DATAMODELUTILS_API void findSyncingCasesAsync(
     std::function<void( const MR::Expected<std::vector<std::string>>& codes )> onDone );
 
+// @p comment reaches revision.rejected webhook; cut to CMS limit
 DATAMODELUTILS_API MR::Expected<void> revisionReject(
-    const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid );
+    const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
+    const std::string& comment );
 // The same without waiting, in every build (sendRequestWithoutWaiting with the session's token): @p onDone gets the
 // answer on the main thread
 DATAMODELUTILS_API void revisionRejectAsync(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
-    std::function<void( const MR::Expected<void>& saved )> onDone );
+    const std::string& comment, std::function<void( const MR::Expected<void>& saved )> onDone );
 // The same event for the setup that was accepted: the approval status of the case is a state, this is
 // what happened to one of its revisions, and the web panel is told of both
 DATAMODELUTILS_API MR::Expected<void> revisionApprove(

@@ -915,7 +915,7 @@ void approveRevisionAsync(
 }
 
 RevisionStatusResult rejectRevisionSync(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     const MR::ProgressCallback& progressCb )
 {
     if ( const auto saved = saveRevisionsSummarySync( progressCb ); !saved )
@@ -925,7 +925,7 @@ RevisionStatusResult rejectRevisionSync(
     const auto cloudId = DataModel::Case::instance().getCloudCMSId();
     if ( cloudId.empty() )
         return {};
-    if ( const auto res = WebServices::revisionReject( cloudId, revisionName, revisionUid ); !res )
+    if ( const auto res = WebServices::revisionReject( cloudId, revisionName, revisionUid, comment ); !res )
         Logs::warn( "Couldn't save reject status of '{}' to history, error: {}", revisionName, res.error() );
     if ( !wasApproved )
         return {};
@@ -940,11 +940,12 @@ RevisionStatusResult rejectRevisionSync(
 }
 
 void rejectRevisionAsync(
-    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved,
+    const std::string& revisionName, const std::string& revisionUid, const bool wasApproved, const std::string& comment,
     OnRevisionStatusSaved onDone, const MR::ProgressCallback& progressCb )
 {
     saveRevisionsSummaryAsync(
-        [revisionName, revisionUid, wasApproved, onDone = std::move( onDone )]( const MR::Expected<void>& saved )
+        [revisionName, revisionUid, wasApproved, comment,
+         onDone = std::move( onDone )]( const MR::Expected<void>& saved )
         {
             if ( !saved )
             {
@@ -959,7 +960,7 @@ void rejectRevisionAsync(
                 return;
             }
             WebServices::revisionRejectAsync(
-                cloudId, revisionName, revisionUid,
+                cloudId, revisionName, revisionUid, comment,
                 [cloudId, revisionName, wasApproved, onDone]( const MR::Expected<void>& written )
                 {
                     if ( !written )
