@@ -377,6 +377,11 @@ void ExperimentalCompassPlugin::drawHotkeys_() const
         drawRow( _tr( "Uniform scale" ), true, PlatformUI::getAltButtonName() );
     drawRow( _tr( "Copy motion on symmetrical tooth" ), true, "SPACE" );
     drawRow( _tr( "Downshift" ), false, "Z" );
+    drawRow( _tr( "Tooth center" ), false, "Shift+1" );
+    drawRow( _tr( "Crown top" ), false, "Shift+2" );
+    drawRow( _tr( "Root bottom" ), false, "Shift+3" );
+    drawRow( _tr( "Mesial edge" ), false, "Shift+4" );
+    drawRow( _tr( "Distal edge" ), false, "Shift+5" );
     ImGui::EndTable();
 }
 

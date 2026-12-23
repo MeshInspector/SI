@@ -3167,6 +3167,12 @@ msgstr "Низ корня"
 msgid "Crown top"
 msgstr "Верх коронки"
 
+msgid "Mesial edge"
+msgstr "Мезиальный край"
+
+msgid "Distal edge"
+msgstr "Дистальный край"
+
 msgid "Where the Dental Object Control stands on a tooth"
 msgstr "Где на зубе стоит инструмент «Управление стоматологическим объектом»"
 
@@ -3226,6 +3232,24 @@ msgstr "Начало базиса — низ корня в текущем пол
 
 msgid "The basis origin is the crown top where the tooth stands now."
 msgstr "Начало базиса — верх коронки в текущем положении зуба."
+
+msgid "The basis origin is the mesial edge where the tooth stands now."
+msgstr "Начало базиса — мезиальный край в текущем положении зуба."
+
+msgid "The basis origin is the mesial edge on the initial stage."
+msgstr "Начало базиса — мезиальный край на начальном этапе."
+
+msgid "The basis origin is the mesial edge before moving."
+msgstr "Начало базиса — мезиальный край до перемещения."
+
+msgid "The basis origin is the distal edge where the tooth stands now."
+msgstr "Начало базиса — дистальный край в текущем положении зуба."
+
+msgid "The basis origin is the distal edge on the initial stage."
+msgstr "Начало базиса — дистальный край на начальном этапе."
+
+msgid "The basis origin is the distal edge before moving."
+msgstr "Начало базиса — дистальный край до перемещения."
 
 msgid ""
 "The tools below always count relative to the real dental basis (Real) - the dental axes of each tooth with the origin at its center - so their numbers may differ from the ones shown here:\n"
