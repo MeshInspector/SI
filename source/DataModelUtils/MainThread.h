@@ -13,6 +13,24 @@
 namespace Threading
 {
 
+// Loop of process's main thread, as its host runs it: window of viewer in application with one
+class IMainLoop
+{
+public:
+    virtual ~IMainLoop() = default;
+
+    virtual void post( std::function<void()> command ) = 0;
+    // Command posted now runs soon, so thread may wait for its answer
+    virtual bool isRunning() const = 0;
+    // Window draws frame and its handlers look at what has come - response that arrived while it slept
+    virtual void wake() = 0;
+    virtual bool isMainThread() const = 0;
+};
+
+// Installs @p loop of main thread once, at start, before any window opens; what was posted to it earlier goes there
+// now. Window of application installs it (AppUtils::ViewerSetupBase); console runs without (setMainThreadWithoutLoop)
+DATAMODELUTILS_API void installMainLoop( std::unique_ptr<IMainLoop> loop );
+
 // How work gets onto the main thread. Whoever owns the loop of that thread hands this down, so that code below
 // does not have to know whether a viewer runs it, a console loop of its own, or nothing at all.
 class MainThread
@@ -21,7 +39,8 @@ public:
     // nothing to hand over to: a command runs right where it is posted - tests and callers with no background work
     MainThread() = default;
 
-    // through MR::CommandLoop, which the loop of the viewer drains - the application, the --run mode
+    // through loop installMainLoop was given - window of application, --run mode included. Posted before install
+    // waits for it; dropped once process declared it runs without one (setMainThreadWithoutLoop)
     DATAMODELUTILS_API static MainThread viewer();
     // a queue of its own, drained by whoever made it, on the thread it was made on - a console
     DATAMODELUTILS_API static MainThread ownQueue();
