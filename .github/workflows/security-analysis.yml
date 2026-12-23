@@ -4,11 +4,11 @@ name: Security analysis
 # StaticAnalysis_<version>.zip and to Confluence (scripts/devops/confluence_sast_report.py): Security Reports / SAST /
 # Release SAST for production and next, Dev SAST for the rest.
 #
-# Runs nightly on main (dev), by hand, and from entrypoint.yml for production and next builds.
+# Runs weekly on main (dev), by hand, and from entrypoint.yml for production and next builds.
 
 on:
   schedule:
-    - cron: '0 1 * * *' # 01:00 UTC
+    - cron: '0 1 * * 1' # Mondays, 01:00 UTC
 
   workflow_dispatch:
     inputs:
