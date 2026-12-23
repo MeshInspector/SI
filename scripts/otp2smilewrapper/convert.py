@@ -238,21 +238,42 @@ def write_stage_run(jp, out_zip: str, case_number: str, created_date: str, forma
     return out_zip
 
 
+def setup_stage_range(jp: JawPair, stage_start: int, stage_end: Optional[int]) -> Optional[tuple[int, int]]:
+    """The inclusive OTP stage range to export of the setup, ``None`` when the asked one does not fit it."""
+    last_stage = jp.num_stages() - 1
+    range_end = last_stage if stage_end is None else stage_end
+    return (stage_start, range_end) if 0 <= stage_start <= range_end <= last_stage else None
+
+
+def select_stage_ranges(named_setups: list[tuple[str, JawPair]], setup_selection: str, stage_start: int,
+                        stage_end: Optional[int]) -> list[tuple[str, JawPair, tuple[int, int]]]:
+    """The stage range of each selected setup, checked before anything is written: ``all`` skips a setup
+    the range does not fit, an explicitly chosen one is an error."""
+    selected = []
+    for name, jaw_pair in named_setups:
+        stage_range = setup_stage_range(jaw_pair, stage_start, stage_end)
+        if stage_range:
+            selected.append((name, jaw_pair, stage_range))
+            continue
+        message = (f"setup '{name}': stage range [{stage_start}, {stage_end}] out of bounds "
+                   f"(0..{jaw_pair.num_stages() - 1})")
+        if setup_selection.strip().lower() != "all":
+            raise SystemExit(message)
+        print(f"skip {message}", file=sys.stderr)
+    if not selected:
+        raise SystemExit("no selected setup holds the stage range asked for")
+    return selected
+
+
 def convert_setup(jp: JawPair, setup_name: str, out_zip: str, case_number: str, created_date: str,
-                  format_version: int, reorient: bool, stage_start: int, stage_end: Optional[int]) -> list[str]:
-    """Write one setup into ``out_zip``, or into one ``*_stages_AA_BB_wrap.zip`` per run of stages
-    with the same attachments when the attachments change within the exported range."""
+                  format_version: int, reorient: bool, stage_start: int, stage_end: int) -> list[str]:
+    """Write OTP stages ``[stage_start, stage_end]`` of one setup into ``out_zip``, or into one
+    ``*_stages_AA_BB_wrap.zip`` per run of stages with the same attachments when they change within it."""
     total_stages = jp.num_stages()
     staged_stages = 1 + max(jp.jaw_aligner_count(upper=True), jp.jaw_aligner_count(upper=False))
     if total_stages != staged_stages:
         print(f"warning: setup '{setup_name}': the OTP holds {total_stages} stages, its teeth are staged for "
               f"{staged_stages}; the export follows the OTP", file=sys.stderr)
-    # stage range is inclusive; output stages are re-indexed to 0..(count-1)
-    if stage_end is None:
-        stage_end = total_stages - 1
-    if not (0 <= stage_start <= stage_end <= total_stages - 1):
-        raise SystemExit(f"setup '{setup_name}': stage range [{stage_start}, {stage_end}] "
-                         f"out of bounds (0..{total_stages - 1})")
 
     runs = split_by_attachments(jp, jp.tooth_statuses(), stage_start, stage_end)
     if len(runs) == 1:
@@ -277,12 +298,14 @@ def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, fo
         if not pairs:
             raise SystemExit("no JawPair in OTP scene")
         named_setups = [(setup_display_name(jaw_pair, index), jaw_pair) for index, jaw_pair in enumerate(pairs)]
+        selected = select_stage_ranges(select_setups(named_setups, setup_selection), setup_selection,
+                                       stage_start, stage_end)
         written_zips = []
-        for setup_name, jaw_pair in select_setups(named_setups, setup_selection):
+        for setup_name, jaw_pair, (range_start, range_end) in selected:
             setup_zip = insert_before_wrap_suffix(out_zip, setup_file_name_suffix(jaw_pair, setup_name) + out_zip_suffix)
             print(f"setup '{setup_name}' ({jaw_pair.revision_status})", file=sys.stderr)
             written_zips += convert_setup(jaw_pair, setup_name, setup_zip, case_number, created_date,
-                                          format_version, reorient, stage_start, stage_end)
+                                          format_version, reorient, range_start, range_end)
         return written_zips
     finally:
         scene.close()

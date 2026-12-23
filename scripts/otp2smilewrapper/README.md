@@ -44,7 +44,9 @@ With `-o x_wrap.zip` the setup part is inserted before `_wrap`: `x_Setup-2_Appro
 
 `--stage-start` / `--stage-end` export an inclusive OTP stage range (default: all
 stages). Output stages are re-indexed from 0, and an attachment is applied when it
-is available on at least one stage in the range.
+is available on at least one stage in the range. The range is checked against every selected setup
+before anything is written: under `--setup all` a setup it does not fit is skipped
+(stderr), a setup chosen explicitly is an error.
 
 ## Mapping
 

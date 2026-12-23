@@ -224,17 +224,28 @@ StageGingivaBuildersForPrintOtp::StageGingivaBuildersForPrintOtp(
     {
         if ( !jawPair )
             continue;
+        const auto realPrepared = std::make_shared<RealGingiva::PreparedDeformers>();
         for ( const JawType jawType : DataModel::getJawTypes( jawPair ) )
         {
-            const std::pair<std::shared_ptr<DataModel::Gingiva>, DataModel::GingivaType> gingivae[] = {
-                { DataModel::getFakeGingiva( jawPair, jawType ), DataModel::GingivaType::FakeGingiva },
-                { DataModel::getRealGingiva( jawPair, jawType ), DataModel::GingivaType::RealGingiva } };
-            for ( const auto& [gingiva, type] : gingivae )
+            const auto fakeGingiva = DataModel::getFakeGingiva( jawPair, jawType );
+            const auto realGingiva = DataModel::getRealGingiva( jawPair, jawType );
+            // the preview keeps the model that has a builder: a jaw a plugin serves keeps the plugin's choice
+            if ( ( fakeGingiva && fakeGingiva->hasThreadSafeGingivaDeformer() ) ||
+                 ( realGingiva && realGingiva->hasThreadSafeGingivaDeformer() ) )
+                continue;
+            if ( fakeGingiva )
             {
-                if ( !gingiva || gingiva->hasThreadSafeGingivaDeformer() )
-                    continue;
-                gingiva->setThreadSafeGingivaDeformer( StageGingivaBuilder{ jawPair, type, {} } );
-                installedTo_.push_back( gingiva );
+                ensureFakeGingiva( jawPair, jawType );
+                fakeGingiva->setThreadSafeGingivaDeformer(
+                    StageGingivaBuilder{ jawPair, DataModel::GingivaType::FakeGingiva, {} } );
+                installedTo_.push_back( fakeGingiva );
+            }
+            if ( realGingiva )
+            {
+                realGingiva->setThreadSafeGingivaDeformer(
+                    StageGingivaBuilder{
+                        jawPair, DataModel::GingivaType::RealGingiva, { .realPrepared = realPrepared } } );
+                installedTo_.push_back( realGingiva );
             }
         }
     }

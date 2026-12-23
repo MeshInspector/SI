@@ -316,9 +316,13 @@ TEST( SmileInspectorTests_PreviewGingiva, PrintOtpBuildersLeaveAPluginsBuilderIn
     installStageGingivaBuilder( jawPair, DataModel::GingivaType::RealGingiva );
     {
         const StageGingivaBuildersForPrintOtp builders( { jawPair } );
+        EXPECT_FALSE( DataModel::getFakeGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
     }
     EXPECT_TRUE( DataModel::getRealGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
     EXPECT_FALSE( DataModel::getFakeGingiva( jawPair, JawType::Upper )->hasThreadSafeGingivaDeformer() );
+    const auto upperJaw = upperJawOfDoctorPreview( jawPair );
+    ASSERT_TRUE( upperJaw );
+    EXPECT_EQ( upperJaw->getGingivaType(), DataModel::GingivaType::RealGingiva );
 }
 
 TEST( SmileInspectorTests_PreviewGingiva, PrintOtpBuildersAreNotInstalledWithoutStageGingivaInTheOtp )
