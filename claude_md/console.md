@@ -65,11 +65,22 @@ exit).
 
 | | `SmileInspectorApp` | `SmileInspectorConsole` |
 |---|---|---|
-| main thread | loop of the hidden window (real GL context) | `ConsoleTask::Loop` |
+| main thread | loop of the hidden window (real GL context) | `ConsoleTask::Loop`: a queue drained while the console waits for its work |
+| who installs its loop | `ViewerSetup`, through `AppUtils::ViewerSetupBase` | `ConsoleTask::Loop`, made in `main` |
+| configuration files | those of the application | `GeneralConfig.json`, then `SmileInspectorConsoleConfig.json` over it (`--config-dir`) |
 | `beforeWorkflow` | 2 s for window, DPI and ribbon to settle | none |
 | `exit` | ends the process with the code | nothing: the loop ends on `runExitCode()` |
 | sign-in | the application signs in with the session of the arguments (`setStartupSession`), then `whenAccountReady` | `startSignInWithConfiguration`, then `whenAccountReady` |
 | without account | `whenAccountReady` waits only for the application to initialize | `startRun` is posted to the loop at once |
+
+The main thread is not a parameter of a run. Its loop is installed once per process (`Threading::installMainLoop`), and
+every scenario, service and workflow step reaches it through `Threading::MainThread` (`post`, `runAndWait`) or
+`Threading::runInBackground`, the same in both applications. A command posted before the loop is installed is a
+`fatalError`, so each host makes its `ViewerSetup` or `ConsoleTask::Loop` before it schedules a run. More in
+[architecture.md](architecture.md).
+
+`SmileInspectorConsoleConfig.json` holds only what differs in the console. A key both applications share, such as the
+clean-up of new scans (`technical.personal.InitialScansCleanUp`), stays in `GeneralConfig.json` alone.
 
 ## With an account and without (`no_sign_in`)
 
