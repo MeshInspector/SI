@@ -22,7 +22,7 @@ namespace
 // The urls take the first 5% of the progress of an upload, the files the rest
 constexpr float cUploadUrlsProgress = 0.05f;
 
-// The CMS answers 400 to a reject comment over 2000 characters; as many bytes of UTF-8 are never more
+// CMS limit is 2000 chars; 2000 UTF-8 bytes never exceed it
 constexpr size_t cMaxRevisionCommentBytes = 2000;
 
 MR::Expected<std::string> getAccessToken()

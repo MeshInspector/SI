@@ -405,7 +405,7 @@ DATAMODELUTILS_API MR::Expected<CaseLockResult> getLockCaseInfo( const std::stri
 DATAMODELUTILS_API void findSyncingCasesAsync(
     std::function<void( const MR::Expected<std::vector<std::string>>& codes )> onDone );
 
-// @p comment goes to the history and the revision.rejected webhook, cut to the length the CMS takes; empty is none
+// @p comment reaches revision.rejected webhook; cut to CMS limit
 DATAMODELUTILS_API MR::Expected<void> revisionReject(
     const std::string& codeCMSId, const std::string& revisionName, const std::string& revisionUid,
     const std::string& comment );
