@@ -39,6 +39,7 @@
 #include "MRVoxels/MRVDBFloatGrid.h"
 
 #include <fmt/ranges.h>
+#include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -386,7 +387,7 @@ MR::Expected<std::string> AICBCTSegmentationManager::submitWorkflowJob_(
             submittedJobId = MR::unexpected( std::move( job.error() ) );
             break;
         }
-        if ( job->status != "Failed" )
+        if ( job->status != WebServices::WorkflowJobs::Status::Failed )
         {
             submittedJobId = job->id;
             break;
@@ -409,7 +410,7 @@ std::string AICBCTSegmentationManager::workflowReferenceId_( const std::string& 
     return failedJobCount == 0 ? segmentationKey : fmt::format( "{}-retry{}", segmentationKey, failedJobCount );
 }
 
-MR::Expected<WebServices::CbctSegmentationWorkflow::Job> AICBCTSegmentationManager::createAndStartWorkflowJob_(
+MR::Expected<WebServices::WorkflowJobs::Job> AICBCTSegmentationManager::createAndStartWorkflowJob_(
     const PreparedCTData& preparedData, const std::string& caseCode, const std::string& referenceId,
     const std::string& idempotencyKey, const std::function<bool()>& isCanceled )
 {
@@ -420,7 +421,7 @@ MR::Expected<WebServices::CbctSegmentationWorkflow::Job> AICBCTSegmentationManag
     const int timeoutMs = 1000 * params.requestTimeoutSeconds;
 
     std::optional<std::string> jobId;
-    std::optional<Workflow::Job> heldJob;
+    std::optional<WebServices::WorkflowJobs::Job> heldJob;
     std::string firstError;
     for ( int attempt = 1; attempt <= attemptCount; ++attempt )
     {
@@ -444,13 +445,13 @@ MR::Expected<WebServices::CbctSegmentationWorkflow::Job> AICBCTSegmentationManag
                 error = job.error();
         }
         // a job the service already held for referenceId has been started once, whatever became of it
-        if ( heldJob && heldJob->status != "Created" )
+        if ( heldJob && heldJob->status != WebServices::WorkflowJobs::Status::Created )
             return *heldJob;
         if ( heldJob )
         {
             if ( auto started = Workflow::startJob( heldJob->id, referenceId, timeoutMs ) )
             {
-                heldJob->status = "Started";
+                heldJob->status = WebServices::WorkflowJobs::Status::Started;
                 return *heldJob;
             }
             else
@@ -500,20 +501,15 @@ AICBCTSegmentationManager::ServerTaskState AICBCTSegmentationManager::dentalMesh
     return state;
 }
 
-MR::Expected<AICBCTSegmentationManager::ServerTaskState> AICBCTSegmentationManager::workflowJobState_(
-    const WebServices::CbctSegmentationWorkflow::Job& job )
+AICBCTSegmentationManager::ServerTaskState AICBCTSegmentationManager::workflowJobState_(
+    const WebServices::WorkflowJobs::Job& job )
 {
-    if ( job.status != "Created" && job.status != "Started" && job.status != "Completed" && job.status != "Failed" )
-    {
-        Logs::error( "CBCT segmentation job {}: unknown status '{}'", job.id, job.status );
-        return MR::unexpected( fmt::format( f_tr( "unknown status: {}" ), job.status ) );
-    }
     ServerTaskState state;
-    state.statusStr = job.status;
-    state.succeeded = job.status == "Completed";
-    if ( job.status == "Failed" )
+    state.statusStr = magic_enum::enum_name( job.status );
+    state.succeeded = job.status == WebServices::WorkflowJobs::Status::Completed;
+    if ( job.status == WebServices::WorkflowJobs::Status::Failed )
         state.failure = job.error.empty()
-            ? fmt::format( f_tr( "Segmentation failed on server (status: {})" ), job.status )
+            ? fmt::format( f_tr( "Segmentation failed on server (status: {})" ), state.statusStr )
             : job.error;
     return state;
 }
@@ -822,11 +818,8 @@ MR::Expected<std::string, AICBCTSegmentationManager::TakeResultsError> AICBCTSeg
     if ( !job )
         return MR::unexpected( statusRequestError_( job.error() ) );
     const auto state = workflowJobState_( job.value() );
-    if ( !state )
-        return MR::unexpected(
-            TakeResultsError{ .message = fmt::format( f_tr( "Failed to get task status: {}" ), state.error() ) } );
-    if ( !state->succeeded )
-        return MR::unexpected( notSucceededError_( state.value() ) );
+    if ( !state.succeeded )
+        return MR::unexpected( notSucceededError_( state ) );
     // the service copies DentalMesh's STL archive as it is, named "stl" plus the extension DentalMesh sent it with
     std::vector<std::string> outputNames;
     for ( const auto& file : job->output )

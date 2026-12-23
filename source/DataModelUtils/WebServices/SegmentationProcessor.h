@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../exports.h"
+
 #include "SegmentationApiClient.h"
 #include "SegmentationApiWorkflow.h"
 #include "WebSettings.h"
@@ -82,6 +83,8 @@ private:
 
     // Runs one step and says whether another one follows; only executeCycle drives it
     bool refreshState_();
+    // Tells @p cb where process stands; false if it asked to stop
+    bool reportProgress_( const JobProgressCallback& cb ) const;
 
     void fetchUploadUrl_();
     void prepareScanData_();

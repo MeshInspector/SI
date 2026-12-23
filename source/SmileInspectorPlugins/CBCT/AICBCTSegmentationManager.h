@@ -25,7 +25,7 @@ namespace Json
 class Value;
 }
 
-namespace WebServices::CbctSegmentationWorkflow
+namespace WebServices::WorkflowJobs
 {
 struct Job;
 }
@@ -133,7 +133,7 @@ private:
     // suffix.
     static std::string workflowReferenceId_( const std::string& segmentationKey, int failedJobCount );
     // Create the job of referenceId and start it if it is new, retrying while the server keeps failing.
-    MR::Expected<WebServices::CbctSegmentationWorkflow::Job> createAndStartWorkflowJob_(
+    MR::Expected<WebServices::WorkflowJobs::Job> createAndStartWorkflowJob_(
         const PreparedCTData& preparedData, const std::string& caseCode, const std::string& referenceId,
         const std::string& idempotencyKey, const std::function<bool()>& isCanceled );
 
@@ -146,7 +146,7 @@ private:
     };
     MR::Expected<ServerTaskState> fetchServerTaskState_( Api api, const std::string& taskUid ) const;
     static ServerTaskState dentalMeshTaskState_( const DMAPI::TaskStatusFull& status );
-    static MR::Expected<ServerTaskState> workflowJobState_( const WebServices::CbctSegmentationWorkflow::Job& job );
+    static ServerTaskState workflowJobState_( const WebServices::WorkflowJobs::Job& job );
 
     // Look for the pair on the CMS and read its hash. With cleanupHalfPresent, a lone half of the pair is
     // deleted as a dubious state; without it, the lone half is left alone and the pair is reported missing.

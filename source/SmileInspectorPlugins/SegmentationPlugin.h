@@ -294,7 +294,7 @@ private:
         std::filesystem::path lastDebugArtifactsFolder;
         std::string occlusalModelId;
         std::string cylindricalModelId;
-        std::vector<WebServices::SegmentationApiWorkflow::ModelInfo> models;
+        std::vector<WebServices::WorkflowJobs::ModelInfo> models;
         std::string modelsStatus;
         bool modelsLoading = false;
     };

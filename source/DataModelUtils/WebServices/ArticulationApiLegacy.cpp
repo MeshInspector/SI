@@ -73,13 +73,13 @@ MR::Expected<IArticulationApiClient::StatusInfo> ArticulationApiLegacy::fetchSta
     case CloudSegmentationApi::TaskStatus::Completed:
         if ( info.output.empty() )
         {
-            out.status = JobStatus::Failed;
+            out.status = WorkflowJobs::Status::Failed;
             out.error = "Articulation is completed but result is empty.";
         }
         else
         {
             resultDownloadUrl_ = info.output.front().downloadUrl;
-            out.status = JobStatus::Completed;
+            out.status = WorkflowJobs::Status::Completed;
         }
         if ( !info.meta.appVersion.empty() || !info.meta.engineVersion.empty() )
             Logs::info(
@@ -87,14 +87,14 @@ MR::Expected<IArticulationApiClient::StatusInfo> ArticulationApiLegacy::fetchSta
                 info.meta.engineVersion );
         break;
     case CloudSegmentationApi::TaskStatus::Created:
-        out.status = JobStatus::Created;
+        out.status = WorkflowJobs::Status::Created;
         break;
     case CloudSegmentationApi::TaskStatus::Started:
-        out.status = JobStatus::Started;
+        out.status = WorkflowJobs::Status::Started;
         break;
     case CloudSegmentationApi::TaskStatus::Failed:
     default:
-        out.status = JobStatus::Failed;
+        out.status = WorkflowJobs::Status::Failed;
         break;
     }
     return out;

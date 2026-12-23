@@ -65,11 +65,11 @@ MR::Expected<ISegmentationApiClient::StatusInfo> SegmentationApiLegacy::fetchSta
         if ( info.output.size() == uploadLinks_.size() )
         {
             downloadLinks_ = info.output;
-            out.status = JobStatus::Completed;
+            out.status = WorkflowJobs::Status::Completed;
         }
         else
         {
-            out.status = JobStatus::Started;
+            out.status = WorkflowJobs::Status::Started;
         }
         if ( !info.meta.appVersion.empty() || !info.meta.engineVersion.empty() )
             Logs::info(
@@ -77,14 +77,14 @@ MR::Expected<ISegmentationApiClient::StatusInfo> SegmentationApiLegacy::fetchSta
                 info.meta.engineVersion );
         break;
     case CloudSegmentationApi::TaskStatus::Created:
-        out.status = JobStatus::Created;
+        out.status = WorkflowJobs::Status::Created;
         break;
     case CloudSegmentationApi::TaskStatus::Started:
-        out.status = JobStatus::Started;
+        out.status = WorkflowJobs::Status::Started;
         break;
     case CloudSegmentationApi::TaskStatus::Failed:
     default:
-        out.status = JobStatus::Failed;
+        out.status = WorkflowJobs::Status::Failed;
         break;
     }
     return out;

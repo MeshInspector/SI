@@ -5,8 +5,6 @@
 #include <cmath>
 #include <iterator>
 
-namespace WebServices
-{
 namespace
 {
 struct StageInfo
@@ -29,6 +27,9 @@ constexpr StageInfo sStages[] = {
 };
 // clang-format on
 
+// Slice of wait between status requests: cancel is noticed within it
+constexpr std::chrono::milliseconds cPollSlice{ 200 };
+
 // How sharply a stage's share bends: 0 is a straight line, larger is quicker at the start.
 constexpr float sProgressCurve = 4.f;
 
@@ -45,6 +46,9 @@ float sProgress( const int stage, const float spent )
     return from + ( to - from ) * within;
 }
 } // namespace
+
+namespace WebServices
+{
 
 static const std::string clientName = "AI articulation";
 
@@ -117,18 +121,28 @@ bool ArticulationProcessor::executeCycle( const JobProgressCallback cb /*= {}*/ 
 {
     while ( refreshState_() )
     {
-        const int stage = currentStage_.load();
-        if ( !cb || stage < 0 || stage >= int( std::size( sStages ) ) )
-            continue; // a failure, and the end, are read from the status rather than from the bar
-
-        const float spent =
-            currentStageAction_ == &ArticulationProcessor::monitorArticulationJob_ && maxPollRetries_ > 0
-            ? float( maxPollRetries_ - currentRetryCount_ ) / float( maxPollRetries_ )
-            : 0.f;
-        if ( !cb( sProgress( stage, spent ), sStages[stage].name ) )
+        if ( !reportProgress_( cb ) )
+            return false;
+        // wait for next status request reports progress, so cancel is not waited out
+        const auto untilPoll =
+            std::chrono::duration_cast<std::chrono::milliseconds>( nextPollTime_ - std::chrono::system_clock::now() );
+        if ( currentStageAction_ == &ArticulationProcessor::monitorArticulationJob_ &&
+             !waitCancelable( untilPoll, cPollSlice, [this, &cb] { return reportProgress_( cb ); } ) )
             return false;
     }
     return true;
+}
+
+bool ArticulationProcessor::reportProgress_( const JobProgressCallback& cb ) const
+{
+    const int stage = currentStage_.load();
+    if ( !cb || stage < 0 || stage >= int( std::size( sStages ) ) )
+        return true; // a failure, and the end, are read from the status rather than from the bar
+
+    const float spent = currentStageAction_ == &ArticulationProcessor::monitorArticulationJob_ && maxPollRetries_ > 0
+        ? float( maxPollRetries_ - currentRetryCount_ ) / float( maxPollRetries_ )
+        : 0.f;
+    return cb( sProgress( stage, spent ), sStages[stage].name );
 }
 
 std::pair<int, std::string> ArticulationProcessor::retrieveStatus() const
@@ -230,7 +244,6 @@ void ArticulationProcessor::beginArticulationProcess_()
 
 void ArticulationProcessor::monitorArticulationJob_()
 {
-    std::this_thread::sleep_until( nextPollTime_ );
     nextPollTime_ = std::chrono::system_clock::now() + pollInterval_;
     --currentRetryCount_;
 
@@ -245,7 +258,7 @@ void ArticulationProcessor::monitorArticulationJob_()
     const auto& info = res.value();
     switch ( info.status )
     {
-    case IArticulationApiClient::JobStatus::Completed:
+    case WorkflowJobs::Status::Completed:
         {
             const auto clk = std::chrono::system_clock::now();
             const auto durMs = std::chrono::duration_cast<std::chrono::milliseconds>( clk - articulationStartTime_ );
@@ -253,10 +266,10 @@ void ArticulationProcessor::monitorArticulationJob_()
             advanceToStage_( &ArticulationProcessor::fetchArticulationResult_ );
             return;
         }
-    case IArticulationApiClient::JobStatus::Started:
-    case IArticulationApiClient::JobStatus::Created:
+    case WorkflowJobs::Status::Started:
+    case WorkflowJobs::Status::Created:
         break;
-    case IArticulationApiClient::JobStatus::Failed:
+    case WorkflowJobs::Status::Failed:
     default:
         if ( info.error.empty() )
             updateStatusMessage_( AI_ARTICULATION_FAILED );

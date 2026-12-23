@@ -1,41 +1,27 @@
 #include "SegmentationApiWorkflow.h"
 
-#include "CMSCommunication.h"
-
-#include "Utils/SensitiveLogger.h"
-
-#include "MRMesh/MRUniqueTemporaryFolder.h"
-
-namespace WebServices
-{
 namespace
 {
 
-const std::string clientName = "Auto segmentation (workflowJobs)";
-const std::string cResultExtension = ".bin";
+constexpr const char* RESULT_EXTENSION = ".bin";
 
-std::string segmentationEndpoint()
+WebServices::WorkflowJobs::Service sSegmentationService( const int timeoutMs )
 {
-    return getEnvironment().webApiUrl + "/segmentation";
+    return {
+        .url = WebServices::getEnvironment().webApiUrl + "/segmentation",
+        .name = "Auto segmentation (workflowJobs)",
+        .timeoutMs = timeoutMs };
 }
 
-MR::Expected<void> uploadStream( std::istream& data, const std::string& url )
+bool sIsResult( const std::string& name )
 {
-    // [todo] - do not use intermediate files at future when WebRequest will be ready
-    const auto tmpFolder = MR::UniqueTemporaryFolder();
-    const std::filesystem::path tempFile = tmpFolder / u8"temp_forupload.tmp";
-    {
-        std::ofstream tf( tempFile, std::ios::binary );
-        tf << data.rdbuf();
-    }
-
-    const auto res = WebServices::uploadFile( tempFile, url );
-    if ( !res )
-        return MR::unexpected( res.error() );
-    return {};
+    return std::filesystem::path( name ).extension() == RESULT_EXTENSION;
 }
 
 } // namespace
+
+namespace WebServices
+{
 
 const WorkflowSegmentationParams& getWorkflowSegmentationParams()
 {
@@ -44,7 +30,7 @@ const WorkflowSegmentationParams& getWorkflowSegmentationParams()
 
 SegmentationApiWorkflow::SegmentationApiWorkflow(
     const WebJobsParams& params, const WorkflowSegmentationParams& workflowParams )
-  : endpoint_( segmentationEndpoint() ), timeout_( params.timeout ), method_( workflowParams.method ),
+  : service_( sSegmentationService( params.timeout ) ), method_( workflowParams.method ),
     pollTimeout_( workflowParams.pollTimeout ), occlusalModelId_( workflowParams.occlusalModelId ),
     cylindricalModelId_( workflowParams.cylindricalModelId ),
     downloadDebugArtifacts_( workflowParams.downloadDebugArtifacts )
@@ -64,85 +50,49 @@ MR::Expected<void> SegmentationApiWorkflow::createJobs(
     {
         Job job;
         job.metadata["method"] = std::string( magic_enum::enum_name( method_ ) );
+        if ( scan.jawType == JawType::Lower || scan.jawType == JawType::Upper )
+            job.metadata["jawType"] = toString( scan.jawType );
 
-        Json::Value reqBody;
-        reqBody["caseCode"] = *caseCode;
-        reqBody["files"] = Json::Value( Json::arrayValue );
+        Json::Value body;
+        body["caseCode"] = *caseCode;
         Json::Value scanFile;
         scanFile["name"] = scan.filename;
-        reqBody["files"].append( scanFile );
-        reqBody["referenceId"] = referenceId;
-
-        if ( scan.jawType == JawType::Lower || scan.jawType == JawType::Upper )
-        {
-            job.metadata["jawType"] = toString( scan.jawType );
-        }
+        body["files"].append( scanFile );
+        body["referenceId"] = referenceId;
         if ( scan.occlusalDir )
-            reqBody["occlusal"] = serializeVector3f( *scan.occlusalDir );
+            body["occlusal"] = serializeVector3f( *scan.occlusalDir );
 
-        auto req = makeAuthorizedRequest( endpoint_, timeout_ );
-        req.request.setBody( serializeJson( reqBody ) );
-        Logs::Sensitive::info( "Request: createJobs(): {}", reqBody.toStyledString() );
-
-        auto resp = req.post();
-        Logs::Sensitive::info( "Response: createJobs(): {}", resp.toStyledString() );
-
-        const auto respRes = WebServices::parseResponse( resp );
-        if ( !respRes )
-            return MR::unexpected( fmt::format( "Can't create segmentation job: {}", respRes.error() ) );
-
-        const auto& respText = respRes.value();
-        if ( !respText["id"].isString() )
-            return MR::unexpected( "Can't create segmentation job because 'id' field does not exist" );
-        job.id = respText["id"].asString();
-
-        for ( const auto& file : respText["files"] )
-        {
-            if ( !file["name"].isString() || !file["uploadUrl"].isString() )
-                continue;
-            if ( file["name"].asString() == scan.filename )
-                job.scanUploadUrl = file["uploadUrl"].asString();
-        }
+        const auto created = WorkflowJobs::createJob( service_, body );
+        if ( !created )
+            return MR::unexpected( created.error() );
+        job.id = created->id;
+        job.scanUploadUrl = created->uploadUrl( scan.filename );
         if ( job.scanUploadUrl.empty() )
-            return MR::unexpected( fmt::format( "{}: job {} response misses the upload url", clientName, job.id ) );
-
-        Logs::info( "{}: job created; id: {}, scan: {}", clientName, job.id, scan.filename );
+            return MR::unexpected( fmt::format( "{}: job {} answer misses upload url", service_.name, job.id ) );
         jobs_.push_back( std::move( job ) );
     }
     return {};
 }
 
-MR::Expected<void> SegmentationApiWorkflow::uploadScan( size_t scanIndex, std::istream& scanData )
+MR::Expected<void> SegmentationApiWorkflow::uploadScan( const size_t scanIndex, std::istream& scanData )
 {
     if ( scanIndex >= jobs_.size() )
-        return MR::unexpected( fmt::format( "{}: no job for scan {}", clientName, scanIndex ) );
-    auto& job = jobs_[scanIndex];
-
-    return uploadStream( scanData, job.scanUploadUrl );
+        return MR::unexpected( fmt::format( "{}: no job for scan {}", service_.name, scanIndex ) );
+    return WorkflowJobs::uploadStream( scanData, jobs_[scanIndex].scanUploadUrl );
 }
 
 MR::Expected<void> SegmentationApiWorkflow::startJobs( const StartParams& )
 {
-    for ( auto& job : jobs_ )
+    for ( const auto& job : jobs_ )
     {
-        auto req =
-            makeAuthorizedRequest( endpoint_ + "/" + job.id + "/start", timeout_, { { "Idempotency-Key", job.id } } );
-        Json::Value reqBody;
+        Json::Value body;
         if ( !occlusalModelId_.empty() )
-            reqBody["occlusalModelId"] = occlusalModelId_;
+            body["occlusalModelId"] = occlusalModelId_;
         if ( !cylindricalModelId_.empty() )
-            reqBody["cylindricalModelId"] = cylindricalModelId_;
-        reqBody["metadata"] = job.metadata;
-        req.request.setBody( serializeJson( reqBody ) );
-        Logs::Sensitive::info( "Request: startJobs(): {}", reqBody.toStyledString() );
-
-        auto resp = req.post();
-        Logs::Sensitive::info( "Response: startJobs(): {}", resp.toStyledString() );
-
-        if ( auto res = WebServices::parseResponseWithRequiredCode( resp ); !res )
-            return MR::unexpected( fmt::format( "Can't start segmentation job {}: {}", job.id, res.error() ) );
-
-        Logs::info( "{}: job {} started", clientName, job.id );
+            body["cylindricalModelId"] = cylindricalModelId_;
+        body["metadata"] = job.metadata;
+        if ( auto res = WorkflowJobs::startJob( service_, job.id, body ); !res )
+            return MR::unexpected( res.error() );
     }
     return {};
 }
@@ -150,152 +100,64 @@ MR::Expected<void> SegmentationApiWorkflow::startJobs( const StartParams& )
 MR::Expected<ISegmentationApiClient::StatusInfo> SegmentationApiWorkflow::fetchStatus()
 {
     StatusInfo out;
-    out.status = JobStatus::Completed;
+    out.status = WorkflowJobs::Status::Completed;
 
     for ( auto& job : jobs_ )
     {
         if ( job.completed )
             continue;
 
-        auto req = makeAuthorizedRequest( endpoint_ + "/" + job.id, timeout_ );
-        auto resp = req.get();
-        Logs::Sensitive::info( "Response: fetchStatus(): {}", resp.toStyledString() );
+        const auto state = WorkflowJobs::getJob( service_, job.id );
+        if ( !state )
+            return MR::unexpected( state.error() );
 
-        const auto respRes = WebServices::parseResponse( resp );
-        if ( !respRes )
-            return MR::unexpected(
-                fmt::format( "Segmentation job {} check status error: {}", job.id, respRes.error() ) );
-
-        const auto& respText = respRes.value();
-        const std::string statusStr = respText["status"].asString();
-        const auto status = magic_enum::enum_cast<JobStatus>( statusStr );
-        if ( !status )
-            return MR::unexpected( fmt::format( "Segmentation job {}: unknown status '{}'", job.id, statusStr ) );
-
-        if ( *status == JobStatus::Failed )
+        if ( state->status == WorkflowJobs::Status::Failed )
         {
-            out.status = JobStatus::Failed;
-            if ( respText["error"].isString() )
-                out.error = respText["error"].asString();
-            Logs::error( "{}: job {} failed: {}", clientName, job.id, out.error );
+            out.status = WorkflowJobs::Status::Failed;
+            out.error = state->error;
+            Logs::error( "{}: job {} failed: {}", service_.name, job.id, out.error );
             return out;
         }
-
-        if ( *status == JobStatus::Completed )
+        if ( state->status == WorkflowJobs::Status::Completed )
         {
-            job.outputs.clear();
-            for ( const auto& output : respText["output"] )
-            {
-                OutputFile file;
-                if ( output["name"].isString() )
-                    file.name = output["name"].asString();
-                if ( output["downloadUrl"].isString() )
-                    file.downloadUrl = output["downloadUrl"].asString();
-                Logs::info( "{}: job {} output: {}", clientName, job.id, file.name );
-                job.outputs.push_back( std::move( file ) );
-            }
+            for ( const auto& file : state->output )
+                Logs::info( "{}: job {} output: {}", service_.name, job.id, file.name );
+            job.outputs = state->output;
             job.completed = true;
             continue;
         }
-
-        out.status = *status;
+        out.status = state->status;
     }
     return out;
 }
 
 MR::Expected<ISegmentationApiClient::ResultFile> SegmentationApiWorkflow::downloadResult(
-    size_t scanIndex, std::ostream& output )
+    const size_t scanIndex, std::ostream& output )
 {
     if ( scanIndex >= jobs_.size() )
-        return MR::unexpected( fmt::format( "{}: no job for scan {}", clientName, scanIndex ) );
+        return MR::unexpected( fmt::format( "{}: no job for scan {}", service_.name, scanIndex ) );
     const auto& job = jobs_[scanIndex];
 
-    const OutputFile* result = nullptr;
-    for ( const auto& file : job.outputs )
-    {
-        if ( std::filesystem::path( file.name ).extension() == cResultExtension )
-        {
-            result = &file;
-            break;
-        }
-    }
-    if ( !result || result->downloadUrl.empty() )
-        return MR::unexpected( fmt::format( "{}: job {} has no {} result", clientName, job.id, cResultExtension ) );
+    const auto* result = WorkflowJobs::findOutput( job.outputs, sIsResult );
+    if ( !result )
+        return MR::unexpected( fmt::format( "{}: job {} has no {} result", service_.name, job.id, RESULT_EXTENSION ) );
 
-    if ( auto res = retrieveFile( result->downloadUrl, output ); !res )
+    if ( auto res = WorkflowJobs::downloadToStream( result->downloadUrl, output, service_.timeoutMs ); !res )
         return MR::unexpected( res.error() );
 
     if ( downloadDebugArtifacts_ )
     {
-        std::error_code ec;
-        auto debugFolder = std::filesystem::temp_directory_path( ec );
-        debugFolder /= fmt::format( "SmileInspectorSegmentation_{}", job.id );
-        std::filesystem::create_directories( debugFolder, ec );
-        for ( const auto& file : job.outputs )
-        {
-            if ( &file == result || file.downloadUrl.empty() )
-                continue;
-            const auto savePath = debugFolder / std::filesystem::path( file.name ).filename();
-            if ( auto res = WebServices::downloadFile( file.downloadUrl, savePath, {}, {}, timeout_ ) )
-            {
-                Logs::info( "{}: debug artifact saved: {}", clientName, PathUtils::pathToString( savePath ) );
-                debugArtifactsFolder_ = debugFolder;
-            }
-            else
-            {
-                Logs::error( "{}: failed to download debug artifact {}: {}", clientName, file.name, res.error() );
-            }
-        }
+        const auto folder = WorkflowJobs::debugFolder( "SmileInspectorSegmentation", job.id );
+        if ( WorkflowJobs::saveDebugOutputs( service_, job.outputs, result, folder ) )
+            debugArtifactsFolder_ = folder;
     }
 
     return ResultFile{ std::filesystem::path( result->name ).filename().string() };
 }
 
-MR::Expected<void> SegmentationApiWorkflow::retrieveFile( const std::string& downloadUrl, std::ostream& output ) const
+MR::Expected<std::vector<WorkflowJobs::ModelInfo>> SegmentationApiWorkflow::listModels()
 {
-    // [todo] remove intermediate file save when WebRequest will be able to expose direct STD streams support
-    const auto tmpFolder = MR::UniqueTemporaryFolder();
-    const std::filesystem::path savePath = tmpFolder / u8"download.tmp";
-
-    const auto resDownload = WebServices::downloadFile( downloadUrl, savePath, {}, {}, timeout_ );
-    if ( !resDownload )
-        return MR::unexpected( resDownload.error() );
-
-    std::ifstream tempFile( savePath, std::ios_base::binary | std::ios_base::in );
-    if ( !tempFile.good() )
-        return MR::unexpected( "retrieveFile is not good" );
-
-    output << tempFile.rdbuf();
-    output.flush();
-    return {};
-}
-
-MR::Expected<std::vector<SegmentationApiWorkflow::ModelInfo>> SegmentationApiWorkflow::listModels()
-{
-    auto req = makeAuthorizedRequest( segmentationEndpoint() + "/models", getWebJobsParams().timeout );
-    auto resp = req.get();
-
-    const auto respRes = WebServices::parseResponse( resp );
-    if ( !respRes )
-        return MR::unexpected( fmt::format( "Can't list segmentation models: {}", respRes.error() ) );
-
-    std::vector<ModelInfo> out;
-    for ( const auto& model : respRes.value()["models"] )
-    {
-        ModelInfo info;
-        if ( model["id"].isString() )
-            info.id = model["id"].asString();
-        if ( model["type"].isString() )
-            info.type = model["type"].asString();
-        if ( model["name"].isString() )
-            info.name = model["name"].asString();
-        if ( model["deprecated"].isBool() )
-            info.deprecated = model["deprecated"].asBool();
-        if ( model["default"].isBool() )
-            info.isDefault = model["default"].asBool();
-        out.push_back( std::move( info ) );
-    }
-    return out;
+    return WorkflowJobs::listModels( sSegmentationService( getWebJobsParams().timeout ) );
 }
 
 } // namespace WebServices

@@ -30,6 +30,9 @@
     <ClInclude Include="WebServices\WindowsRootCertificates.h">
       <Filter>WebServices</Filter>
     </ClInclude>
+    <ClInclude Include="WebServices\WorkflowJobs.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
     <ClInclude Include="WebServices\SegmentationApiClient.h">
       <Filter>WebServices</Filter>
     </ClInclude>
@@ -236,6 +239,9 @@
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\WindowsRootCertificates.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\WorkflowJobs.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\SegmentationApiClient.cpp">

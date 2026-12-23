@@ -34,9 +34,4 @@ struct FinalPosJob
 DATAMODELUTILS_API MR::Expected<Json::Value> runFinalPosJob(
     const FinalPosJob& job, const std::function<bool()>& keepGoing );
 
-// Waits @p duration in slices of @p slice, so cancel is not waited out; false once @p keepGoing says canceled
-DATAMODELUTILS_API bool waitCancelable(
-    const std::chrono::milliseconds duration, const std::chrono::milliseconds slice,
-    const std::function<bool()>& keepGoing );
-
 } // namespace WebServices
