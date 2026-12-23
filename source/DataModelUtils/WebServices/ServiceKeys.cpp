@@ -29,10 +29,11 @@ MR::Expected<ServiceKeys> requestServiceKeys()
     if ( !isWebConfigurationServiceEnabled() )
         return MR::unexpected( std::string( "the configuration service, the only source of the keys, is disabled" ) );
 
-    const Json::Value response =
-        makeAuthorizedRequest(
-            getEnvironment().webConfigurationServiceUrl + cServiceKeysPath, RequestSync::cDefaultTimeoutMs )
-            .get();
+    auto request = makeAuthorizedRequest(
+        getEnvironment().webConfigurationServiceUrl + cServiceKeysPath, RequestSync::cDefaultTimeoutMs );
+    if ( !request )
+        return MR::unexpected( fmt::format( "the configuration service was not asked for keys: {}", request.error() ) );
+    const Json::Value response = request->get();
     const int code = response["code"].asInt();
     if ( code != 200 )
     {

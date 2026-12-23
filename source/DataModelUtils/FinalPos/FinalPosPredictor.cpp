@@ -135,14 +135,16 @@ MR::Expected<std::string> sReadRequestBody(
     return body;
 }
 
-// POST /predict of @p body with session's token, as every request to services; without way it is sent
-MR::WebRequest sPredictRequest( const std::string& url, const int timeoutMs, const std::string& body )
+// POST /predict of @p body with session's token, as every request to services; no token - error, nothing sent
+MR::Expected<MR::WebRequest> sPredictRequest( const std::string& url, const int timeoutMs, const std::string& body )
 {
     auto req = WebServices::makeAuthorizedRequest( url, timeoutMs );
-    req.request.setMethod( MR::WebRequest::Method::Post );
-    req.request.setBody( body );
-    req.request.setLogName( "AI Final Position /predict" );
-    return std::move( req.request );
+    if ( !req )
+        return MR::unexpected( fmt::format( "AI Final Position: /predict not sent: {}", req.error() ) );
+    req->request.setMethod( MR::WebRequest::Method::Post );
+    req->request.setBody( body );
+    req->request.setLogName( "AI Final Position /predict" );
+    return std::move( req->request );
 }
 
 // Charge when asked, then POST /predict of @p body until answered, polling while it processes. Progress 0.25..0.95;
@@ -173,10 +175,13 @@ MR::Expected<Json::Value> sPostUntilAnswered(
         if ( !reportPollProgress() )
             return MR::unexpectedOperationCanceled();
 
+        auto predict = sPredictRequest( request.predictUrl, request.httpSessionTimeoutMs, body );
+        if ( !predict )
+            return MR::unexpected( predict.error() );
         // waited for on this task's thread: synchronous request would run as synchronous XHR on browser's thread
         // in wasm, deaf to Cancel, and hang for good when network drops
         const auto rawResp = WebServices::sendRequestAndWait(
-            sPredictRequest( request.predictUrl, request.httpSessionTimeoutMs, body ),
+            std::move( *predict ),
             { .timeoutMs = request.httpSessionTimeoutMs,
               .isCanceled = [&reportPollProgress] { return !reportPollProgress(); } } );
         if ( !reportPollProgress() )

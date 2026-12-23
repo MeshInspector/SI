@@ -135,11 +135,13 @@ MR::Expected<CreatedJob> createJob( const Service& service, const Json::Value& b
     if ( !idempotencyKey.empty() )
         headers["Idempotency-Key"] = idempotencyKey;
     auto req = makeAuthorizedRequest( service.url, service.timeoutMs, headers );
-    req.request.setBody( serializeJson( body ) );
-    req.request.setLogName( service.name + " job create" );
+    if ( !req )
+        return MR::unexpected( fmt::format( "{}: can't create job: {}", service.name, req.error() ) );
+    req->request.setBody( serializeJson( body ) );
+    req->request.setLogName( service.name + " job create" );
     Logs::Sensitive::info( "{}: create job: {}", service.name, body.toStyledString() );
 
-    const auto response = req.post();
+    const auto response = req->post();
     Logs::Sensitive::info( "{}: create job answer: {}", service.name, response.toStyledString() );
     auto created = sPayload( response, cCreatedCodes ).and_then( parseCreatedJob );
     if ( !created )
@@ -152,11 +154,13 @@ MR::Expected<void> startJob( const Service& service, const std::string& jobId, c
 {
     auto req = makeAuthorizedRequest(
         service.url + "/" + jobId + "/start", service.timeoutMs, { { "Idempotency-Key", jobId } } );
-    req.request.setBody( serializeJson( body ) );
-    req.request.setLogName( service.name + " job start" );
+    if ( !req )
+        return MR::unexpected( fmt::format( "{}: can't start job {}: {}", service.name, jobId, req.error() ) );
+    req->request.setBody( serializeJson( body ) );
+    req->request.setLogName( service.name + " job start" );
     Logs::Sensitive::info( "{}: start job {}: {}", service.name, jobId, body.toStyledString() );
 
-    const auto response = req.post();
+    const auto response = req->post();
     Logs::Sensitive::info( "{}: start job answer: {}", service.name, response.toStyledString() );
     if ( auto res = parseResponseWithRequiredCode( response ); !res )
         return MR::unexpected( fmt::format( "{}: can't start job {}: {}", service.name, jobId, res.error() ) );
@@ -167,8 +171,10 @@ MR::Expected<void> startJob( const Service& service, const std::string& jobId, c
 MR::Expected<Job> getJob( const Service& service, const std::string& jobId )
 {
     auto req = makeAuthorizedRequest( service.url + "/" + jobId, service.timeoutMs );
-    req.request.setLogName( service.name + " job read" );
-    const auto response = req.get();
+    if ( !req )
+        return MR::unexpected( fmt::format( "{}: can't read job {}: {}", service.name, jobId, req.error() ) );
+    req->request.setLogName( service.name + " job read" );
+    const auto response = req->get();
     Logs::Sensitive::info( "{}: job {} answer: {}", service.name, jobId, response.toStyledString() );
 
     auto job = parseResponsePayloadWithRequiredCode( response ).and_then( parseJob );
@@ -181,8 +187,10 @@ MR::Expected<Job> getJob( const Service& service, const std::string& jobId )
 MR::Expected<std::vector<ModelInfo>> listModels( const Service& service )
 {
     auto req = makeAuthorizedRequest( service.url + "/models", service.timeoutMs );
-    req.request.setLogName( service.name + " models" );
-    auto models = parseResponsePayloadWithRequiredCode( req.get() ).and_then( parseModels );
+    if ( !req )
+        return MR::unexpected( fmt::format( "{}: can't list models: {}", service.name, req.error() ) );
+    req->request.setLogName( service.name + " models" );
+    auto models = parseResponsePayloadWithRequiredCode( req->get() ).and_then( parseModels );
     if ( !models )
         return MR::unexpected( fmt::format( "{}: can't list models: {}", service.name, models.error() ) );
     return models;
