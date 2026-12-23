@@ -5,6 +5,7 @@
 #include "CaseManagementOpenCase.h"
 #include "CaseManagementStatus.h"
 #include "i18n.h"
+#include "MainThread.h"
 #include "RecognizeFiles.h"
 
 #include "DataModel/TreatmentPlanStrategy.h"
@@ -380,8 +381,8 @@ void collectJawScansCandidatesFilesOnServer(
 }
 
 MR::Expected<void> createCaseFromScansOnServerSync(
-    const NewCaseFromScansOnServerParams& params, const Threading::MainThread& mainThread,
-    const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
+    const NewCaseFromScansOnServerParams& params, const OnProgressStage& onStage,
+    const MR::ProgressCallback& progressCb )
 {
     const auto folder = MR::UniqueTemporaryFolder();
     const auto scans = sDownloadAndPrepareScans( params, folder, onStage, progressCb );
@@ -390,17 +391,16 @@ MR::Expected<void> createCaseFromScansOnServerSync(
 
     const auto links = getApplicationLinksSync( params.caseInfo.code );
     MR::Expected<void> made;
-    mainThread.runAndWait( [&made, &params, &scans, &links]()
-                           { made = sMakeCaseOfScansOnServer( params, *scans, links ); } );
+    Threading::MainThread::runAndWait( [&made, &params, &scans, &links]()
+                                       { made = sMakeCaseOfScansOnServer( params, *scans, links ); } );
     return made;
 }
 
 MR::Expected<void> openNewCaseFromScansOnServerSync(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType,
-    const Threading::MainThread& mainThread, const OnProgressStage& onStage, const MR::ProgressCallback& progressCb )
+    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType, const OnProgressStage& onStage,
+    const MR::ProgressCallback& progressCb )
 {
-    return createCaseFromScansOnServerSync(
-        sRecognizedScansOnServer( caseInfo, caseType ), mainThread, onStage, progressCb );
+    return createCaseFromScansOnServerSync( sRecognizedScansOnServer( caseInfo, caseType ), onStage, progressCb );
 }
 
 } // namespace CaseManagement

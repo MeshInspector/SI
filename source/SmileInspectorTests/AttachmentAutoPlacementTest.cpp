@@ -1,8 +1,6 @@
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagementOpenCase.h"
 #include "DataModelUtils/LibrariesAttachmentsManager.h"
-#include "DataModelUtils/MainThread.h"
-#include "DataModelUtils/Threading.h"
 #include "DataModelUtils/Workflow/WorkflowStepAttachments.h"
 
 #include "DentalGeometry/AttachmentPlacement.h"
@@ -216,8 +214,6 @@ class AttachmentAutoPlacementOnCase : public ::testing::Test
 protected:
     static void SetUpTestSuite()
     {
-        // no viewer and no loop of it: this thread is main one, as console has it
-        Threading::setMainThreadWithoutLoop();
         Application::setType( Utils::CaseType::Orthodontical );
         Application::createAppFolders();
     }
@@ -236,8 +232,7 @@ protected:
         const auto casePath = sCheckout() / "test_suite" / "cases" / "Before_Staging.zip";
         ASSERT_TRUE( std::filesystem::is_regular_file( casePath ) ) << casePath;
         const auto loaded = CaseManagement::loadCaseSync(
-            std::filesystem::absolute( casePath ), DataModel::CaseFileType::Default, /*openCaseLocally=*/true,
-            Threading::MainThread::inPlace() );
+            std::filesystem::absolute( casePath ), DataModel::CaseFileType::Default, /*openCaseLocally=*/true );
         ASSERT_TRUE( loaded ) << loaded.error();
         jawPair_ = DataModel::getJawPairCount() > 0 ? DataModel::getJawPair( 0 ) : nullptr;
         ASSERT_TRUE( jawPair_ );
@@ -250,7 +245,7 @@ protected:
     void TearDown() override
     {
         jawPair_.reset();
-        CaseManagement::closeCaseSync( false, {}, Threading::MainThread::inPlace() );
+        CaseManagement::closeCaseSync( false, {} );
     }
 
     std::vector<ToothPlan> plan_() const

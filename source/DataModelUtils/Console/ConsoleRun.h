@@ -7,7 +7,6 @@
 #include "ConsoleScenario.h"
 #include "ConsoleTask.h"
 
-#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "MRMesh/MRExpected.h"
@@ -63,8 +62,6 @@ struct RunArgs
 // What application running scenario gives it
 struct RunHost
 {
-    // where results of workers come back to
-    Threading::MainThread mainThread;
     // Asked once before scene of run is drawn - workflow steps, screenshots - which starts when @p next is called;
     // empty - it starts at once
     std::function<void( std::function<void()> next )> beforeWorkflow;

@@ -575,7 +575,6 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
 
     // the files of the look are registered before the sync starts
     Application::startServices(
-        Threading::MainThread::viewer(),
         { .beforeSync = []()
           {
               if ( auto* preloadPlugin = PreloadPlugin::instance() )

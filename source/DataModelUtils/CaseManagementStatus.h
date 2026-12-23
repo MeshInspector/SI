@@ -1,8 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
-
 #include "Utils/CaseType.h"
 
 #include <functional>
@@ -33,11 +31,11 @@ DATAMODELUTILS_API bool isNewCase( const std::optional<std::string>& status );
 DATAMODELUTILS_API std::string getCaseStatusApprovalAsString( const CaseStatusApproval caseStatus );
 DATAMODELUTILS_API CaseStatusApproval getCaseStatusApprovalByString( const std::string& caseStatus );
 // Worker: hands opened CMS case back - charges export billed as @p billedAs (none without it), saves case to CMS,
-// sets it @p status, with @p unlock unlocks it; failed charge keeps it locked for retry. Case is read through @p
-// mainThread.
+// sets it @p status, with @p unlock unlocks it; failed charge keeps it locked for retry. Case is read on main
+// thread.
 // @p updatePermissions asks permissions again after charge - for whoever goes on working, not console that exits
 DATAMODELUTILS_API MR::Expected<void> completeCaseInCmsSync(
     const std::optional<Utils::CaseType> billedAs, const CaseStatus status, const bool unlock,
-    const bool updatePermissions, const Threading::MainThread& mainThread );
+    const bool updatePermissions );
 
 } // namespace CaseManagement

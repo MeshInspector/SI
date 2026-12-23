@@ -1,3 +1,5 @@
+#include "TestMainLoop.h"
+
 #include <gtest/gtest.h>
 
 #define MLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS 1
@@ -14,6 +16,9 @@ int main( int argc, char** argv )
     SI::loadDataModelUtilsDll();
     SI::loadDentalGeometryDll();
     SI::loadUtilsDll();
+
+    // this thread is main one: before anything is posted to it
+    Threading::installMainLoop( testMainLoop() );
 
     // Override any config field from the command line via -config.<dotted.key> <value>,
     // or load an extra config file via -config.file <path>. Examples:

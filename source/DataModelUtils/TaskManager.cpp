@@ -1,5 +1,6 @@
 #include "TaskManager.h"
 
+#include "MainThread.h"
 #include "Threading.h"
 
 #include "Utils/FatalErrors.h"
@@ -30,11 +31,6 @@ TaskManager& TaskManager::instance()
 {
     static TaskManager manager;
     return manager;
-}
-
-void TaskManager::setMainThread( const Threading::MainThread& mainThread )
-{
-    mainThread_ = mainThread;
 }
 
 void TaskManager::ITask::stop()
@@ -296,7 +292,7 @@ bool TaskManager::runTask_()
                 if ( Threading::isSingleThread() )
                     finish();
                 else
-                    Threading::runInBackgroundImpl( mainThread_, std::move( finish ) );
+                    Threading::runInBackgroundImpl( std::move( finish ) );
             } );
         return true;
     }
@@ -333,7 +329,7 @@ void TaskManager::finishTask_( Task task, MR::Expected<std::shared_ptr<ITaskResu
             // command wakes the viewer to show the list. Only an asynchronous one of the single threaded build ends in
             // the frame of its answer; the multithreaded build hands that end to a worker after the frame
             if ( !task.task->runsAsync() || !Threading::isSingleThread() )
-                mainThread_.post( []() {} );
+                Threading::MainThread::post( []() {} );
         }
     }
 
@@ -358,7 +354,7 @@ void TaskManager::finishTask_( Task task, MR::Expected<std::shared_ptr<ITaskResu
         if ( task.task->countAttemptsAfterFail >= 0 )
         {
             // try download file again
-            mainThread_.post( [this, repeatTask = task.task]() { addTask( repeatTask ); } );
+            Threading::MainThread::post( [this, repeatTask = task.task]() { addTask( repeatTask ); } );
         }
         else if ( task.task->onErrorAfterAllAttempts )
         {

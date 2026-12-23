@@ -64,7 +64,7 @@ void sAnswerLater( std::function<void( const Json::Value& response )> onResponse
 {
     if ( !onResponse )
         return;
-    Threading::MainThread::viewer().postOwn(
+    Threading::MainThread::postOwn(
         [onResponse = std::move( onResponse ), response = std::move( response )]()
         {
             if ( !Threading::stopRequested() )
@@ -79,7 +79,7 @@ std::shared_ptr<std::atomic<bool>> sPingMainLoop()
 {
     Threading::notifyOwnEvent();
     auto done = std::make_shared<std::atomic<bool>>( false );
-    Threading::MainThread::viewer().post( [done] { *done = true; } );
+    Threading::MainThread::post( [done] { *done = true; } );
     return done;
 }
 #endif
@@ -101,7 +101,7 @@ WebRequestFuture::WebRequestFuture( MR::WebRequest request, const bool wakeViewe
             // this callback may be run after processing other events
             // to be sure that all handlers will receive the result, post one more event
             if ( wakeViewer )
-                Threading::MainThread::viewer().wake();
+                Threading::MainThread::wake();
         } );
 }
 
@@ -131,7 +131,7 @@ Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSetting
 #ifdef __EMSCRIPTEN__
     // A response comes back through the command loop, and only an event loop reads it over and over:
     // without one a wait here would end on the deadline and on nothing else
-    const bool loopLaunched = Threading::MainThread::viewer().isLoopRunning();
+    const bool loopLaunched = Threading::MainThread::isLoopRunning();
     if ( loopLaunched && !Threading::isMainThread() )
     {
         auto transferStarted = std::make_shared<std::atomic<bool>>( false );
@@ -194,7 +194,7 @@ Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSetting
                     ++pingsDone;
                 }
                 // second ping has run with no response before it, or no loop is left to run one
-                if ( pingsDone == 2 || !Threading::MainThread::viewer().isLoopRunning() )
+                if ( pingsDone == 2 || !Threading::MainThread::isLoopRunning() )
                 {
                     *waiting = false;
                     return sGivenUpResponse( _tr( "The request got no response, the browser may have blocked it" ) );
@@ -212,7 +212,7 @@ Json::Value sendRequestAndWait( MR::WebRequest request, const RequestWaitSetting
 #else
     // synchronous here as everywhere off wasm, and right on a worker or in a console; on the main thread of a window it
     // holds the window still till the answer - said, so that the log shows what is left to move off it
-    if ( Threading::MainThread::viewer().drawsWindow() && Threading::isMainThread() )
+    if ( Threading::MainThread::drawsWindow() && Threading::isMainThread() )
         Logs::warn( "sendRequestAndWait on the main thread of the window: it stands still till the response" );
 #endif
 
@@ -269,7 +269,6 @@ void sendRequestWithoutWaiting(
 #else
     const bool wakeViewer = settings.wakeViewer;
     Threading::runInBackground(
-        Threading::MainThread::viewer(),
         [makeRequest = std::move( makeRequest ), settings = std::move( settings ), wakeViewer]()
         {
             auto response = [&]() -> Json::Value

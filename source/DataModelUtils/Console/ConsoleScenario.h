@@ -6,7 +6,6 @@
 
 #include "ConsoleTask.h"
 
-#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "MRMesh/MRExpected.h"
@@ -148,9 +147,6 @@ public:
 
     /// @p next once host is ready for scene to be drawn - application lets its window settle; at once without window
     virtual void afterHostSettles( std::function<void()> next ) = 0;
-
-    /// Main thread of run: results of workers come back to it
-    virtual const Threading::MainThread& mainThread() const = 0;
 
     /// report.json of run, written when it ends; scenario adds its own fields
     virtual Report& report() = 0;

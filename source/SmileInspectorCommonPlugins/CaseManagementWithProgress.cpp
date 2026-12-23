@@ -7,6 +7,7 @@
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CasePrefetch.h"
 #include "DataModelUtils/i18n.h"
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
 
 #include "Utils/FatalErrors.h"
@@ -252,8 +253,8 @@ void restoreCaseFromBackupWithProgress(
         [folder, card, cloneAfterOpen, onDone = std::move( onDone )]() -> std::function<void()>
         {
             ProgressBarStages stages;
-            auto restored = restoreCaseFromBackupSync(
-                folder, card, cloneAfterOpen, Threading::MainThread::viewer(), stages.onStage(), stages.progress() );
+            auto restored =
+                restoreCaseFromBackupSync( folder, card, cloneAfterOpen, stages.onStage(), stages.progress() );
             return [onDone, restored = std::move( restored )]()
             {
                 if ( onDone )
@@ -273,7 +274,7 @@ void closeCaseWithProgress(
             // a case half closed is not to be had: no Cancel
             ProgressBarStages stages;
             stages.onStage()( { .name = _t( "Close Case" ), .cancelable = false } );
-            closeCaseSync( unlockAfterClose, setCaseStatus, Threading::MainThread::viewer() );
+            closeCaseSync( unlockAfterClose, setCaseStatus );
             return onDone;
         } );
 }
@@ -362,7 +363,6 @@ void saveAndCloseCaseWithProgress(
          onSaveError = std::move( onSaveError ), beforeClose = std::move( beforeClose )]() -> std::function<void()>
         {
             ProgressBarStages stages;
-            const auto mainThread = Threading::MainThread::viewer();
             // the save takes nearly all of the bar, the close its end
             if ( const auto saved =
                      saveCaseSync( params, stages.onStage(), MR::subprogress( stages.progress(), 0.f, .95f ) );
@@ -376,7 +376,7 @@ void saveAndCloseCaseWithProgress(
             }
             // heard as after a save of its own - autosave lets its copy go - and before the case goes; then what the
             // caller puts between the save and the close
-            mainThread.runAndWait(
+            Threading::MainThread::runAndWait(
                 [&beforeClose]()
                 {
                     DataModel::Case::instance().setLastSavedTime( std::chrono::system_clock::now() );
@@ -386,7 +386,7 @@ void saveAndCloseCaseWithProgress(
                 } );
             // a case half closed is not to be had: no Cancel from here on
             stages.onStage()( { .name = _t( "Close Case" ), .cancelable = false } );
-            closeCaseSync( unlockAfterClose, setCaseStatus, mainThread );
+            closeCaseSync( unlockAfterClose, setCaseStatus );
             (void)MR::reportProgress( stages.progress(), 1.f );
             return onClosed;
         } );
@@ -401,8 +401,8 @@ void openCaseLocalWithProgress(
         [path, callbackSuccess, callbackError, sendCaseOpened]() -> std::function<void()>
         {
             const auto opened = openCaseSync(
-                path, DataModel::CaseFileType::Default, /*openCaseLocally=*/true, Threading::MainThread::viewer(),
-                sendCaseOpened, MR::ProgressBar::callBackSetProgress );
+                path, DataModel::CaseFileType::Default, /*openCaseLocally=*/true, sendCaseOpened,
+                MR::ProgressBar::callBackSetProgress );
             return [opened, callbackSuccess, callbackError]()
             {
                 if ( opened )
@@ -436,7 +436,7 @@ void openCaseFromServerWithProgress(
                 const auto open = [onDone, stages]( const OpenCaseFromServerParams& withPrefetched )
                 {
                     openCaseFromServerAsync(
-                        withPrefetched, Threading::MainThread::viewer(),
+                        withPrefetched,
                         [onDone, stages]( const MR::Expected<std::string>& opened )
                         {
                             stages.reset();
@@ -470,8 +470,7 @@ void openCaseFromServerWithProgress(
                 // the stages end with this task, and the fetching has ended already
                 prefetch->setProgressCallback( {} );
             }
-            const auto fromServer = openCaseFromServerSync(
-                withPrefetched, Threading::MainThread::viewer(), stages.onStage(), stages.progress() );
+            const auto fromServer = openCaseFromServerSync( withPrefetched, stages.onStage(), stages.progress() );
             const MR::Expected<std::string> opened =
                 fromServer ? MR::Expected<std::string>( fromServer->warning ) : MR::unexpected( fromServer.error() );
             return [onDone, opened]()
@@ -491,8 +490,8 @@ void openNewCaseFromScansOnServerWithProgress(
         [caseInfo, caseType, onDone]() -> std::function<void()>
         {
             ProgressBarStages stages;
-            const auto made = openNewCaseFromScansOnServerSync(
-                caseInfo, caseType, Threading::MainThread::viewer(), stages.onStage(), stages.progress() );
+            const auto made =
+                openNewCaseFromScansOnServerSync( caseInfo, caseType, stages.onStage(), stages.progress() );
             const MR::Expected<std::string> done =
                 made ? MR::Expected<std::string>( std::string{} ) : MR::unexpected( made.error() );
             return [onDone, done]()
@@ -591,8 +590,7 @@ void importRevisionWithProgress(
         _tr( "Import Revision" ),
         [desc, onDone]() -> std::function<void()>
         {
-            const auto imported =
-                importRevisionSync( desc, Threading::MainThread::viewer(), MR::ProgressBar::callBackSetProgress );
+            const auto imported = importRevisionSync( desc, MR::ProgressBar::callBackSetProgress );
             return [onDone, imported]()
             {
                 onDone( imported );
@@ -734,7 +732,7 @@ void mergeRevisionsWithProgress(
             ProgressBarStages stages;
             mergeRevisionsSync(
                 revisionsFiles, lockRevision, revisionsSummaryJson, /*downloadedAhead=*/{}, saveCaseAfterMerge,
-                cloneAfterOpen, Threading::MainThread::viewer(), stages.onStage(), stages.progress() );
+                cloneAfterOpen, stages.onStage(), stages.progress() );
             return callbackAfter;
         } );
 }

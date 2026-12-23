@@ -1,6 +1,7 @@
 #include "RunScenarioMode.h"
 
 #include "DataModelUtils/Console/ConsoleScenario.h"
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
 #ifdef _WIN32
@@ -12,8 +13,8 @@
 namespace
 {
 
-// Signs in and takes configuration of account on @p loop, then starts run of @p request; @p started is set then
-void sStartWithAccount( ConsoleTask::RunRequest& request, ConsoleTask::Loop& loop, bool& started )
+// Signs in and takes configuration of account, then starts run of @p request; @p started is set then
+void sStartWithAccount( ConsoleTask::RunRequest& request, bool& started )
 {
     // configuration applied once scenario started: late failure of file ends nothing
     const auto onRequiredFailed = [&started]( const std::string& error )
@@ -22,9 +23,8 @@ void sStartWithAccount( ConsoleTask::RunRequest& request, ConsoleTask::Loop& loo
             ConsoleTask::endRun(
                 ConsoleTask::ExitCode::Failure, "the configuration of the account could not be fetched: " + error );
     };
-    ConsoleTask::startSignInWithConfiguration( request.session, loop, onRequiredFailed );
+    ConsoleTask::startSignInWithConfiguration( request.session, onRequiredFailed );
     ConsoleTask::whenAccountReady(
-        loop.mainThread(),
         [&started, &request]()
         {
             if ( ConsoleTask::runExitCode() )
@@ -45,14 +45,14 @@ ConsoleTask::ExitCode runScenario( ConsoleTask::RunRequest request, ConsoleTask:
     // steps below plugins; application registers them at its start
     Workflow::registerDefaultSteps();
     // no window to settle; code is kept by run, loop below ends on it
-    ConsoleTask::setRunHost( { .mainThread = loop.mainThread(), .exit = []( const ConsoleTask::ExitCode ) {} } );
+    ConsoleTask::setRunHost( { .exit = []( const ConsoleTask::ExitCode ) {} } );
 
     const bool signIn = !request.noSignIn;
     bool started = false;
     if ( signIn )
-        sStartWithAccount( request, loop, started );
+        sStartWithAccount( request, started );
     else
-        loop.mainThread().post( [&request]() { ConsoleTask::startRun( std::move( request ) ); } );
+        Threading::MainThread::post( [&request]() { ConsoleTask::startRun( std::move( request ) ); } );
     (void)loop.runUntil( []() { return ConsoleTask::runExitCode().has_value(); } );
     const auto code = *ConsoleTask::runExitCode();
     if ( ConsoleTask::runLeftHungWork() )

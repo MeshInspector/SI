@@ -39,7 +39,7 @@ public:
         progressCheck_.start(
             [this]()
             {
-                ctx_->mainThread().post( [this]() { checkProgress_(); } );
+                Threading::MainThread::post( [this]() { checkProgress_(); } );
                 return true;
             },
             cProgressCheckPeriodMs );
@@ -97,7 +97,7 @@ private:
         const auto metadata =
             std::dynamic_pointer_cast<DataModel::CaseMetadata>( DataModel::Case::instance().getCaseMetadata().clone() );
         Threading::runInBackground(
-            ctx_->mainThread(), [metadata]() { return WebServices::createCase( *metadata ); },
+            [metadata]() { return WebServices::createCase( *metadata ); },
             [this]( const MR::Expected<WebServices::CaseDataResult>& created ) { uploadCase_( created ); } );
     }
 
@@ -127,7 +127,6 @@ private:
         theCase.setCaseStatus( inProgress );
         const bool preview = CaseManagement::isSaveViewerPreviewFileEveryCaseSaving();
         Threading::runInBackground(
-            ctx_->mainThread(),
             [preview, cloudId, inProgress]() -> MR::Expected<void>
             {
                 // record is made: failed upload leaves it empty IN_PROGRESS, no CMS delete to roll it back

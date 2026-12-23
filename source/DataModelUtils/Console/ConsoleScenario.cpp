@@ -3,6 +3,7 @@
 
 #include "ConsoleScenario.h"
 
+#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 
 #include "DataModel/JawPair.h"
@@ -133,7 +134,7 @@ private:
         ++( outcome == ConsoleTask::CaseOutcome::Ok            ? tally_.ok
                 : outcome == ConsoleTask::CaseOutcome::Skipped ? tally_.skipped
                                                                : tally_.failed );
-        ctx_.closeCase( [self = shared_from_this()]() { self->ctx_.mainThread().post( [self]() { self->next(); } ); } );
+        ctx_.closeCase( [self = shared_from_this()]() { Threading::MainThread::post( [self]() { self->next(); } ); } );
     }
 
     ConsoleTask::ConsoleScenarioContext& ctx_;

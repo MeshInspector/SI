@@ -7,11 +7,6 @@
 #include <functional>
 #include <string>
 
-namespace Threading
-{
-class MainThread;
-} // namespace Threading
-
 // Which of our applications is running, and the folders it scratches in. It lives here rather than in
 // Utils, which is a general purpose library with no business knowing that a product called OraCAD
 // exists; everything below this layer is written the same way whichever application links it.
@@ -48,16 +43,15 @@ struct StartHooks
     std::function<void()> beforeSignIn;
 };
 // The start every application does once before its work: what TaskManager, the libraries and the configuration fetch,
-// the web logs and the sign-in come back to @p mainThread; the account's configuration is listened for, then the
+// the web logs and the sign-in come back to the main thread; the account's configuration is listened for, then the
 // sign-in starts - with the session handed over (WebServices::setStartupSession), if any. The data folder is mounted
 // by the caller, whose loop tells when it is synchronized
-DATAMODELUTILS_API void startServices( const Threading::MainThread& mainThread, const StartHooks& hooks = {} );
+DATAMODELUTILS_API void startServices( const StartHooks& hooks = {} );
 
-// Calls onReady once on mainThread when application is initialized and extraReady, if given, holds; checked once a
+// Calls onReady once on main thread when application is initialized and extraReady, if given, holds; checked once a
 // second by timer. onWaiting is called on each check before that, false ends wait. One wait per process
 DATAMODELUTILS_API void whenInitialized(
-    const Threading::MainThread& mainThread, std::function<void()> onReady, std::function<bool()> onWaiting = {},
-    std::function<bool()> extraReady = {} );
+    std::function<void()> onReady, std::function<bool()> onWaiting = {}, std::function<bool()> extraReady = {} );
 
 // A viewer is a build, not a mode the application is put into, so which one this is settles while it is
 // compiled: VIEWER_ONLY marks both viewers and PATIENT_VIEWER tells one of them apart. Asking the two for

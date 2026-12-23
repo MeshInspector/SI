@@ -1,8 +1,6 @@
 #pragma once
 #include "../exports.h"
 
-#include "../MainThread.h"
-
 #include "Utils/PlatformDepended.h"
 
 #include <atomic>
@@ -83,10 +81,6 @@ public:
     ~WebAuthorization();
 
     DATAMODELUTILS_API static WebAuthorization& instance();
-
-    // Where Authorized and AuthorizationNetworkError are told: the viewer's loop by default. Set before authorization
-    // starts, as the other services take theirs; a console waits for neither event and leaves the default
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
 
     DATAMODELUTILS_API bool isAuthorized() const;
     DATAMODELUTILS_API MR::Expected<void> authorize( const bool spawnBrowser = false, const bool force = false );
@@ -235,7 +229,7 @@ private:
     MR::Expected<std::string> acceptSignInTokens_(
         const std::string& email, const std::string& refreshToken, const SignInTokens& tokens );
     // the permissions asked for after it, if the session still holds @p refreshToken: taken, or the session's previous
-    // ones kept - without any the sign-in fails; Authorized posted to mainThread_
+    // ones kept - without any the sign-in fails; Authorized posted to the main thread
     MR::Expected<void> takeSignInPermissions_(
         const std::string& refreshToken, const MR::Expected<void>& requested, Permissions permissions );
     // the permissions an update asked for with @p refreshToken, taken under mutex_ if the session still holds it;
@@ -307,8 +301,6 @@ private:
     std::string savedLogin_;
     // mutex_
     std::string startupSessionError_;
-    // the viewer's loop till an application says otherwise: what every application had before setMainThread
-    Threading::MainThread mainThread_ = Threading::MainThread::viewer();
     mutable std::shared_mutex mutex_;
 
     Utils::Platform::TaskLoop asyncAuthorizationTask_;

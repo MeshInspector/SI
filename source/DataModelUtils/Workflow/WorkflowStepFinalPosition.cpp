@@ -97,7 +97,6 @@ void Step::runHeadless(
         { .predictFromCurrent =
               MLHelpers::getConfig<bool, "technical.FinalPosPlugin.AIPrediction.doPredictFromCurrentToothPosition">(),
           .chargeMeteredAction = run.chargeMeteredAction && DataModel::Case::instance().isFromCMS() },
-        run.mainThread,
         [this, jawPair, progressHolder, onDone = std::move( onDone )]( MR::Expected<void> result )
         {
             // a walk asking again would predict and charge again
@@ -117,7 +116,7 @@ void Step::runHeadless(
 
 void predictAndApply(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPos::PredictionOptions& options,
-    const Threading::MainThread& mainThread, std::function<void( MR::Expected<void> )> onDone )
+    std::function<void( MR::Expected<void> )> onDone )
 {
     const DentalBitset region = DataModel::getTeethIdsMovableInFinePos( jawPair );
     auto request = FinalPos::makePredictionRequest( jawPair, region, options );
@@ -148,7 +147,7 @@ void predictAndApply(
     };
 
     Threading::runInBackground(
-        mainThread, [request = std::move( *request ), progressCb = Threading::stoppable( {} )]()
+        [request = std::move( *request ), progressCb = Threading::stoppable( {} )]()
         { return FinalPos::predict( request, progressCb ); }, std::move( finish ) );
 }
 

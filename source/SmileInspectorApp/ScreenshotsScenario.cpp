@@ -7,6 +7,8 @@
 
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
+#include "DataModelUtils/MainThread.h"
+
 #include "Utils/TaskLoopTimer.h"
 
 #include "MRViewer/MRViewportGlobalBasis.h"
@@ -104,7 +106,7 @@ public:
         progressCheck_.start(
             [this]()
             {
-                ctx_->mainThread().post( [this]() { checkProgress_(); } );
+                Threading::MainThread::post( [this]() { checkProgress_(); } );
                 return true;
             },
             cProgressCheckPeriodMs );
@@ -163,7 +165,7 @@ private:
             return endCase_( ConsoleTask::CaseOutcome::Failed );
         }
         // twice: what CaseOpened handlers post runs before capture
-        ctx_->mainThread().post( [this]() { ctx_->mainThread().post( [this]() { capture_(); } ); } );
+        Threading::MainThread::post( [this]() { Threading::MainThread::post( [this]() { capture_(); } ); } );
     }
 
     void capture_()

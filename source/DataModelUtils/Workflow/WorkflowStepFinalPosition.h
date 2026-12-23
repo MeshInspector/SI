@@ -40,6 +40,6 @@ private:
 // main thread; @p onDone there, with error or cancel if any. No history, no progress bar
 DATAMODELUTILS_API void predictAndApply(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const FinalPos::PredictionOptions& options,
-    const Threading::MainThread& mainThread, std::function<void( MR::Expected<void> )> onDone );
+    std::function<void( MR::Expected<void> )> onDone );
 
 } // namespace Workflow::FinalPosition

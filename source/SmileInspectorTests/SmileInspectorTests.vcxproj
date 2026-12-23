@@ -175,6 +175,7 @@
     <ClCompile Include="ZeroStageBuilderTest.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="TestMainLoop.h" />
     <ClInclude Include="XfTestAssertions.h" />
   </ItemGroup>
   <ItemGroup>

@@ -1,6 +1,7 @@
 #include "WorkflowStepArticulation.h"
 
 #include "../DataModelCheckers.h"
+#include "../MainThread.h"
 #include "../WebServices/ArticulationProcessor.h"
 #include "../WebServices/CMSCommunication.h"
 #include "WorkflowAvailability.h"
@@ -155,7 +156,7 @@ void Step::runHeadless(
     };
 
     Threading::runInBackground(
-        run.mainThread, [jawPair, request]() { return runAiArticulation( jawPair, request ); },
+        [jawPair, request]() { return runAiArticulation( jawPair, request ); },
         [progressHolder, finish = std::move( finish )]( const AiArticulationResult& result ) { finish( result ); } );
 }
 

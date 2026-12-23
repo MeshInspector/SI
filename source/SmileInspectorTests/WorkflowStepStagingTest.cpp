@@ -1,6 +1,7 @@
-#include "DataModelUtils/Workflow/WorkflowStepStaging.h"
+#include "TestMainLoop.h"
 
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
+#include "DataModelUtils/Workflow/WorkflowStepStaging.h"
 
 #include "DataModel/CaseObjects.h"
 #include "DataModel/DataModelUtils.h"
@@ -198,7 +199,6 @@ TEST( StagingStep, HeadlessRunStagesPair )
     Workflow::Staging::Step step;
     ASSERT_TRUE( step.hasWork( jawPair ).hasWork );
 
-    // main thread left in place: whole run is over as runHeadless returns
     bool done = false;
     step.runHeadless(
         jawPair, {},
@@ -207,6 +207,10 @@ TEST( StagingStep, HeadlessRunStagesPair )
             EXPECT_TRUE( result );
             done = true;
         } );
+    // scene is changed later, on main thread
+    EXPECT_FALSE( done );
+    EXPECT_TRUE( step.isInProgress() );
+    drainTestMainLoop();
 
     EXPECT_TRUE( done );
     EXPECT_FALSE( step.isInProgress() );
