@@ -109,6 +109,20 @@ jobs:
       app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
     secrets: inherit
 
+  # dev is analyzed weekly by security-analysis.yml itself
+  security-analysis:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') && needs.setenv.outputs.upload_artifacts == 'true' && (needs.setenv.outputs.environment == 'production' || needs.setenv.outputs.environment == 'next') }}
+    needs:
+      - setenv
+      - versioning-and-release-url
+    permissions:
+      contents: write # the upload to the release
+    uses: ./.github/workflows/security-analysis.yml
+    with:
+      environment: ${{ needs.setenv.outputs.environment }}
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+    secrets: inherit
+
   mac-build-and-test:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-build') }}
     needs:

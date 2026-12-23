@@ -1,18 +1,371 @@
 name: Security analysis
 
-# A placeholder, so that the workflow is known on main: GitHub starts a workflow by hand only when its file is on
-# the default branch, and then runs the file of the branch it is started from. The analysis itself comes with
-# https://github.com/MeshInspector/SI/pull/24, which replaces this file.
+# MSVC static analysis (scripts/run_msvc_analyze.ps1) of a commit. The report goes to the commit's draft release as
+# StaticAnalysis_<version>.zip and to Confluence (scripts/devops/confluence_sast_report.py): Security Reports / SAST /
+# Release SAST for production and next, Dev SAST for the rest.
+#
+# Runs weekly on main (dev), by hand, and from entrypoint.yml for production and next builds.
 
 on:
+  schedule:
+    - cron: '0 1 * * 1' # Mondays, 01:00 UTC
+
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment whose draft release gets the report
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - production
+          - next
+        default: dev
+      ref:
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the head of the chosen branch)
+        required: false
+        type: string
+        default: ''
+      tag:
+        description: Draft release tag, e.g. v1.18.1.30-dev (empty = found by the commit's tag); a commit given must carry it
+        required: false
+        type: string
+        default: ''
+
+  workflow_call:
+    inputs:
+      environment:
+        description: "Environment [dev, qa, production, next]"
+        required: false
+        type: string
+        default: dev
+      ref:
+        description: Commit to analyze (empty = the commit of the tag if one is given, else the caller's commit)
+        required: false
+        type: string
+        default: ''
+      tag:
+        description: Draft release tag (empty = found by the commit's tag); a commit given must carry it
+        required: false
+        type: string
+        default: ''
+    outputs:
+      tag:
+        description: Draft release the report was attached to
+        value: ${{ jobs.resolve-release.outputs.tag }}
+      findings:
+        description: Unique analysis warnings in our code
+        value: ${{ jobs.analyze.outputs.findings }}
+      confluence_url:
+        description: Confluence page of the report (empty when not published)
+        value: ${{ jobs.confluence.outputs.url }}
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: security-analysis-${{ inputs.ref || github.sha }}-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
 
 jobs:
-  placeholder:
+  resolve-release:
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      app_version: ${{ steps.resolve.outputs.app_version }}
+      asset: ${{ steps.resolve.outputs.asset }}
+      skip: ${{ steps.resolve.outputs.skip }}
     steps:
-      - run: echo "The security analysis is not on main yet, see https://github.com/MeshInspector/SI/pull/24"
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+
+      # The draft's git tag (<tag>d) must be on the analyzed commit
+      - name: Find the draft release of the commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+          TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          case "${ENVIRONMENT}" in
+            production) suffix='' ;;
+            dev|qa|next) suffix="-${ENVIRONMENT}" ;;
+            *) echo "::error::Unknown environment '${ENVIRONMENT}'"; exit 1 ;;
+          esac
+
+          # "<commit> <tag>", annotated tags peeled
+          tags=$(git ls-remote --tags origin | awk '
+            { name = $2; sub("^refs/tags/", "", name); peeled = sub("\\^\\{\\}$", "", name)
+              if (peeled || !(name in commit)) commit[name] = $1 }
+            END { for (name in commit) print commit[name], name }')
+
+          if [[ -z "${TAG}" ]]; then
+            sha="${head}"
+            git_tag=$(awk -v sha="${sha}" '$1 == sha { print $2 }' <<< "${tags}" \
+              | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+${suffix}d\$" | sort -V | tail -n 1 || true)
+            if [[ -z "${git_tag}" ]]; then
+              echo "::error::Commit ${sha} has no ${ENVIRONMENT} tag (v1.2.3.4${suffix}d): its build made no draft release"
+              exit 1
+            fi
+            tag="${git_tag%d}"
+          else
+            tag="${TAG}"
+            if [[ -n "${suffix}" && "${tag}" != *"${suffix}" ]] || [[ -z "${suffix}" && "${tag}" =~ -(dev|qa|next)$ ]]; then
+              echo "::error::Release ${tag} is not one of the ${ENVIRONMENT} environment"
+              exit 1
+            fi
+            sha=$(awk -v name="${tag}d" '$2 == name { print $1 }' <<< "${tags}")
+            if [[ -z "${sha}" ]]; then
+              echo "::error::No git tag ${tag}d: the commit of release ${tag} is unknown"
+              exit 1
+            fi
+            if [[ -n "${REF}" && "${head}" != "${sha}" ]]; then
+              echo "::error::Release ${tag} was built from ${sha}, not from ${REF} (${head})"
+              exit 1
+            fi
+          fi
+          echo "commit: ${sha}, environment: ${ENVIRONMENT}, release: ${tag}"
+
+          if ! draft=$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft); then
+            echo "::error::No release ${tag}"
+            exit 1
+          fi
+          if [[ "${draft}" != 'true' ]]; then
+            echo "::error::Release ${tag} is published: the report goes to drafts only"
+            exit 1
+          fi
+
+          app_version="${tag%%-*}"
+          asset="StaticAnalysis_${app_version}.zip"
+          skip=false
+          if [[ "${EVENT}" == 'schedule' ]] && \
+             gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name' | grep -qxF "${asset}"; then
+            echo "Release ${tag} already holds ${asset}: nothing new on main since the last run"
+            skip=true
+          fi
+
+          echo "release: ${tag}, asset: ${asset}, skip: ${skip}"
+          {
+            echo "sha=${sha}"
+            echo "tag=${tag}"
+            echo "app_version=${app_version}"
+            echo "asset=${asset}"
+            echo "skip=${skip}"
+          } >> "$GITHUB_OUTPUT"
+
+  analyze:
+    needs: resolve-release
+    if: ${{ needs.resolve-release.outputs.skip != 'true' }}
+    timeout-minutes: 300
+    runs-on:
+      [vs-2026, georgia, smileinspector]
+    outputs:
+      findings: ${{ steps.report.outputs.findings }}
+    steps:
+      # the same preparation as build-test-windows.yml
+      - name: Stop processes an earlier job left in the workspace
+        run: |
+          $workspace = "${{ github.workspace }}\"
+          Get-Process | Where-Object {
+              $_.Id -ne $PID -and ( $_.Modules.FileName -like "$workspace*" )
+          } -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "Stopping $($_.ProcessName) (pid $($_.Id), $($_.Path)), started $($_.StartTime)"
+              Stop-Process -Id $_.Id -Force
+          }
+
+      - name: Clear workspace
+        run: Remove-Item -Path "${{ github.workspace }}\*" -Recurse -Force
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve-release.outputs.sha }}
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+
+      - name: Clone submodules
+        shell: pwsh
+        env:
+          CHECKOUT_TOKEN: ${{ secrets.CHECKOUT_TOKEN }}
+        run: scripts/clone_submodules_windows.ps1
+
+      - name: Collect runner toolset info
+        id: toolset-info
+        continue-on-error: true
+        uses: ./.github/actions/collect-runner-toolset-info
+
+      - name: Ensure required vcpkg version
+        shell: pwsh
+        run: |
+          $desired = (Select-String -Path .github\workflows\build-test-windows.yml -Pattern "VCPKG_VERSION: '([^']+)'").Matches[0].Groups[1].Value
+          Write-Host "vcpkg version of build-test-windows.yml: $desired"
+          "VCPKG_VERSION=$desired" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          scripts/ensure-vcpkg-version.ps1 -Desired $desired -Root '${{ steps.toolset-info.outputs.vcpkg_root }}'
+
+      - name: Put pinned vcpkg on PATH
+        shell: pwsh
+        run: |
+          $root = '${{ steps.toolset-info.outputs.vcpkg_root }}'
+          if (-not $root) { $root = 'C:\vcpkg' }
+          Add-Content -Path $env:GITHUB_PATH -Value $root
+
+      - name: Verify vcpkg revision
+        shell: pwsh
+        run: |
+          $vcpkg = (Get-Command vcpkg -ErrorAction SilentlyContinue).Source
+          if (-not $vcpkg) { throw 'vcpkg not found on PATH' }
+          $root = Split-Path $vcpkg
+          $tag = git -c safe.directory=* -C $root describe --tags --abbrev=0
+          Write-Host "vcpkg root: $root, revision: '$tag', required: '$env:VCPKG_VERSION'"
+          if ($tag -ne $env:VCPKG_VERSION) { throw "vcpkg revision mismatch at $root" }
+
+      - name: Update vcpkg packages
+        run: .\thirdparty\install.bat
+
+      - name: Integrate vcpkg
+        run: vcpkg integrate install
+
+      - name: Run MSVC analysis
+        shell: pwsh
+        run: |
+          .\scripts\run_msvc_analyze.ps1
+          exit $LASTEXITCODE
+
+      - name: Pack the report
+        id: report
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          SHA: ${{ needs.resolve-release.outputs.sha }}
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          ASSET: ${{ needs.resolve-release.outputs.asset }}
+        run: |
+          $report = "build\analyze\report"
+          if (-not (Test-Path "$report\findings.csv")) { throw "No report: the analysis did not get to the end" }
+
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -products * -property catalog_productDisplayVersion
+          $msvc = (Get-ChildItem "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -products * -property installationPath)\VC\Tools\MSVC" | Sort-Object Name | Select-Object -Last 1).Name
+          @(
+            "Repository : $env:GITHUB_REPOSITORY"
+            "Commit     : $env:SHA"
+            "Release    : $env:TAG"
+            "Run        : $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            "Date (UTC) : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm'))"
+            "VS         : $vs"
+            "MSVC       : $msvc"
+            "Ruleset    : NativeRecommendedRules.ruleset"
+          ) | Set-Content -Encoding UTF8 "$report\run-info.txt"
+
+          $findings = @(Import-Csv "$report\findings.csv")
+          "findings=$($findings.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          $summary = @("## MSVC static analysis: $($findings.Count) findings", "", "Commit ``$env:SHA``, release ``$env:TAG``", "")
+          if ($findings.Count -gt 0) {
+            $summary += "| Code | Count | Example |", "|---|---|---|"
+            $summary += $findings | Group-Object Code | Sort-Object Count -Descending | ForEach-Object {
+              $first = $_.Group[0]
+              "| $($_.Name) | $($_.Count) | ``$($first.File):$($first.Line)`` $($first.Message -replace '\|', '\|') |"
+            }
+          }
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+          Compress-Archive -Force -DestinationPath $env:ASSET -Path `
+            "$report\run-info.txt", "$report\findings.csv", "$report\analyze-warnings.log", "$report\sarif"
+
+      - name: Upload the report to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload --clobber ${{ needs.resolve-release.outputs.tag }} ${{ needs.resolve-release.outputs.asset }}
+
+      - name: Keep the binary log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-binlog
+          path: build\analyze\report\analyze.binlog
+          retention-days: 14
+          if-no-files-found: ignore
+
+  confluence:
+    needs: [resolve-release, analyze]
+    if: ${{ needs.analyze.result == 'success' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      url: ${{ steps.publish.outputs.url }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+      TAG: ${{ needs.resolve-release.outputs.tag }}
+      ASSET: ${{ needs.resolve-release.outputs.asset }}
+      ATLASSIAN_TOKEN: ${{ secrets.ATLASSIAN_CI_BOT_API_TOKEN }}
+    steps:
+      - name: Check the token
+        id: token
+        run: |
+          if [[ -z "${ATLASSIAN_TOKEN}" ]]; then
+            echo "::warning::No secret ATLASSIAN_CI_BOT_API_TOKEN: the report is not published to Confluence"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+          expires='${{ vars.ATLASSIAN_CI_BOT_TOKEN_EXPIRES }}'
+          if [[ -n "${expires}" ]] && (( $(date -d "${expires}" +%s) - $(date +%s) < 30 * 86400 )); then
+            echo "::warning::The Confluence token ${{ vars.ATLASSIAN_CI_BOT_TOKEN_NAME }} expires on ${expires}: renew ATLASSIAN_CI_BOT_API_TOKEN"
+          fi
+
+      - name: Checkout
+        if: ${{ steps.token.outputs.present == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve-release.outputs.sha }}
+          token: ${{ secrets.CHECKOUT_TOKEN }}
+          submodules: false
+          sparse-checkout: scripts/devops
+
+      - name: Download the report
+        if: ${{ steps.token.outputs.present == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --pattern "${ASSET}" --clobber
+          unzip -o -q "${ASSET}" -d report
+
+      - name: Publish to Confluence
+        id: publish
+        if: ${{ steps.token.outputs.present == 'true' }}
+        env:
+          ATLASSIAN_EMAIL: ${{ vars.ATLASSIAN_CI_BOT_EMAIL }}
+        run: |
+          case "${ENVIRONMENT}" in
+            production|next) parent='Release SAST'; parent_id='${{ vars.CONFLUENCE_SAST_RELEASE_PAGE_ID }}' ;;
+            *)               parent='Dev SAST';     parent_id='${{ vars.CONFLUENCE_SAST_DEV_PAGE_ID }}' ;;
+          esac
+          python3 scripts/devops/confluence_sast_report.py \
+            --cloud-id '${{ vars.ATLASSIAN_CLOUD_ID }}' \
+            --site '${{ vars.ATLASSIAN_SITE }}' \
+            --space-id '${{ vars.CONFLUENCE_SPACE_ID }}' \
+            --parent-path "Security Reports/SAST/${parent}" \
+            --parent-id "${parent_id}" \
+            --report-dir report \
+            --zip "${ASSET}" \
+            --tag "${TAG}" \
+            --environment "${ENVIRONMENT}" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --sha '${{ needs.resolve-release.outputs.sha }}' \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      - name: Link the page
+        if: ${{ steps.publish.outputs.url }}
+        run: |
+          echo "Confluence: ${{ steps.publish.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
