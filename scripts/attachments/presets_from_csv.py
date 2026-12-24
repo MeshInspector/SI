@@ -12,8 +12,7 @@ activators in the language that table is written in, so another language needs a
 another converter.
 
 No table is kept in this repository. The truth is the config - `technical.Plugins.PlaceAttachmentsPlugin.AutoPlacement`,
-ours in AppConfigDiff.json of the closed LibrarySmileInspector (GeneralConfig.json keeps an empty one) and an
-account's own in its AppConfigDiff.json - and the spreadsheet a
+an empty one in GeneralConfig.json and an account's own in its AppConfigDiff.json - and the spreadsheet a
 customer receives is written out of it by the attachments plugin in developer mode. What comes back goes
 through this script and lands in the `teeth` section of that account's config, never in the default.
 

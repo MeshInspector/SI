@@ -37,13 +37,9 @@ The mark only appears on documents that can be merged. An archive cannot be: the
 that `IconsDiff.zip` points into one scope's folder, so for a zip the highest scope that has one
 wins whole, and an account that sends an icon archive replaces ours rather than adding to it.
 
-`scripts/deploy_default_configuration.py` seeds a scope with `--type`, and `--type ACCOUNT` or
-`USER` additionally wants the uuid. Note that its plan is the same whatever the scope: it always
-includes `UserTheme.json` and `UserStyles.json` as empty documents, an empty `IconsDiff.zip`, and the
-`AppConfigDiff.json` of the closed `LibrarySmileInspector` (our attachment auto-placement preset; empty
-without one). For `DEFAULT` that is right — the names have to exist, since the application asks for them
-and a start without `IconsDiff.zip` ends in a dialog. Pointed at `ACCOUNT` or `USER` with `--update`,
-the same four would wipe what that account actually configured.
+The names an application asks for have to exist in `DEFAULT`, if only as empty documents: a start without
+`IconsDiff.zip` ends in a dialog. The same empty ones sent to an `ACCOUNT` or a `USER` would wipe what that
+account actually configured. What fills the scopes, the deploy script, is not in this repository.
 
 **What `DEFAULT` holds, every signed-in user gets** — and registration is open (`smileinspector-auth`:
 "Create Account for Free", plain Cognito sign-up, no invitation needed). A file it serves lands in the
@@ -182,10 +178,8 @@ over it, and what it says nothing about stays ours.** None of them replaces anyt
 
 A library is not part of the build. The application asks the Configuration Service for
 `manifest.json`, reads what it lists, and fetches the archives it names — teeth libraries,
-attachment libraries. None of them is in this repository, nor built into an application: they, the
-`manifest.json` we publish and our `AppConfigDiff.json` are in the closed `LibrarySmileInspector`
-(`libraries/`, `attachments/`, the two files at its root), and `scripts/deploy_default_configuration.py
---library-repo <its checkout>` sends them. Without a manifest from the service an application has no
+attachment libraries. None of them is in this repository, nor built into an application, and neither is
+the `manifest.json` we publish. Without a manifest from the service an application has no
 library but those of its look-up folders - a cached copy is listed only when the manifest names it.
 
 The service is the only source, and it is asked with the access token of the user. There used to be a
@@ -214,7 +208,7 @@ limit. Content that changes changes the name, and nothing has to be remembered.
 `Libraries::composeCachedFileName` falls back to the version whenever the field is empty, so a
 manifest written before checksums existed keeps working exactly as it did.
 
-**The checksum is computed, never written by hand.** `deploy_default_configuration.py` takes it
+**The checksum is computed, never written by hand.** The deploy script takes it
 from the very bytes it is about to upload, and says so when what it finds in the file disagrees.
 A number nobody maintains cannot drift from its file.
 
