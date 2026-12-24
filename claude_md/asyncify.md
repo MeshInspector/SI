@@ -135,6 +135,10 @@ The thread bodies exist only in a pthreads build: `MRProgressBar.cpp` guards the
 `emscripten_async_call` otherwise. That is why upstream's own list has no such entry — and why
 ours needs one.
 
+`MR::protectedLaunchPhase` and the two `<int ()>` entries under it stand between `main` and
+`MR::Viewer::launch`: MeshLib runs the launch through a `std::function<int ()>`. At `-O3` they are
+inlined into `main` and match nothing; a build that keeps them apart, Debug first of all, needs them.
+
 ## The single threaded build
 
 It links with asyncify and the same list since SI-4446; before that it was switched off there (SI-3108),

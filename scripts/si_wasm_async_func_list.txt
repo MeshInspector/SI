@@ -3,6 +3,9 @@ MR::ViewerEventQueue::execute()
 MR::Viewer::mainLoopFunc_()
 MR::Viewer::launch(MR::LaunchParams const&)
 MR::launchDefaultViewer(MR::LaunchParams const&, MR::ViewerSetup const&)
+MR::protectedLaunchPhase(std::__2::function<int ()> const&)
+std::__2::__function::__value_func<int ()>::operator()*() const
+std::__2::function<int ()>::operator()() const
 WebServices::SegmentationProcessor::refreshState_()
 MR::RibbonMenu::drawItemDialog_(MR::RibbonMenu::DialogItemPtr&)
 MR::RibbonMenu::drawActiveBlockingDialog_()
@@ -27,6 +30,5 @@ dynCall_ii
 std::__2::__function::__func<MR::ProgressBar::orderWithMainThreadPostProcessing(char const*, std::__2::function<std::__2::function<void ()> ()>, int)::$_1::operator()() const::'lambda'()::operator()() const::'lambda'(), std::__2::allocator<MR::ProgressBar::orderWithMainThreadPostProcessing(char const*, std::__2::function<std::__2::function<void ()> ()>, int)::$_1::operator()() const::'lambda'()::operator()() const::'lambda'()>, void ()>::operator()()
 void* std::__2::__thread_proxy*<std::__2::tuple<std::__2::unique_ptr<std::__2::__thread_struct, std::__2::default_delete<std::__2::__thread_struct>>, MR::ProgressBar::orderWithMainThreadPostProcessing(char const*, std::__2::function<std::__2::function<void ()> ()>, int)::$_1::operator()() const::'lambda'()>>(void*)
 void* std::__2::__thread_proxy*<std::__2::tuple<std::__2::unique_ptr<std::__2::__thread_struct, std::__2::default_delete<std::__2::__thread_struct>>, MR::ProgressBar::orderWithManualFinish(char const*, std::__2::function<void ()>, int)::$_1::operator()() const::'lambda'()>>(void*)
-SmileInspectorApp::RibbonMenu::drawToolbar_()
 std::__2::__function::__func<glfw_mouse_move(GLFWwindow*, double, double)::$_0, std::__2::allocator<glfw_mouse_move(GLFWwindow*, double, double)::$_0>, void ()>::operator()()
 MR::Viewer::postResize(int, int)
