@@ -1,8 +1,9 @@
 #include "DentalMeshAPI.h"
 
+#include "DataModelUtils/WebServices/Request.h"
+#include "DataModelUtils/WebServices/RequestSending.h"
 #include "DataModelUtils/WebServices/ServiceKeys.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
 
 #include "Utils/SensitiveLogger.h"
@@ -11,7 +12,6 @@
 #include "MRMesh/MRExpected.h"
 #include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
-#include "MRViewer/MRWebRequest.h"
 
 namespace DMAPI
 {
@@ -22,10 +22,10 @@ namespace
 const std::string cProdBaseUrl = "https://api.dentalmesh.ai";
 const std::string cTestBaseUrl = "https://test-api.dentalmesh.ai";
 
-Environment sEnvironment = Environment::Prod; // built-in default
-std::string sBaseUrlOverride; // if non-empty, overrides the environment's base URL
-int sRequestTimeoutMs = 60000; // MR::WebRequest defaults to 10 s, too short on slow connections
-int sStatusRequestTimeoutMs = 15000; // see setStatusRequestTimeoutSeconds()
+Environment gEnvironment = Environment::Prod; // built-in default
+std::string gBaseUrlOverride; // if non-empty, overrides the environment's base URL
+int gRequestTimeoutMs = 60000; // WebServices::Request defaults to 10 s, too short on slow connections
+int gStatusRequestTimeoutMs = 15000; // see setStatusRequestTimeoutSeconds()
 
 struct CachedApiKey
 {
@@ -33,15 +33,15 @@ struct CachedApiKey
     std::string apiKey;
 };
 
-std::mutex sApiKeyMutex;
-std::optional<CachedApiKey> sCachedApiKey;
-std::uint64_t sApiKeyGeneration = 0; // raised by forgetApiKey(): an answer asked before it is not cached
+std::mutex gApiKeyMutex;
+std::optional<CachedApiKey> gCachedApiKey;
+std::uint64_t gApiKeyGeneration = 0; // raised by forgetApiKey(): an answer asked before it is not cached
 
 const std::string& getBaseUrl()
 {
-    if ( !sBaseUrlOverride.empty() )
-        return sBaseUrlOverride;
-    return sEnvironment == Environment::Test ? cTestBaseUrl : cProdBaseUrl;
+    if ( !gBaseUrlOverride.empty() )
+        return gBaseUrlOverride;
+    return gEnvironment == Environment::Test ? cTestBaseUrl : cProdBaseUrl;
 }
 
 // the answer is cached only while the session that asked it is still the one signed in and no forget came since
@@ -49,9 +49,9 @@ void cacheApiKey( const std::string& userEmail, const std::string& apiKey, const
 {
     if ( userEmail.empty() || WebServices::WebAuthorization::instance().signedInEmail() != userEmail )
         return;
-    std::lock_guard lock( sApiKeyMutex );
-    if ( sApiKeyGeneration == generationAsked )
-        sCachedApiKey = CachedApiKey{ userEmail, apiKey };
+    std::lock_guard lock( gApiKeyMutex );
+    if ( gApiKeyGeneration == generationAsked )
+        gCachedApiKey = CachedApiKey{ userEmail, apiKey };
 }
 
 MR::Expected<std::string> getApiKey()
@@ -59,10 +59,10 @@ MR::Expected<std::string> getApiKey()
     const std::string userEmail = WebServices::WebAuthorization::instance().signedInEmail();
     std::uint64_t generationAsked = 0;
     {
-        std::lock_guard lock( sApiKeyMutex );
-        if ( sCachedApiKey && !userEmail.empty() && sCachedApiKey->userEmail == userEmail )
-            return sCachedApiKey->apiKey;
-        generationAsked = sApiKeyGeneration;
+        std::lock_guard lock( gApiKeyMutex );
+        if ( gCachedApiKey && !userEmail.empty() && gCachedApiKey->userEmail == userEmail )
+            return gCachedApiKey->apiKey;
+        generationAsked = gApiKeyGeneration;
     }
     const auto serviceKeys = WebServices::requestServiceKeys();
     if ( !serviceKeys )
@@ -76,17 +76,17 @@ MR::Expected<std::string> getApiKey()
     return *serviceKeys->dentalMeshApiKey;
 }
 
-MR::Expected<MR::WebRequest> sDentalMeshRequest(
-    const std::string& path, const MR::WebRequest::Method method, const char* logName )
+MR::Expected<WebServices::Request> sDentalMeshRequest(
+    const std::string& path, const WebServices::Request::Method method, const char* logName )
 {
     const auto apiKey = getApiKey();
     if ( !apiKey )
         return MR::unexpected( apiKey.error() );
-    MR::WebRequest req( getBaseUrl() + path );
+    WebServices::Request req( getBaseUrl() + path );
     req.setMethod( method );
     req.setLogName( logName );
     std::unordered_map<std::string, std::string> headers{ { "accept", "application/json" }, { "token", *apiKey } };
-    if ( method == MR::WebRequest::Method::Post )
+    if ( method == WebServices::Request::Method::Post )
         headers["Content-Type"] = "application/json";
     req.setHeaders( std::move( headers ) );
     return req;
@@ -96,31 +96,31 @@ MR::Expected<MR::WebRequest> sDentalMeshRequest(
 
 void setEnvironment( Environment env )
 {
-    sEnvironment = env;
+    gEnvironment = env;
 }
 
 void setBaseUrl( const std::string& url )
 {
-    sBaseUrlOverride = url;
+    gBaseUrlOverride = url;
 }
 
 void forgetApiKey()
 {
-    std::lock_guard lock( sApiKeyMutex );
-    sCachedApiKey.reset();
-    ++sApiKeyGeneration;
+    std::lock_guard lock( gApiKeyMutex );
+    gCachedApiKey.reset();
+    ++gApiKeyGeneration;
 }
 
 void setRequestTimeoutSeconds( int seconds )
 {
     if ( seconds > 0 )
-        sRequestTimeoutMs = 1000 * seconds;
+        gRequestTimeoutMs = 1000 * seconds;
 }
 
 void setStatusRequestTimeoutSeconds( int seconds )
 {
     if ( seconds > 0 )
-        sStatusRequestTimeoutMs = 1000 * seconds;
+        gStatusRequestTimeoutMs = 1000 * seconds;
 }
 
 static TaskStatusFull sParseProgressData( const Json::Value& root )
@@ -182,12 +182,12 @@ std::string makeTaskUid( const std::string& cbctHash, const std::string& metadat
 
 MR::Expected<bool> authTokenCheck()
 {
-    auto req = sDentalMeshRequest( "/v2/apikey", MR::WebRequest::Method::Get, "Dev: Auth" );
+    auto req = sDentalMeshRequest( "/v2/apikey", WebServices::Request::Method::Get, "Dev: Auth" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -210,12 +210,12 @@ MR::Expected<bool> authTokenCheck()
 
 MR::Expected<std::vector<TaskStatus>> queryActiveTasks()
 {
-    auto req = sDentalMeshRequest( "/v2/task", MR::WebRequest::Method::Get, "Dev: queryActiveTasksQueue" );
+    auto req = sDentalMeshRequest( "/v2/task", WebServices::Request::Method::Get, "Dev: queryActiveTasksQueue" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -243,12 +243,12 @@ MR::Expected<std::vector<TaskStatus>> queryActiveTasks()
 
 MR::Expected<int> getQueueLength()
 {
-    auto req = sDentalMeshRequest( "/v2/queue", MR::WebRequest::Method::Get, "Dev: queryQueueLength" );
+    auto req = sDentalMeshRequest( "/v2/queue", WebServices::Request::Method::Get, "Dev: queryQueueLength" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -281,7 +281,7 @@ Json::Value metadataToJson( const MetadataParams& /* params */ )
 MR::Expected<std::string> submitCBCTTask(
     const std::string& cbctDataUrl, const std::string& cbctDataHash, const Json::Value& metadataJson )
 {
-    auto req = sDentalMeshRequest( "/v2/task", MR::WebRequest::Method::Post, "Dev: post CBCT task" );
+    auto req = sDentalMeshRequest( "/v2/task", WebServices::Request::Method::Post, "Dev: post CBCT task" );
     if ( !req )
         return MR::unexpected( req.error() );
 
@@ -303,7 +303,7 @@ MR::Expected<std::string> submitCBCTTask(
     req->setBody( root.toStyledString() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp, 201 /* 201 here! */ );
     if ( mayBePayload.has_value() )
@@ -331,12 +331,12 @@ MR::Expected<std::string> submitCBCTTask(
 
 MR::Expected<bool> taskExists( const std::string& taskGUID )
 {
-    auto req = sDentalMeshRequest( "/v2/task/" + taskGUID, MR::WebRequest::Method::Get, "checkTaskExists" );
+    auto req = sDentalMeshRequest( "/v2/task/" + taskGUID, WebServices::Request::Method::Get, "checkTaskExists" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     // Only a definitive 404 means "no such task"; propagate every other failure.
     if ( resp.code == 404 )
@@ -348,12 +348,12 @@ MR::Expected<bool> taskExists( const std::string& taskGUID )
 
 MR::Expected<TaskStatusFull> checkTaskStatus( const std::string& taskGUID )
 {
-    auto req = sDentalMeshRequest( "/v2/task/" + taskGUID, MR::WebRequest::Method::Get, "Dev: checkTaskStatus" );
+    auto req = sDentalMeshRequest( "/v2/task/" + taskGUID, WebServices::Request::Method::Get, "Dev: checkTaskStatus" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sStatusRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gStatusRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )
@@ -371,12 +371,13 @@ MR::Expected<TaskStatusFull> checkTaskStatus( const std::string& taskGUID )
 
 MR::Expected<TaskStatusFull> abortTask( const std::string& taskGUID )
 {
-    auto req = sDentalMeshRequest( "/v2/task/" + taskGUID, MR::WebRequest::Method::Delete, "Dev: Abort CBCT task" );
+    auto req =
+        sDentalMeshRequest( "/v2/task/" + taskGUID, WebServices::Request::Method::Delete, "Dev: Abort CBCT task" );
     if ( !req )
         return MR::unexpected( req.error() );
 
     const WebServices::Response resp =
-        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = sRequestTimeoutMs } );
+        WebServices::sendRequestAndWait( std::move( *req ), { .timeoutMs = gRequestTimeoutMs } );
 
     auto mayBePayload = WebServices::parseResponsePayloadWithRequiredCode( resp );
     if ( mayBePayload.has_value() )

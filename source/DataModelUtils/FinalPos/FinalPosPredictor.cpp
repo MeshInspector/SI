@@ -4,8 +4,9 @@
 #include "DataModelUtils/ml/FinalPosPredictionUtils.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
 #include "DataModelUtils/WebServices/FinalPosApiWorkflow.h"
+#include "DataModelUtils/WebServices/Request.h"
+#include "DataModelUtils/WebServices/RequestSending.h"
 #include "DataModelUtils/WebServices/WebApi.h"
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
 #include "DataModelUtils/WebServices/WorkflowJobs.h"
 
@@ -23,7 +24,6 @@
 #include "MRMesh/MRStringConvert.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 #include "MRMesh/MRZip.h"
-#include "MRViewer/MRWebRequest.h"
 
 #include <fmt/format.h>
 #include <json/value.h>
@@ -136,12 +136,13 @@ MR::Expected<std::string> sReadRequestBody(
 }
 
 // POST /predict of @p body with session's token, as every request to services; no token - error, nothing sent
-MR::Expected<MR::WebRequest> sPredictRequest( const std::string& url, const int timeoutMs, const std::string& body )
+MR::Expected<WebServices::Request> sPredictRequest(
+    const std::string& url, const int timeoutMs, const std::string& body )
 {
     auto req = WebServices::makeAuthorizedRequest( url, timeoutMs );
     if ( !req )
         return MR::unexpected( fmt::format( "AI Final Position: /predict not sent: {}", req.error() ) );
-    req->request.setMethod( MR::WebRequest::Method::Post );
+    req->request.setMethod( WebServices::Request::Method::Post );
     req->request.setBody( body );
     req->request.setLogName( "AI Final Position /predict" );
     return std::move( req->request );

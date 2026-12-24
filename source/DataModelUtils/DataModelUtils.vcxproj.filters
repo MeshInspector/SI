@@ -205,10 +205,13 @@
     <ClInclude Include="WebServices\WebLogService.h">
       <Filter>WebServices</Filter>
     </ClInclude>
+    <ClInclude Include="WebServices\Request.h">
+      <Filter>WebServices</Filter>
+    </ClInclude>
     <ClInclude Include="WebServices\Response.h">
       <Filter>WebServices</Filter>
     </ClInclude>
-    <ClInclude Include="WebServices\WebRequestFuture.h">
+    <ClInclude Include="WebServices\RequestSending.h">
       <Filter>WebServices</Filter>
     </ClInclude>
     <ClInclude Include="WebServices\PatientServiceCommunication.h">
@@ -420,10 +423,16 @@
     <ClCompile Include="WebServices\WebLogService.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
-    <ClCompile Include="WebServices\Response.cpp">
+    <ClCompile Include="WebServices\Request.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
-    <ClCompile Include="WebServices\WebRequestFuture.cpp">
+    <ClCompile Include="WebServices\RequestDesktop.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\RequestWasm.cpp">
+      <Filter>WebServices</Filter>
+    </ClCompile>
+    <ClCompile Include="WebServices\Response.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
     <ClCompile Include="WebServices\PatientServiceCommunication.cpp">

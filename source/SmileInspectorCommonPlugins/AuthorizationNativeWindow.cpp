@@ -11,7 +11,6 @@
 #include "DataModelUtils/WebServices/WebSettings.h"
 
 #include "MRMesh/MRString.h"
-#include "MRViewer/MRWebRequest.h"
 
 #include <regex>
 

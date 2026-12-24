@@ -2,9 +2,10 @@
 
 #include "../LibrariesManager.h"
 #include "CMSCommunication.h"
+#include "Request.h"
 #include "RequestedFilesOrder.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "Settings/AppConfig.h"
@@ -14,7 +15,6 @@
 
 #include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
-#include "MRViewer/MRWebRequest.h"
 
 #include <random>
 
@@ -44,13 +44,13 @@ std::string sBaseConfigServiceUrl()
 }
 
 // The request for what the service says about the file an application of this version takes
-MR::WebRequest sEffectiveConfigurationRequest(
+WebServices::Request sEffectiveConfigurationRequest(
     const std::string& appName, const std::string& configName, const std::string& maxVersion, const std::string& token )
 {
-    MR::WebRequest req( sBaseConfigServiceUrl() + "v1/configurations/effective/" + appName + "/" + configName );
+    WebServices::Request req( sBaseConfigServiceUrl() + "v1/configurations/effective/" + appName + "/" + configName );
     req.setHeaders( { { "Authorization", "Bearer " + token } } );
     req.setParameters( { { "maxVersion", maxVersion } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     return req;
 }
 
@@ -100,7 +100,7 @@ void sGetEffectiveConfigurationAsync(
 }
 
 // One request about all @p configNames: each an item of its own, as sEffectiveConfigurationRequest asks about one
-MR::WebRequest sBulkConfigurationsRequest(
+WebServices::Request sBulkConfigurationsRequest(
     const std::string& appName, const std::vector<std::string>& configNames, const std::string& maxVersion,
     const std::string& token )
 {
@@ -116,8 +116,8 @@ MR::WebRequest sBulkConfigurationsRequest(
         item["maxVersion"] = maxVersion;
         items.append( std::move( item ) );
     }
-    MR::WebRequest req( sBaseConfigServiceUrl() + "v1/configurations/bulk" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( sBaseConfigServiceUrl() + "v1/configurations/bulk" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + token } } );
     req.setBody( body.toStyledString() );
     return req;

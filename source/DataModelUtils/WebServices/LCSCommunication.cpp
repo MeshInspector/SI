@@ -4,8 +4,9 @@
 
 #include "../MainThread.h"
 #include "CMSCommunication.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "DataModel/DataModelUtils.h"
@@ -14,7 +15,6 @@
 #include "Utils/TaskLoopTimer.h"
 
 #include "MRMesh/MRConfig.h"
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -598,9 +598,9 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
     body["refreshToken"] = resCredentials->refreshToken;
     body["expiresInMs"] = resCredentials->authTokenExpiredInMs;
 
-    MR::WebRequest req( lcsUrl + "/auth/token" );
+    WebServices::Request req( lcsUrl + "/auth/token" );
     req.setHeaders( { { "Content-Type", "application/json" } } );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setBody( body.toStyledString() );
     req.setLogName( "LCS Bootstrap Token" );
 
@@ -623,8 +623,8 @@ MR::Expected<CaseFolderAnswer> LocalCacheService::askCaseFolder_( const std::str
         return MR::unexpected( LCS_NOT_RUNNING );
 
     // state first: LCS answers for folder only once case is in sync, which may take minutes
-    MR::WebRequest stateReq( lcsUrl + "/system/cases" );
-    stateReq.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request stateReq( lcsUrl + "/system/cases" );
+    stateReq.setMethod( WebServices::Request::Method::Get );
     stateReq.setHeaders( sJsonHeaders() );
     stateReq.setLogName( "LCS Cases" );
     const auto stateResp = WebServices::sendRequestAndWait(
@@ -654,8 +654,8 @@ MR::Expected<CaseFolderAnswer> LocalCacheService::askCaseFolder_( const std::str
     }
 
     const std::string folderUrl = lcsUrl + "/system/cases/" + codeCMSId + "/folder";
-    MR::WebRequest req( folderUrl );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( folderUrl );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( sJsonHeaders() );
     req.setBody( "{}" );
     req.setLogName( "LCS Case Folder" );
@@ -678,10 +678,10 @@ void LocalCacheService::askCaseSyncState_()
     caseSync_.stale = false;
     // nobody waits to draw answer: its frame is not user's activity
     WebServices::sendRequestWithoutWaiting(
-        [this]() -> MR::Expected<MR::WebRequest>
+        [this]() -> MR::Expected<WebServices::Request>
         {
-            MR::WebRequest req( url() + "/system/cases" );
-            req.setMethod( MR::WebRequest::Method::Get );
+            WebServices::Request req( url() + "/system/cases" );
+            req.setMethod( WebServices::Request::Method::Get );
             req.setHeaders( sJsonHeaders() );
             req.setLogName( "LCS Cases" );
             return req;

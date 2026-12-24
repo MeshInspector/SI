@@ -56,7 +56,6 @@
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonMenu.h"
-#include "MRViewer/MRWebRequest.h"
 #include "MRVoxels/MRDicom.h"
 #include "MRVoxels/MRFloatGrid.h"
 #include "MRVoxels/MRMoveMeshToVoxelMaxDeriv.h"

@@ -2,10 +2,9 @@
 
 #include "FinalPosPredictionUtils.h"
 
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
+#include "DataModelUtils/WebServices/Request.h"
+#include "DataModelUtils/WebServices/RequestSending.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
-
-#include "MRViewer/MRWebRequest.h"
 
 #include <fmt/format.h>
 #include <json/value.h>
@@ -25,13 +24,13 @@ bool sWorkflowJobs()
 }
 
 // GET /models of the service FinalPosApi names, without way it is sent
-MR::WebRequest sModelsRequest( const std::string& accessToken )
+WebServices::Request sModelsRequest( const std::string& accessToken )
 {
     const std::string url = sWorkflowJobs() ? WebServices::getEnvironment().webApiUrl + "/final-position/models"
                                             : WebServices::getEnvironment().webConfigurationServiceUrl +
             MLHelpers::getConfig<std::string, "technical.FinalPosPlugin.AIPrediction.modelsPath">();
-    MR::WebRequest req( url );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( url );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( {
         { "Content-Type", "application/json" },
         { "Authorization", "Bearer " + accessToken },
@@ -80,8 +79,8 @@ Models parseModels( const WebServices::Response& rawResp, const WebServices::Fin
 void fetchModels( std::function<void( const Models& models )> onDone )
 {
     WebServices::sendRequestWithoutWaiting(
-        []( const std::string& accessToken ) -> MR::Expected<MR::WebRequest> { return sModelsRequest( accessToken ); },
-        { .timeoutMs = sModelsTimeoutMs() },
+        []( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
+        { return sModelsRequest( accessToken ); }, { .timeoutMs = sModelsTimeoutMs() },
         [onDone = std::move( onDone )]( const WebServices::Response& rawResp )
         {
             const auto models = parseModels( rawResp, WebServices::getWebJobsParams().finalPosApi );

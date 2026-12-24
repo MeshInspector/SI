@@ -161,8 +161,9 @@
     <ClInclude Include="WebServices\SharedMemory.h" />
     <ClInclude Include="WebServices\WebAuthorization.h" />
     <ClInclude Include="WebServices\WebLogService.h" />
+    <ClInclude Include="WebServices\Request.h" />
     <ClInclude Include="WebServices\Response.h" />
-    <ClInclude Include="WebServices\WebRequestFuture.h" />
+    <ClInclude Include="WebServices\RequestSending.h" />
     <ClInclude Include="WebServices\WebSettings.h" />
     <ClInclude Include="WebServices\WindowsRootCertificates.h" />
     <ClInclude Include="WebServices\WorkflowJobs.h" />
@@ -258,8 +259,10 @@
     <ClCompile Include="WebServices\SharedMemory.cpp" />
     <ClCompile Include="WebServices\WebAuthorization.cpp" />
     <ClCompile Include="WebServices\WebLogService.cpp" />
+    <ClCompile Include="WebServices\Request.cpp" />
+    <ClCompile Include="WebServices\RequestDesktop.cpp" />
+    <ClCompile Include="WebServices\RequestWasm.cpp" />
     <ClCompile Include="WebServices\Response.cpp" />
-    <ClCompile Include="WebServices\WebRequestFuture.cpp" />
     <ClCompile Include="WebServices\WebSettings.cpp" />
     <ClCompile Include="WebServices\WindowsRootCertificates.cpp" />
     <ClCompile Include="WebServices\WorkflowJobs.cpp" />

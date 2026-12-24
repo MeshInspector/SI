@@ -4,7 +4,8 @@
 #include "../Threading.h"
 #include "AuthTokenFile.h"
 #include "LCSCommunication.h"
-#include "WebRequestFuture.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebSettings.h"
 
 #include "Utils/EncryptionBase64.h"
@@ -14,7 +15,6 @@
 
 #include "MRMesh/MRConfig.h"
 #include "MRMesh/MRSystem.h"
-#include "MRViewer/MRWebRequest.h"
 
 #ifndef EMSCRIPTEN
 #if defined( _WIN32 ) || defined( __APPLE__ )
@@ -88,11 +88,11 @@ WebServices::RequestWaitSettings sAuthWaitSettings()
 // where it freezes the browser, gets no timeout at all and, when the network drops, leaves its task
 // unfinished - the thread that sent it then waits forever. sendRequestAndWait goes asynchronously
 // there and gives up on its own deadline; on the desktop it stays synchronous, as it always was
-void sendAuthRequest( MR::WebRequest request, const WebServices::ResponseCallback& cb, const bool async )
+void sSendAuthRequest( WebServices::Request request, const WebServices::ResponseCallback& cb, const bool async )
 {
     if ( async )
     {
-        request.send( WebServices::fromJsonCallback( cb ) );
+        WebServices::sendRequestWithoutWaiting( std::move( request ), sAuthWaitSettings(), cb );
         return;
     }
 
@@ -147,11 +147,11 @@ std::string sPrintPermissions( const WebServices::WebAuthorization::Permissions&
 
 // The request of the permissions of the account @p accessToken signs in to - the one body of the waiting and the
 // asynchronous ask
-MR::WebRequest sPermissionsRequest( const std::string& accessToken )
+WebServices::Request sPermissionsRequest( const std::string& accessToken )
 {
-    MR::WebRequest request( WebServices::getEnvironment().webPermissionsUrl );
+    WebServices::Request request( WebServices::getEnvironment().webPermissionsUrl );
     request.setLogName( "Get Permissions" );
-    request.setMethod( MR::WebRequest::Method::Get );
+    request.setMethod( WebServices::Request::Method::Get );
     request.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     return request;
 }
@@ -192,7 +192,6 @@ MR::Expected<void> requestPermissions(
     const int attempts = sAttemptsHere();
     for ( int attempt = 0; attempt < attempts; ++attempt )
     {
-        // not WebRequestFuture::get(): it waits on a response that a dropped network never brings
         auto answer = sParsePermissions(
             WebServices::sendRequestAndWait( sPermissionsRequest( accessToken ), sAuthWaitSettings() ) );
         if ( answer.permissions )
@@ -213,7 +212,7 @@ MR::Expected<void> requestPermissions(
     return MR::unexpected( errorMessage.empty() ? std::string( "Error get permissions" ) : errorMessage );
 }
 
-using PermissionsRequestMaker = std::function<MR::Expected<MR::WebRequest>( int attempt )>;
+using PermissionsRequestMaker = std::function<MR::Expected<WebServices::Request>( int attempt )>;
 using PermissionsDone = std::function<void( MR::Expected<WebServices::WebAuthorization::Permissions> permissions )>;
 
 // requestPermissions without waiting - the one ask of the sign-in, of a link's token and of an update; @p what heads
@@ -248,7 +247,7 @@ void sRequestPermissionsAsync(
         onDone( MR::unexpected( errors.empty() ? std::string( "Error get permissions" ) : errors ) );
     };
     WebServices::sendRequestWithoutWaiting(
-        [makeRequest, attempt]() -> MR::Expected<MR::WebRequest>
+        [makeRequest, attempt]() -> MR::Expected<WebServices::Request>
         {
 #ifndef __EMSCRIPTEN__
             // on the worker that makes the request; in wasm it is made on the main thread, which never pauses
@@ -300,11 +299,11 @@ namespace AuthApi
 namespace
 {
 
-MR::WebRequest sJsonRequest( const std::string& path, const Json::Value& body, const char* logName )
+WebServices::Request sJsonRequest( const std::string& path, const Json::Value& body, const char* logName )
 {
-    MR::WebRequest req( WebServices::getEnvironment().webApiUrl + path );
+    WebServices::Request req( WebServices::getEnvironment().webApiUrl + path );
     req.setLogName( logName );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setBody( body.toStyledString() );
     req.setHeaders( { { "Content-Type", "application/json" } } );
     return req;
@@ -314,13 +313,13 @@ void sendJsonRequest(
     const std::string& path, const Json::Value& body, const char* const logName,
     const WebServices::ResponseCallback& cb, const bool async )
 {
-    sendAuthRequest( sJsonRequest( path, body, logName ), cb, async );
+    sSendAuthRequest( sJsonRequest( path, body, logName ), cb, async );
 }
 
 } // namespace
 
 // The sign-in by a refresh token - the one body of the waiting and the asynchronous ask
-MR::WebRequest signInTokenRequest( const std::string& refreshToken, const std::string& clientId )
+WebServices::Request signInTokenRequest( const std::string& refreshToken, const std::string& clientId )
 {
     Json::Value body;
     body["refreshToken"] = refreshToken;
@@ -350,7 +349,10 @@ void signOut( const std::string& refreshToken, const std::string& clientId )
     if ( !clientId.empty() )
         body["clientId"] = clientId;
 
-    sendJsonRequest( "/auth/logout", body, "signOut", []( const WebServices::Response& ) {}, true );
+    auto settings = sAuthWaitSettings();
+    settings.sentAtExit = true;
+    WebServices::sendRequestWithoutWaiting(
+        sJsonRequest( "/auth/logout", body, "signOut" ), std::move( settings ), {} );
 }
 
 void signUp(
@@ -880,7 +882,7 @@ void WebAuthorization::authorizeAsync_( std::function<void( const MR::Expected<v
             }
             // the token sent stays the session's after the server has renewed it
             sRequestPermissionsAsync(
-                "Get permissions error", [accessToken = *accessToken]( int ) -> MR::Expected<MR::WebRequest>
+                "Get permissions error", [accessToken = *accessToken]( int ) -> MR::Expected<WebServices::Request>
                 { return sPermissionsRequest( accessToken ); },
                 [this, refreshToken = sentRefreshToken, failed, finish]( MR::Expected<Permissions> permissions )
                 {
@@ -1031,7 +1033,8 @@ void WebAuthorization::updatePermissionsAsync()
                 return;
             }
             sRequestPermissionsAsync(
-                "Failed to update permissions", [accessToken = *accessToken]( int ) -> MR::Expected<MR::WebRequest>
+                "Failed to update permissions",
+                [accessToken = *accessToken]( int ) -> MR::Expected<WebServices::Request>
                 { return sPermissionsRequest( accessToken ); },
                 [this, refreshToken]( MR::Expected<Permissions> permissions )
                 {
@@ -1205,7 +1208,7 @@ void WebAuthorization::authorizeWithPublicTokenAsync(
     stopAuthorizationTask();
     sRequestPermissionsAsync(
         "Get permissions error",
-        [token]( const int ) -> MR::Expected<MR::WebRequest> { return sPermissionsRequest( token ); },
+        [token]( const int ) -> MR::Expected<WebServices::Request> { return sPermissionsRequest( token ); },
         [this, token, onDone = std::move( onDone )]( MR::Expected<Permissions> permissions )
         {
             if ( !permissions )

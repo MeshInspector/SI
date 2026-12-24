@@ -44,7 +44,7 @@ What the split means in practice:
 - **Nothing below the plugins says anything to the user.** Below `DataModelUtils` there is not a single
   `MRViewer` include today - DataModel, DentalGeometry, Geometry, Settings and Utils are clean, and they stay
   that way. `DataModelUtils` does link MRViewer, and may take from it only what is not the screen:
-  `MRCommandLoop` (getting back onto the main thread) and `MRWebRequest` (the network). `MRProgressBar` is not
+  `MRCommandLoop` (getting back onto the main thread) and `MRWebRequest` (the network of wasm). `MRProgressBar` is not
   among them: the dialog is a `…WithProgress` in SmileInspectorCommonPlugins, and a Cancel reaches the `…Sync`
   as its progress callback returning false. Submitting a bug, which screenshots the scene and describes the machine, is
   `SmileInspectorPlugins/SubmitBug`, beside the plugin that asks for it.
@@ -148,23 +148,25 @@ What the split means in practice:
     by what it calls. `saveFilesToCase` used to report success at once on the main thread and drop the error.
   - Background work without a dialog is `Threading::runInBackground( work, onDone )` - not a
     `tbb::task_group` of one's own with `CommandLoop::appendCommand` for the answer.
-- **No `setAsync( true )` of one's own; on the desktop the network goes through `Threading::runInBackground`
-  (SI-4461).** `MR::WebRequest` with `setAsync( true )`, and every `…Async` built on it, runs a `std::thread` of its
-  own per request on the desktop - past the rule against `std::thread` and past the stop at exit - and a token taken
-  on the main thread may be renewed there synchronously. In wasm, both builds, the same request is a `fetch` that runs
-  no thread, and a token taken by `WebAuthorization::getAccessTokenAsync` is renewed without waiting: there the
+- **How a request is sent is chosen by function; on the desktop the network goes through
+  `Threading::runInBackground`.** `WebServices::Request` cannot send itself: its `send_()` is private, and only the
+  functions of `RequestSending.h` are its friends. The desktop has no asynchronous sending at all: one that is
+  not waited for is a synchronous one on a worker, which the stop at exit covers, and `send_()` told otherwise is a
+  `fatalError`. The stop drops a request no worker has taken yet; one the server must get all the same - the
+  sign-out - is sent with `RequestWaitSettings::sentAtExit`, and the exit waits for it. In wasm, both builds, the same request is a `fetch` that runs no thread, and a token taken by `WebAuthorization::getAccessTokenAsync` is renewed without waiting: there the
   `…Async` are right - the downloads of `TaskManager` take them in the multithreaded build too. What to call, by what
   the caller does:
   - **waits for the answer on a worker or in a console:** `WebServices::sendRequestAndWait`, or the `…Sync` of the
     service (`chargeCaseExportSync`, `updatePermissionsSync`);
   - **does not wait - the main thread of a window:** `WebServices::sendRequestWithoutWaiting( makeRequest, settings,
-    onResponse )` (`WebRequestFuture.h`). A request with the session's token takes it as the parameter of
-    `makeRequest( accessToken )`, which builds the request whole - the headers of `MR::WebRequest` are set all at
-    once: the token is renewed without waiting in wasm, both builds, holding no worker, and on the worker that waits
-    for the request on the desktop (the comments, `CommentsApi.cpp`). A `makeRequest()` without it takes its token
-    itself and runs where the request is sent from - a worker on the desktop, the calling thread in wasm, where it
-    must not wait; `onResponse` comes
-    on the main thread, and `settings.isCanceled` is asked before the request goes and when its answer comes. A
+    onResponse )` (`RequestSending.h`). A request with the session's token takes it as the parameter of
+    `makeRequest( accessToken )`, which builds the request whole: the token is renewed without waiting in wasm, both
+    builds, holding no worker, and on the worker that waits for the request on the desktop (the comments,
+    `CommentsApi.cpp`). A `makeRequest()` without it takes its token itself and runs where the request is sent from - a worker on the desktop, the calling thread in wasm, where it
+    must not wait; `onResponse` comes on the main thread, never inside the call, and not at all once the application
+    is ending. `settings.isCanceled` is asked before the request goes and when its answer comes. The settings apply in
+    full on the desktop, where a worker waits; in wasm only `timeoutMs` and `isCanceled` do, with no progress and no
+    limit on silence, and the frame of the response is never user's activity, whatever `wakeViewer` says. A
     service function that does not wait (`chargeCaseExportAsync`, `resetCaseExportCounterAsync`,
     `updatePermissionsAsync`, `getCaseInfoAsync`, `getCaseFilesListAsync`) is one call of it, with no branch on the
     build - and none at its caller: `CaseManagement::findCaseFilesOnServerAsync`, built on the last, lists the files
@@ -174,10 +176,9 @@ What the split means in practice:
     (`TaskDownload::runsAsync`) in both builds: the `…Async` of CaseManagement and WebServices
     (`openCaseFromServerAsync`, `downloadConfigurationFileAsync`, …) and
     `WebServices::sendRequestAsync`, chosen by `Threading::isSingleThread()` or `__EMSCRIPTEN__` where the caller
-    tells the builds apart; never on the desktop.
+    tells the builds apart. On the desktop `sendRequestAsync` is `sendRequestWithoutWaiting`.
 
-  `setAsync( true )` stands in those single-threaded `…Async` and in the transport itself (`WebRequestFuture.cpp`),
-  nowhere else. Long background work stops at exit: it asks `Threading::stopRequested()`, or is handed
+  Long background work stops at exit: it asks `Threading::stopRequested()`, or is handed
   `Threading::stoppable( progressCb )`; `AppStatePlugin::shutdown` calls `requestStop` and `waitBackground`.
 
   Still waiting on the main thread of a window: the case list and its searches; in New Case, the checks of
@@ -205,8 +206,7 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   `Threading::runInBackground` - and gets the result on its main thread: from the loop of the hidden window in `--run`,
   from its `Threading::QueueMainLoop` in `SmileInspectorConsole`. A progress dialog there would order a task only a frame of the viewer starts. What a console still
   reaches a progress bar through is the exception below and nothing else.
-- **A console never relies on `MR::CommandLoop`.** No asynchronous `MR::WebRequest` (`setAsync( true )`), no `…Async`
-  of CaseManagement or WebServices (`openCaseFromServerAsync`, `exportRevisionAsync`, `savePreviewPatientAsync`,
+- **A console never relies on `MR::CommandLoop`.** No `…Async` of CaseManagement or WebServices (`openCaseFromServerAsync`, `exportRevisionAsync`, `savePreviewPatientAsync`,
   `getFileFromCaseOnServerAsync`, `saveFile(s)ToCaseOnServerAsync`, `downloadFile(s)FromServerAsync`,
   `uploadFile(s)ToServerAsync`, `setCaseStatusAsync`, `PatientService::getFilesDataAsync` / `uploadFilesAsync`,
   `sendRequestAsync`, `chargeCaseExportAsync`, `resetCaseExportCounterAsync`, `updatePermissionsAsync`,
@@ -332,7 +332,7 @@ so it is made before anything is posted - `--run` schedules its run after it. Th
 `Threading::QueueMainLoop`, through `ConsoleTask::Loop`, made in its `main` first, and calls no MRViewer itself; the
 unit tests install one queue for all of them (`TestMainLoop.h`), and a test runs what was posted by
 `drainTestMainLoop()`. A command posted before the loop is installed is a `fatalError`; asking about the loop then is
-not: it does not run yet. What is left of MRViewer in DataModelUtils: `WebRequest`, i18n,
+not: it does not run yet. What is left of MRViewer in DataModelUtils: `WebRequest` in wasm, i18n,
 and the PCH, which includes MRViewer headers for every project.
 
 History store cleared below the plugins: closed (2026-11-27). `closeCaseSync()` cleared the global `HistoryStore`
@@ -432,7 +432,7 @@ flags.
 Two axes are mixed today and must be kept apart:
 
 - **Linking**: whether `MRViewer.dll` is loaded. It carries not only the window but `CommandLoop`,
-  `WebRequest`, `Locale` and `ProgressBar`, so the console links it although it opens no window
+  `Locale` and `ProgressBar`, so the console links it although it opens no window
   (`DataModelUtils.dll` imports 34 MRViewer symbols, 2026-11-05). Decided by what an application links, never by a flag.
 - **Run time**: whether an `MR::Viewer` window runs, and who drains the main-thread queue - the viewer's
   loop, a loop of our own, or nobody. This is what the flags choose.
@@ -464,9 +464,8 @@ void drain();                                   // Own: the application's loop c
 - **Nothing below DataModelUtils calls it.** DataModel no longer needs the main thread at all (see the
   snapshot below); this is not a hook for the lower layers.
 
-Unlinking MRViewer only for a concrete reason (wasm size, shipping a console without it), since `WebRequest`
-and `Locale` would need replacements - and an asynchronous `MR::WebRequest` answers through `MR::CommandLoop`,
-which is why a console waits for its requests instead (see the console rules above).
+Unlinking MRViewer only for a concrete reason (wasm size, shipping a console without it), since `Locale`
+would need a replacement.
 
 ## Saving writes a snapshot, never the live scene
 

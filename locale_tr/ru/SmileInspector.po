@@ -156,6 +156,22 @@ msgstr "Заблокирован в финальной позиции"
 msgid "Cannot write manifest file {}"
 msgstr "Не удалось записать файл манифеста {}"
 
+#, c++-format
+msgid "Cannot open file {}"
+msgstr "Не удалось открыть файл {}"
+
+#, c++-format
+msgid "Cannot create file {}"
+msgstr "Не удалось создать файл {}"
+
+#, c++-format
+msgid "Cannot read file {}"
+msgstr "Не удалось прочитать файл {}"
+
+#, c++-format
+msgid "Cannot write file {}"
+msgstr "Не удалось записать файл {}"
+
 #: source/DataModelUtils/CaseManagement.cpp:230
 #, c++-format
 msgid "Create directories {} failed: {}"
