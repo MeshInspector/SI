@@ -16,7 +16,8 @@
 #include "DataModelUtils/TaskManager.h"
 #include "DataModelUtils/WebServices/CbctSegmentationApiWorkflow.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
+#include "DataModelUtils/WebServices/Request.h"
+#include "DataModelUtils/WebServices/RequestSending.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
 #include "DataModelUtils/WebServices/WindowsRootCertificates.h"
 
@@ -34,7 +35,6 @@
 #include "MRMesh/MRZip.h"
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRProgressBar.h"
-#include "MRViewer/MRWebRequest.h"
 #include "MRVoxels/MRDicom.h"
 #include "MRVoxels/MRVDBFloatGrid.h"
 
@@ -863,8 +863,8 @@ MR::Expected<void, AICBCTSegmentationManager::TakeResultsError> AICBCTSegmentati
             TakeResultsError{ .message = s_tr( "The service did not return a download link for the results." ) } );
 
     WebServices::fetchMissingWindowsRootCertificate( url );
-    MR::WebRequest req( url );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( url );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setOutputPath( outPath );
     WebServices::Response resp = WebServices::sendRequestAndWait(
         std::move( req ),
@@ -879,6 +879,10 @@ MR::Expected<void, AICBCTSegmentationManager::TakeResultsError> AICBCTSegmentati
     // a canceled download is not a broken link: report it as it is, without the advice below
     if ( sCanceledOrStopping() )
         return MR::unexpected( TakeResultsError{ .message = MR::stringOperationCanceled() } );
+
+    // disk is full or folder is not writable: neither another try nor connection helps
+    if ( resp.localFileFailed )
+        return MR::unexpected( TakeResultsError{ .message = resp.error } );
 
     if ( auto res = WebServices::parseResponseWithRequiredCode( resp, 200 ); !res )
         return MR::unexpected(

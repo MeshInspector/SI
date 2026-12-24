@@ -1,13 +1,12 @@
 #include "PatientServiceCommunication.h"
 
+#include "Request.h"
 #include "RequestedFilesOrder.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "Utils/SensitiveLogger.h"
-
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -44,7 +43,7 @@ MR::Expected<std::string> getAccessToken()
 }
 
 // The request for the urls to upload the files of the patient's preview to
-MR::WebRequest sUploadUrlsRequest(
+WebServices::Request sUploadUrlsRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::vector<std::string>& filePathsOnServer,
     const WebServices::PatientService::UploadRevisionInfo& revision )
 {
@@ -58,9 +57,9 @@ MR::WebRequest sUploadUrlsRequest(
     if ( !revision.name.empty() )
         body["revisionName"] = revision.name;
 
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webApiUrl + std::format( "/viewer/cases/{}/files/upload-urls", codeCMSId ) );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( body.toStyledString() );
     Logs::Sensitive::info( "Request: {}", body.toStyledString() );
@@ -110,14 +109,14 @@ void sGetS3FileDataToUploadAsync(
     std::function<void( const MR::Expected<S3FileDataResults>& urls )> onDone )
 {
     WebServices::sendRequestWithoutWaiting(
-        [codeCMSId, filePathsOnServer, revision]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, filePathsOnServer, revision]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sUploadUrlsRequest( accessToken, codeCMSId, filePathsOnServer, revision ); }, {},
         [onDone = std::move( onDone ), filePathsOnServer]( const WebServices::Response& resp )
         { onDone( sParseUploadUrls( resp, filePathsOnServer ) ); } );
 }
 
 // The request telling the service the files are in place
-MR::WebRequest sUploadCompleteRequest(
+WebServices::Request sUploadCompleteRequest(
     const std::string& accessToken, const std::string& codeCMSId, const S3FileDataResults& uploadData )
 {
     S3FileDataCompleteResults completeData;
@@ -128,9 +127,9 @@ MR::WebRequest sUploadCompleteRequest(
     const Json::Value body =
         MLHelpers::JsonReflection::serializeObject<MLHelpers::JsonReflection::Flags::allowUnusedItems>( completeData );
 
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webApiUrl + std::format( "/viewer/cases/{}/files/upload-complete", codeCMSId ) );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( body.toStyledString() );
     return req;
@@ -174,7 +173,7 @@ void sUploadCompleteAsync(
     WebServices::PatientService::PostUploadFilesCallback onDone )
 {
     WebServices::sendRequestWithoutWaiting(
-        [codeCMSId, uploadData]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, uploadData]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sUploadCompleteRequest( accessToken, codeCMSId, uploadData ); }, {},
         [onDone = std::move( onDone )]( const WebServices::Response& resp )
         { onDone( sParseUploadComplete( resp ) ); } );
@@ -243,11 +242,11 @@ void sUploadNextFileAsync( const std::shared_ptr<UploadFilesAsyncState>& state, 
         MR::subprogress( state->progressCb, progressStart, progressEnd ) );
 }
 
-MR::WebRequest sFilesDataRequest( const std::string& codeCMSId, const std::string& publicToken )
+WebServices::Request sFilesDataRequest( const std::string& codeCMSId, const std::string& publicToken )
 {
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webApiUrl + std::format( "/viewer/cases/{}/files/download-url", codeCMSId ) );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + publicToken } } );
     return req;
 }
@@ -427,10 +426,9 @@ void getFilesDataAsync(
         onDone( MR::unexpected( CASE_CMS_CODE_NOT_SET ) );
         return;
     }
-    auto req = sFilesDataRequest( codeCMSId, publicToken );
-    req.setAsync( true );
-    req.send( fromJsonCallback( [onDone = std::move( onDone )]( const WebServices::Response& resp )
-                                { onDone( sParseFilesData( resp ) ); } ) );
+    sendRequestAsync(
+        sFilesDataRequest( codeCMSId, publicToken ), {},
+        [onDone = std::move( onDone )]( const WebServices::Response& resp ) { onDone( sParseFilesData( resp ) ); } );
 }
 
 } // namespace PatientService

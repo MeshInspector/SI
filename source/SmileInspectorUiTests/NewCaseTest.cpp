@@ -1,7 +1,8 @@
 #include "SiUiTest.h"
 
+#include "DataModelUtils/WebServices/Request.h"
+#include "DataModelUtils/WebServices/RequestSending.h"
 #include "DataModelUtils/WebServices/WebApi.h"
-#include "DataModelUtils/WebServices/WebRequestFuture.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
 
 #include "MRViewer/MRUITestEngineControl.h"
@@ -67,7 +68,7 @@ int deleteFromCms( const std::string& cmsId )
         WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + cmsId, 30000 );
     if ( !request )
         return 0;
-    request->request.setMethod( MR::WebRequest::Method::Delete );
+    request->request.setMethod( WebServices::Request::Method::Delete );
     return WebServices::sendRequestAndWait( request->request, { .timeoutMs = 30000 } ).code;
 }
 

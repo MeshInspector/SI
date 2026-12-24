@@ -2,11 +2,10 @@
 
 #include "../Application.h"
 #include "../MainThread.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
-
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -41,7 +40,7 @@ WebServices::RequestWaitSettings sLogRequestSettings()
 
 // Desktop: worker of background waits for each batch, one at a time. Wasm, both builds: tick comes on main thread,
 // where batch is not waited for - browser sends it, and frame of its response is not counted as activity
-void sSendBatch( MR::WebRequest req, const WebServices::ResponseCallback& onResponse )
+void sSendBatch( WebServices::Request req, const WebServices::ResponseCallback& onResponse )
 {
 #ifdef __EMSCRIPTEN__
     WebServices::sendRequestAsync( std::move( req ), sLogRequestSettings().timeoutMs, onResponse );
@@ -318,8 +317,9 @@ bool WebLogService::sendBatch_( std::vector<Logs::Log>&& batch, const std::strin
     auto sent = std::make_shared<std::vector<Logs::Log>>( std::move( batch ) );
     auto taken = std::make_shared<bool>( false );
 
-    MR::WebRequest req( sSettings().url );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( sSettings().url );
+    req.setOfWebLog( true );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( json );
 
@@ -358,8 +358,9 @@ bool WebLogService::sendBatchMetric_( std::vector<Logs::Metric>&& batch, const s
     auto sent = std::make_shared<std::vector<Logs::Metric>>( std::move( batch ) );
     auto taken = std::make_shared<bool>( false );
 
-    MR::WebRequest req( sSettings().urlMetric );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( sSettings().urlMetric );
+    req.setOfWebLog( true );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( json );
 

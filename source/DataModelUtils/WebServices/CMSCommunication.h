@@ -300,9 +300,9 @@ DATAMODELUTILS_API MR::Expected<std::vector<CMSFile>> uploadFilesToServerSync(
     const MR::ProgressCallback& progressCb = {} );
 using PostCMSUploadFilesCallback = std::function<void( const MR::Expected<std::vector<CMSFile>>& uploaded )>;
 // The same without waiting, in every build: the urls, the files one after another and the completion come back in
-// callbacks, and @p onDone gets the files on the main thread. No request of it is sent by a setAsync( true ) of its
-// own: the urls and the completion go by sendRequestWithoutWaiting with the session's token - one that cannot be had
-// comes as their failed response -, a file by uploadFileAsync
+// callbacks, and @p onDone gets the files on the main thread. The urls and the completion go by
+// sendRequestWithoutWaiting with the session's token - one that cannot be had comes as their failed response -, a file
+// by uploadFileAsync
 DATAMODELUTILS_API void uploadFilesToServerAsync(
     const std::string& codeCMSId, const std::vector<UploadFileData>& filesData, const bool ignoreLock,
     PostCMSUploadFilesCallback onDone, const MR::ProgressCallback& progressCb = {} );

@@ -1,12 +1,12 @@
 #pragma once
 #include "../exports.h"
 
+#include "Request.h"
 #include "Response.h"
 
 #include "MRMesh/MRExpected.h"
 #include "MRMesh/MRMatrix4.h"
 #include "MRMesh/MRVector3.h"
-#include "MRViewer/MRWebRequest.h"
 
 namespace WebServices
 {
@@ -17,11 +17,11 @@ namespace WebServices
 struct DATAMODELUTILS_CLASS RequestSync
 {
 public:
-    /// the timeout MR::WebRequest gives a request that was told none
+    /// the timeout Request has when it was told none
     static constexpr int cDefaultTimeoutMs = 10000;
 
     DATAMODELUTILS_API explicit RequestSync( std::string url, int timeoutMs = cDefaultTimeoutMs );
-    MR::WebRequest request;
+    Request request;
 
     DATAMODELUTILS_API Response post();
     DATAMODELUTILS_API Response get();

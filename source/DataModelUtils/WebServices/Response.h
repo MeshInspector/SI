@@ -19,6 +19,8 @@ struct Response
     std::string error; // of transport; wasm puts status text of answer here
     // wait was given up, request itself goes on and may still write its output file
     bool requestStillRunning = false;
+    // Desktop: file of request was not opened, read or written; trying again does not help
+    bool localFileFailed = false;
 
     // Json for log: Logs::Sensitive masks personal data by its fields
     DATAMODELUTILS_API std::string toString() const;

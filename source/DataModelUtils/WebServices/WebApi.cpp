@@ -1,8 +1,9 @@
 #include "WebApi.h"
 
 #include "CMSCommunication.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "DataModel/Case.h"
@@ -103,13 +104,13 @@ RequestSync::RequestSync( std::string url, int timeoutMs ) : request( std::move(
 
 Response RequestSync::post()
 {
-    request.setMethod( MR::WebRequest::Method::Post );
+    request.setMethod( Request::Method::Post );
     return sendRequestAndWait( request, { .timeoutMs = timeoutMs_ } );
 }
 
 Response RequestSync::get()
 {
-    request.setMethod( MR::WebRequest::Method::Get );
+    request.setMethod( Request::Method::Get );
     return sendRequestAndWait( request, { .timeoutMs = timeoutMs_ } );
 }
 
