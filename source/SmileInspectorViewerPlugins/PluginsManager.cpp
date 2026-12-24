@@ -126,8 +126,9 @@ class SmileInspectorViewerPluginsManager : public IPluginsManager
                     PluginsManager::applyConfiguredStageAfterSetupSwitch( stageBeforeSwitch );
 
                     Logs::info(
-                        "Jaw pair {} switched to jaw pair {}", jawPairPrev->name(),
-                        DataModel::getActiveJawPair()->name() );
+                        "Setup '{}' ({}) switched to setup '{}' ({})", jawPairPrev->getRevisionName(),
+                        jawPairPrev->getUid(), DataModel::getActiveJawPair()->getRevisionName(),
+                        DataModel::getActiveJawPair()->getUid() );
 
                     for ( const auto item : activeItems )
                         PluginsManager::activatePlugin( item );
