@@ -77,12 +77,45 @@ jobs:
           namespace: ${{inputs.version-namespace}}
           debug: true
 
+      # paulhatch/semantic-version has no pattern for the patch: it only adds 1 to the patch of the last vX.Y.Z tag.
+      # Every commit with "(PATCH)" after that tag, or after the "(MAJOR)" / "(MINOR)" commit that set the version,
+      # adds 1 more, and the increment is counted from the newest of them.
+      # A tagged commit keeps the version of its tag; a namespace has no release tag to count from.
+      - name: Apply patch bumps
+        if: ${{ inputs.UPLOAD_ARTIFACTS && !inputs.version-namespace }}
+        id: patch-bump
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MAJOR: ${{ steps.version.outputs.major }}
+          MINOR: ${{ steps.version.outputs.minor }}
+          PATCH: ${{ steps.version.outputs.patch }}
+          VERSION_TYPE: ${{ steps.version.outputs.version_type }}
+          IS_TAGGED: ${{ steps.version.outputs.is_tagged }}
+          PREVIOUS_COMMIT: ${{ steps.version.outputs.previous_commit }}
+        run: |
+          version="${VERSION}"
+          if [[ "${IS_TAGGED}" != 'true' && -n "${PREVIOUS_COMMIT}" ]]; then
+            base="${PREVIOUS_COMMIT}"
+            if [[ "${VERSION_TYPE}" == 'major' || "${VERSION_TYPE}" == 'minor' ]]; then
+              # the action takes the oldest commit with the pattern
+              base=$(git log --author-date-order --format=%H --fixed-strings --grep="(${VERSION_TYPE^^})" "${PREVIOUS_COMMIT}..HEAD" | tail -n 1)
+            fi
+            mapfile -t bumps < <(git log --author-date-order --format=%H --fixed-strings --grep='(PATCH)' "${base}..HEAD")
+            if (( ${#bumps[@]} > 0 )); then
+              increment=$(git rev-list --count "${bumps[0]}..HEAD")
+              version="v${MAJOR}.${MINOR}.$(( PATCH + ${#bumps[@]} )).${increment}"
+              echo "patch bumps: ${bumps[*]}"
+            fi
+          fi
+          echo "version = ${version}"
+          echo "version=${version}" >> $GITHUB_OUTPUT
+
       - name: Set version tag
         id: version-tag
         env:
           ENVIRONMENT: ${{ inputs.environment }}
         run: |
-          version='${{steps.version.outputs.version}}'
+          version='${{ steps.patch-bump.outputs.version || steps.version.outputs.version }}'
 
           # v1.2.3.4[-namespace] -> v1.2.3.4
           app_version=${version%%-*}

@@ -22,9 +22,9 @@ does not exist in this repository. So:
   `versioning-release.yml` pushes on the commit is the same name plus **`d`**: `v1.2.3.4-devd`. Without the
   `d`, GitHub would take the tag for a release. Commit → draft goes through that tag: find `v*d` on the commit,
   drop the `d`, and the draft of that name exists.
-- **Tag scheme.** `v<major>.<minor>.<patch>.<increment>` from `paulhatch/semantic-version` (`(MAJOR)` /
-  `(MINOR)` in a commit message bump those parts). The environment is a suffix — `-dev`, `-qa`, `-next`;
-  **production has none** (`v1.2.3.4`). A pull request built with `full-ci` gets the `pr-test` namespace:
+- **Tag scheme.** `v<major>.<minor>.<patch>.<increment>`; how the numbers are counted is in
+  [Version numbers](#version-numbers-and-cutting-a-release-branch). The environment is a suffix — `-dev`, `-qa`,
+  `-next`; **production has none** (`v1.2.3.4`). A pull request built with `full-ci` gets the `pr-test` namespace:
   `v1.2.3.4-pr-test-dev`, draft of its own, so no real build is touched.
 - **The draft of a PR build is of a merge commit that is on no branch** (`refs/pull/N/merge`). That is how
   a script tells PR drafts from `main`'s: is the commit reachable from a branch.
@@ -34,6 +34,36 @@ does not exist in this repository. So:
   reports kept for the FDA (10 years) need a second, locked store is an open decision, and nothing past the
   draft exists yet. A stored SBOM is the only record of what went into a build — the vcpkg tree, Homebrew,
   apt and emsdk are read off the runner at build time and cannot be re-derived from the commit later.
+
+## Version numbers and cutting a release branch
+
+`versioning-release.yml` counts the version from git alone; no file holds it. The base is the highest plain
+`vX.Y.Z` tag reachable from the commit — `v1.18.1.78-devd` and its like are not looked at — and
+`paulhatch/semantic-version` adds to it by the markers in the messages of the commits after the tag:
+
+| Commits after the tag `v1.18.0` | Version |
+|---|---|
+| no marker | `1.18.1.N` — the patch is always one above the tag |
+| `(PATCH)` | `1.18.2.0` on that commit, and one patch more for every further `(PATCH)` |
+| `(MINOR)` | `1.19.0.0` on that commit; a `(PATCH)` before it no longer counts, one after it gives `1.19.1.0` |
+| `(MAJOR)` | `2.0.0.0`, by the same rule |
+
+- **`(PATCH)` is ours, not the action's**: it has patterns for the other two only, and the step "Apply patch bumps"
+  after it counts this one. The step is skipped for the `pr-test` namespace, so a PR build does not show the bump.
+- **Only the first `(MINOR)` or `(MAJOR)` after a tag counts.** For a second one, tag the release first.
+- **A marker works anywhere in the message, the body of a squashed PR included.** Write it only to bump; a commit
+  that merely talks about markers spells them without the parentheses.
+- **A commit with a `vX.Y.Z` tag of its own takes the version of the tag**, also when its build is run again.
+
+To cut a release, with `main` on 1.18.1:
+
+1. Branch `release/SmileInspector/1.18.1` from `main` and push it. The push starts a `qa` build.
+2. Push a commit with `(PATCH)` to `main`; an empty one will do. It builds as `1.18.2.0`, and the branch, which
+   does not hold it, stays on `1.18.1.N`.
+
+No tag is needed. If one is put instead of the marker, as `v1.18.1` was, it goes on a commit of `main` that is
+**not** on the release branch: on their common commit it would move the branch to 1.18.2 as well. Not both on one
+commit: with `v1.18.1` on a commit already built as `1.18.2.0`, the next one gets `1.18.2.0` again.
 
 ## Environments
 
