@@ -56,26 +56,31 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.CHECKOUT_TOKEN }}
 
+      # The version is counted from the last vX.Y.Z tag by the markers in the commit messages after it,
+      # see claude_md/ci-cd.md
       - name: Versioning
         if: ${{ inputs.UPLOAD_ARTIFACTS }}
-        uses: paulhatch/semantic-version@v6.0.7
         id: version
-        with:
-          tag_prefix: "v"
-          # A string which, if present in a git commit, indicates that a change represents a
-          # major (breaking) change, supports regular expressions wrapped with '/'
-          major_pattern: "(MAJOR)"
-          # A string which indicates the flags used by the `major_pattern` regular expression. Supported flags: idgs
-          major_regexp_flags: ""
-          # Same as above except indicating a minor change, supports regular expressions wrapped with '/'
-          minor_pattern: "(MINOR)"
-          # A string which indicates the flags used by the `minor_pattern` regular expression. Supported flags: idgs
-          minor_regexp_flags: ""
-          version_format: "v${major}.${minor}.${patch}.${increment}"
-          bump_each_commit: false
-          search_commit_body: true
-          namespace: ${{inputs.version-namespace}}
-          debug: true
+        env:
+          NAMESPACE: ${{ inputs.version-namespace }}
+        run: |
+          # the last vX.Y.Z tag before this commit; the tags of builds end with "d"
+          tag=$(git describe --tags --abbrev=0 --match 'v*.*.*' --exclude '*d' HEAD^)
+          IFS=. read -r major minor patch <<< "${tag#v}"
+          patch=$(( patch + 1 ))
+          increment=-1 # the first commit after the tag is .0
+          while read -r -d '' message; do
+            case "${message}" in
+              *'(MAJOR)'*) major=$(( major + 1 )); minor=0; patch=0; increment=0 ;;
+              *'(MINOR)'*) minor=$(( minor + 1 )); patch=0; increment=0 ;;
+              *'(PATCH)'*) patch=$(( patch + 1 )); increment=0 ;;
+              *) increment=$(( increment + 1 )) ;;
+            esac
+          done < <(git log -z --reverse --author-date-order --format=%B "${tag}..HEAD")
+
+          version="v${major}.${minor}.${patch}.${increment}${NAMESPACE:+-${NAMESPACE}}"
+          echo "${tag} -> ${version}"
+          echo "version=${version}" >> $GITHUB_OUTPUT
 
       - name: Set version tag
         id: version-tag
