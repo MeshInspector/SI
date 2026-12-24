@@ -484,8 +484,7 @@ void ShortcutManager::drawWindow()
     MR::ImGuiMV::SetNextWindowPosMainViewport( windowPos, ImGuiCond_Appearing );
     ImGui::SetNextWindowSize( ImVec2( windowWidth, windowHeight ), ImGuiCond_Always );
 
-    if ( !ImGui::IsPopupOpen( "HotKeys" ) )
-        ImGui::OpenPopup( "HotKeys" );
+    ImGui::EnqueuePopup( "HotKeys" );
 
     ImGui::PushStyleVar(
         ImGuiStyleVar_WindowPadding, ImVec2( MR::StyleConsts::Modal::bigTitlePadding * menuScaling, 0.0f ) );

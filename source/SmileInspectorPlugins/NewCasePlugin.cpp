@@ -896,10 +896,10 @@ void NewCasePlugin::showNewCaseDialog()
             button->setEnablementCallback(
                 [this]()
                 {
-                    if ( getText( "parentCaseCodeInput" ).empty() )
+                    if ( parentCaseCode_().empty() )
                         return s_tr( "Enter the parent case code first" );
                     else
-                        return std::string();
+                        return malformedParentCaseCodeReason_();
                 } );
         }
 
@@ -971,9 +971,14 @@ void NewCasePlugin::showNewCaseDialog()
                                 disableReason, s_tr( "Required \"Patient Last Name\"" ) );
                     }
 
-                    if ( refinement_ && getText( "parentCaseCodeInput" ).empty() )
-                        disableReason =
-                            Utils::Strings::appendNewLine( disableReason, s_tr( "Required \"Parent case code\"" ) );
+                    if ( refinement_ )
+                    {
+                        const auto parentCodeReason = parentCaseCode_().empty()
+                            ? s_tr( "Required \"Parent case code\"" )
+                            : malformedParentCaseCodeReason_();
+                        if ( !parentCodeReason.empty() )
+                            disableReason = Utils::Strings::appendNewLine( disableReason, parentCodeReason );
+                    }
 
                     if ( !upperScan_.empty() && !lowerScan_.empty() && upperScan_.filename() == lowerScan_.filename() )
                         disableReason = Utils::Strings::appendNewLine(
@@ -1204,10 +1209,7 @@ void NewCasePlugin::preDraw_()
         }
     }
 
-    if ( !ImGui::IsPopupOpen( NEWCASE_DIALOG_ID ) )
-    {
-        ImGui::OpenPopup( NEWCASE_DIALOG_ID );
-    }
+    ImGui::EnqueuePopup( NEWCASE_DIALOG_ID );
 
     const auto useStyle = HelpersUI::WithStyle( "NewCaseWindow" );
     if ( dragActive_ )
@@ -1885,7 +1887,7 @@ void NewCasePlugin::onCreate_()
                     caseMetadata.externalId = getText( "externalIDInput" );
                     caseMetadata.comment = getText( "commentInput" );
                     if ( refinement_ )
-                        caseMetadata.parentCaseCMSId = getText( "parentCaseCodeInput" );
+                        caseMetadata.parentCaseCMSId = parentCaseCode_();
 
                     if ( CaseManagement::createCaseFromScans(
                              getCaseName(), std::move( caseMetadata ), preparedScans, std::move( defaultToothChart ),
@@ -2300,7 +2302,7 @@ void NewCasePlugin::showNewCaseDialogForRefinement( const WebServices::CaseDataR
 
 void NewCasePlugin::loadParentCase_()
 {
-    const auto parentCode = getText( "parentCaseCodeInput" );
+    const auto parentCode = parentCaseCode_();
     // a failed Load must not leave the patient of a previously loaded parent in the fields
     const auto caseInfo = WebServices::getCaseInfo( parentCode );
     if ( !caseInfo )
@@ -2328,6 +2330,19 @@ void NewCasePlugin::loadParentCase_()
     setCaseName( loadedParentCaseName_ );
     loadedParentCode_ = parentCode;
     Logs::info( "Loaded patient, doctor and case name from parent case {}", parentCode );
+}
+
+std::string NewCasePlugin::parentCaseCode_() const
+{
+    return Utils::Strings::trimAscii( getText( "parentCaseCodeInput" ) );
+}
+
+std::string NewCasePlugin::malformedParentCaseCodeReason_() const
+{
+    const auto parentCode = parentCaseCode_();
+    if ( parentCode.empty() || WebServices::isWellFormedCaseCode( parentCode ) )
+        return {};
+    return s_tr( "Parent case code may contain only letters, digits, \"-\" and \"_\"" );
 }
 
 void NewCasePlugin::resetParentCase_()
