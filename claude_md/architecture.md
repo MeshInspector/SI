@@ -43,9 +43,10 @@ What the split means in practice:
   between projects and makes the lower one unbuildable without the upper one's include path.
 - **Nothing below the plugins says anything to the user.** Below `DataModelUtils` there is not a single
   `MRViewer` include today - DataModel, DentalGeometry, Geometry, Settings and Utils are clean, and they stay
-  that way. `DataModelUtils` does link MRViewer, and may take from it only what is not the screen:
-  `MRCommandLoop` (getting back onto the main thread) and `MRWebRequest` (the network of wasm). `MRProgressBar` is not
-  among them: the dialog is a `…WithProgress` in SmileInspectorCommonPlugins, and a Cancel reaches the `…Sync`
+  that way. `DataModelUtils` does link MRViewer, and may take from it two things only: `MRI18n`, in `i18n.h`
+  (translations), and `MRWebRequest`, in `RequestWasm.cpp` (the network of wasm). `MRCommandLoop` is forbidden:
+  the main thread is reached through `Threading::MainThread`, whose loop the application installs. So is
+  `MRProgressBar`: the dialog is a `…WithProgress` in SmileInspectorCommonPlugins, and a Cancel reaches the `…Sync`
   as its progress callback returning false. Submitting a bug, which screenshots the scene and describes the machine, is
   `SmileInspectorPlugins/SubmitBug`, beside the plugin that asks for it.
   `MRViewerFwd.h` is not on that list and needs no permission: it is a hundred lines of forward declarations
