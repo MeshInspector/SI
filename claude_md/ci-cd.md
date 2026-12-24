@@ -37,23 +37,22 @@ does not exist in this repository. So:
 
 ## Version numbers and cutting a release branch
 
-`versioning-release.yml` counts the version from git alone; no file holds it. The base is the highest plain
-`vX.Y.Z` tag reachable from the commit — `v1.18.1.78-devd` and its like are not looked at — and
-`paulhatch/semantic-version` adds to it by the markers in the messages of the commits after the tag:
+`versioning-release.yml` counts the version from git alone; no file holds it. It starts from the last plain `vX.Y.Z`
+tag before the commit — `v1.18.1.78-devd` and its like are not looked at — and goes through the messages of the
+commits after it, the oldest first:
 
-| Commits after the tag `v1.18.0` | Version |
+| Commit after the tag `v1.18.0` | Version |
 |---|---|
-| no marker | `1.18.1.N` — the patch is always one above the tag |
-| `(PATCH)` | `1.18.2.0` on that commit, and one patch more for every further `(PATCH)` |
-| `(MINOR)` | `1.19.0.0` on that commit; a `(PATCH)` before it no longer counts, one after it gives `1.19.1.0` |
-| `(MAJOR)` | `2.0.0.0`, by the same rule |
+| no marker | `1.18.1.0`, `1.18.1.1`, … — the patch starts one above the tag |
+| `(PATCH)` | the next patch: `1.18.2.0` |
+| `(MINOR)` | the next minor: `1.19.0.0` |
+| `(MAJOR)` | the next major: `2.0.0.0` |
 
-- **`(PATCH)` is ours, not the action's**: it has patterns for the other two only, and the step "Apply patch bumps"
-  after it counts this one. The step is skipped for the `pr-test` namespace, so a PR build does not show the bump.
-- **Only the first `(MINOR)` or `(MAJOR)` after a tag counts.** For a second one, tag the release first.
 - **A marker works anywhere in the message, the body of a squashed PR included.** Write it only to bump; a commit
   that merely talks about markers spells them without the parentheses.
-- **A commit with a `vX.Y.Z` tag of its own takes the version of the tag**, also when its build is run again.
+- **A tag counts from the next commit on**; the tagged commit itself still belongs to the version before.
+- **A `full-ci` build of a PR is counted the same way**, over the merge commit, so it shows what `main` would get.
+  Two PRs may come to the same number and then share a draft.
 
 To cut a release, with `main` on 1.18.1:
 
