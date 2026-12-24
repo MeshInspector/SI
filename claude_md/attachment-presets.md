@@ -52,10 +52,10 @@ orthodontist reads is written out of it. Both ends live in the attachments plugi
    ours, and an account brings its own.
 
 Our own preset is not in this repository: `GeneralConfig.json` holds an empty `AutoPlacement`, which
-places nothing. Ours is `AppConfigDiff.json` of the closed `LibrarySmileInspector`, deployed by
-`scripts/deploy_default_configuration.py`; the sample attachment library its activators name lies there
-too, in `attachments/`. `AttachmentAutoPlacementTest` reads both from a checkout of it next to this
-repository and skips its case tests without one.
+places nothing. An account's comes to it in its `AppConfigDiff.json`. The case tests of
+`AttachmentAutoPlacementTest` run a preset over a real case: `SI_TEST_ATTACHMENTS_LIBRARY` names the
+attachment library archive and `SI_TEST_ATTACHMENTS_PRESET` the json that holds
+`technical.Attachments.AutoPlacement`; without both they are skipped.
 
 The file is semicolon-separated with a BOM, so a spreadsheet in any locale opens it as a table. A tooth
 carries both numberings the way the customer table writes it — `2 (17)`, universal first and FDI in
