@@ -30,6 +30,7 @@
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRImGuiVectorOperators.h"
+#include "MRViewer/MRRibbonMenu.h"
 #include "MRViewer/MRRibbonSchema.h"
 
 namespace
@@ -759,6 +760,14 @@ void IPRValuesPlugin::drawIPRValueInput_(
                     MR::AppendHistory<SI::HistoryActions::IPRChanged>();
 
                     const int stageToApply = stageForContact_( toothPairId, sEditedIPRStage( params ) );
+                    if ( !params.doEditSingleIPR && stageToApply == 0 && AppUtils::getCurrentStage() != 0 )
+                    {
+                        Logs::info(
+                            "IPR added on stage 0 instead of the shown final stage {}", AppUtils::getCurrentStage() );
+                        MR::pushNotification(
+                            { .text = s_tr( "On the final stage, IPR is added on stage 0." ),
+                              .type = MR::NotificationType::Warning } );
+                    }
                     if ( params.doEditSingleIPR )
                         TeethIPRUtils::mergeTeethIPR( *jawPair, toothPairId, params.maxIprValue );
 

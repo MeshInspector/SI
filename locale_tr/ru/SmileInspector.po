@@ -12542,6 +12542,9 @@ msgstr "При открытом IPR"
 msgid "IPR Values shows every contact while it is open"
 msgstr "Пока открыт IPR, показываются все контакты"
 
+msgid "On the final stage, IPR is added on stage 0."
+msgstr "На финальном этапе IPR добавляется на этап 0."
+
 msgid "There is not enough browser storage. Let the exports in other tabs finish, or free some disk space, and try again."
 msgstr "Недостаточно места в хранилище браузера. Дождитесь окончания экспорта в других вкладках или освободите место на диске и повторите попытку."
 
