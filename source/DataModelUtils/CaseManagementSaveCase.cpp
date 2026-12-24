@@ -134,10 +134,7 @@ MR::Expected<void> saveCaseSync(
                 fileCasePreviewPath /= DataModel::composeCaseFileNameWithExtension(
                     caseInst.getCaseFileName(), DataModel::CaseFileType::PreviewDoctor );
 
-            std::vector<std::shared_ptr<DataModel::JawPair>> previewRevisions;
-            for ( const std::string& revisionUid : *revisions )
-                previewRevisions.push_back( DataModel::getJawPairByUid( revisionUid ) );
-            const StageGingivaBuildersForPrintOtp stageGingivaBuilders( previewRevisions );
+            const StageGingivaBuildersForPrintOtp stageGingivaBuilders( *revisions );
             if ( const auto resSavePreview = caseInst.savePreview(
                      fileCasePreviewPath, *revisions, MR::subprogress( progress, progressStart, progressEnd ) );
                  !resSavePreview )

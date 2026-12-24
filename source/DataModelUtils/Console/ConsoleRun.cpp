@@ -356,10 +356,7 @@ public:
             sRun().report.addWarning( "no viewer preview: the case has no setup ready for the viewer" );
             return {};
         }
-        std::vector<std::shared_ptr<DataModel::JawPair>> previewRevisions;
-        for ( const std::string& revisionUid : *revisions )
-            previewRevisions.push_back( DataModel::getJawPairByUid( revisionUid ) );
-        const StageGingivaBuildersForPrintOtp stageGingivaBuilders( previewRevisions );
+        const StageGingivaBuildersForPrintOtp stageGingivaBuilders( *revisions );
         if ( const auto r = theCase.savePreview( otpsPath, *revisions ); !r )
             return MR::unexpected( "saving preview failed: " + r.error() );
         Logs::info( "Console run: saved preview to {}", PathUtils::pathToString( otpsPath ) );

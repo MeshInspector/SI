@@ -123,6 +123,21 @@ MR::AffineXf3f sVirtualBiteAxesInPair( const std::shared_ptr<DataModel::JawPair>
     return jawPair->xf().inverse() * DataModel::getWorldBasisToGlobalFacialOcclusalBasisTransform();
 }
 
+// The final stage of the jaw initStageController sets for the revision
+int sRevisionFinalStageIndex( const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
+{
+    const bool upperMoves = DataModel::hasTeethMovement( jawPair, JawType::Upper );
+    const bool lowerMoves = DataModel::hasTeethMovement( jawPair, JawType::Lower );
+    const bool jawMoves = jawType == JawType::Upper ? upperMoves : lowerMoves;
+    // moving jaw has tooth with final past initial, so never below final 1
+    if ( jawMoves )
+        return DataModel::getTeethFinalStageIndex( jawPair, jawType );
+    if ( upperMoves || lowerMoves )
+        return 0;
+    // a retainer is never staged; any other keeps the editable initial/final pair until a jaw is treated
+    return jawPair && jawPair->getCaseType() == Utils::CaseType::Retainer ? 0 : 1;
+}
+
 MR_ADD_MESH_SAVER( MR::IOFilter( "CTM (.ctm)", "*.ctm" ), toCtmEx, {} )
 
 } // namespace
@@ -1201,26 +1216,6 @@ bool hasTeethMovement( const std::shared_ptr<JawPair>& jawPair, const JawType ja
     }
     return false;
 }
-
-namespace
-{
-
-// The final stage of the jaw initStageController sets for the revision
-int sRevisionFinalStageIndex( const std::shared_ptr<JawPair>& jawPair, const JawType jawType )
-{
-    const bool upperMoves = hasTeethMovement( jawPair, JawType::Upper );
-    const bool lowerMoves = hasTeethMovement( jawPair, JawType::Lower );
-    const bool jawMoves = jawType == JawType::Upper ? upperMoves : lowerMoves;
-    // moving jaw has tooth with final past initial, so never below final 1
-    if ( jawMoves )
-        return getTeethFinalStageIndex( jawPair, jawType );
-    if ( upperMoves || lowerMoves )
-        return 0;
-    // a retainer is never staged; any other keeps the editable initial/final pair until a jaw is treated
-    return jawPair && jawPair->getCaseType() == Utils::CaseType::Retainer ? 0 : 1;
-}
-
-} // namespace
 
 void initStageController( const std::shared_ptr<JawPair>& jawPair, const bool saveSelectedStage, const bool sendSignal )
 {

@@ -30,7 +30,8 @@ boolean; `--no-reorient` with no attachments needs only `numpy`.
 
 - `all` (default) — every setup of the case; a setup with no stages is skipped (stderr);
 - `approved` — only the setup whose `RevisionStatus` is `Approved`;
-- `N` — the setup named `... N` (`3` for `Setup 3`; a case older than revisions has `Setup <position>`).
+- `N` — the setup named `... N` (`3` for `Setup 3`; a case older than revisions has `Setup <position>`);
+  two setups whose names end with the same number (`Setup 2`, `Setup_2`) make `N` ambiguous, an error.
 
 An explicitly chosen setup that is missing or has no stages is an error listing the setups of the case.
 
@@ -41,8 +42,9 @@ e.g. `0908379921_Setup-2_Approved_u23l15_23-12-2026T10-00-00.+0300Z_wrap.zip`. `
 (`getTeethStagesCount - 1`: the last stage the jaw's teeth are staged for, 0 for a jaw whose present
 teeth do not move). They describe the whole setup, whatever `--stage-start` / `--stage-end` say.
 With `-o x_wrap.zip` the setup part is inserted before `_wrap`: `x_Setup-2_Approved_u23l15_wrap.zip`.
-Two setups whose names give the same file name (`Setup 2`, `Setup_2`) are told apart by the
-position of the second in the case: `_Setup-2-p3_...` (stderr says so).
+Two setups whose names give the same file name (`Setup 2`, `Setup_2`, or `Setup A`, `setup a`, case
+being ignored as on Windows and macOS) are told apart by the position of the second in the case:
+`_Setup-2-p3_...` (stderr says so); should that name be taken too, a counter follows: `-p3-2`.
 
 `--stage-start` / `--stage-end` export an inclusive OTP stage range (default: all
 stages). Output stages are re-indexed from 0, and an attachment is applied when it

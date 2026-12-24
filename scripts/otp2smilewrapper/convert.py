@@ -110,7 +110,7 @@ def setup_number(setup_name: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def setup_file_name_suffix(jaw_pair: JawPair, setup_name: str, setup_position: Optional[int] = None) -> str:
+def setup_file_name_suffix(jaw_pair: JawPair, setup_name: str, setup_position: Optional[object] = None) -> str:
     """``_Setup-2_Approved_u23l15``: setup name, approval status and the aligners of each jaw;
     ``setup_position`` (``_Setup-2-p3_...``) tells apart setups whose names give the same token."""
     name_token = re.sub(r"[^\w.-]|_", "-", setup_name, flags=re.UNICODE)
@@ -155,6 +155,9 @@ def select_setups(named_setups: list[tuple[str, JawPair]], setup_selection: str)
         selected = [(name, jaw_pair) for name, jaw_pair in named_setups if setup_number(name) == int(selection)]
         if not selected:
             raise SystemExit(f"no setup number {selection} in the case: {describe_setups(named_setups)}")
+        if len(selected) > 1:
+            raise SystemExit(f"setup number {selection} is ambiguous: "
+                             + ", ".join(f"'{name}'" for name, _ in selected))
     else:
         raise SystemExit(f"--setup {setup_selection!r}: expected {SETUP_SELECTION_HELP}")
     for name, jaw_pair in selected:
@@ -258,8 +261,9 @@ def select_stage_ranges(named_setups: list[tuple[str, JawPair]], setup_selection
         if stage_range:
             selected.append((name, jaw_pair, stage_range))
             continue
-        message = (f"setup '{name}': stage range [{stage_start}, {stage_end}] out of bounds "
-                   f"(0..{jaw_pair.num_stages() - 1})")
+        last_stage = jaw_pair.num_stages() - 1
+        range_end = last_stage if stage_end is None else stage_end
+        message = f"setup '{name}': stage range [{stage_start}, {range_end}] out of bounds (0..{last_stage})"
         if setup_selection.strip().lower() != "all":
             raise SystemExit(message)
         print(f"skip {message}", file=sys.stderr)
@@ -273,7 +277,7 @@ def convert_setup(jp: JawPair, setup_name: str, out_zip: str, case_number: str, 
     """Write OTP stages ``[stage_start, stage_end]`` of one setup into ``out_zip``, or into one
     ``*_stages_AA_BB_wrap.zip`` per run of stages with the same attachments when they change within it."""
     total_stages = jp.num_stages()
-    staged_stages = 1 + max(jp.jaw_aligner_count(upper=True), jp.jaw_aligner_count(upper=False))
+    staged_stages = jp.staged_stage_count()
     if total_stages != staged_stages:
         print(f"warning: setup '{setup_name}': the OTP holds {total_stages} stages, its teeth are staged for "
               f"{staged_stages}; the export follows the OTP", file=sys.stderr)
@@ -290,6 +294,30 @@ def convert_setup(jp: JawPair, setup_name: str, out_zip: str, case_number: str, 
             for run_start, run_end in runs]
 
 
+def unique_setup_zip_path(out_zip: str, out_zip_suffix: str, jaw_pair: JawPair, setup_name: str,
+                          setup_position: int, used_path_keys: set[str]) -> str:
+    """The archive path of the setup, told apart from the paths in ``used_path_keys`` by the setup's position,
+    then by a counter after it; compared as the file system does, case ignored on Windows and macOS."""
+    def path_key(path: str) -> str:
+        return os.path.normcase(path).lower()
+
+    setup_zip = insert_before_wrap_suffix(out_zip, setup_file_name_suffix(jaw_pair, setup_name) + out_zip_suffix)
+    if path_key(setup_zip) in used_path_keys:
+        print(f"warning: setup '{setup_name}' gives the archive name of another setup; "
+              f"its position {setup_position} is added to it", file=sys.stderr)
+        position_tag = str(setup_position)
+        attempt = 1
+        while True:
+            setup_zip = insert_before_wrap_suffix(
+                out_zip, setup_file_name_suffix(jaw_pair, setup_name, position_tag) + out_zip_suffix)
+            if path_key(setup_zip) not in used_path_keys:
+                break
+            attempt += 1
+            position_tag = f"{setup_position}-{attempt}"
+    used_path_keys.add(path_key(setup_zip))
+    return setup_zip
+
+
 def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, format_version: int,
             reorient: bool = True, stage_start: int = 0, stage_end: Optional[int] = None,
             setup_selection: str = "all", out_zip_suffix: str = "") -> list[str]:
@@ -304,16 +332,10 @@ def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, fo
         selected = select_stage_ranges(select_setups(named_setups, setup_selection), setup_selection,
                                        stage_start, stage_end)
         written_zips = []
-        used_setup_zips = set()
+        used_path_keys = set()
         for setup_name, jaw_pair, (range_start, range_end) in selected:
-            setup_zip = insert_before_wrap_suffix(out_zip, setup_file_name_suffix(jaw_pair, setup_name) + out_zip_suffix)
-            if setup_zip in used_setup_zips:
-                setup_position = pairs.index(jaw_pair) + 1
-                print(f"warning: setup '{setup_name}' gives the archive name of another setup; "
-                      f"its position {setup_position} is added to it", file=sys.stderr)
-                setup_zip = insert_before_wrap_suffix(
-                    out_zip, setup_file_name_suffix(jaw_pair, setup_name, setup_position) + out_zip_suffix)
-            used_setup_zips.add(setup_zip)
+            setup_zip = unique_setup_zip_path(out_zip, out_zip_suffix, jaw_pair, setup_name,
+                                              pairs.index(jaw_pair) + 1, used_path_keys)
             print(f"setup '{setup_name}' ({jaw_pair.revision_status})", file=sys.stderr)
             written_zips += convert_setup(jaw_pair, setup_name, setup_zip, case_number, created_date,
                                           format_version, reorient, range_start, range_end)

@@ -146,7 +146,7 @@ private:
     DataModel::StageID previousFinal_;
 };
 
-void stageToothToStageTwo( const std::shared_ptr<DataModel::JawPair>& jawPair )
+void sStageToothToStageTwo( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     jawPair->getToothChartRef().setStatus( cTooth, ToothChartStatus::Exist );
     const MR::AffineXf3f movedXf = MR::AffineXf3f::translation( MR::Vector3f::plusX() );
@@ -279,7 +279,7 @@ TEST( SmileInspectorTests_PreviewGingiva, PatientRealGingivaLeavesTheFakeOneOut 
 TEST( SmileInspectorTests_PreviewGingiva, StagesAreBakedUpToTheLastStageOfTheirRevision )
 {
     const auto jawPair = makeUpperJawPairWithGingivae( DataModel::GingivaType::RealGingiva, true );
-    stageToothToStageTwo( jawPair );
+    sStageToothToStageTwo( jawPair );
     ASSERT_EQ( DataModel::getTeethStagesCount( jawPair, JawType::Upper ), 3 );
     installStageGingivaBuilder(
         jawPair, DataModel::GingivaType::RealGingiva,

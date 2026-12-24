@@ -489,6 +489,14 @@ class JawPair:
             stage_count = min(stage_count, 1)
         return max(0, stage_count - 1)
 
+    def staged_stage_count(self) -> int:
+        """Stages the app gives the setup: up to the last aligner of either jaw; with no jaw treated, the
+        editable initial/final pair, except for a retainer, which is never staged."""
+        last_stage = max(self.jaw_aligner_count(upper=True), self.jaw_aligner_count(upper=False))
+        if last_stage == 0 and self.case_type != "Retainer":
+            last_stage = 1
+        return last_stage + 1
+
     def tooth_statuses(self) -> dict[int, str]:
         """FDI -> ToothChart status (``Exist`` / ``Locked`` / ``Extracted`` / ``NotExist``)."""
         chart = self.node.get("ToothChart") or {}
