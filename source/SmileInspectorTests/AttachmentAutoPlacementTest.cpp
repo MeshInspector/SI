@@ -30,6 +30,7 @@
 #include <magic_enum/magic_enum.hpp>
 
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -168,10 +169,11 @@ std::filesystem::path sCheckout()
     return Utils::Platform::exeDir() / ".." / "..";
 }
 
-// closed LibrarySmileInspector checked out next to it: sample attachment library and our preset, not in open repository
-std::filesystem::path sLibraryRepo()
+// file an environment variable names; empty when it is not set
+std::filesystem::path sFileFromEnv( const char* name )
 {
-    return sCheckout() / ".." / "LibrarySmileInspector";
+    const char* value = std::getenv( name );
+    return value ? std::filesystem::path( value ) : std::filesystem::path();
 }
 
 // three decimals, and no negative zero: same plan reads same on every run
@@ -207,8 +209,9 @@ std::string sPlanText( const std::vector<ToothPlan>& plan )
     return text;
 }
 
-// Real case with final position, sample library and our preset of LibrarySmileInspector, as plugin runs them; skipped
-// without that checkout. Case is read into model only, with no scene and no window: console reads it so
+// Real case with final position, attachment library and preset that environment names, as plugin runs them; skipped
+// without them: neither is in this repository. Case is read into model only, with no scene and no window: console
+// reads it so
 class AttachmentAutoPlacementOnCase : public ::testing::Test
 {
 protected:
@@ -220,10 +223,12 @@ protected:
 
     void SetUp() override
     {
-        const auto libraryPath = sLibraryRepo() / "attachments" / "sample_attachments_lib.zip";
-        const auto configPath = sLibraryRepo() / "AppConfigDiff.json";
-        if ( !std::filesystem::is_regular_file( libraryPath ) || !std::filesystem::is_regular_file( configPath ) )
-            GTEST_SKIP() << "no LibrarySmileInspector next to the checkout: " << sLibraryRepo();
+        const auto libraryPath = sFileFromEnv( "SI_TEST_ATTACHMENTS_LIBRARY" );
+        const auto configPath = sFileFromEnv( "SI_TEST_ATTACHMENTS_PRESET" );
+        if ( libraryPath.empty() || configPath.empty() )
+            GTEST_SKIP() << "SI_TEST_ATTACHMENTS_LIBRARY and SI_TEST_ATTACHMENTS_PRESET are not set";
+        ASSERT_TRUE( std::filesystem::is_regular_file( libraryPath ) ) << libraryPath;
+        ASSERT_TRUE( std::filesystem::is_regular_file( configPath ) ) << configPath;
         const auto config = Utils::FileIO::loadJsonFromFile( configPath );
         ASSERT_TRUE( config ) << config.error();
         preset_ = MLHelpers::JsonReflection::deserializeObject<Preset>(
