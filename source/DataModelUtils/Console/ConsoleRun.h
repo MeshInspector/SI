@@ -37,6 +37,7 @@ struct RunRequest
     std::filesystem::path casesRoot;
     std::string caseId;
     std::vector<std::string> caseIds;
+    JawScans scans;
     std::optional<bool> lockCase;
     WebServices::StartupSession session;
     // web authorization turned off for process: scenario that needs account is refused

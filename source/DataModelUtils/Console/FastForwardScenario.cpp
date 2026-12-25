@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-// Scenarios of workflow: case from two scans, case file or case of CMS, steps of technical.Workflow.FastForward.Enabled
+// Scenarios of workflow: case from scans, case file or case of CMS, steps of technical.Workflow.FastForward.Enabled
 // that run on their own up to target, result into folder and, if asked, to CMS. Target run cannot reach fails it
 // before any work
 
@@ -35,7 +35,7 @@ public:
     // case given is continued, NEW case of CMS made of its scans; result may go to CMS
     ConsoleTask::CaseInput caseInput() const override
     {
-        return { .count = ConsoleTask::CaseCount::AtMostOne, .writesToCms = true, .buildsNewCase = true };
+        return { .count = ConsoleTask::CaseCount::One, .writesToCms = true };
     }
 
     bool readsScenarioParams() const override { return true; }

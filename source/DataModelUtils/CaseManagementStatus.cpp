@@ -51,6 +51,20 @@ MR::Expected<void> sSaveCaseWithStatusSync(
 namespace CaseManagement
 {
 
+MR::Expected<bool> lockCaseSync( const std::string& cloudId )
+{
+    const auto lockResult = WebServices::lockCase( cloudId );
+    if ( !lockResult )
+        return MR::unexpected( lockResult.error() );
+    return !lockResult->isAlreadyLockedByCurrentUser;
+}
+
+bool isLockedByThisAccount( const WebServices::CaseDataResult& caseInfo )
+{
+    return caseInfo.isLocked &&
+        caseInfo.lockedByUid == WebServices::WebAuthorization::instance().getCredentials().permissions.userUid;
+}
+
 std::string getCaseStatusAsString( const CaseStatus caseStatus )
 {
     switch ( caseStatus )

@@ -28,7 +28,7 @@ public:
     // case of CMS is there already: case files are what is imported
     ConsoleTask::CaseInput caseInput() const override
     {
-        return { .count = ConsoleTask::CaseCount::Many, .cms = false };
+        return { .count = ConsoleTask::CaseCount::Many, .cms = false, .scans = false };
     }
 
     void run( ConsoleTask::ConsoleScenarioContext& ctx ) override
