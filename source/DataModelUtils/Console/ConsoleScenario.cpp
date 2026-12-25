@@ -159,29 +159,28 @@ ConsoleCaseStorage caseStorage( const ConsoleScenarioParams& params, const Conso
 
 std::string CaseSource::name() const
 {
-    return cmsId.empty() ? PathUtils::pathToString( file.stem() ) : cmsId;
+    if ( !cmsId.empty() )
+        return cmsId;
+    if ( !file.empty() )
+        return PathUtils::pathToString( file.stem() );
+    // not by path: URL may carry signature
+    return names.caseName.empty() ? "console_run" : names.caseName;
 }
 
 MR::Expected<void> validateCaseParams(
     const std::string& scenario, const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault )
 {
     const ConsoleCaseStorage storage = caseStorage( params, byDefault );
-    const bool scans = !params.upperScan.empty() || !params.lowerScan.empty();
-    if ( params.cases.empty() )
+    const CaseSource& source = params.cases.front();
+    if ( !source.cmsId.empty() )
+        return {};
+    if ( !source.scans.empty() )
     {
-        if ( !scans )
-            return MR::unexpected(
-                scenario + " requires case or case_id, or at least one of --upper-scan / --lower-scan." );
         if ( storage.uploadResult && !storage.createCmsCase )
             return MR::unexpected(
                 scenario + ": result goes to CMS, which needs a case there: give case_id or create_cms_case." );
         return {};
     }
-    // scans beside case of CMS are checked once its status is known
-    if ( !params.cases.front().cmsId.empty() )
-        return {};
-    if ( scans )
-        return MR::unexpected( scenario + ": case file is continued as it is, scans are only for case made of them." );
     if ( storage.createCmsCase )
         return MR::unexpected( scenario + ": case file is not created in CMS: give create_cms_case false." );
     if ( storage.uploadResult )

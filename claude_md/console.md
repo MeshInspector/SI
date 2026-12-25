@@ -109,17 +109,43 @@ run lives in the context:
 ## Cases a scenario takes
 
 `IConsoleScenario::caseInput()` declares them, and `checkRunRequest` checks the case keys against it before sign-in.
-The keys are the same for every scenario: `case`, `cases_root`, `case_id`, `case_ids`, `lock_case`.
+The keys are the same for every scenario: `case`, `cases_root`, `case_id`, `case_ids`, `lock_case`, `scan_upper`,
+`scan_lower` (`upper_scan` / `lower_scan` are their aliases), `scan_format`, `caseName` (alias `case_name`). A key and
+its alias given with different values is an error.
 
-| scenario | cases | of the CMS | writes to the CMS |
+A case made of scans is named by `caseName`, `console_run` where not given: the case file and the screenshots go by it,
+characters a file cannot have replaced, a long name cut to 150 bytes; `new` requires the name and refuses such characters. For any other case
+`caseName` only goes to the report.
+
+### How keys are named
+
+The task follows `task.json` of DgmlService and the CMS:
+
+- what moves files and cases, and every option of a scenario - snake_case: `case_id`, `scan_upper`,
+  `output_directory`, `stop_after`, `case_status`;
+- what the card of a case in the CMS holds - camelCase, as the CMS names it: `caseName`, `patientFirstName`,
+  `patientLastName`; the same in `metadata` and in the report;
+- a flag is the key in kebab-case: `--case-id`, `--case-name`.
+
+A new key follows the rule; one that means the same as an existing key is not added. An old name is kept as an alias,
+read by `sLoadByAlias`. Not renamed yet: `out_dir`, `export_folder` (the output folder), `patient_first` /
+`patient_last` of `new`, the flags `--outputDirectory`, `--accessToken`, `--upper-scan` / `--lower-scan`.
+
+A case comes from one of three sources, `CaseSource`: a case file, a case of the CMS, jaw scans. `openCase` opens any
+of them, the scenario does not know which. A case made of scans has no teeth: a scenario that works on teeth declares
+`needsTeeth`, and refuses scans before sign-in and a NEW case of the CMS as soon as its status is known. A saved case
+opened without teeth fails a scenario of one case; of many, the scenario skips it. Scans beside `case_id` are files of
+that case, never a URL; beside `case` or `cases_root` they are refused.
+
+| scenario | cases | sources | writes to the CMS |
 |---|---|---|---|
-| `new` | none | - | - |
+| `new` | one | scans only | - |
 | `open`, `reset` | one | case file only | - |
 | `import-cases` | many | case files only | puts the files into the CMS itself |
-| `collisions` | one | file or `case_id` | no |
-| `save`, `alveolar-stats` | many | files and ids | no |
-| `screenshots` (window only) | many | files and ids | no |
-| `fast-forward`, `matching-service` | at most one, or scans | file or `case_id` | yes |
+| `collisions` | one | file or `case_id`, with teeth | no |
+| `save`, `alveolar-stats` | many | files and ids, with teeth | no |
+| `screenshots` (window only) | many | files and ids, or scans | no |
+| `fast-forward`, `matching-service` | one | file, `case_id` or scans | yes |
 
 A case is locked when the scenario writes to the CMS (`lock_case: false` is refused then) or when `lock_case` asks.
 
@@ -128,17 +154,21 @@ A case is locked when the scenario writes to the CMS (`lock_case: false` is refu
 ```
  case file   -> openCaseSync( file ) on the main thread; work goes on from the first step with work left
 
+ scans       -> worker: a URL is downloaded; main thread: case made in memory, nothing in the CMS
+
  case of CMS -> worker: getCaseInfo( id )
      status not NEW -> openCaseFromServerSync( ignoreLock = !lockCases )
                        - lock if asked, download, merge the revisions of other people
                        - the merge is written to the server only while holding the lock
                        - scans beside it are refused
                        its status and type are kept; work goes on from the first step with work left
-     NEW, scenario builds no case -> error: no saved case to open
-     NEW, fast-forward / matching-service -> lockCase, case made of the scans of the CMS
-                       (or of upper_scan / lower_scan), type ModelPreparation
+     NEW, scenario needs teeth -> error: no saved case, its scans have no teeth
+     NEW, any other -> lock if asked, case made of the scans of the CMS (or of scan_upper / scan_lower);
+                       opening writes nothing to the CMS; fast-forward / matching-service then give it the
+                       type ModelPreparation and set it IN_PROGRESS, no other scenario does
   -> main thread: the lock the run took becomes heldLock_; for a scenario that writes to the CMS a lock the
-     account already held counts as the run's too, so it is given back at the end
+     account already held counts as the run's too, so it is given back at the end, a case that did not open
+     included
 ```
 
 ## The scenario

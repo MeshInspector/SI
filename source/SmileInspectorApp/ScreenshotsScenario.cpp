@@ -9,21 +9,14 @@
 
 #include "DataModelUtils/MainThread.h"
 
-#include "Utils/TaskLoopTimer.h"
-
 #include "MRViewer/MRViewportGlobalBasis.h"
 
-#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
 
 namespace
 {
-
-// No progress for so long ends run: open or capture that never comes back would hold it forever
-constexpr auto cInactivityTimeout = std::chrono::minutes( 5 );
-constexpr int cProgressCheckPeriodMs = 1000;
 
 struct ScreenshotsArgs
 {
@@ -40,11 +33,12 @@ void sActivateMainJawPairIfPossible()
         DataModel::switchJawPair( mainIdx );
 }
 
-// Preview visibility preset for headless open: teeth crowns + generated gingiva, scans hidden
+// Preview visibility preset for headless open: teeth crowns + generated gingiva, scans hidden; scans while case has
+// no teeth yet
 void sApplyPreviewVisibility( const std::shared_ptr<DataModel::JawPair>& jp )
 {
     const auto mask = MR::ViewportMask::all();
-    Visibility::setJawScansVisible( false, jp, mask );
+    Visibility::setJawScansVisible( !DataModel::hasTeeth( jp ), jp, mask );
     Visibility::setGingivaScansVisible( false, jp, mask );
     Visibility::setOriginalScansVisible( false, jp, mask );
     Visibility::setTeethTreesVisible( true, jp, mask );
@@ -60,8 +54,8 @@ void sHideGlobalBasisOnAllViewports()
         vp.showGlobalBasis( false );
 }
 
-// Cases of run opened by context one by one, shot as PreviewScreenshots config says. Case that does not open is warning
-// of report: run fails only without any case
+// Cases of run opened by context one by one, shot as PreviewScreenshots config says. Case without shots is warning of
+// report: run fails when none has any
 class ScreenshotsScenario : public ConsoleTask::ConsoleScenarioWithOptions<ScreenshotsArgs>
 {
 public:
@@ -84,7 +78,7 @@ public:
     {
         if ( params.casesRoot.empty() && args_.outputDirectory.empty() )
             return MR::unexpected(
-                std::string( "screenshots of cases of the CMS have no cases_root to go to: give output_directory." ) );
+                std::string( "screenshots without cases_root have no folder to go to: give output_directory." ) );
         return {};
     }
 
@@ -102,14 +96,6 @@ public:
             return ctx.fail(
                 "cannot create output directory " + PathUtils::pathToString( outDir_ ) + ": " + ec.message() );
         ctx.report().outputDirectory = outDir_;
-        lastProgress_ = std::chrono::steady_clock::now();
-        progressCheck_.start(
-            [this]()
-            {
-                Threading::MainThread::post( [this]() { checkProgress_(); } );
-                return true;
-            },
-            cProgressCheckPeriodMs );
         Logs::info( "Screenshots: {} case(s) (PreviewScreenshots config).", params.cases.size() );
         // scene is drawn: as for workflow, window settles first
         ctx.afterHostSettles( [this]() { shootCases_(); } );
@@ -128,74 +114,52 @@ private:
 
     void endShooting_( const ConsoleTask::CaseTally& tally )
     {
-        if ( done_ )
-            return;
-        end_();
-        ctx_->succeed(
-            fmt::format( "screenshots of {} of {} cases", tally.ok, tally.ok + tally.skipped + tally.failed ) );
+        const auto total = tally.ok + tally.skipped + tally.failed;
+        if ( tally.ok == 0 )
+            return ctx_->fail( fmt::format( "no screenshots of {} case(s)", total ) );
+        ctx_->succeed( fmt::format( "screenshots of {} of {} cases", tally.ok, total ) );
     }
 
-    void checkProgress_()
+    // Current case ends without shots, @p reason goes to report
+    void endCaseWithoutShots_( const ConsoleTask::CaseOutcome outcome, const std::string& reason )
     {
-        if ( done_ || std::chrono::steady_clock::now() - lastProgress_ <= cInactivityTimeout )
-            return;
-        end_();
-        ctx_->failOnHungWork( fmt::format( "no progress in {} min at {}", cInactivityTimeout.count(), current_ ) );
-    }
-
-    void end_()
-    {
-        done_ = true;
-        progressCheck_.stop();
+        Logs::error( "Screenshots: {}: {}.", current_, reason );
+        ctx_->report().addWarning( current_ + ": " + reason );
+        endCase_( outcome );
     }
 
     void shoot_(
         const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
         std::function<void( ConsoleTask::CaseOutcome )> caseDone )
     {
-        if ( done_ )
-            return;
         caseDone_ = std::move( caseDone );
         current_ = source.name();
-        lastProgress_ = std::chrono::steady_clock::now();
         if ( !opened )
-        {
-            Logs::error( "Screenshots: failed to open {}: {}.", current_, opened.error() );
-            ctx_->report().addWarning( "not opened: " + current_ );
-            return endCase_( ConsoleTask::CaseOutcome::Failed );
-        }
+            return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Failed, "not opened: " + opened.error() );
         // twice: what CaseOpened handlers post runs before capture
         Threading::MainThread::post( [this]() { Threading::MainThread::post( [this]() { capture_(); } ); } );
     }
 
     void capture_()
     {
-        if ( done_ )
-            return;
-        lastProgress_ = std::chrono::steady_clock::now();
         if ( !DataModel::isCaseOpened() )
-        {
-            Logs::warn( "Screenshots: case not open at capture time for {}; skipping.", current_ );
-            return endCase_( ConsoleTask::CaseOutcome::Skipped );
-        }
+            return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Skipped, "case not open at capture time" );
         if ( !MR::Viewer::instanceRef().isGLInitialized() )
-        {
-            Logs::error( "Screenshots: OpenGL not ready; skipping {}.", current_ );
-            return endCase_( ConsoleTask::CaseOutcome::Skipped );
-        }
+            return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Skipped, "OpenGL not ready" );
         sActivateMainJawPairIfPossible();
         // clean preview look: no global-basis gizmo in shots
         sHideGlobalBasisOnAllViewports();
         auto opts = PreviewScreenshots::optionsFromConfig();
         opts.applyVisibility = &sApplyPreviewVisibility;
         const auto files = PreviewScreenshots::captureOnGuiThread( outDir_, opts );
+        if ( files.empty() )
+            return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Failed, "no screenshot written" );
         Logs::info( "Screenshots: wrote {} screenshot(s) for {}.", files.size(), current_ );
         endCase_( ConsoleTask::CaseOutcome::Ok );
     }
 
     void endCase_( const ConsoleTask::CaseOutcome outcome )
     {
-        lastProgress_ = std::chrono::steady_clock::now();
         auto caseDone = std::move( caseDone_ );
         caseDone_ = {};
         caseDone( outcome );
@@ -206,10 +170,6 @@ private:
     // of case being shot: runOverCases goes on once it is called
     std::function<void( ConsoleTask::CaseOutcome )> caseDone_;
     std::string current_;
-    std::chrono::steady_clock::time_point lastProgress_;
-    bool done_ = false;
-    // last: stopped before members its callback reaches go
-    Utils::Platform::TaskLoopTimer progressCheck_;
 };
 
 } // namespace

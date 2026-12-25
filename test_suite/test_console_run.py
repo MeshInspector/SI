@@ -11,10 +11,12 @@ Disabled by default:
 - RUN_CONSOLE_RUN_ONLINE=1 also turns on the runs: they need the session the application saved (sign in once in the
   window) and create cases in the CMS of that account - run them on dev.
 """
+import http.server
 import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -33,7 +35,7 @@ online = pytest.mark.skipif(
 
 TASKS_DIR = Path(__file__).parent / "console_tasks"
 # keys whose relative path a task takes from its own folder
-PATH_KEYS = ("scan_upper", "scan_lower", "case", "cases_root")
+PATH_KEYS = ("scan_upper", "scan_lower", "upper_scan", "lower_scan", "case", "cases_root")
 
 # exit codes of --run
 SUCCESS = 0
@@ -192,9 +194,98 @@ def test_screenshots_of_cms_cases_refused(si_exe_path, tmp_path, task, error):
     check.is_in(error, report.get("error", ""))
 
 
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("case_name, named", [(None, "console_run"), ("P1", "P1"), ("P/1", "P_1")],
+                         ids=["default", "given", "not-for-file"])
+def test_screenshots_of_scans_named_by_run(si_exe_path, tmp_path, case_name, named):
+    # a case of local scans has no id: its shots go by the name of the run, made fit for a file
+    scans_dir = Path(__file__).parent / "scans"
+    task = cms_screenshots_task(no_sign_in=True, scan_upper=str(scans_dir / "P7235_upper.ctm"),
+                                scan_lower=str(scans_dir / "P7235_lower.ctm"))
+    if case_name:
+        task["caseName"] = case_name
+    process, report = run_task(si_exe_path, tmp_path, task)
+    assert process.returncode == SUCCESS, output_text(process)
+    shots = [path.name for path in (tmp_path / "output").rglob("*.*")]
+    assert shots, f"no shots: {report}"
+    for shot in shots:
+        check.is_in(f"_{named}_", shot)
+
+
+@pytest.mark.timeout(180)
+def test_screenshots_without_any_shot_fail(si_exe_path, tmp_path):
+    # the only case does not open: nothing is shot, and the report says why
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(
+        no_sign_in=True, scan_upper=str(tmp_path / "missing.stl")))
+    assert process.returncode == FAILURE, output_text(process)
+    assert report is not None
+    check.equal(report.get("status"), "error")
+    check.is_in("no screenshots", report.get("error", ""))
+    check.is_in("case creation failed", report.get("warning", ""))
+
+
+@pytest.mark.timeout(300)
+def test_new_case_keeps_name_with_dot_and_has_no_teeth(run_exe, tmp_path):
+    # what follows the last dot is part of the name, not an extension; scans have no teeth to collide
+    scans_dir = Path(__file__).parent / "scans"
+    made = tmp_path / "made"
+    made.mkdir()
+    process, report = run_task(run_exe, made, {
+        "scenario": "new", "no_sign_in": True, "scan_upper": str(scans_dir / "P7235_upper.ctm"),
+        "scan_lower": str(scans_dir / "P7235_lower.ctm"), "out_dir": "output", "caseName": "case 1.1",
+        "patient_first": "a", "patient_last": "b", "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("caseName"), "case 1.1")
+    case = made / "output" / "case 1.1.zip"
+    assert case.is_file(), f"saved: {[p.name for p in (made / 'output').iterdir()]}"
+
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "collisions", "no_sign_in": True, "case": str(case), "export_folder": "export",
+        "output_status": "report.json"})
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no teeth", report.get("error", ""))
+
+
+class EmptyFileHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("file_name, error", [
+    ("upper", "cannot determine format of the upper scan URL"),
+    ("upper.stl", "downloaded upper scan is empty"),
+], ids=["no-format", "empty"])
+def test_failed_scan_url_is_named_without_query(run_exe, tmp_path, file_name, error):
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), EmptyFileHandler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        address = f"http://127.0.0.1:{server.server_port}/{file_name}"
+        process, report = run_task(run_exe, tmp_path, {
+            "scenario": "new", "no_sign_in": True, "scan_upper": f"{address}?key=only-for-caller",
+            "out_dir": str(tmp_path / "output"), "case_name": "x", "patient_first": "a", "patient_last": "b",
+            "output_status": "report.json"})
+        server.shutdown()
+    assert process.returncode == FAILURE, output_text(process)
+    assert report is not None
+    check.is_in(error, report.get("error", ""))
+    check.is_in(address, report.get("error", ""))
+    check.is_not_in("only-for-caller", json.dumps(report))
+
+
 @pytest.mark.timeout(180)
 @pytest.mark.parametrize("name, overrides, dropped, error", [
-    ("console_save_ml.json", {"scenario": "new"}, (), "new takes no case"),
+    ("console_save_ml.json", {"scenario": "new", "out_dir": "output", "case_name": "x", "patient_first": "a",
+                              "patient_last": "b"}, (), "new takes no case"),
+    ("console_save_ml.json", {"scenario": "new", "out_dir": "output", "case_name": "x", "patient_first": "a",
+                              "patient_last": "b"}, ("case",), "new requires a case: give scan_upper / scan_lower"),
+    ("console_save_ml.json", {"scan_upper": "upper.stl"}, ("case",), "save needs teeth"),
+    ("console_save_ml.json", {"scenario": "reset", "scan_upper": "upper.stl"}, ("case",), "reset works on saved case"),
+    ("fast_forward_segmentation.json", {"upper_scan": "other.stl"}, (), "differ: give one of them"),
     ("console_save_ml.json", {"scenario": "reset", "case_id": "1", "no_sign_in": False}, ("case",),
      "reset works on case files"),
     ("console_save_ml.json", {"scenario": "collisions", "cases_root": "screenshots_case"}, (),
@@ -205,7 +296,8 @@ def test_screenshots_of_cms_cases_refused(si_exe_path, tmp_path, task, error):
      "its case is always locked"),
     ("fast_forward_segmentation.json", {"case": "../cases/4_Matched.zip"}, (),
      "scans are only for case made of them"),
-], ids=["no-case-scenario", "file-scenario-by-id", "one-case-scenario-root", "workflow-two-ids", "workflow-unlocked",
+], ids=["scans-scenario-with-file", "scans-scenario-without-scans", "teeth-scenario-scans", "file-scenario-scans",
+        "two-pairs-of-scans", "file-scenario-by-id", "one-case-scenario-root", "workflow-two-ids", "workflow-unlocked",
         "workflow-file-and-scans"])
 def test_run_case_keys_refused(run_exe, tmp_path, name, overrides, dropped, error):
     # keys of the case are the same for every run; a run refuses what the scenario does not take, before signing in

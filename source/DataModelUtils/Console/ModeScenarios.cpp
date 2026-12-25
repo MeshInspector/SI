@@ -23,7 +23,7 @@ namespace
 using Done = std::function<void( MR::Expected<void> )>;
 
 // open and reset save case back into its file: case of CMS would need saving to CMS
-constexpr ConsoleTask::CaseInput cWritesCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false };
+constexpr ConsoleTask::CaseInput cWritesCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false, .scans = false };
 
 // Every option of modes; a mode picks its own by key
 const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
@@ -68,14 +68,6 @@ const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
               []( ConsoleTask::ModeArgs& a, const std::string& v )
           {
               a.stagingForCollisions = v;
-              return std::string{};
-          } },
-        { .flag = "--case-name",
-          .key = "case_name",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.caseName = v;
               return std::string{};
           } },
         { .flag = "--patient-first",
@@ -128,12 +120,6 @@ const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
         { .flag = "--revisions",
           .key = "revisions",
           .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.revisionsJsonPath = v; } },
-        { .flag = "--upper-scan",
-          .key = "upper_scan",
-          .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.upperScan = v; } },
-        { .flag = "--lower-scan",
-          .key = "lower_scan",
-          .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.lowerScan = v; } },
         { .flag = "--out-file",
           .key = "out_file",
           .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.outFile = v; } },
@@ -188,25 +174,27 @@ void sOnOpenedCase( ConsoleTask::ConsoleScenarioContext& ctx, Done done, std::fu
         } );
 }
 
-MR::Expected<void> sCheckNew( const ConsoleTask::ModeArgs& args, const ConsoleTask::ConsoleScenarioParams& )
+MR::Expected<void> sCheckNew( const ConsoleTask::ModeArgs& args, const ConsoleTask::ConsoleScenarioParams& params )
 {
-    if ( args.outDir.empty() || args.caseName.empty() )
+    if ( args.outDir.empty() || params.caseName.empty() )
         return sUsage( "Mode -new requires --out-dir and --case-name." );
     if ( args.patientFirst.empty() || args.patientLast.empty() )
         return sUsage( "Mode -new requires --patient-first and --patient-last." );
-    const bool hasUpper = args.upperScan && !args.upperScan->empty();
-    const bool hasLower = args.lowerScan && !args.lowerScan->empty();
-    if ( !hasUpper && !hasLower )
-        return sUsage( "Mode -new requires at least one of --upper-scan or --lower-scan (path to a mesh file)." );
     return {};
 }
 
-void sRunNew( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScenarioContext&, Done done )
+void sRunNew( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
 {
-    done(
-        ConsoleTask::createNewCaseLocal(
-            args.outDir, args.caseName, args.upperScan, args.lowerScan, args.patientFirst, args.patientLast,
-            args.doctorFirst, args.doctorLast ) );
+    if ( auto prepared = ConsoleTask::prepareNewCaseFolder( args.outDir, ctx.params().caseName ); !prepared )
+        return done( std::move( prepared ) );
+    ConsoleTask::CaseSource source = ctx.params().cases.front();
+    source.names.patientFirst = args.patientFirst;
+    source.names.patientLast = args.patientLast;
+    source.names.doctorFirst = args.doctorFirst;
+    source.names.doctorLast = args.doctorLast;
+    ctx.openCase(
+        source, [&args, done = std::move( done )]( const MR::Expected<void>& made )
+        { done( made ? ConsoleTask::saveNewCaseLocal( args.outDir ) : made ); } );
 }
 
 MR::Expected<void> sFillOpenedCase( const ConsoleTask::ModeArgs& args )
@@ -338,9 +326,8 @@ public:
                 auto& report = ctx.report();
                 const auto& cases = ctx.params().cases;
                 if ( report.caseName.empty() )
-                    report.caseName = !args_.caseName.empty()                 ? args_.caseName
-                        : cases.size() == 1 && ctx.params().casesRoot.empty() ? cases.front().name()
-                                                                              : std::string{};
+                    report.caseName =
+                        cases.size() == 1 && ctx.params().casesRoot.empty() ? cases.front().name() : std::string{};
                 if ( report.outputDirectory.empty() )
                     report.outputDirectory = args_.*outputDirectory_;
                 if ( result )
@@ -388,9 +375,8 @@ std::unique_ptr<IConsoleScenario> makeNewScenario()
 {
     return sMake(
         { .name = "new",
-          .keys =
-              { "out_dir", "case_name", "patient_first", "patient_last", "doctor_first", "doctor_last", "upper_scan",
-                "lower_scan" },
+          .keys = { "out_dir", "patient_first", "patient_last", "doctor_first", "doctor_last" },
+          .cases = { .count = CaseCount::One, .files = false, .cms = false },
           .check = sCheckNew,
           .run = sRunNew,
           .outputDirectory = &ModeArgs::outDir } );
@@ -417,7 +403,7 @@ std::unique_ptr<IConsoleScenario> makeSaveScenario()
           .keys =
               { "export_folder", "revisions", "main_revision", "ml_basis", "no_meshes", "no_clouds", "no_bases",
                 "no_xfs", "export_in_final", "no_staging", "staging_only" },
-          .cases = { .count = CaseCount::Many },
+          .cases = { .count = CaseCount::Many, .needsTeeth = true },
           .check = sCheckSave,
           .run = exportForMl } );
 }
@@ -429,7 +415,7 @@ std::unique_ptr<IConsoleScenario> makeCollisionsScenario()
           .keys =
               { "export_folder", "staging", "resolve", "best_of_both", "constructive", "pipeline", "cancel_after",
                 "ipr_relief", "resolve_twice", "jaw" },
-          .cases = { .count = CaseCount::One },
+          .cases = { .count = CaseCount::One, .needsTeeth = true },
           .check = sCheckCollisions,
           .run = sRunCollisions } );
 }
@@ -439,7 +425,7 @@ std::unique_ptr<IConsoleScenario> makeAlveolarStatsScenario()
     return sMake(
         { .name = "alveolar-stats",
           .keys = { "out_file", "all_jaw_pairs" },
-          .cases = { .count = CaseCount::Many },
+          .cases = { .count = CaseCount::Many, .needsTeeth = true },
           .check = sCheckAlveolarStats,
           .run = alveolarStats } );
 }

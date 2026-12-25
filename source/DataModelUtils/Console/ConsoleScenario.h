@@ -20,21 +20,44 @@
 namespace ConsoleTask
 {
 
-/// Case of run: case file, or case of CMS by its id
+/// Jaw scans case is made of: local path or http(s) URL each; beside case of CMS, path of file in that case
+struct JawScans
+{
+    std::filesystem::path upper;
+    std::filesystem::path lower;
+    // extension for URL, e.g. "stl"; empty -> from file name of URL
+    std::string format;
+
+    bool empty() const { return upper.empty() && lower.empty(); }
+};
+
+/// Names case made of scans is given; empty ones get defaults of run
+struct CaseNames
+{
+    std::string caseName;
+    std::string patientFirst;
+    std::string patientLast;
+    std::string doctorFirst;
+    std::string doctorLast;
+};
+
+/// Case of run: case file, case of CMS by its id, or scans it is made of
 struct CaseSource
 {
     std::filesystem::path file;
     std::string cmsId;
+    // alone: case is made of them; with cmsId: scans of NEW case, not given - those found in it
+    JawScans scans;
+    CaseNames names;
 
-    /// Name of file without extension, or id: names case in log and report
+    /// Name of file without extension, id, or name case of scans is given: names case in log and report
     DATAMODELUTILS_API std::string name() const;
 };
 
 /// How many cases scenario works on
 enum class CaseCount
 {
-    None, // makes its own
-    AtMostOne, // given one, else one it makes of scans
+    None,
     One,
     Many
 };
@@ -43,31 +66,28 @@ enum class CaseCount
 struct CaseInput
 {
     CaseCount count = CaseCount::None;
-    // case of CMS is taken, not only case file
+    // sources taken: case file, case of CMS, scans
+    bool files = true;
     bool cms = true;
+    bool scans = true;
     // changes case of CMS: it is always locked
     bool writesToCms = false;
-    // NEW case of CMS, which has no saved case, is made of its scans; else refused
-    bool buildsNewCase = false;
+    // case made of scans is refused: scans, and NEW case of CMS, which has no saved case; so is one case opened
+    // without teeth, of many scenario skips it
+    bool needsTeeth = false;
 };
 
 /// Parsed, scenario-relevant CLI inputs. Authorization and window mode are handled by the engine, not here.
 struct ConsoleScenarioParams
 {
-    // local file path or http(s) URL; with case of CMS, path of file in that case, NEW one only
-    std::filesystem::path upperScan;
-    std::filesystem::path lowerScan;
     std::filesystem::path outputDirectory; // where to save results; empty -> scenario decides / nothing saved
-
-    // Scan format (extension) for URL inputs, e.g. "stl"; empty -> derive from the URL file name.
-    std::string scanFormat;
 
     // CMS export (MatchingService) metadata. Empty fields fall back to defaults (MATCHING / SERVICE / current date).
     std::string patientFirstName;
     std::string patientLastName;
     std::string caseName;
 
-    // case and case_id, case_ids, then *.zip of casesRoot, listed when run starts
+    // case and case_id, case_ids, or scans, then *.zip of casesRoot, listed when run starts
     std::vector<CaseSource> cases;
     std::filesystem::path casesRoot;
     // case of CMS is locked while run works on it: scenario writes to CMS, or lock_case asks
@@ -105,10 +125,6 @@ public:
 
     virtual const ConsoleScenarioParams& params() const = 0;
 
-    /// Create a case in memory from the two scans, downloading any URL inputs first.
-    /// Asynchronous (URL scans are fetched off the main-thread block); `onDone` runs on the main thread.
-    virtual void createCaseFromScans( std::function<void( MR::Expected<void> )> onDone ) = 0;
-
     /// Run FastForward up to and including `stopAfter`; `onDone` runs on the main thread when it finishes.
     virtual void runFastForwardUntil( WorkflowType stopAfter, std::function<void( MR::Expected<void> )> onDone ) = 0;
 
@@ -119,9 +135,9 @@ public:
     /// Synchronous.
     virtual MR::Expected<void> createCaseInCms() = 0;
 
-    /// Open @p source as Open Case does: case file from disk; case of CMS its saved case, locked with
-    /// params().lockCases, scans refused; NEW one made of its uploaded scans where scenario builds one, else refused.
-    /// Lock run took is given back by closeCase or when run ends. Asynchronous; `onDone` runs on main thread.
+    /// Open @p source: case file and saved case of CMS as Open Case does; NEW case of CMS made of its scans, unless
+    /// scenario needs teeth; scans alone - case made of them in memory. Case of CMS is locked with params().lockCases;
+    /// lock is given back by closeCase or when run ends. Asynchronous; `onDone` runs on main thread.
     virtual void openCase( const CaseSource& source, std::function<void( MR::Expected<void> )> onDone ) = 0;
 
     /// Close open case and give back lock run took on it. Asynchronous; `onDone` runs on main thread.
@@ -133,8 +149,8 @@ public:
     /// Finalize the CMS export (upload -> DONE -> billing). Asynchronous; `onDone` runs on the main thread.
     virtual void finalizeCmsExport( std::function<void( MR::Expected<void> )> onDone ) = 0;
 
-    /// Case run works on: first of params().cases opened; else made of scans and, with `createCmsCase`, created
-    /// in CMS with scans uploaded. `checkCase` is asked once case is there, before CMS case is created or set
+    /// Case run works on: first of params().cases opened; one made of scans is, with `createCmsCase`, created in CMS
+    /// with scans uploaded. `checkCase` is asked once case is there, before CMS case is created or set
     /// IN_PROGRESS; its error ends preparation. Asynchronous; `onDone` runs on the main thread.
     virtual void prepareCase(
         const bool createCmsCase, std::function<MR::Expected<void>()> checkCase,
@@ -239,7 +255,7 @@ DATAMODELUTILS_API void runOverCases(
 /// Storage of a run: what params say, and @p byDefault of the scenario for what they do not
 DATAMODELUTILS_API ConsoleCaseStorage
 caseStorage( const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault );
-/// What a scenario asks of params: scans or a CMS case to work on, and a CMS case where result goes to CMS.
+/// What scenario asks of case it is given: case of CMS where result goes to CMS
 DATAMODELUTILS_API MR::Expected<void> validateCaseParams(
     const std::string& scenario, const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault );
 /// Whole fast-forward scenario: prepareCase, workflow up to and including @p requestedStop - without it last step of

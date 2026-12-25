@@ -194,13 +194,12 @@ MR::Expected<ServerCaseSession> sLockForOpening( const std::string& cloudId, con
     ServerCaseSession session;
     if ( !ignoreLock )
     {
-        const auto res = WebServices::lockCase( cloudId );
-        if ( !res )
-            return MR::unexpected( res.error() );
-        if ( res->isAlreadyLockedByCurrentUser )
+        const auto lockTaken = CaseManagement::lockCaseSync( cloudId );
+        if ( !lockTaken )
+            return MR::unexpected( lockTaken.error() );
+        session.locked = *lockTaken;
+        if ( !session.locked )
             sComposeWarning( session.warning, fmt::format( f_tr( CASE_ALREADY_LOCKED_BY_CURRENT_USER_FMT ), cloudId ) );
-        else
-            session.locked = true;
     }
     // set token in LCS
     (void)WebServices::LCS::bootstrapToken();

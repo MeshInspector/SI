@@ -3,9 +3,14 @@
 #include "DataModelUtils/Console/ConsoleTask.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
+#include "Utils/PathUtils.h"
+
+#include "MRMesh/MRUniqueTemporaryFolder.h"
+
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,7 +20,9 @@ namespace
 {
 
 constexpr ConsoleTask::CaseInput cOneCase{ .count = ConsoleTask::CaseCount::One };
-constexpr ConsoleTask::CaseInput cOneCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false };
+constexpr ConsoleTask::CaseInput cOneCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false, .scans = false };
+constexpr ConsoleTask::CaseInput cScansOnly{ .count = ConsoleTask::CaseCount::One, .files = false, .cms = false };
+constexpr ConsoleTask::CaseInput cCaseWithTeeth{ .count = ConsoleTask::CaseCount::One, .needsTeeth = true };
 constexpr ConsoleTask::CaseInput cManyCases{ .count = ConsoleTask::CaseCount::Many };
 constexpr ConsoleTask::CaseInput cWritesCase{ .count = ConsoleTask::CaseCount::One, .writesToCms = true };
 
@@ -99,7 +106,7 @@ ConsoleTask::RunRequest sFastForwardRequest()
     (void)registered;
     ConsoleTask::RunRequest request;
     request.scenario = "fast-forward";
-    request.params.upperScan = "upper.stl";
+    request.scans.upper = "upper.stl";
     return request;
 }
 
@@ -135,6 +142,18 @@ std::string sCheckError( ConsoleTask::RunRequest& request )
 {
     const auto checked = ConsoleTask::checkRunRequest( request );
     return checked ? std::string{} : checked.error();
+}
+
+// request read from task of test-one-case with @p keys, or its error
+MR::Expected<ConsoleTask::RunRequest> sReadScansTask( const std::filesystem::path& folder, const std::string& keys )
+{
+    ConsoleTask::RunArgs args;
+    args.request = sCasesRequest( "test-one-case", cOneCase );
+    args.taskPath = folder / "task.json";
+    std::ofstream( args.taskPath ) << "{ " << keys << " }";
+    if ( const auto read = ConsoleTask::finishRunArgs( args, {} ); !read )
+        return MR::unexpected( read.error() );
+    return args.request;
 }
 
 } // namespace
@@ -312,7 +331,7 @@ TEST( SmileInspectorTests_ConsoleTask, CmsCaseWithoutSignInIsRefused )
 TEST( SmileInspectorTests_ConsoleTask, WorkflowTakesOneLockedCase )
 {
     auto request = sFastForwardRequest();
-    request.params.upperScan.clear();
+    request.scans = {};
     request.caseId = "7";
     ASSERT_TRUE( ConsoleTask::checkRunRequest( request ).has_value() );
     ASSERT_EQ( request.params.cases.size(), 1u );
@@ -323,7 +342,7 @@ TEST( SmileInspectorTests_ConsoleTask, WorkflowTakesOneLockedCase )
     request.caseIds = { "1", "2" };
     const auto many = ConsoleTask::checkRunRequest( request );
     ASSERT_FALSE( many.has_value() );
-    EXPECT_EQ( many.error(), "fast-forward works on one case: give case or case_id." );
+    EXPECT_EQ( many.error(), "fast-forward works on one case: give case, case_id or scan_upper / scan_lower." );
 
     request = sFastForwardRequest();
     request.caseId = "7";
@@ -363,14 +382,17 @@ TEST( SmileInspectorTests_ConsoleTask, ScenarioWithoutCasesRefusesThem )
 TEST( SmileInspectorTests_ConsoleTask, OneCaseScenarioTakesExactlyOne )
 {
     auto request = sCasesRequest( "test-one-case", cOneCase );
-    EXPECT_EQ( sCheckError( request ), "test-one-case requires a case: give case or case_id." );
+    EXPECT_EQ(
+        sCheckError( request ), "test-one-case requires a case: give case, case_id or scan_upper / scan_lower." );
     request.casePath = "a.zip";
     request.caseId = "7";
-    EXPECT_EQ( sCheckError( request ), "test-one-case works on one case: give case or case_id." );
+    EXPECT_EQ(
+        sCheckError( request ), "test-one-case works on one case: give case, case_id or scan_upper / scan_lower." );
 
     request = sCasesRequest( "test-one-case", cOneCase );
     request.casesRoot = "cases";
-    EXPECT_EQ( sCheckError( request ), "test-one-case works on one case: give case or case_id." );
+    EXPECT_EQ(
+        sCheckError( request ), "test-one-case works on one case: give case, case_id or scan_upper / scan_lower." );
 
     request = sCasesRequest( "test-one-case", cOneCase );
     request.caseId = "7";
@@ -392,7 +414,8 @@ TEST( SmileInspectorTests_ConsoleTask, ManyCasesScenarioTakesFilesAndIds )
 {
     auto request = sCasesRequest( "test-many-cases", cManyCases );
     EXPECT_EQ(
-        sCheckError( request ), "test-many-cases requires cases: give case or cases_root, case_id or case_ids." );
+        sCheckError( request ),
+        "test-many-cases requires cases: give case, cases_root, case_id, case_ids or scan_upper / scan_lower." );
     request.casePath = "a.zip";
     request.casesRoot = "no-such-folder";
     request.caseIds = { "1", "2" };
@@ -438,4 +461,182 @@ TEST( SmileInspectorTests_ConsoleTask, CaseSourceIsNamedByFileOrId )
 {
     EXPECT_EQ( ( ConsoleTask::CaseSource{ .file = "dir/4_Matched.zip" } ).name(), "4_Matched" );
     EXPECT_EQ( ( ConsoleTask::CaseSource{ .cmsId = "0891032867" } ).name(), "0891032867" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScansAreCaseOfRun )
+{
+    auto request = sCasesRequest( "test-one-case", cOneCase );
+    request.scans = { .upper = "upper.stl", .lower = "lower.stl", .format = "stl" };
+    EXPECT_EQ( sCheckError( request ), "" );
+    ASSERT_EQ( request.params.cases.size(), 1u );
+    const auto& source = request.params.cases.front();
+    EXPECT_TRUE( source.file.empty() );
+    EXPECT_TRUE( source.cmsId.empty() );
+    EXPECT_EQ( source.scans.upper, std::filesystem::path( "upper.stl" ) );
+    EXPECT_EQ( source.scans.lower, std::filesystem::path( "lower.stl" ) );
+    EXPECT_EQ( source.scans.format, "stl" );
+
+    request = sCasesRequest( "test-many-cases", cManyCases );
+    request.scans.lower = "lower.stl";
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.cases.size(), 1u );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseOfScansIsNamedByRun )
+{
+    auto request = sCasesRequest( "test-one-case", cOneCase );
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.cases.front().names.caseName, "" );
+
+    request.params.caseName = "P/1";
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.cases.front().names.caseName, "P_1" );
+
+    // file system takes 255 bytes of name, suffixes of files included
+    request.params.caseName = std::string( 254, 'a' );
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.cases.front().names.caseName, std::string( 150, 'a' ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseNameIsKeyOfEveryScenario )
+{
+    const MR::UniqueTemporaryFolder folder;
+    // test-one-case reads no parameters of workflow
+    for ( const std::string keys :
+          { R"("caseName": "case 1.1")", R"("case_name": "case 1.1")",
+            R"("caseName": "case 1.1", "case_name": "case 1.1")", R"("caseName": "case 1.1", "case_name": "")" } )
+    {
+        const auto request = sReadScansTask( folder, keys + R"(, "scan_upper": "u.stl")" );
+        ASSERT_TRUE( request ) << keys << ": " << request.error();
+        EXPECT_EQ( request->params.caseName, "case 1.1" ) << keys;
+        ASSERT_EQ( request->params.cases.size(), 1u ) << keys;
+        EXPECT_EQ( request->params.cases.front().names.caseName, "case 1.1" ) << keys;
+    }
+    for ( const std::string key : { "caseName", "case_name" } )
+    {
+        const auto number = sReadScansTask( folder, "\"" + key + R"(": 7235, "scan_upper": "u.stl")" );
+        ASSERT_TRUE( number ) << key << ": " << number.error();
+        EXPECT_EQ( number->params.caseName, "7235" ) << key;
+    }
+    EXPECT_FALSE( sReadScansTask( folder, R"("caseName": true, "scan_upper": "u.stl")" ) );
+    const auto different = sReadScansTask( folder, R"("caseName": "a", "case_name": "b", "scan_upper": "u.stl")" );
+    ASSERT_FALSE( different );
+    EXPECT_EQ( different.error(), "\"caseName\" and \"case_name\" differ: give one of them." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScansBesideCaseFilesAreRefused )
+{
+    auto request = sCasesRequest( "test-one-case", cOneCase );
+    request.scans.upper = "upper.stl";
+    request.casePath = "case.zip";
+    EXPECT_EQ(
+        sCheckError( request ),
+        "test-one-case: case file is continued as it is, scans are only for case made of them." );
+
+    request = sCasesRequest( "test-many-cases", cManyCases );
+    request.scans.upper = "upper.stl";
+    request.casesRoot = std::filesystem::temp_directory_path();
+    EXPECT_EQ(
+        sCheckError( request ),
+        "test-many-cases: case file is continued as it is, scans are only for case made of them." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScansBesideCaseOfCmsAreFilesInIt )
+{
+    auto request = sCasesRequest( "test-one-case", cOneCase );
+    request.scans.upper = "input/upper.stl";
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), "" );
+    ASSERT_EQ( request.params.cases.size(), 1u );
+    EXPECT_EQ( request.params.cases.front().cmsId, "7" );
+    EXPECT_EQ( request.params.cases.front().scans.upper, std::filesystem::path( "input/upper.stl" ) );
+
+    request = sCasesRequest( "test-many-cases", cManyCases );
+    request.scans.upper = "input/upper.stl";
+    request.caseIds = { "1", "2" };
+    EXPECT_EQ( sCheckError( request ), "test-many-cases: scans belong to one case, not to several." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScenarioThatNeedsTeethRefusesScans )
+{
+    auto request = sCasesRequest( "test-case-with-teeth", cCaseWithTeeth );
+    EXPECT_EQ( sCheckError( request ), "test-case-with-teeth requires a case: give case or case_id." );
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), "test-case-with-teeth needs teeth: case made of scans has none." );
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), "test-case-with-teeth needs teeth: case made of scans has none." );
+    request.scans = {};
+    EXPECT_EQ( sCheckError( request ), "" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseFileScenarioRefusesScans )
+{
+    auto request = sCasesRequest( "test-case-file", cOneCaseFile );
+    request.scans.lower = "lower.stl";
+    EXPECT_EQ( sCheckError( request ), "test-case-file works on saved case: scans are not for it." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScansOnlyScenarioTakesNoOtherCase )
+{
+    auto request = sCasesRequest( "test-scans-only", cScansOnly );
+    EXPECT_EQ( sCheckError( request ), "test-scans-only requires a case: give scan_upper / scan_lower." );
+    request.casePath = "case.zip";
+    EXPECT_EQ(
+        sCheckError( request ),
+        "test-scans-only takes no case: case, cases_root, case_id and case_ids are not for it." );
+    request.casePath.clear();
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), "" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, BothPairsOfScanKeysAreRead )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    for ( const std::string keys :
+          { R"("scan_upper": "u.stl", "scan_lower": "https://host/l.stl?a=1")",
+            R"("upper_scan": "u.stl", "lower_scan": "https://host/l.stl?a=1")",
+            R"("scan_upper": "u.stl", "upper_scan": "u.stl", "lower_scan": "https://host/l.stl?a=1")" } )
+    {
+        const auto request = sReadScansTask( root, keys );
+        ASSERT_TRUE( request ) << keys << ": " << request.error();
+        // path is taken from folder of task, URL as it is
+        EXPECT_EQ( request->scans.upper, root / "u.stl" ) << keys;
+        EXPECT_EQ( request->scans.lower.string(), "https://host/l.stl?a=1" ) << keys;
+    }
+    const auto different = sReadScansTask( root, R"("scan_upper": "a.stl", "upper_scan": "b.stl")" );
+    ASSERT_FALSE( different );
+    EXPECT_EQ( different.error(), "\"scan_upper\" and \"upper_scan\" differ: give one of them." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ScansOfCaseOfCmsAreNotPathsOnDisk )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const auto request = sReadScansTask( folder, R"("case_id": "7", "scan_upper": "input/upper.stl")" );
+    ASSERT_TRUE( request ) << request.error();
+    EXPECT_EQ( PathUtils::pathToString( request->scans.upper ), "input/upper.stl" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, UrlIsNotFileOfCaseOfCms )
+{
+    const std::string refused = "test-one-case: scans beside case_id are files of that case, not URL.";
+    const MR::UniqueTemporaryFolder folder;
+    const auto task = sReadScansTask( folder, R"("case_id": "7", "scan_lower": "https://host/l.stl?a=1")" );
+    ASSERT_FALSE( task );
+    EXPECT_EQ( task.error(), refused );
+
+    auto request = sCasesRequest( "test-one-case", cOneCase );
+    request.caseId = "7";
+    request.scans.upper = "http://host/u.stl";
+    EXPECT_EQ( sCheckError( request ), refused );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseOfScansIsNamedByItsCaseName )
+{
+    ConsoleTask::CaseSource source{ .scans = { .upper = "https://host/upper.stl?signature=1" } };
+    // URL may carry signature: it is not name
+    EXPECT_EQ( source.name(), "console_run" );
+    source.names.caseName = "P7235";
+    EXPECT_EQ( source.name(), "P7235" );
 }

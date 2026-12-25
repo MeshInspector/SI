@@ -885,8 +885,9 @@ std::string composeCaseFileName(
 std::filesystem::path composeCaseFileNameWithExtension(
     const std::filesystem::path& caseFileName, const CaseFileType caseFileType, const std::string& revisionUid )
 {
-    return PathUtils::stringToPath( composeCaseFileName( caseFileName, caseFileType, revisionUid ) )
-        .replace_extension( getCaseFileExtension( caseFileType ) );
+    // appended, not replaced: name may have dot of its own
+    return PathUtils::stringToPath( composeCaseFileName( caseFileName, caseFileType, revisionUid ) ) +=
+        getCaseFileExtension( caseFileType );
 }
 
 std::string composeCaseFileNameForCMS(
