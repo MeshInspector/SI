@@ -1,8 +1,7 @@
 #!/bin/bash
 # Runtime dependencies for Ubuntu 24.04: what MRViewer needs at LOAD time. Its .so names them in NEEDED, so a
-# binary linked with it does not start without them, though it may never open a window: the console links
-# MRViewer through DataModelUtils today. Once DataModelUtils no longer links MRViewer, the console image drops
-# this script. Run after install_runtime_core.sh.
+# binary linked with it does not start without them, though it may never open a window. The application needs them,
+# the console does not: it links no MRViewer. Run after install_runtime_core.sh.
 #
 # Measured 27.11.2026 on the WSL build: 57 packages, 73 MB installed, the largest ICU (its data alone 30 MB,
 # brought by boost_locale) and GTK3.

@@ -323,9 +323,6 @@
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
       <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
-      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
-    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

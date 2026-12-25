@@ -234,10 +234,10 @@ needed:
 | Script                      | What                                        | Needed by           |
 |-----------------------------|---------------------------------------------|---------------------|
 | `install_runtime_core.sh`   | compute and IO                              | both binaries       |
-| `install_runtime_viewer.sh` | what MRViewer needs at load time (GTK, X11) | both, while the console links MRViewer |
+| `install_runtime_viewer.sh` | what MRViewer needs at load time (GTK, X11) | `SmileInspector` only |
 | `install_runtime_gui.sh`    | GL                                          | `SmileInspector` only |
 
-So `SmileInspectorConsole` alone needs the first two.
+So `SmileInspectorConsole` alone needs the first.
 
 Application-private libraries (libMR*, fmt, spdlog, glad, cpr, z-ng, plugins)
 ship next to the executable and are not installed by apt. Verify nothing is

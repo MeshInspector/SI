@@ -13,7 +13,7 @@ moment to remove it.
 | `Geometry` | Utils | MRMesh, MRVoxels | Settings, DataModel and above |
 | `DataModel` | Geometry, Settings, Utils | MRMesh, MRVoxels, MRIOExtras | **MRViewer**, DentalGeometry, DataModelUtils |
 | `DentalGeometry` | DataModel, Geometry, Settings, Utils | MRMesh, MRVoxels, MRSymbolMesh | **DataModelUtils**, **MRViewer** |
-| `DataModelUtils` | DentalGeometry, DataModel, Geometry, Settings, Utils | MRMesh, MRViewer, MRIOExtras, boost.interprocess | JiraAPI |
+| `DataModelUtils` | DentalGeometry, DataModel, Geometry, Settings, Utils | MRMesh, MRIOExtras, cpr, boost.interprocess | JiraAPI, **MRViewer** (wasm: `MRWebRequest` in `RequestWasm.cpp`) |
 | `SmileInspectorBasicUtils` and up | see the wasm link sets in [CLAUDE.md](../CLAUDE.md) | | |
 
 `DataModelUtils` sits above `DentalGeometry`, one way only (2026-12-08, SI-4578): a step of the workflow, which
@@ -26,7 +26,7 @@ two were peers.
 What the split means in practice:
 
 - **DataModel is the case and nothing else.** It stores, loads and saves objects. It does not translate
-  (`_tr`/`s_tr`/`f_tr` call MRViewer): a user-visible string it returns is an `_t`-marked msgid, and the caller
+  (`_tr`/`s_tr`/`f_tr` are of DataModelUtils): a user-visible string it returns is an `_t`-marked msgid, and the caller
   that shows it passes it through `translateError`. It does not marshal onto the GUI thread either.
 - **DentalGeometry is algorithms over the case.** It computes; it does not talk to the web, the UI or the
   viewer, so a console tool can link it without dragging the web stack and MRViewer along.
@@ -43,8 +43,9 @@ What the split means in practice:
   between projects and makes the lower one unbuildable without the upper one's include path.
 - **Nothing below the plugins says anything to the user.** Below `DataModelUtils` there is not a single
   `MRViewer` include today - DataModel, DentalGeometry, Geometry, Settings and Utils are clean, and they stay
-  that way. `DataModelUtils` does link MRViewer, and may take from it two things only: `MRI18n`, in `i18n.h`
-  (translations), and `MRWebRequest`, in `RequestWasm.cpp` (the network of wasm). `MRCommandLoop` is forbidden:
+  that way. `DataModelUtils` does not link MRViewer either, and takes from it one thing, in wasm only: `MRWebRequest`,
+  in `RequestWasm.cpp` (the network of wasm), which the application links. Translations go through
+  `Utils::translate`, whose translator the application installs. `MRCommandLoop` is forbidden:
   the main thread is reached through `Threading::MainThread`, whose loop the application installs. So is
   `MRProgressBar`: the dialog is a `…WithProgress` in SmileInspectorCommonPlugins, and a Cancel reaches the `…Sync`
   as its progress callback returning false. Submitting a bug, which screenshots the scene and describes the machine, is
@@ -333,8 +334,8 @@ so it is made before anything is posted - `--run` schedules its run after it. Th
 `Threading::QueueMainLoop`, through `ConsoleTask::Loop`, made in its `main` first, and calls no MRViewer itself; the
 unit tests install one queue for all of them (`TestMainLoop.h`), and a test runs what was posted by
 `drainTestMainLoop()`. A command posted before the loop is installed is a `fatalError`; asking about the loop then is
-not: it does not run yet. What is left of MRViewer in DataModelUtils: `WebRequest` in wasm, i18n,
-and the PCH, which includes MRViewer headers for every project.
+not: it does not run yet. What is left of MRViewer in DataModelUtils: `WebRequest` in wasm, and the PCH, which
+includes MRViewer headers for every project.
 
 History store cleared below the plugins: closed (2026-11-27). `closeCaseSync()` cleared the global `HistoryStore`
 of the viewer before `CaseClosed`, guarded for the console, which has none. `CaseHistoryCleaner`, a viewer plugin of
@@ -433,8 +434,8 @@ flags.
 Two axes are mixed today and must be kept apart:
 
 - **Linking**: whether `MRViewer.dll` is loaded. It carries not only the window but `CommandLoop`,
-  `Locale` and `ProgressBar`, so the console links it although it opens no window
-  (`DataModelUtils.dll` imports 34 MRViewer symbols, 2026-11-05). Decided by what an application links, never by a flag.
+  `Locale` and `ProgressBar`. An application with a window links it, the console does not, and its docker image has
+  none of the libraries of a window. Decided by what an application links, never by a flag.
 - **Run time**: whether an `MR::Viewer` window runs, and who drains the main-thread queue - the viewer's
   loop, a loop of our own, or nobody. This is what the flags choose.
 
