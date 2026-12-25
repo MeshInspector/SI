@@ -20,6 +20,7 @@
 
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRCommandLoop.h"
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonSchema.h"

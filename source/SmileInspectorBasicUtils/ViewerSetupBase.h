@@ -7,7 +7,8 @@ namespace AppUtils
 {
 
 // Base of every application's viewer setup: making it installs loop of window as loop of main thread
-// (Threading::installMainLoop), so that DataModelUtils posts to window without knowing MRViewer
+// (Threading::installMainLoop) and MR::Locale as translator (Utils::installTranslator), so that DataModelUtils posts to
+// window and translates without knowing MRViewer
 class ViewerSetupBase : virtual public MR::ViewerSetup
 {
 public:

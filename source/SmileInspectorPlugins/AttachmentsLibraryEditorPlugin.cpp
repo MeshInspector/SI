@@ -531,11 +531,12 @@ void AttachmentsLibraryEditorPlugin::drawCurrentShape_()
     drawChecksWindow_();
     SI::UI::separator();
 
-    const char* unchangedReason = currentShapeChanged_ ? nullptr : _tr( "Nothing changed since the shape was saved." );
-    if ( SI::UI::button( SI::UI::ButtonType::Main, _tr( "Save" ), { 0.f, 0.f }, nullptr, unchangedReason ) )
+    const std::string unchangedReason = s_tr( "Nothing changed since the shape was saved." );
+    const char* const disableReason = currentShapeChanged_ ? nullptr : unchangedReason.c_str();
+    if ( SI::UI::button( SI::UI::ButtonType::Main, _tr( "Save" ), { 0.f, 0.f }, nullptr, disableReason ) )
         saveCurrentShape_();
     ImGui::SameLine();
-    if ( SI::UI::button( SI::UI::ButtonType::Cancel, _tr( "Revert" ), { 0.f, 0.f }, nullptr, unchangedReason ) )
+    if ( SI::UI::button( SI::UI::ButtonType::Destructive, _tr( "Revert" ), { 0.f, 0.f }, nullptr, disableReason ) )
         openShape_( pathToAttachment_ );
 }
 

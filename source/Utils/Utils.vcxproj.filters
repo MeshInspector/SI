@@ -52,6 +52,7 @@
       <Filter>PlatformDepended</Filter>
     </ClInclude>
     <ClInclude Include="SystemUtils.h" />
+    <ClInclude Include="Translator.h" />
     <ClInclude Include="RandomUtils.h" />
     <ClInclude Include="ColorUtils.h" />
     <ClInclude Include="FloatUtils.h" />
@@ -118,6 +119,7 @@
       <Filter>PlatformDepended</Filter>
     </ClCompile>
     <ClCompile Include="SystemUtils.cpp" />
+    <ClCompile Include="Translator.cpp" />
     <ClCompile Include="RandomUtils.cpp" />
     <ClCompile Include="ColorUtils.cpp" />
     <ClCompile Include="DebugUtils.cpp" />

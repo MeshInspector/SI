@@ -109,6 +109,7 @@
     <ClInclude Include="StatefulMetaprogrammingHelpers.h" />
     <ClInclude Include="StringUtils.h" />
     <ClInclude Include="SystemUtils.h" />
+    <ClInclude Include="Translator.h" />
     <ClInclude Include="TypeNamesConstexprString.h" />
     <ClInclude Include="PlatformDepended.h" />
     <ClInclude Include="TaskLoopTimer.h" />
@@ -144,6 +145,7 @@
     <ClCompile Include="RandomUtils.cpp" />
     <ClCompile Include="StringUtils.cpp" />
     <ClCompile Include="SystemUtils.cpp" />
+    <ClCompile Include="Translator.cpp" />
     <ClCompile Include="TypeNamesConstexprString.cpp" />
     <ClCompile Include="PlatformDepended.cpp" />
     <ClCompile Include="TaskLoopTimer.cpp" />

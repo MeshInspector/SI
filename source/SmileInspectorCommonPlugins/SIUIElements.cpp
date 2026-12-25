@@ -7,6 +7,7 @@
 
 #include "DataModelUtils/i18n.h"
 
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRRibbonConstants.h"

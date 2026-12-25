@@ -15,6 +15,7 @@
     <ClCompile Include="ExtendPlanByStageTest.cpp" />
     <ClCompile Include="ExportFilesNamingTest.cpp" />
     <ClCompile Include="RequestTest.cpp" />
+    <ClCompile Include="TranslatorTest.cpp" />
     <ClCompile Include="ResponseTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="WorkflowStepArticulationTest.cpp" />

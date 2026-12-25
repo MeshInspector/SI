@@ -155,6 +155,7 @@
     <ClCompile Include="RequestedFilesOrderTest.cpp" />
     <ClCompile Include="SHA256FileTest.cpp" />
     <ClCompile Include="RequestTest.cpp" />
+    <ClCompile Include="TranslatorTest.cpp" />
     <ClCompile Include="ResponseTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="SmileInspectorTests.cpp" />
