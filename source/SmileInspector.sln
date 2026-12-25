@@ -34,19 +34,10 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Precompiled", "Precompiled\Precompiled.vcxproj", "{19DC8DE1-7ED8-4662-89F1-12AAE4C2B76F}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Utils", "Utils\Utils.vcxproj", "{5B031FD1-3314-4DA1-B4EB-BDC98F52F3AD}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Geometry", "Geometry\Geometry.vcxproj", "{3526B47C-9607-42F5-88AF-AFE43277FD19}"
-	ProjectSection(ProjectDependencies) = postProject
-		{6F65746D-A83E-4D3C-8ABB-7B338E51F10B} = {6F65746D-A83E-4D3C-8ABB-7B338E51F10B}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DataModel", "DataModel\DataModel.vcxproj", "{3CD931F3-D4F6-4057-9696-27D860E6083E}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DentalGeometry", "DentalGeometry\DentalGeometry.vcxproj", "{E0717340-47B8-486A-8D77-452CBABA04B7}"
 EndProject
@@ -55,14 +46,8 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SmileInspectorPlugins", "SmileInspectorPlugins\SmileInspectorPlugins.vcxproj", "{FC0D22B8-DE32-4884-8CFF-B47F174235D7}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Settings", "Settings\Settings.vcxproj", "{6F65746D-A83E-4D3C-8ABB-7B338E51F10B}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SmileInspectorTests", "SmileInspectorTests\SmileInspectorTests.vcxproj", "{B291B4A3-7CE4-461B-B2EB-1548BE0B52BF}"
-	ProjectSection(ProjectDependencies) = postProject
-		{6E1F58F0-6A5F-4781-9AFC-AC0C08B0AA2D} = {6E1F58F0-6A5F-4781-9AFC-AC0C08B0AA2D}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SmileInspectorUiTests", "SmileInspectorUiTests\SmileInspectorUiTests.vcxproj", "{6FB04FD5-F059-4AB8-92FF-25EC7C238A0C}"
 EndProject

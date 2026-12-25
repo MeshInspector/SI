@@ -30,19 +30,10 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Precompiled", "Precompiled\Precompiled.vcxproj", "{19DC8DE1-7ED8-4662-89F1-12AAE4C2B76F}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Utils", "Utils\Utils.vcxproj", "{5B031FD1-3314-4DA1-B4EB-BDC98F52F3AD}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Geometry", "Geometry\Geometry.vcxproj", "{3526B47C-9607-42F5-88AF-AFE43277FD19}"
-	ProjectSection(ProjectDependencies) = postProject
-		{6F65746D-A83E-4D3C-8ABB-7B338E51F10B} = {6F65746D-A83E-4D3C-8ABB-7B338E51F10B}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DataModel", "DataModel\DataModel.vcxproj", "{3CD931F3-D4F6-4057-9696-27D860E6083E}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DentalGeometry", "DentalGeometry\DentalGeometry.vcxproj", "{E0717340-47B8-486A-8D77-452CBABA04B7}"
 EndProject
@@ -51,9 +42,6 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SmileInspectorCommonPlugins", "SmileInspectorCommonPlugins\SmileInspectorCommonPlugins.vcxproj", "{5D626114-6B61-46C2-BE7A-CE81EE91A1E1}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Settings", "Settings\Settings.vcxproj", "{6F65746D-A83E-4D3C-8ABB-7B338E51F10B}"
-	ProjectSection(ProjectDependencies) = postProject
-		{CECB9185-FF38-461F-BA20-654399EDC67E} = {CECB9185-FF38-461F-BA20-654399EDC67E}
-	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DataModelUtils", "DataModelUtils\DataModelUtils.vcxproj", "{6E1F58F0-6A5F-4781-9AFC-AC0C08B0AA2D}"
 EndProject
@@ -72,8 +60,6 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MRVoxels", "..\thirdparty\MeshLib\source\MRVoxels\MRVoxels.vcxproj", "{7CC4F0FE-ACE6-4441-9DD7-296066B6D69F}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SmileInspectorBasicUtils", "SmileInspectorBasicUtils\SmileInspectorBasicUtils.vcxproj", "{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18}"
-EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "JiraAPI", "JiraAPI\JiraAPI.vcxproj", "{11263016-DACD-4BCF-A770-7B0E5DE80568}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MRMcp", "..\thirdparty\MeshLib\source\MRMcp\MRMcp.vcxproj", "{C8250F26-E01D-4A63-98CD-68069D818080}"
 EndProject
@@ -167,10 +153,6 @@ Global
 		{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18}.Debug|x64.Build.0 = Debug|x64
 		{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18}.Release|x64.ActiveCfg = Release|x64
 		{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18}.Release|x64.Build.0 = Release|x64
-		{11263016-DACD-4BCF-A770-7B0E5DE80568}.Debug|x64.ActiveCfg = Debug|x64
-		{11263016-DACD-4BCF-A770-7B0E5DE80568}.Debug|x64.Build.0 = Debug|x64
-		{11263016-DACD-4BCF-A770-7B0E5DE80568}.Release|x64.ActiveCfg = Release|x64
-		{11263016-DACD-4BCF-A770-7B0E5DE80568}.Release|x64.Build.0 = Release|x64
 		{C8250F26-E01D-4A63-98CD-68069D818080}.Debug|x64.ActiveCfg = Debug|x64
 		{C8250F26-E01D-4A63-98CD-68069D818080}.Debug|x64.Build.0 = Debug|x64
 		{C8250F26-E01D-4A63-98CD-68069D818080}.Release|x64.ActiveCfg = Release|x64
@@ -203,7 +185,6 @@ Global
 		{534D5650-FBA9-489F-95DD-B5CA4CD46CB0} = {1E5145A1-60A5-4FD4-B151-EDE320862931}
 		{7CC4F0FE-ACE6-4441-9DD7-296066B6D69F} = {EBEB0103-B903-4620-885F-F104D11BC3E1}
 		{6AD5A69D-1F8C-4FF9-BD74-D4813C1C5A18} = {1E5145A1-60A5-4FD4-B151-EDE320862931}
-		{11263016-DACD-4BCF-A770-7B0E5DE80568} = {8B062C9F-1D92-45BE-B242-49061FD29037}
 		{C8250F26-E01D-4A63-98CD-68069D818080} = {EBEB0103-B903-4620-885F-F104D11BC3E1}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
