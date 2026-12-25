@@ -156,9 +156,6 @@
     <ClCompile Include="LzmaCodec.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
-      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
       <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
     </ProjectReference>

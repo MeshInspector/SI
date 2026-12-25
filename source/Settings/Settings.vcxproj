@@ -22,9 +22,6 @@
     <ClInclude Include="Source.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Precompiled\Precompiled.vcxproj">
-      <Project>{19dc8de1-7ed8-4662-89f1-12aae4c2b76f}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\Utils\Utils.vcxproj">
       <Project>{5b031fd1-3314-4da1-b4eb-bdc98f52f3ad}</Project>
     </ProjectReference>
