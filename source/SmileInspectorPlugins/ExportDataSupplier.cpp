@@ -136,6 +136,28 @@ static void updatePrintableMatricesVisibility( const std::shared_ptr<DataModel::
     }
 }
 
+static std::string sToothPairsText( const std::vector<std::pair<ToothID, ToothID>>& toothPairs )
+{
+    std::string toothPairsText;
+    for ( const auto& [firstTooth, secondTooth] : toothPairs )
+        toothPairsText += fmt::format( " {}-{}", firstTooth.fdi(), secondTooth.fdi() );
+    return toothPairsText;
+}
+
+static std::string sManualFillerDataText( const std::shared_ptr<DataModel::Jaw>& jaw )
+{
+    std::string manualFillerDataText;
+    for ( const auto& fillerData : DataModel::getFillerDataObjects( jaw ) )
+    {
+        const auto& [firstTooth, secondTooth] = fillerData->getToothPairId();
+        const auto& stagesRange = fillerData->data.stagesRange;
+        manualFillerDataText += fmt::format(
+            " {}-{} (stages {}-{})", firstTooth.fdi(), secondTooth.fdi(), stagesRange.stageStart,
+            stagesRange.stageEnd );
+    }
+    return manualFillerDataText;
+}
+
 std::unordered_map<StageAndJaw, std::unordered_map<std::pair<ToothID, ToothID>, FillerSetup>> makeDefaultFillersSetup(
     const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
@@ -826,6 +848,10 @@ std::shared_ptr<ExportContext> ExportDataSupplier::prepareExportContext_(
                                     }
                                 }
 
+                                Logs::debug(
+                                    "Fillers requested for {}:{}", toString( stageAndJaw ),
+                                    sToothPairsText( requestedFillers ) );
+
                                 if ( requestedFillers.empty() )
                                 {
                                     Logs::info( "No fillers requested to generate. {}", toString( stageAndJaw ) );
@@ -879,6 +905,10 @@ std::shared_ptr<ExportContext> ExportDataSupplier::prepareExportContext_(
                                 {
                                     auto manualFillers = CaseExport::generateManualFillers(
                                         printableModel, jawPair, stageAndJaw, MR::ProgressBar::callBackSetProgress );
+                                    Logs::debug(
+                                        "Manual fillers built for {}: {}; manual fillers of the jaw:{}",
+                                        toString( stageAndJaw ), manualFillers.size(),
+                                        sManualFillerDataText( DataModel::getJaw( jawPair, stageAndJaw.jawType ) ) );
                                     if ( !manualFillers.empty() )
                                     {
                                         // EK: it's fine to have both ordinary fillers and manual ones at the same time
