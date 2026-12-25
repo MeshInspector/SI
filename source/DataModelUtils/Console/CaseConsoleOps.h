@@ -27,12 +27,11 @@ MR::Expected<void> addLandmarksFromDirectory( const std::optional<std::filesyste
 /// Call after `addTeethFromDirectory` on the active (main) jaw pair.
 MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::path>& path );
 
-/// Local new case aligned with NewCasePlugin / `createCaseFromScans` (no CMS).
-MR::Expected<void> createNewCaseLocal(
-    const std::filesystem::path& outDir, const std::string& caseName,
-    const std::optional<std::filesystem::path>& upperScan, const std::optional<std::filesystem::path>& lowerScan,
-    const std::string& patientFirstName, const std::string& patientLastName, const std::string& doctorFirstName,
-    const std::string& doctorLastName );
+/// Folder new case is saved into, created; error for @p caseName file cannot have.
+MR::Expected<void> prepareNewCaseFolder( const std::filesystem::path& outDir, const std::string& caseName );
+
+/// Case made of scans saved into @p outDir under its own name; its comment is name of folder above.
+MR::Expected<void> saveNewCaseLocal( const std::filesystem::path& outDir );
 
 // Checks the path is a file, then CaseManagement::openCaseSync, then drops what the console caches per case.
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath );

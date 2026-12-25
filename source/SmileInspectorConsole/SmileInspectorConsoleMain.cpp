@@ -30,7 +30,7 @@ Mode 1 - new local case (same pipeline as NewCasePlugin: prepareScans + createCa
   SmileInspectorConsole -new --no-sign-in --out-dir <dir> --case-name <name> \
     --patient-first <str> --patient-last <str> \
     [--doctor-first <str>] [--doctor-last <str>] \
-    (--upper-scan <mesh> | --lower-scan <mesh> | both)
+    (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both) [--scan-format <ext>]
 
 Mode 2 - open local case, optional gingiva / teeth folder, optional single-file landmarks & revisions JSON, save:
   SmileInspectorConsole -open --no-sign-in --case <path/to/case.zip> \
@@ -158,9 +158,10 @@ Every mode is a scenario: -<mode> is --run <mode>, and a mode takes only its own
 Any mode from a task instead of flags, as the application's --run takes one:
   SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>] [--config-dir <dir>]
   "scenario": new | open | reset | save | collisions | alveolar-stats | import-cases names the mode; every option
-  is a key of the same name in snake_case ("export_folder", "no_meshes", "case_name", "log_level", ...), a switch is
-  true or false. Relative paths are taken from the folder of the task. "config" is applied under the
-  -config.<path> values of the command line, and "output_status" names the report.json written when the run ends.
+  is a key of the same name in snake_case ("export_folder", "no_meshes", "log_level", ...), but --case-name, which is
+  "caseName" as in the CMS; a switch is true or false. Relative paths are taken from the folder of the task. "config"
+  is applied under the -config.<path> values of the command line, and "output_status" names the report.json written
+  when the run ends.
   Options of the mode given beside --task are an error.
 
 )";

@@ -17,9 +17,6 @@ namespace ConsoleTask
 struct ModeArgs
 {
     std::filesystem::path outDir;
-    std::string caseName;
-    std::optional<std::filesystem::path> upperScan;
-    std::optional<std::filesystem::path> lowerScan;
     std::optional<std::filesystem::path> upperGingiva;
     std::optional<std::filesystem::path> lowerGingiva;
     std::optional<std::filesystem::path> teethDir;

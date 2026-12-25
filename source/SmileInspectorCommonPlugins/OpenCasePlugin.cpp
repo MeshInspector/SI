@@ -290,14 +290,7 @@ bool sIsLockedByAnotherForUs( const WebServices::CaseDataResult& caseInfo )
 
 bool sIsCaseLockedByCurrentUser( const WebServices::CaseDataResult& caseInfo )
 {
-    if ( sIsCaseLockedByAnotherUser( caseInfo ) )
-        return false;
-
-    const auto& currentUsertUid = WebServices::WebAuthorization::instance().getCredentials().permissions.userUid;
-    if ( caseInfo.isLocked && currentUsertUid == caseInfo.lockedByUid )
-        return true;
-
-    return false;
+    return !sIsCaseLockedByAnotherUser( caseInfo ) && CaseManagement::isLockedByThisAccount( caseInfo );
 }
 
 // An answer that came between frames - in wasm from a promise - is drawn at once. An empty event alone wakes the loop

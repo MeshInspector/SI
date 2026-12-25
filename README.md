@@ -463,16 +463,19 @@ file is meant to be read the same by every application that runs a scenario.
   instead of searched for by name. Any other is its saved case, continued from the first step with work left; scans
   beside it are refused. `case` is a case file continued the same way, its result going to `output_directory` only.
 - `case` (also `--case`), `cases_root` (`--cases-root`, its `*.zip`), `case_id`, `case_ids` (also
-  `--case-ids <id,id,...>`) and `lock_case` (also `--lock-case`) are the keys of the case in every run, read the same
+  `--case-ids <id,id,...>`), `lock_case` (also `--lock-case`) and `scan_upper` / `scan_lower` (also `--upper-scan` /
+  `--lower-scan`; `upper_scan` / `lower_scan` are read too) are the keys of the case in every run, read the same
   everywhere: `case_id` or `case_ids`, not both, and neither beside `no_sign_in`. Each scenario takes as many as it
   works on and refuses the rest before any work: `save`, `alveolar-stats`, `screenshots` and `import-cases` any number,
-  `open`, `reset` and `collisions` one, `fast-forward` and `matching-service` one or scans, `new` none; `open`,
-  `reset` and `import-cases` take case files only. A run opens a case of the CMS as Open Case does; `lock_case` locks
+  `open`, `reset`, `collisions`, `fast-forward`, `matching-service` and `new` one; `open`, `reset` and
+  `import-cases` take case files only, `new` scans only. A case made of scans has no teeth yet: `save`,
+  `alveolar-stats` and `collisions` refuse scans and a NEW case of the CMS; `fast-forward`, `matching-service` and
+  `screenshots` take them. Scans beside `case` or `cases_root` are refused. A run opens a case of the CMS as Open Case does; `lock_case` locks
   it while the run works and gives the lock back after, never a lock somebody else held. Without the lock nothing is
   written to the CMS - the revisions of other people are merged into what the run sees
   (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A scenario that writes to the CMS -
-  `fast-forward`, `matching-service` - always locks its case. `screenshots` of cases of the CMS only, with no
-  `cases_root` to put them in, need `output_directory`; `alveolar-stats` of them needs `out_file`.
+  `fast-forward`, `matching-service` - always locks its case. `screenshots` with no
+  `cases_root` to put them in need `output_directory`; `alveolar-stats` of them needs `out_file`.
 - `stop_after` (also `--stop-after`): the workflow step the run goes up to and including - `OcclusalFacialSetup`,
   `Articulation`, `Segmentation`, `MatchTeeth`, `RealGingiva`, `FinalPos`, `Staging`, `Attachments`, … as
   `WorkflowType` names them. `Attachments` is the automatic placement of the attachment preset
@@ -535,8 +538,11 @@ failure.
 - `fast-forward` — a case from the two scans, the case file of `case`, or the CMS case of `case_id`; run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
 - `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE`, the export reported for billing - what the matching service calls it for. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
 - `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
-  `case_id` and `case_ids` into `output_directory`, `<cases_root>/screenshots` by default. A case that does not open is a warning of the report; a folder with
-  no case fails the run.
+  `case_id` and `case_ids`, or of the case made of the scans, into `output_directory`, `<cases_root>/screenshots` by
+  default. The scans are shown where a case has no teeth yet. The files are named by the id of a case of the CMS, else by
+  the name of the case; for scans it is `caseName` (also `--case-name`), `console_run` where not given, so give it when
+  several runs share one folder: a file of the same name is replaced. A case that does not open is a warning of the
+  report; a run without a single screenshot fails.
 
 ### Scan input (local file or URL)
 `scan_upper` / `scan_lower` (flags `--upper-scan` / `--lower-scan`) accept either a local file path or an `http(s)://` URL (a presigned S3 link or a plain one — treated the same). A URL is downloaded to a temporary file before processing, which simplifies containerized / AWS Lambda deployment (only `/tmp` is written, no local staging or S3 SDK).
