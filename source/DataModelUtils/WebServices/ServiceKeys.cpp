@@ -51,11 +51,11 @@ MR::Expected<ServiceKeys> requestServiceKeys()
     if ( jiraUser && jiraApiKey )
         serviceKeys.jira = JiraAccount{ .user = *jiraUser, .apiKey = *jiraApiKey };
     else if ( jiraUser || jiraApiKey )
-        Logs::warn( "The configuration service gave half of the Jira account; it is not used" );
+        Logs::warn( "The configuration service gave half of the account bug reports are filed with; it is not used" );
     serviceKeys.dentalMeshApiKey = sNonEmptyString( *keys, "dentalmesh_api_key" );
 
     Logs::info(
-        "Keys of services received: Jira account {}, DentalMesh key {}", serviceKeys.jira ? "yes" : "no",
+        "Keys of services received: bug reports {}, AI CBCT segmentation {}", serviceKeys.jira ? "yes" : "no",
         serviceKeys.dentalMeshApiKey ? "yes" : "no" );
     return serviceKeys;
 }
