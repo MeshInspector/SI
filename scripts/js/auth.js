@@ -114,19 +114,32 @@
       write(LS_EMAIL, user.profile && user.profile.email)
     }
 
-    // Keycloak returns to the bare redirect_uri, so the caller's own query string
-    // (caseCode, revisionUid, ...) only survives the round trip out of band.
-    const restoreLocation = () => {
+    // Keycloak returns to the bare redirect_uri, so the caller's own path and query string
+    // (/st/, caseCode, noredirect, ...) only survive the round trip out of band.
+    // Returns true when the page is being replaced.
+    const restoreLocation = (canLeave = true) => {
       const returnTo = sessionRead(SS_RETURN_TO)
       sessionWrite(SS_RETURN_TO, null)
-      if (returnTo)
-        return history.replaceState({}, document.title, window.location.pathname + returnTo)
+      if (returnTo) {
+        const target = new URL(returnTo, window.location.href)
+        // The root's runtime redirect may have picked another build than the one the user opened.
+        if (canLeave && target.origin === window.location.origin && target.pathname !== window.location.pathname) {
+          window.location.replace(target.href)
+          return true
+        }
+        history.replaceState({}, document.title, window.location.pathname + target.search + target.hash)
+        return false
+      }
 
       const rest = new URLSearchParams(window.location.search)
       for (const key of ['code', 'state', 'session_state', 'iss', 'error', 'error_description']) rest.delete(key)
       const query = rest.toString()
       history.replaceState({}, document.title, window.location.pathname + (query ? `?${query}` : '') + window.location.hash)
+      return false
     }
+
+    // Keeps the module waiting while the page is replaced.
+    const leavingPage = () => new Promise(() => {})
 
     const startLogin = () => {
       const attempts = Number(sessionRead(SS_ATTEMPTS)) || 0
@@ -135,7 +148,7 @@
         return logError('two consecutive sign-ins produced no session; not redirecting again')
       }
       sessionWrite(SS_ATTEMPTS, String(attempts + 1))
-      sessionWrite(SS_RETURN_TO, window.location.search + window.location.hash)
+      sessionWrite(SS_RETURN_TO, window.location.pathname + window.location.search + window.location.hash)
       return userManager.signinRedirect()
     }
 
@@ -149,8 +162,9 @@
     if (params.has('error')) {
       logError('keycloak returned an error:', params.get('error'), params.get('error_description'))
       await userManager.removeUser()
-      // No automatic retry: bouncing back to Keycloak after a failed authorization loops forever.
-      return restoreLocation()
+      // No automatic retry: bouncing back to Keycloak after a failed authorization loops forever,
+      // and opening the original path again would start a new sign-in there.
+      return restoreLocation(false)
     }
 
     if (params.has('code') && params.has('state')) {
@@ -163,11 +177,11 @@
 
       if (user) {
         storeUser(user)
-        restoreLocation()
-        return signedIn('signed in as')
+        signedIn('signed in as')
+        return restoreLocation() ? leavingPage() : undefined
       }
 
-      restoreLocation()
+      if (restoreLocation()) return leavingPage()
     }
 
     const user = await userManager.getUser()
