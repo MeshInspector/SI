@@ -7,6 +7,11 @@
 #include <optional>
 #include <string>
 
+namespace WebServices
+{
+struct CaseDataResult;
+} // namespace WebServices
+
 namespace CaseManagement
 {
 
@@ -23,6 +28,12 @@ enum class CaseStatusApproval
     NONE,
     APPROVED,
 };
+
+// Worker: locks case of CMS. True - lock is taken here, and whoever took it gives it back; false - this account held
+// it already, so it stays when work is over
+DATAMODELUTILS_API MR::Expected<bool> lockCaseSync( const std::string& cloudId );
+// By card of case: lock is held by account signed in
+DATAMODELUTILS_API bool isLockedByThisAccount( const WebServices::CaseDataResult& caseInfo );
 
 DATAMODELUTILS_API std::string getCaseStatusAsString( const CaseStatus caseStatus );
 DATAMODELUTILS_API CaseStatus getCaseStatusByString( const std::string& caseStatus );
