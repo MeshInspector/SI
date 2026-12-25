@@ -466,8 +466,9 @@ void drain();                                   // Own: the application's loop c
 - **Nothing below DataModelUtils calls it.** DataModel no longer needs the main thread at all (see the
   snapshot below); this is not a hook for the lower layers.
 
-Unlinking MRViewer only for a concrete reason (wasm size, shipping a console without it), since `Locale`
-would need a replacement.
+A symbol of MRViewer used in DataModelUtils or below fails to link on Windows and on Linux, where our libraries are
+linked with `--no-undefined` (root `CMakeLists.txt`), and the build of the console image fails if the console loads
+`libMRViewer.so` (`linux/docker/Dockerfile`).
 
 ## Saving writes a snapshot, never the live scene
 
