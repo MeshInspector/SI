@@ -12,6 +12,8 @@
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
+#include "DentalGeometry/GingivaData.h"
+
 #include "DataModel/Case.h"
 #include "DataModel/DataModelUtils.h"
 #include "DataModel/Event.h"
@@ -355,6 +357,7 @@ public:
             sRun().report.addWarning( "no viewer preview: the case has no setup ready for the viewer" );
             return {};
         }
+        const StageGingivaBuildersForPrintOtp stageGingivaBuilders( *revisions );
         if ( const auto r = theCase.savePreview( otpsPath, *revisions ); !r )
             return MR::unexpected( "saving preview failed: " + r.error() );
         Logs::info( "Console run: saved preview to {}", PathUtils::pathToString( otpsPath ) );

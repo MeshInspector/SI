@@ -45,6 +45,8 @@ struct StageGingivaOptions
     std::shared_ptr<RealGingiva::PreparedDeformers> realPrepared;
     // fake: the teeth it stands around
     DataModel::ExactToothType fakeToothType = DataModel::ExactToothType::Any;
+    // fake: the generator parameters it builds with; none - those of the gingiva
+    std::optional<FakeGingivaGeneratorParams> fakeParams;
 };
 
 // The gingiva of @p type of the jaw on @p stage, around the teeth presented on it at their keyframes: what DataModel's
@@ -58,6 +60,21 @@ DENTALGEOMETRY_API MR::Expected<DataModel::GingivaResult> buildStageGingiva(
 DENTALGEOMETRY_API void installStageGingivaBuilder(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const DataModel::GingivaType type,
     StageGingivaOptions options = {} );
+
+// With SaveStageGingivaToOtp, while it lives: a default builder for each gingiva of the revisions without one
+class StageGingivaBuildersForPrintOtp
+{
+public:
+    DENTALGEOMETRY_API explicit StageGingivaBuildersForPrintOtp(
+        const std::vector<std::shared_ptr<DataModel::JawPair>>& revisions );
+    // The revisions by their uids, as revisionsForViewerPreview gives them
+    DENTALGEOMETRY_API explicit StageGingivaBuildersForPrintOtp( const std::unordered_set<std::string>& revisionUids );
+    DENTALGEOMETRY_API ~StageGingivaBuildersForPrintOtp();
+    StageGingivaBuildersForPrintOtp( const StageGingivaBuildersForPrintOtp& ) = delete;
+    StageGingivaBuildersForPrintOtp& operator=( const StageGingivaBuildersForPrintOtp& ) = delete;
+private:
+    std::vector<std::shared_ptr<DataModel::Gingiva>> installedTo_;
+};
 
 // @p colorGumParams: colours the gingiva by them, none - not coloured. A copy: a worker reads no setting
 DENTALGEOMETRY_API MR::Expected<GingivaData> generateFakeGingivaData(

@@ -31,7 +31,8 @@ struct StageGingivaBuilder
 
 MR::Expected<DataModel::GingivaResult> sBuildFakeStageGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
-    const DataModel::ExactToothType toothType, const bool isRealTime )
+    const DataModel::ExactToothType toothType, const std::optional<FakeGingivaGeneratorParams>& fakeParams,
+    const bool isRealTime )
 {
     const auto fakeGingiva = DataModel::getFakeGingiva( jawPair, jawType );
     if ( !fakeGingiva )
@@ -48,8 +49,8 @@ MR::Expected<DataModel::GingivaResult> sBuildFakeStageGingiva(
         fakeGingiva->setMargins( SI::calculateMargins( allTeeth ) );
     }
     return SI::generateFakeGingivaMesh(
-        jawPair, jawType, fakeGingiva->getMargins(), fakeGingiva->getGeneratorParams(), teeth, teethTransforms,
-        isRealTime );
+        jawPair, jawType, fakeGingiva->getMargins(), fakeParams.value_or( fakeGingiva->getGeneratorParams() ), teeth,
+        teethTransforms, isRealTime );
 }
 
 MR::Expected<DataModel::GingivaResult> sBuildRealStageGingiva(
@@ -133,6 +134,25 @@ MR::Vector<MR::UVCoord, MR::VertId> sColorRealGingiva(
     return uvMap;
 }
 
+// Numeric tuning is not serialized into the case, so any values deserialized into it are stale C++ defaults: the
+// configured ones replace them. The crowding structs are unreflected for the same reason
+FakeGingivaGeneratorParams sWithConfiguredTuning( FakeGingivaGeneratorParams params )
+{
+    const auto configured = fakeGingivaParamsFromConfig( {} );
+    params.heuristics.settings = configured.heuristics.settings;
+    params.crowdingDetection = configured.crowdingDetection;
+    params.crowdingGingiva = configured.crowdingGingiva;
+    return params;
+}
+
+std::vector<std::shared_ptr<DataModel::JawPair>> sJawPairsByUid( const std::unordered_set<std::string>& revisionUids )
+{
+    std::vector<std::shared_ptr<DataModel::JawPair>> jawPairs;
+    for ( const std::string& revisionUid : revisionUids )
+        jawPairs.push_back( DataModel::getJawPairByUid( revisionUid ) );
+    return jawPairs;
+}
+
 } // namespace
 
 FakeGingivaGeneratorParams fakeGingivaParamsFromConfig( FakeGingivaGeneratorParams params )
@@ -155,14 +175,7 @@ std::shared_ptr<DataModel::FakeGingiva> ensureFakeGingiva(
     {
         // a no-op after the case upgrade, and setGeneratorParams below would otherwise drop a base it missed
         DataModel::takeDeprecatedGingivaBase( jawPair, jawType );
-        // Numeric tuning is not serialized into the case, so any values deserialized into it are stale C++ defaults:
-        // the configured ones replace them. The crowding structs are unreflected for the same reason
-        auto params = fakeGingiva->getGeneratorParams();
-        const auto configured = fakeGingivaParamsFromConfig( {} );
-        params.heuristics.settings = configured.heuristics.settings;
-        params.crowdingDetection = configured.crowdingDetection;
-        params.crowdingGingiva = configured.crowdingGingiva;
-        fakeGingiva->setGeneratorParams( params );
+        fakeGingiva->setGeneratorParams( sWithConfiguredTuning( fakeGingiva->getGeneratorParams() ) );
         return fakeGingiva;
     }
     const auto jaw = DataModel::getJaw( jawPair, jawType );
@@ -191,7 +204,7 @@ MR::Expected<DataModel::GingivaResult> buildStageGingiva(
     switch ( type )
     {
     case DataModel::GingivaType::FakeGingiva:
-        return sBuildFakeStageGingiva( jawPair, jawType, stage, options.fakeToothType, isRealTime );
+        return sBuildFakeStageGingiva( jawPair, jawType, stage, options.fakeToothType, options.fakeParams, isRealTime );
     case DataModel::GingivaType::RealGingiva:
         return sBuildRealStageGingiva( jawPair, jawType, stage, options.realPrepared.get() );
     case DataModel::GingivaType::FixedTrimLineGingiva:
@@ -213,6 +226,55 @@ void installStageGingivaBuilder(
         if ( gingiva )
             gingiva->setThreadSafeGingivaDeformer( StageGingivaBuilder{ jawPair, type, options } );
     }
+}
+
+StageGingivaBuildersForPrintOtp::StageGingivaBuildersForPrintOtp(
+    const std::vector<std::shared_ptr<DataModel::JawPair>>& revisions )
+{
+    if ( !MLHelpers::getConfig<bool, "technical.Plugins.Save.SaveStageGingivaToOtp">() )
+        return;
+    for ( const auto& jawPair : revisions )
+    {
+        if ( !jawPair )
+            continue;
+        const auto realPrepared = std::make_shared<RealGingiva::PreparedDeformers>();
+        for ( const JawType jawType : DataModel::getJawTypes( jawPair ) )
+        {
+            const auto fakeGingiva = DataModel::getFakeGingiva( jawPair, jawType );
+            const auto realGingiva = DataModel::getRealGingiva( jawPair, jawType );
+            // the preview keeps the model that has a builder: a jaw a plugin serves keeps the plugin's choice
+            if ( ( fakeGingiva && fakeGingiva->hasThreadSafeGingivaDeformer() ) ||
+                 ( realGingiva && realGingiva->hasThreadSafeGingivaDeformer() ) )
+                continue;
+            if ( fakeGingiva )
+            {
+                // the configured tuning on a copy: the case being saved is left as it is
+                fakeGingiva->setThreadSafeGingivaDeformer(
+                    StageGingivaBuilder{
+                        jawPair,
+                        DataModel::GingivaType::FakeGingiva,
+                        { .fakeParams = sWithConfiguredTuning( fakeGingiva->getGeneratorParams() ) } } );
+                installedTo_.push_back( fakeGingiva );
+            }
+            if ( realGingiva )
+            {
+                realGingiva->setThreadSafeGingivaDeformer(
+                    StageGingivaBuilder{
+                        jawPair, DataModel::GingivaType::RealGingiva, { .realPrepared = realPrepared } } );
+                installedTo_.push_back( realGingiva );
+            }
+        }
+    }
+}
+
+StageGingivaBuildersForPrintOtp::StageGingivaBuildersForPrintOtp( const std::unordered_set<std::string>& revisionUids )
+  : StageGingivaBuildersForPrintOtp( sJawPairsByUid( revisionUids ) )
+{}
+
+StageGingivaBuildersForPrintOtp::~StageGingivaBuildersForPrintOtp()
+{
+    for ( const auto& gingiva : installedTo_ )
+        gingiva->setThreadSafeGingivaDeformer( {} );
 }
 
 MR::Expected<GingivaData> generateFakeGingivaData(
