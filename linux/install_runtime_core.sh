@@ -4,7 +4,7 @@
 # glad, cpr, z-ng, plugins) ship next to the executable in bin/ and are NOT installed here.
 #
 # The rest is in two more scripts:
-#   install_runtime_viewer.sh - what MRViewer needs at LOAD time (GTK, X11, glfw...); the console still links it
+#   install_runtime_viewer.sh - what MRViewer needs at LOAD time (GTK, X11, glfw...); only the application links it
 #   install_runtime_gui.sh    - what only the application needs (GL)
 # install_runtime.sh runs all three, for a host that runs both binaries.
 

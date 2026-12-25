@@ -19,6 +19,11 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     imgui
 )
 
+# DataModelUtils does not bring it; wasm links it into application itself
+if("${LIBRARY_LINKAGE_MODE}" STREQUAL "SHARED")
+  target_link_libraries(${PROJECT_NAME} PUBLIC MRViewer)
+endif()
+
 IF(APPLE)
   target_link_options(${PROJECT_NAME} PRIVATE -undefined dynamic_lookup)
 ENDIF()

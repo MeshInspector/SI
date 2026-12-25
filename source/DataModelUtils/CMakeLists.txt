@@ -44,7 +44,6 @@ if("${LIBRARY_LINKAGE_MODE}" STREQUAL "SHARED")
     target_link_libraries(${PROJECT_NAME} PUBLIC
         MRMesh
         MRIOExtras
-        MRViewer
         cpr::cpr
     )
 endif()
