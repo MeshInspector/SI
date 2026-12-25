@@ -586,6 +586,13 @@ std::string sComposeCaseFileName(
     return prefix;
 }
 
+// Empty when there is no such key, or its value is not a string
+std::string sStringOf( const Json::Value& object, const char* const key )
+{
+    const auto& value = object[key];
+    return value.isString() ? value.asString() : std::string{};
+}
+
 std::mutex mutexSerialization;
 std::mutex mutexDeserialization;
 
@@ -655,17 +662,34 @@ MR::Expected<CaseTree> loadFromFolder(
     return CaseTree{ .root = parseResult.value(), .dataModelVersion = version };
 }
 
-std::optional<BackupInfo> readBackupInfo( const std::filesystem::path& rootFile )
+std::optional<CaseInfo> readCaseInfo( const std::filesystem::path& path )
 {
-    const auto root = MR::deserializeJsonValue( rootFile );
+    if ( PathUtils::hasExtension( path, PathUtils::FileExtension::Zip ) )
+    {
+        const MR::UniqueTemporaryFolder folder;
+        if ( !folder )
+        {
+            Logs::error( "Cannot create temporary folder" );
+            return {};
+        }
+        if ( const auto unpacked = MR::decompressZip( path, folder ); !unpacked )
+        {
+            Logs::warn( "Cannot unpack {}: {}", PathUtils::pathToString( path ), unpacked.error() );
+            return {};
+        }
+        return readCaseInfo( folder / "Root.json" );
+    }
+
+    const auto root = MR::deserializeJsonValue( path );
     if ( !root || !root->isObject() )
         return {};
     const auto& version = ( *root )["DataModelVersion"];
-    const int dataModelVersion = version.isInt() ? version.asInt() : -1;
-    if ( !( *root )["Children"].isObject() )
-        return BackupInfo{ .dataModelVersion = dataModelVersion };
+    CaseInfo info{ .dataModelVersion = version.isInt() ? version.asInt() : -1 };
+    const auto& children = ( *root )["Children"];
+    if ( info.dataModelVersion > getCurrentDataModelVersion() || !children.isObject() )
+        return info;
     // the metadata is one of the children of the root, told by the last name in its type
-    for ( const auto& child : ( *root )["Children"] )
+    for ( const auto& child : children )
     {
         if ( !child.isObject() )
             continue;
@@ -673,18 +697,23 @@ std::optional<BackupInfo> readBackupInfo( const std::filesystem::path& rootFile 
         if ( !type.isArray() || type.empty() || !type[type.size() - 1].isString() ||
              type[type.size() - 1].asString() != CaseMetadata::TypeName() )
             continue;
-        const auto stringOf = [&child]( const char* key )
-        {
-            return child[key].isString() ? child[key].asString() : std::string{};
-        };
-        return BackupInfo{
-            .savedAt = stringOf( CaseMetadata::cBackupTimeKey ),
-            .cloudId = stringOf( "cloudCMSId" ),
-            .caseName = stringOf( "caseName" ),
-            .dataModelVersion = dataModelVersion,
-            .hasMetadata = true };
+
+        // not by deserialization of CaseMetadata: it throws on unexpected value, and copy of autosave may hold one
+        info.savedAt = sStringOf( child, CaseMetadata::cBackupTimeKey );
+        CaseMetadata& metadata = info.metadata.emplace();
+        metadata.caseName = sStringOf( child, "caseName" );
+        if ( metadata.caseName.empty() )
+            metadata.caseName = sStringOf( child, "caseId" ); // name of this key in old cases
+        metadata.cloudCMSId = sStringOf( child, "cloudCMSId" );
+        metadata.externalId = sStringOf( child, "externalId" );
+        metadata.doctorFirstName = sStringOf( child, "doctorFirstName" );
+        metadata.doctorLastName = sStringOf( child, "doctorLastName" );
+        metadata.patientFirstName = sStringOf( child, "patientFirstName" );
+        metadata.patientLastName = sStringOf( child, "patientLastName" );
+        metadata.comment = sStringOf( child, "comment" );
+        return info;
     }
-    return BackupInfo{ .dataModelVersion = dataModelVersion };
+    return info;
 }
 
 MR::Expected<void> saveToFile(

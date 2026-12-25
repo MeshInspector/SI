@@ -225,20 +225,21 @@ void sReadBackup( const std::filesystem::path& folder, std::function<void( const
         std::error_code ec;
         if ( std::filesystem::exists( root, ec ) )
         {
-            const auto info = DataModel::readBackupInfo( root );
+            const auto info = DataModel::readCaseInfo( root );
             // a newer build's copy is left for it whatever its root looks like: the version is looked at first
             if ( info && info->dataModelVersion > DataModel::getCurrentDataModelVersion() )
             {
                 onDone( { .folder = folder, .newerFormat = true } );
                 return;
             }
-            if ( info && info->hasMetadata )
+            if ( info && info->metadata )
             {
+                const auto& metadata = *info->metadata;
                 onDone(
                     { .folder = folder,
-                      .caseId = info->cloudId.empty() ? info->caseName : info->cloudId,
-                      .caseName = info->caseName,
-                      .local = info->cloudId.empty(),
+                      .caseId = metadata.cloudCMSId.empty() ? metadata.caseName : metadata.cloudCMSId,
+                      .caseName = metadata.caseName,
+                      .local = metadata.cloudCMSId.empty(),
                       .savedAt = info->savedAt } );
                 return;
             }

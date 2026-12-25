@@ -191,7 +191,6 @@
     <ClInclude Include="WebServices\LCSCommunication.h">
       <Filter>WebServices</Filter>
     </ClInclude>
-    <ClInclude Include="MetadataExtractor.h" />
     <ClInclude Include="RevisionsUtils.h" />
     <ClInclude Include="LoadDLL.h" />
     <ClInclude Include="i18n.h" />
@@ -411,7 +410,6 @@
     <ClCompile Include="WebServices\LCSCommunication.cpp">
       <Filter>WebServices</Filter>
     </ClCompile>
-    <ClCompile Include="MetadataExtractor.cpp" />
     <ClCompile Include="RevisionsUtils.cpp" />
     <ClCompile Include="LoadDLL.cpp" />
     <ClCompile Include="WebServices\ConfigurationService.cpp">

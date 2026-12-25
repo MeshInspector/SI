@@ -650,7 +650,7 @@ void CaseMetadata::serializeFields_( Json::Value& root ) const
         root["timeOpen"] = (Json::Value::Int64)std::chrono::system_clock::to_time_t( openCaseTime );
         if ( lastSavedTime )
             root["timeSave"] = (Json::Value::Int64)std::chrono::system_clock::to_time_t( *lastSavedTime );
-        // read back by readBackupInfo, not on restore: a key the reader below does not know is skipped
+        // read back by readCaseInfo, not on restore: a key the reader below does not know is skipped
         root[cBackupTimeKey] = Utils::Strings::nowIso8601Utc();
     }
 }
