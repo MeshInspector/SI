@@ -71,6 +71,8 @@
 #include "MRMesh/MRZip.h"
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRFileDialog.h"
+#include "MRViewer/MRI18n.h"
+#include "MRViewer/MRLocale.h"
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonMenu.h"
 #include "MRViewer/MRUITestEngine.h"

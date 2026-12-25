@@ -1,11 +1,17 @@
 #include "ViewerSetupBase.h"
 
+#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/MainThread.h"
 
+#include "Utils/Translator.h"
+
 #include "MRViewer/MRCommandLoop.h"
+#include "MRViewer/MRI18n.h"
+#include "MRViewer/MRLocale.h"
 #include "MRViewer/MRViewerInstance.h"
 
 #include <memory>
+#include <string>
 #include <thread>
 
 namespace
@@ -30,6 +36,17 @@ public:
     bool drawsWindow() const override { return true; }
 };
 
+// Domain is looked up each time: application adds it after its setup is made
+std::string sTranslateByMeshLib( const Utils::TranslatableText& text )
+{
+    const auto domain = MR::Locale::findDomain( SMILEINSPECTOR_I18N_DOMAIN );
+    if ( text.plural.empty() )
+        return text.context.empty() ? MR::Locale::translate( text.text, domain )
+                                    : MR::Locale::translate( text.context, text.text, domain );
+    return text.context.empty() ? MR::Locale::translate( text.text, text.plural, text.count, domain )
+                                : MR::Locale::translate( text.context, text.text, text.plural, text.count, domain );
+}
+
 } // namespace
 
 namespace AppUtils
@@ -38,6 +55,7 @@ namespace AppUtils
 ViewerSetupBase::ViewerSetupBase()
 {
     Threading::installMainLoop( std::make_shared<ViewerMainLoop>() );
+    Utils::installTranslator( &sTranslateByMeshLib );
 }
 
 } // namespace AppUtils

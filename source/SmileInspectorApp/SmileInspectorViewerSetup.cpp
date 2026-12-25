@@ -67,6 +67,7 @@
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRItemEnabledPerViewport.h"
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRRibbonConstants.h"
 #include "MRViewer/MRSaveOnClose.h"
