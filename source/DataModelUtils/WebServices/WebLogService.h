@@ -77,8 +77,10 @@ private:
     // requests whose answer has not come, and when the last went (steady clock); wasm skips ticks meanwhile
     std::atomic<int> inFlight_ = 0;
     std::atomic<std::chrono::steady_clock::rep> inFlightSince_ = 0;
-    // wasm: a token asked for by getAccessTokenAsync has not come yet; main thread only
+#ifdef __EMSCRIPTEN__
+    // token asked for by getAccessTokenAsync has not come yet; main thread only
     bool tokenAwaited_ = false;
+#endif
     boost::signals2::scoped_connection dataConnection_;
 };
 

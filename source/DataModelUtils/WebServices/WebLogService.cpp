@@ -24,8 +24,10 @@ constexpr std::chrono::seconds cMaxRetryPause{ 300 };
 // At exit no part starts this long after the first: the window is gone, the process waits. A part under way ends as
 // its requests do, each within its timeout
 constexpr std::chrono::seconds cMaxSendAtExit{ 10 };
-// Wasm: a batch whose answer has not come this long after its timeout is taken as lost, and ticks go on
+#ifdef __EMSCRIPTEN__
+// Batch whose answer has not come this long after its timeout is taken as lost, and ticks go on
 constexpr std::chrono::seconds cLostAnswerMargin{ 30 };
+#endif
 
 std::chrono::steady_clock::rep sSteadyNow()
 {
