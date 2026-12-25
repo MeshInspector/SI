@@ -229,13 +229,16 @@ bool sCheckStagesCombo( bool& checkAllStages )
 
 void sGumCheckStagesWarning()
 {
+    ImGui::BeginGroup();
     ImGuiHelpers::icon( SI::UI::cWarningIcon, SI::UI::cHintIconHeightUnscaled );
     ImGui::SameLine();
     ImGui::PushTextWrapPos( 0.f );
-    ImGui::TextUnformatted(
-        _tr( "\"Whole treatment plan\" does not apply to the distance to the gingiva: it is checked "
-             "on the current stage only, rebuilding the gingiva for every stage takes too long." ) );
+    ImGui::TextUnformatted( _tr( "\"Whole treatment plan\" does not apply to the distance to the gingiva" ) );
     ImGui::PopTextWrapPos();
+    ImGui::EndGroup();
+    ImGuiHelpers::setTooltipIfHovered(
+        _tr( "The distance to the gingiva is checked on the current stage only: rebuilding the gingiva for every "
+             "stage takes too long." ) );
 }
 
 bool sCheckProblemsCombo( bool& checkAllProblems )
