@@ -434,6 +434,15 @@ else()
       addMeshLibProject(MRVoxels)
     endif()
 
+    # what these libraries bring to a consumer when MeshLib is built in this tree, and imported ones do not (see
+    # mimalloc above): our plugins call glfw, glad and openvdb themselves
+    if(DEFINED MESHLIB_PREBUILT_DIR AND NOT MR_EMSCRIPTEN AND NOT APPLE)
+      set_property(TARGET MRViewer APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+        glfw ${MESHLIB_BUILT_LIBRARIES}/lib/libglad.so)
+      set_property(TARGET MRVoxels APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+        ${MESHLIB_BUILT_LIBRARIES}/lib/libopenvdb.so)
+    endif()
+
     message(STATUS "++++++++++++++++++++ Building Smile Inspector +++++++++++++++++++++++++++")
 
     get_filename_component(SMILEINSPECTOR_PCH_PATH "${PROJECT_SOURCE_DIR}/Precompiled/Precompiled.h" ABSOLUTE)
@@ -449,6 +458,12 @@ else()
     # "-Werror" from those as a substring and leaves "=deprecated-declarations", which clang takes for a file
     if(MR_EMSCRIPTEN OR (UNIX AND NOT APPLE))
       add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror=deprecated-declarations>)
+    endif()
+
+    # Linux links a library with undefined symbols without a word, and it works only while its loader has them.
+    # An error here, as on Windows: every library of ours links what it calls
+    if(NOT MR_EMSCRIPTEN AND UNIX AND NOT APPLE)
+      add_link_options(-Wl,--no-undefined)
     endif()
 
     add_subdirectory(${PROJECT_SOURCE_DIR}/Utils ${SMILEINSPECTOR_BIN_DIR}/Utils)

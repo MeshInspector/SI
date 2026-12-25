@@ -17,6 +17,7 @@ if("${LIBRARY_LINKAGE_MODE}" STREQUAL "SHARED")
         OpenSSL::SSL
         JsonCpp::JsonCpp
         lzma
+        TBB::tbb
         spdlog::spdlog # Logs.h writes through it, so every target that logs links it too
         z
     )

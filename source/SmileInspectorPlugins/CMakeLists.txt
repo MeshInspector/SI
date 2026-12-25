@@ -28,6 +28,9 @@ if(NOT MR_EMSCRIPTEN)
   target_link_libraries(${PROJECT_NAME} PUBLIC
     MRPython
   )
+  if(NOT APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE tinyxml2)
+  endif()
 endif()
 
 IF(APPLE)
