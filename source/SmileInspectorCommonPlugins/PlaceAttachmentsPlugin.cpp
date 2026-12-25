@@ -227,6 +227,17 @@ bool sCheckStagesCombo( bool& checkAllStages )
         checkAllStages );
 }
 
+void sGumCheckStagesWarning()
+{
+    ImGuiHelpers::icon( SI::UI::cWarningIcon, SI::UI::cHintIconHeightUnscaled );
+    ImGui::SameLine();
+    ImGui::PushTextWrapPos( 0.f );
+    ImGui::TextUnformatted(
+        _tr( "\"Whole treatment plan\" does not apply to the distance to the gingiva: it is checked "
+             "on the current stage only, rebuilding the gingiva for every stage takes too long." ) );
+    ImGui::PopTextWrapPos();
+}
+
 bool sCheckProblemsCombo( bool& checkAllProblems )
 {
     bool firstProblemOnly = !checkAllProblems;
@@ -1958,6 +1969,8 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
 
     SI::UI::sectionHeaderInline( _tr( "Problems to report" ) );
     bool changed = sCheckStagesCombo( settings.checkAllStages );
+    if ( settings.checkAllStages && settings.isOn( DataModel::AttachmentCheck::CloseToGum ) )
+        sGumCheckStagesWarning();
     changed |= sCheckProblemsCombo( settings.checkAllProblems );
 
     const std::string gumDistanceLabel = s_tr( "Distance to the gingiva" ) + "##PlaceAttachmentsChecks";
@@ -1974,11 +1987,7 @@ void PlaceAttachmentsPlugin::drawChecksTab_()
             changed = true;
         }
         if ( check == DataModel::AttachmentCheck::CloseToGum )
-        {
             changed |= sCheckDistanceSlider( gumDistanceLabel, slidersWidth, checkOn, settings.closeToGumDistance );
-            SI::UI::hintText( _tr(
-                "The gingiva is checked on the current stage only: rebuilding it for every stage takes too long." ) );
-        }
         else if ( check == DataModel::AttachmentCheck::CloseToNeighbor )
             changed |=
                 sCheckDistanceSlider( neighborDistanceLabel, slidersWidth, checkOn, settings.closeToNeighborDistance );
