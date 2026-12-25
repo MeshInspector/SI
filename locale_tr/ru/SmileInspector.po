@@ -13409,8 +13409,11 @@ msgstr ""
 msgid "Problems: {}"
 msgstr "Проблем: {}"
 
-msgid "\"Whole treatment plan\" does not apply to the distance to the gingiva: it is checked on the current stage only, rebuilding the gingiva for every stage takes too long."
-msgstr "«Весь план лечения» не действует на расстояние до десны: оно проверяется только на текущем этапе, перестраивать десну для каждого этапа слишком долго."
+msgid "\"Whole treatment plan\" does not apply to the distance to the gingiva"
+msgstr "«Весь план лечения» не действует на расстояние до десны"
+
+msgid "The distance to the gingiva is checked on the current stage only: rebuilding the gingiva for every stage takes too long."
+msgstr "Расстояние до десны проверяется только на текущем этапе: перестраивать десну для каждого этапа слишком долго."
 
 msgid "Too close to a neighboring tooth"
 msgstr "Слишком близко к соседнему зубу"
