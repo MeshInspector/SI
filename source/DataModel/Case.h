@@ -368,19 +368,16 @@ DATAMODEL_API MR::Expected<CaseTree> loadFromFile(
 DATAMODEL_API MR::Expected<CaseTree> loadFromFolder(
     const std::filesystem::path& folder, const CaseFileType caseFileType, const MR::ProgressCallback& progressCb = {} );
 
-// What the case metadata of an autosave copy says about it, read without loading the case
-struct BackupInfo
+// What root of case says about it, read without loading case
+struct CaseInfo
 {
-    std::string savedAt; // CaseMetadata::cBackupTimeKey: ISO-8601 in UTC; empty in a copy of a build before the field
-    std::string cloudId; // cloudCMSId; empty for a local case
-    std::string caseName;
-    int dataModelVersion = -1; // the case format the copy is written in; -1 when the root does not say
-    // the case metadata was found among the children of the root; the fields above it are empty without it
-    bool hasMetadata = false;
+    int dataModelVersion = -1; // format case is written in; -1 when root does not say
+    std::string savedAt; // CaseMetadata::cBackupTimeKey: ISO-8601 in UTC; empty in anything but autosave copy
+    // Only names, ids and comment are filled. nullopt when root has none, or is of newer format
+    std::optional<CaseMetadata> metadata;
 };
-// The metadata of the copy whose root is @p rootFile - its Root.json; nullopt when the file cannot be read - a copy to
-// take as broken. The version comes even without the metadata: a newer format may keep it elsewhere
-DATAMODEL_API std::optional<BackupInfo> readBackupInfo( const std::filesystem::path& rootFile );
+// Reads Root.json of case: @p path is that file or zip of case. nullopt when it cannot be read
+DATAMODEL_API std::optional<CaseInfo> readCaseInfo( const std::filesystem::path& path );
 
 DATAMODEL_API MR::Expected<void> saveToFile(
     const MR::Object& root, const std::filesystem::path& filePath, const CaseFileType caseFileType,

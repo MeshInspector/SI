@@ -131,7 +131,6 @@
     <ClInclude Include="L10nDictionary.h" />
     <ClInclude Include="LoadDLL.h" />
     <ClInclude Include="LocalStorage.h" />
-    <ClInclude Include="MetadataExtractor.h" />
     <ClInclude Include="MainThread.h" />
     <ClInclude Include="PermissionsUtils.h" />
     <ClInclude Include="ProgressStages.h" />
@@ -230,7 +229,6 @@
     <ClCompile Include="L10nDictionary.cpp" />
     <ClCompile Include="LoadDLL.cpp" />
     <ClCompile Include="LocalStorage.cpp" />
-    <ClCompile Include="MetadataExtractor.cpp" />
     <ClCompile Include="MainThread.cpp" />
     <ClCompile Include="PermissionsUtils.cpp" />
     <ClCompile Include="RecognizeFiles.cpp" />

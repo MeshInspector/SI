@@ -7,11 +7,6 @@ project (DataModelUtils CXX)
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cpp")
 file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "*.h")
 
-if(APPLE)
-list(REMOVE_ITEM SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/MetadataExtractor.cpp")
-list(REMOVE_ITEM SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/MetadataExtractor.h")
-endif()
-
 set(OBJCPP_SOURCES "")
 if(APPLE)
   # the Apple Event of a deep link (DeepLinkReceiverMac.mm), compiled the way MeshLib compiles its .mm files. It takes
