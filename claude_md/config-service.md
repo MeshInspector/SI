@@ -132,7 +132,8 @@ cannot read and wasm catches nothing, so `GlobalConfig::jsonFileError` reads it 
 reader `loadFromJson` uses. A file that does not parse is logged, its copy leaves the cache, `apply`
 answers false and the application starts on its own configuration - settled as any other file, on
 purpose: the next start downloads it again. Only the syntax and the root being an object are
-checked; a file that parses and names a member the application does not know still throws.
+checked. A file that parses still throws when it names a field the code reads and the files of the
+application lack, or a member unknown to an object the code reads whole; any other name is ignored.
 
 ## How each one joins ours
 
@@ -148,9 +149,14 @@ over it, and what it says nothing about stays ours.** None of them replaces anyt
   what only it reads in its own file. The account's file and the command line may only override: a
   field the code reads and the files of the application lack fails the loading, and in wasm with
   nothing but `Uncaught <number>`. So does a required field that is in no file at all.
+  No file, that of the application included, may add a member to an object the code reads whole into
+  a reflected struct (`technical.personal.InitialScansCleanUp`): the struct has to declare it.
   The applications of this repository still keep every field in `GeneralConfig.json`, their own files
   overriding it; `scripts/check_config_chains.py` holds them to this on CI, which also catches a
   misspelled name.
+  A field of an own file that neither the code nor the files before it know ends the application at start, in wasm
+  too, when it asks for that, `AppConfig::load( true, true )`, as every application of this repository does; the log
+  names the field. A field `GeneralConfig.json` has never does, read or not: `EnvironmentWasm` is read by a wasm build only.
 * **The theme** of ours is set at start and stands where the account sends none, or nobody signs in; once the
   account's comes, ours is read anew, the account's palette overlaid name by name, and the references resolved
   afterwards — so a name an account did not brand is worked out from the accent it did brand, and

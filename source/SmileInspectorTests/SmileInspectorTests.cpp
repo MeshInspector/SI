@@ -2,8 +2,6 @@
 
 #include <gtest/gtest.h>
 
-#define MLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS 1
-
 #include "Utils/LoadDll.h"
 #include "Utils/Logs.h"
 #include "Settings/AppConfig.h"

@@ -1,7 +1,6 @@
 {
   "clinical": {},
   "technical": {
-    "UseDocking": false,
     "NewCase": {
       "keepOriginalScansInCase": true
     }

@@ -12,7 +12,9 @@ An application loads its config as a chain - GeneralConfig.json, then its own fi
 the one of its wasm build. GlobalConfig::loadFromJson lets those files add fields, for the
 applications built on this repository that keep their own ones in their own file. The ones of this
 repository keep every field in GeneralConfig.json, and their files only override it: here a field
-the earlier files lack is a misspelled name or one nobody reads, and at start neither is reported.
+the earlier files lack is a misspelled name, one nobody reads, or one that has to be added to
+GeneralConfig.json. The start of an application reports the first two as well (`checkOwnFiles` of
+AppConfig::load); the last one only this check does.
 
 The chains are read out of the code - every brace list that starts with "GeneralConfig.json" -
 so a new application or a new file in a chain is checked without being listed here.

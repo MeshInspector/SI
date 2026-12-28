@@ -18,10 +18,10 @@
 //     (a preset list, a per-tooth FDI table, a colour ramp) you must restate
 //     the ENTIRE array in your diff — there is no element/index merge. Array
 //     fields are flagged "a diff replaces the whole array wholesale" below.
-//   * Your diff may ONLY touch keys that ALREADY EXIST here. Overriding a key
-//     that is absent from this base config is rejected at load — you cannot
-//     invent new keys (the map inside "personal.Shortcuts" is the one place new
-//     entries may be added, because its children are not code-registered keys).
+//   * Your diff may ONLY touch keys that ALREADY EXIST here — you cannot invent
+//     new keys. Check the spelling: an unknown key is IGNORED without a message,
+//     or, inside an object the application reads whole, stops it at start. The
+//     map inside "personal.Shortcuts" is the one place new entries may be added.
 //   * Comments ( // ... ) and trailing commas are allowed.
 //
 //  TOP-LEVEL SECTIONS:
@@ -3505,7 +3505,7 @@
         }
       }
     },
-    "LogLevel": "info", // spdlog verbosity for the run: trace, debug, info, warn, error, critical, off
+    "LogLevel": "info", // spdlog verbosity for the run: trace, debug, info, warn, err, critical, off
     "DepthPeelPassesForWholeScene": 5, // depth-peeling passes for every translucent object, all session; the doctor viewer overrides it; per platform see https://meshinspector.atlassian.net/wiki/external/YzIwYzgxMmM5YWI2NDgwZGE4NzU2OTgxMWQ1ZDk5NzE
     "UI": { // Global UI layout tuning
       "CollapsingBlock": { // Look of SI::UI::CollapsingBlock expandable sections
