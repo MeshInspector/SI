@@ -242,7 +242,7 @@ private:
     ConsoleTask::Report report_;
 };
 
-// what workOnCases ends with; work fails on case named "bad work"
+// what workOnCases ends with; work fails on case named "bad work", run is told to stop in work on one named "stop"
 MR::Expected<void> sWorkOnCases( LoopContext& ctx )
 {
     std::optional<MR::Expected<void>> ended;
@@ -251,6 +251,8 @@ MR::Expected<void> sWorkOnCases( LoopContext& ctx )
         [&ctx]( const ConsoleTask::CaseSource& source, const std::function<void( MR::Expected<void> )>& done )
         {
             ctx.steps.push_back( "work" );
+            if ( source.name() == "stop" )
+                ConsoleTask::stopAfterCase();
             done(
                 source.name() == "bad work" ? MR::Expected<void>( MR::unexpected( std::string( "work failed" ) ) )
                                             : MR::Expected<void>{} );
@@ -959,6 +961,58 @@ TEST( SmileInspectorTests_ConsoleTask, FailedCaseDoesNotStopOthers )
         ctx.steps,
         ( std::vector<std::string>{
             "open 1", "close", "open bad work", "work", "close", "open 3", "work", "store", "close" } ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, StoppedRunFinishesCaseInWork )
+{
+    LoopContext ctx( { "1", "stop", "3", "4" }, {} );
+    const auto ended = sWorkOnCases( ctx );
+    ASSERT_FALSE( ended.has_value() );
+    EXPECT_EQ( ended.error(), "stopped on request: 2 of 4 cases done, 2 not started" );
+    EXPECT_EQ(
+        ctx.steps,
+        ( std::vector<std::string>{ "open 1", "work", "store", "close", "open stop", "work", "store", "close" } ) );
+    EXPECT_EQ( ctx.report().fields["case_results"].size(), 2u );
+
+    LoopContext failed( { "bad work", "stop", "3" }, {} );
+    const auto failedEnded = sWorkOnCases( failed );
+    ASSERT_FALSE( failedEnded.has_value() );
+    EXPECT_EQ(
+        failedEnded.error(), "stopped on request: 2 of 3 cases done, 1 not started; 1 failed: bad work: work failed" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, RunStoppedInLastCaseSucceeds )
+{
+    LoopContext ctx( { "1", "stop" }, {} );
+    EXPECT_TRUE( sWorkOnCases( ctx ).has_value() );
+    // request was for that run only
+    LoopContext next( { "1", "2" }, {} );
+    EXPECT_TRUE( sWorkOnCases( next ).has_value() );
+    EXPECT_EQ( next.steps.size(), 8u );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseInWorkIsToldWhileItIs )
+{
+    EXPECT_FALSE( ConsoleTask::caseInWork().has_value() );
+    LoopContext ctx( { "1", "2" }, {} );
+    std::vector<std::string> told;
+    bool ended = false;
+    ConsoleTask::runOverCases(
+        ctx,
+        [&told](
+            const ConsoleTask::CaseSource&, const MR::Expected<void>&,
+            const std::function<void( ConsoleTask::CaseResult )>& done )
+        {
+            const auto at = ConsoleTask::caseInWork();
+            told.push_back( at ? fmt::format( "{} {}/{}", at->name, at->done, at->total ) : "none" );
+            done( ConsoleTask::CaseOutcome::Ok );
+        },
+        [&ended]( const ConsoleTask::CaseTally& ) { ended = true; } );
+    for ( int i = 0; i < 100 && !ended; ++i )
+        testMainLoop()->drain( std::chrono::milliseconds( 1 ) );
+    EXPECT_TRUE( ended );
+    EXPECT_EQ( told, ( std::vector<std::string>{ "1 0/2", "2 1/2" } ) );
+    EXPECT_FALSE( ConsoleTask::caseInWork().has_value() );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, ReportIsWrittenAfterEachCase )
