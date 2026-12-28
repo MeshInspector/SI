@@ -19,9 +19,11 @@ Only the desktop build has it: the `.vcxproj` build links `MRMcp`, and the root 
 out there, and `-p:MESHLIB_BUILD_MCP=OFF` compiles it out of the `.vcxproj` build too, as it does MeshLib's.
 `MRMcp.dll` and `fastmcpp_core.dll` are in `build\Release_x64`, so the installer takes them.
 
-Of MeshLib's tools, `tools_listAll` / `tools_action` see our plugins, which are in `RibbonSchemaHolder`, and
-`ui_listEntries` / `ui_pressButton` see the buttons our widgets draw through `UI::TestEngine::createButton`.
-`viewer_*` and `system_log` work as they do in MeshInspector.
+Of MeshLib's tools, `ui_listEntries` / `ui_pressButton` see the buttons our widgets draw through
+`UI::TestEngine::createButton` - the ribbon, the quick access bar, our dialogs - and only what is drawn, so an
+agent reaches what a user sees. `tools_listAll` / `tools_getInfo` list every item of `RibbonSchemaHolder`: ours,
+and MeshLib's that the application links but does not show (Open files, Save scene, ...). `viewer_*` and
+`system_log` work as they do in MeshInspector.
 
 ## The gate
 
@@ -30,17 +32,24 @@ Of MeshLib's tools, `tools_listAll` / `tools_action` see our plugins, which are 
 | tool | refused | why |
 |---|---|---|
 | `scene_addObject`, `scene_removeObject`, `scene_setObjectState` | always | a case keeps its objects in a structure of its own: an object added or removed past it, or a tooth moved by its xf, leaves the case broken |
+| `tools_action` | always | it runs any item of `RibbonSchemaHolder`, MeshLib's hidden ones too: Open files loads a mesh past the case. `ui_pressButton` presses only what is drawn |
 | `viewer_shutdown` | while a case is open | it closes the application without the prompt to save the case and leaves the case locked in the CMS |
 
-A refusal is an error of the call with the reason, which tells the agent what to do instead. The validator is
-called outside MRMcp's own `try`, so it may not throw: it catches the busy error of `MR::Mcp::runOnMainThread`
-and returns it.
+A refusal is an error of the call with the reason, which tells the agent what to do instead. The validator sees
+the id of the tool and nothing of its arguments, so a tool is refused whole: `scene_setObjectState` takes away
+selecting and hiding objects too, which the agent does through the application (a click, the visibility widget)
+until a tool of ours does it. `tools_action` can come back once the validator sees the arguments, or the items
+MeshLib's tools see are only those the application shows - a change in MeshLib.
+
+The validator is called outside MRMcp's own `try`, so it may not throw: it catches the busy error of
+`MR::Mcp::runOnMainThread` and returns it. The server keeps one validator, and `setToolValidator` replaces it
+without a word: a new rule goes into `checkToolAllowed`, never into a second validator.
 
 ## Our tools
 
 | tool | file | |
 |---|---|---|
-| `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file, setups |
+| `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file name, setups |
 
 The tasks of the epic add the rest: level 1 reads (SI-4730 - SI-4735), level 2 acts through the headless
 functions the console runs already have (SI-4736 - SI-4741).
@@ -53,15 +62,19 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 
 - A file `<Area>Mcp.cpp` in `source/SmileInspectorCommonPlugins/Mcp/`, its whole body under
   `#ifndef MESHLIB_NO_MCP`, the tools registered in `MR_ON_INIT` inside its anonymous namespace; listed in the
-  `.vcxproj` and under the `MCP` filter of the `.vcxproj.filters`. CommonPlugins is in the main application and
-  in the doctor viewer, both of which open cases.
+  `.vcxproj` and under the `MCP` filter of the `.vcxproj.filters`. CommonPlugins is linked by every desktop
+  application - the main one, the doctor viewer, the patient viewer - and the test programs, so each gets the
+  tools and the gate.
 - The handler only translates: arguments to a call of DataModelUtils / DentalGeometry, its result to json. A
   computation the agent needs and the application does not have yet goes there, not into the handler.
 - The handler runs on a thread of the server. The model is read and changed only inside `runOnMainThread`, which
   gives up after 20 s with an error that tells the agent to wait; a long operation is started there and the
   agent waits for it through `ui_progressStatus`.
 - Nothing about the patient or the doctor goes out - names, birth dates, comments: what a tool answers goes to
-  the cloud of the agent's model.
+  the cloud of the agent's model. A path goes out as a file name, without the folders, which name the user and
+  often the patient. MeshLib's tools left open are not held to this: a screenshot shows what the screen shows,
+  `ui_listEntries` reads the labels of Case info, `scene_getObject` hands out the scans - whether to close any of
+  them is for SI-4742.
 - A tool that changes nothing passes `readOnly = true` to `addTool`. The MeshLib we pin takes a `bool`; its
   master has `ToolEffect` instead (`ReadOnly` / `NonDestructive` / `Destructive`), so the calls change when
   MeshLib is bumped past #7870.

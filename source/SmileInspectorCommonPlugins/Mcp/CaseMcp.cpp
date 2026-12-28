@@ -7,9 +7,7 @@
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 
-#include <string>
 #include <utility>
-#include <vector>
 
 namespace
 {
@@ -26,14 +24,6 @@ nlohmann::json revisionInfo( const DataModel::JawPair& jawPair )
     } );
 }
 
-std::string caseFile( const DataModel::Case& openCase )
-{
-    std::string file;
-    if ( !openCase.getCasePath().empty() && !openCase.getCaseFileName().empty() )
-        file = PathUtils::pathToString( openCase.getCasePath() / openCase.getCaseFileName() );
-    return file;
-}
-
 nlohmann::json openCaseInfo()
 {
     const auto& openCase = DataModel::Case::instance();
@@ -46,7 +36,7 @@ nlohmann::json openCaseInfo()
         { "type", std::string( magic_enum::enum_name( openCase.getCaseType() ) ) },
         { "cloudId", openCase.getCloudCMSId() },
         { "status", openCase.getCaseStatus() },
-        { "file", caseFile( openCase ) },
+        { "fileName", openCase.isFromCMS() ? std::string() : PathUtils::pathToString( openCase.getCaseFileName() ) },
         { "activeRevision", openCase.getActiveJawPairIndex() },
         { "mainRevision", openCase.getMainJawPairIndex() },
         { "revisions", std::move( revisions ) },
@@ -90,7 +80,7 @@ Schema::Object caseInfoSchema()
         .addMemberOpt( "type", Schema::String{} )
         .addMemberOpt( "cloudId", Schema::String{} )
         .addMemberOpt( "status", Schema::String{} )
-        .addMemberOpt( "file", Schema::String{} )
+        .addMemberOpt( "fileName", Schema::String{} )
         .addMemberOpt( "activeRevision", Schema::Number{} )
         .addMemberOpt( "mainRevision", Schema::Number{} )
         .addMemberOpt( "revisions", Schema::Array( revisionSchema() ) );
@@ -101,12 +91,13 @@ MR_ON_INIT
     getDefaultServer().addTool(
         "case_getInfo", "Get the open case",
         "The case open in SmileInspector. `open` is false when there is none, and then nothing else is given. "
-        "`name` is the name of the case, `type` its kind (Orthodontical, Retainer, ...), `cloudId` its id in the case "
-        "management service and `status` its status there, both empty for a case that is not there. `file` is the "
-        "local file the case was opened from, empty for a case opened from the service. `revisions` are the setups "
-        "of the case in the order the application lists them: `status` is the approval of the setup, `locked` says "
-        "whether it may be edited. `activeRevision` is the index of the setup shown, `mainRevision` of the one the "
-        "case is exported with. The patient and the doctor are never given.",
+        "`name` is the name the user gave the case, `type` its kind (Orthodontical, Retainer, ...), `cloudId` its id "
+        "in the case management service and `status` its status there, both empty for a case that is not there. "
+        "`fileName` is the name of the local file the case was opened from, without its folder, empty for a case "
+        "opened from the service. `revisions` are the setups of the case in the order the application lists them: "
+        "`status` is the approval of the setup, `locked` says whether it may be edited. `activeRevision` is the index "
+        "of the setup shown, `mainRevision` of the one the case is exported with. The fields of the patient and of "
+        "the doctor are not given, though the name of a case may hold the name of its patient.",
         Schema::Object{}, caseInfoSchema(), caseGetInfo, /*readOnly*/ true );
 };
 
