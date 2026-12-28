@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 import pytest_check as check
+from PIL import Image
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("RUN_CONSOLE_RUN_TESTS"),
@@ -241,6 +242,48 @@ def test_screenshots_fail_with_any_of_cases(si_exe_path, tmp_path):
     check.is_in("1 of 2 cases failed: bad:", report.get("error", ""))
     check.equal(report.get("cases"), {"ok": 1, "skipped": 0, "failed": 1})
     check.greater(len(list((tmp_path / "output").glob("*.png"))), 0, "the good case was not shot")
+
+
+def colors_of(image, box) -> list:
+    return [color for _, color in image.crop(box).getcolors(maxcolors=1 << 24)]
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("size", [None, (500, 900)], ids=["default", "tall"])
+def test_screenshots_look(si_exe_path, tmp_path, size):
+    # the size is of the config, not of the window, and the jaw fits it; no view cube in the lower right corner, where
+    # nothing of the jaw reaches from above and below
+    task = cms_screenshots_task(no_sign_in=True, cases_root=str(TASKS_DIR / "screenshots_case"))
+    if size:
+        settings = {"PreviewScreenshots": {"Size": list(size)}}
+        task["config"] = {"technical": {"Plugins": {"Save": settings}}}
+    process, report = run_task(si_exe_path, tmp_path, task)
+    assert process.returncode == SUCCESS, output_text(process)
+    shots = [path for name in ("Top", "Bottom") for path in (tmp_path / "output").glob(f"{name}_*.png")]
+    assert shots, f"no shots from above or below: {report}"
+    for shot in shots:
+        with Image.open(shot) as file:
+            image = file.convert("RGB")
+        width, height = image.size
+        ground = [image.getpixel((10, 10))]
+        check.equal(image.size, size or (1920, 1080), shot.name)
+        check.equal(colors_of(image, (3, 3, 4, height - 3)), ground, f"left edge of {shot.name}")
+        check.equal(colors_of(image, (width - 4, 3, width - 3, height - 3)), ground, f"right edge of {shot.name}")
+        check.equal(colors_of(image, (width - 60, height - 145, width - 10, height - 60)), ground,
+                    f"corner of {shot.name}")
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("size", [[40000, 200], [8192, 8192]], ids=["side", "area"])
+def test_screenshots_of_too_large_size_fail(si_exe_path, tmp_path, size):
+    # more than the GPU takes gave empty pictures and a successful run
+    settings = {"PreviewScreenshots": {"Size": size}}
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(
+        no_sign_in=True, cases_root=str(TASKS_DIR / "screenshots_case"),
+        config={"technical": {"Plugins": {"Save": settings}}}))
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no screenshot written", report.get("error", ""))
+    check.equal(list((tmp_path / "output").glob("*.png")), [])
 
 
 @pytest.mark.timeout(300)

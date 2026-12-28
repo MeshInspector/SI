@@ -5245,7 +5245,8 @@
           "FolderName": "Preview", // subfolder (relative to the case root) where screenshots are written; used both locally and on the CMS / S3. Empty string writes screenshots into the case root.
           "Projections": [ "Facial", "Left", "Right", "Top", "Bottom" ], // list of projections to capture per setup. Available: "Facial", "Back", "Left", "Right", "Top", "Bottom", "ChinUp", "Upper", "Lower". "Top"/"Bottom" show only the jaw closer to the camera; "Upper"/"Lower" are jaw-specific occlusal views (only that jaw visible). Unknown names are skipped with a warning.
           "Stages": [ "Final", "Initial" ], // list of stages to capture per setup. Available: "Initial", "Final". Unknown names are skipped with a warning; an empty/all-typo list falls back to ["Final"].
-          "Format": "Png" // output image format. "Png" (default) or "Jpeg". JPEG is unavailable in WASM builds and silently falls back to PNG there.
+          "Format": "Png", // output image format. "Png" (default) or "Jpeg". JPEG is unavailable in WASM builds and silently falls back to PNG there.
+          "Size": [ 1920, 1080 ] // [width, height] of a screenshot in pixels, the camera is fitted to it; 0 takes that side from the window; a side above 8192 or an area above that of 3840 x 2160 is refused, no screenshots are taken then, unless it is the size of the window itself
         },
         "PreviewScreenshotsOnSave": { // Preview screenshots of the other saves of the case: Save, the save before an export, New Case, the merge of revisions, the close by inactivity, Export to DONE - never Save As, the batch import or the completion of a console run (a run that opens a case with revisions to merge does take them); keys as in PreviewScreenshots
           "Enabled": false,
@@ -5254,7 +5255,8 @@
           "FolderName": "Preview",
           "Projections": [ "Facial" ],
           "Stages": [ "Final" ],
-          "Format": "Png"
+          "Format": "Png",
+          "Size": [ 1920, 1080 ]
         }
       },
       "OpenCasePlugin": { // Opening a case by a portal link
