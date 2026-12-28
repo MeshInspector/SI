@@ -56,6 +56,14 @@ std::string checkTooltip( const DataModel::AttachmentCheck check )
     MLHelpers::fatalError( "Attachments: a check without its tooltip" );
 }
 
+static std::string sCheckboxStyle( const bool checkRuns, const bool ticked )
+{
+    if ( checkRuns )
+        return {};
+    // the look of a disabled box on a box that still ticks
+    return ticked ? SI::UI::cCheckboxCheckedDisabledStyle : SI::UI::cCheckboxDisabledStyle;
+}
+
 bool drawCheckExceptions( DataModel::AttachmentCheckExceptions& exceptions, const char* noChecksLabel )
 {
     bool changed = false;
@@ -73,8 +81,7 @@ bool drawCheckExceptions( DataModel::AttachmentCheckExceptions& exceptions, cons
     {
         const bool checkRuns = settings.isOn( check );
         bool takesPart = !exceptions.isSwitchedOff( check );
-        if ( SI::UI::checkbox(
-                 checkLabel( check ).c_str(), &takesPart, checkRuns ? "" : SI::UI::cCheckboxGrayCaptionStyle ) )
+        if ( SI::UI::checkbox( checkLabel( check ).c_str(), &takesPart, sCheckboxStyle( checkRuns, takesPart ) ) )
         {
             exceptions.setSwitchedOff( check, !takesPart );
             changed = true;
