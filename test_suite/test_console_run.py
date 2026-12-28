@@ -251,8 +251,8 @@ def colors_of(image, box) -> list:
 @pytest.mark.timeout(300)
 @pytest.mark.parametrize("size", [None, (500, 900)], ids=["default", "tall"])
 def test_screenshots_look(si_exe_path, tmp_path, size):
-    # the size is of the config, not of the window, and the jaw fits it; no view cube in the lower right corner, where
-    # nothing of the jaw reaches from above and below
+    # the size is of the config, not of the window, and the jaw fits it; the ground is of our theme, whatever theme the
+    # user has saved; no view cube in the lower right corner, where nothing of the jaw reaches from above and below
     task = cms_screenshots_task(no_sign_in=True, cases_root=str(TASKS_DIR / "screenshots_case"))
     if size:
         settings = {"PreviewScreenshots": {"Size": list(size)}}
@@ -261,11 +261,11 @@ def test_screenshots_look(si_exe_path, tmp_path, size):
     assert process.returncode == SUCCESS, output_text(process)
     shots = [path for name in ("Top", "Bottom") for path in (tmp_path / "output").glob(f"{name}_*.png")]
     assert shots, f"no shots from above or below: {report}"
+    ground = [(238, 240, 245)]
     for shot in shots:
         with Image.open(shot) as file:
             image = file.convert("RGB")
         width, height = image.size
-        ground = [image.getpixel((10, 10))]
         check.equal(image.size, size or (1920, 1080), shot.name)
         check.equal(colors_of(image, (3, 3, 4, height - 3)), ground, f"left edge of {shot.name}")
         check.equal(colors_of(image, (width - 4, 3, width - 3, height - 3)), ground, f"right edge of {shot.name}")

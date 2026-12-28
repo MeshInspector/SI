@@ -147,7 +147,8 @@ over it, and what it says nothing about stays ours.** None of them replaces anyt
   still goes into `GeneralConfig.json`, with that application's file overriding it. Otherwise that
   application alone fails at start, and in wasm with nothing but `Uncaught <number>`.
   `scripts/check_config_chains.py` holds every chain to this on CI.
-* **The theme** is read, the account's palette overlaid name by name, and the references resolved
+* **The theme** of ours is set at start and stands where the account sends none, or nobody signs in; once the
+  account's comes, ours is read anew, the account's palette overlaid name by name, and the references resolved
   afterwards — so a name an account did not brand is worked out from the accent it did brand, and
   does not keep our colour underneath its own. The colour semantics are a subject of their own:
   see [branding.md](branding.md).
