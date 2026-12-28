@@ -26,6 +26,7 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
         |          - scenario->validate( params )               |
         |          - no_sign_in without tokens                  |
         |  - old report removed, new one proved writable        |
+        |  - output_directory made                              |
         |                                                       |
         +-- no_sign_in -> turnOffWebAuthorization()             |
         v                                                       |
@@ -63,9 +64,9 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
 Exit codes: 0 success, 1 failure, 2 wrong arguments, 3 authorization failed, 4 not completed (crash or abnormal
 exit).
 
-The place of the report is checked before sign-in and the first step (`sPrepareOutput`): a report that cannot
-be written and one whose path is the task, the case or a scan are refused with code 2.
-A report that could not be written at the end is an error of the log only: the result is there, and a
+The places the result goes to are checked before sign-in and the first step (`sPrepareOutput`): a report that cannot
+be written, one whose path is the task, the case or a scan, and an `output_directory` that cannot be made are refused
+with code 2. A report that could not be written at the end is an error of the log only: the result is there, and a
 failure would have the caller run it again. The report of an earlier run is gone before the configuration is loaded, so
 a run that crashed or was killed leaves none - or an empty file, where the report cannot be removed but can be
 written, as one mounted into a container. Nothing else is removed from `output_directory`.

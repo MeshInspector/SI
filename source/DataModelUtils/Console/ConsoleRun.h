@@ -92,7 +92,8 @@ DATAMODELUTILS_API bool isRunAsked( const RunArgs& args );
 using ReadHostTask = std::function<void( Reader& task, std::vector<std::string>& known )>;
 
 // Request of @p args made whole: task read, flags of scenario beside it refused, request checked, web authorization
-// turned off for --no-sign-in, old report removed. Refusal is written into report too, where task names one
+// turned off for --no-sign-in, old report removed and folder of result made. Refusal is written into report too, where
+// task names one
 DATAMODELUTILS_API MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTask = {} );
 
 // Whether application runs request: scenario registered, its settings with keys over them and cases put into params,

@@ -138,6 +138,17 @@ void sRecordEnd( const ConsoleTask::ExitCode code, const std::string& message )
     sRun().report.write( code == ConsoleTask::ExitCode::Success, message );
 }
 
+MR::Expected<void> sMakeOutputDirectory( const std::filesystem::path& dir )
+{
+    std::error_code ec;
+    std::filesystem::create_directories( dir, ec );
+    if ( ec )
+        return MR::unexpected(
+            "cannot create output directory " + PathUtils::pathToString( dir ) + ": " +
+            MR::systemToUtf8( ec.message() ) );
+    return {};
+}
+
 // What @p read takes by key @p name or by its @p alias: both given must agree
 template <typename Value>
 Value sLoadByAlias(
@@ -737,10 +748,8 @@ private:
     // Case and its preview for viewer into @p dir
     MR::Expected<void> saveCase_( const std::filesystem::path& dir )
     {
-        std::error_code ec;
-        std::filesystem::create_directories( dir, ec );
-        if ( ec )
-            return MR::unexpected( "cannot create output directory: " + ec.message() );
+        if ( const auto made = sMakeOutputDirectory( dir ); !made )
+            return made;
 
         auto& theCase = DataModel::Case::instance();
         theCase.setCaseFolder( std::filesystem::absolute( dir ) );
@@ -794,10 +803,8 @@ private:
 
         // folder is made before case goes to CMS: failing on it afterwards would report error of run that has
         // set case status and charged it already
-        std::error_code ec;
-        std::filesystem::create_directories( folder, ec );
-        if ( ec )
-            return onDone( MR::unexpected( "cannot create output directory: " + ec.message() ) );
+        if ( auto made = sMakeOutputDirectory( folder ); !made )
+            return onDone( std::move( made ) );
         // to CMS first: saving into folder moves case folder there
         saveToCms_(
             [this, onDone]( MR::Expected<void> uploaded )
@@ -1309,15 +1316,20 @@ bool sReportIsInput( const std::filesystem::path& reportPath, const ConsoleTask:
           isReport( request.scans.lower ) );
 }
 
-// Before sign-in and first step: report found unwritable after them would leave run without one
-MR::Expected<void> sPrepareOutput()
+// Places result goes to, before sign-in and first step: wrong path found after them would lose their work
+MR::Expected<void> sPrepareOutput( const ConsoleTask::ConsoleScenarioParams& params )
 {
     auto& report = sRun().report;
-    auto prepared = report.prepare();
-    // nowhere to write refusal either
-    if ( !prepared )
+    if ( auto prepared = report.prepare(); !prepared )
+    {
+        // nowhere to write refusal either
         report.statusPath.clear();
-    return prepared;
+        return prepared;
+    }
+    const auto& settings = params.settings;
+    const bool savesToFolder = settings.storesCase && !params.outputDirectory.empty() &&
+        ( !settings.uploadResult || settings.copyUploadedToFolder );
+    return savesToFolder ? sMakeOutputDirectory( params.outputDirectory ) : MR::Expected<void>{};
 }
 
 // Flags every scenario takes: --no-sign-in, and of session, which checkRunRequest refuses beside it
@@ -1558,7 +1570,7 @@ MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTas
     }
     auto checked = checkRunRequest( args.request );
     if ( checked )
-        checked = sPrepareOutput();
+        checked = sPrepareOutput( args.request.params );
     if ( !checked )
         sRun().report.write( false, checked.error() );
     else if ( args.request.noSignIn )

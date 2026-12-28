@@ -412,6 +412,19 @@ def test_crashed_run_leaves_no_report_of_earlier_one(run_exe, tmp_path):
     assert report != OLD_REPORT
 
 
+@pytest.mark.timeout(180)
+def test_output_directory_that_cannot_be_made_is_refused(run_exe, tmp_path):
+    (tmp_path / "in_the_way").write_text("a file", encoding="utf-8")
+    case = Path(__file__).parent / "cases" / "4_Matched.zip"
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "reset", "no_sign_in": True, "case": str(case), "output_directory": "in_the_way/out",
+        "output_status": "report.json"})
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    assert report is not None, "a refused task still writes its report"
+    check.is_in("cannot create output directory", report.get("error", ""))
+    check.is_in("in_the_way/out", report.get("error", ""))
+
+
 def start_console(exe, folder: Path, task: dict) -> subprocess.Popen:
     """A run Ctrl+Break may be sent to; no keyboard, so it asks nothing."""
     task_file = folder / "task.json"
