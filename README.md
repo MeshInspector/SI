@@ -446,7 +446,7 @@ file is meant to be read the same by every application that runs a scenario.
   "output_status": "output.json",
   "case_id": "",
   "stop_after": "",
-  "charge_export": true,
+  "charge_export": false,
   "create_cms_case": false,
   "upload_result": false,
   "case_status": "DONE",
@@ -458,24 +458,28 @@ file is meant to be read the same by every application that runs a scenario.
 ```
 
 - Relative paths are taken from the folder of the task file; URLs and absolute paths as they are.
-- `case_id` (also `--case-id`): the CMS case to open and work on, opened as Open Case does; `matching-service` saves
-  it back. A NEW case is made of its scans: `scan_upper` / `scan_lower` are paths of files in that case, taken as given
-  instead of searched for by name. Any other is its saved case, continued from the first step with work left; scans
-  beside it are refused. `case` is a case file continued the same way, its result going to `output_directory` only.
-- `case` (also `--case`), `cases_root` (`--cases-root`, its `*.zip`), `case_id`, `case_ids` (also
-  `--case-ids <id,id,...>`), `lock_case` (also `--lock-case`) and `scan_upper` / `scan_lower` (also `--upper-scan` /
-  `--lower-scan`; `upper_scan` / `lower_scan` are read too) are the keys of the case in every run, read the same
-  everywhere: `case_id` or `case_ids`, not both, and neither beside `no_sign_in`. Each scenario takes as many as it
-  works on and refuses the rest before any work: `save`, `alveolar-stats`, `screenshots` and `import-cases` any number,
-  `open`, `reset`, `collisions`, `fast-forward`, `matching-service` and `new` one; `open`, `reset` and
-  `import-cases` take case files only, `new` scans only. `save`, `alveolar-stats` and `collisions` work on a saved
-  case: they refuse scans and a NEW case of the CMS; `fast-forward`, `matching-service` and `screenshots` take them.
-  Scans beside `case` or `cases_root` are refused. A run opens a case of the CMS as Open Case does; `lock_case` locks
-  it while the run works and gives the lock back after, never a lock somebody else held. Without the lock nothing is
-  written to the CMS - the revisions of other people are merged into what the run sees
-  (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A scenario that writes to the CMS -
-  `fast-forward`, `matching-service` - always locks its case. `screenshots` with no
-  `cases_root` to put them in need `output_directory`; `alveolar-stats` of them needs `out_file`.
+- The case is given the same way to every scenario, and every scenario takes any of them, one or several:
+  `case` (also `--case`), a case file; `cases_root` (`--cases-root`), a folder, its `*.zip`; `case_id` (`--case-id`)
+  or `case_ids` (`--case-ids <id,id,...>`), cases of the CMS; `scan_upper` / `scan_lower` (`--upper-scan` /
+  `--lower-scan`; `upper_scan` / `lower_scan` are read too), a case made of the scans. Files and cases of the CMS may go
+  together. Several cases are worked on one by one: one that fails does not stop the others, and the run fails if any
+  did. Refused before any work are only keys that contradict each other: `case_id` beside `case_ids`, a case of the CMS
+  beside `no_sign_in`, scans beside `case`, `cases_root` or several ids.
+- A case of the CMS is opened as Open Case does. A NEW one is made of its scans: `scan_upper` / `scan_lower` beside
+  `case_id` are paths of files in that case, taken as given instead of searched for by name. Any other is its saved
+  case, continued from the first step with work left; scans beside it are refused.
+- `new` takes only NEW cases: scans, and cases of the CMS that are NEW. A case of another status, and a case file, is
+  skipped and told in the report; a run that skipped every case fails.
+- `lock_case` (also `--lock-case`) locks a case of the CMS while the run works and gives the lock back after, never a
+  lock somebody else held. Without the lock nothing is written to the CMS - the revisions of other people are merged
+  into what the run sees (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A run whose
+  result goes to the CMS always locks; `fast-forward` and `matching-service` lock unless `lock_case` is `false`.
+- Where the case goes, for the scenarios whose result is the case itself - `new`, `open`, `reset`, `fast-forward`,
+  `matching-service`, `export-cases`, `import-cases`: into the folder of `output_directory` (`out_dir` is read too), to the CMS with
+  `upload_result`, or both. Given neither, a case file is saved in place, and a case of the CMS or of scans is refused:
+  its result would go nowhere. Of two cases with one file name in one run the second is an error, not saved over the
+  first. The other scenarios write files of their own: `screenshots` with no `cases_root` to put
+  them in need `output_directory`, `alveolar-stats` without a case file needs `out_file`.
 - `stop_after` (also `--stop-after`): the workflow step the run goes up to and including - `OcclusalFacialSetup`,
   `Articulation`, `Segmentation`, `MatchTeeth`, `RealGingiva`, `FinalPos`, `Staging`, `Attachments`, … as
   `WorkflowType` names them. `Attachments` is the automatic placement of the attachment preset
@@ -489,21 +493,25 @@ file is meant to be read the same by every application that runs a scenario.
   be read, and unlocked as the run ends). The run takes the steps in the order of the list - a step the list lacks
   stands after the listed ones the path puts before it - and stops after the target in that order. Which steps run is always that list:
   `stop_after` only stops earlier. `matching-service` stops after `MatchTeeth` and refuses another step.
-- `charge_export` (default `true`): `false` saves the case to the CMS and sets its `case_status` without charging the export,
-  for a service that charges the run itself (workflow-jobs-service charges `MODEL_PREPARATION`). It counts wherever
-  the result goes to the CMS, as `upload_result` says. `matching-service` that saves to the CMS leaves
+- `charge_export` (default `false`): the case is saved to the CMS and its `case_status` set without charging the
+  export - the service that calls the run charges it. `true` charges it as `MODEL_PREPARATION`, wherever the result goes
+  to the CMS, as `upload_result` says. `matching-service` that saves to the CMS leaves
   `output_directory` alone; kept out of the CMS, it saves the case there instead. The flags only turn things on, so `false` is said in the task
   file.
-- `create_cms_case` (also `--create-cms-case`; `false` for `fast-forward` and `true` for `matching-service`
-  where not given): the case made of the scans is created in the CMS and the scans are uploaded before the workflow starts. A cloud AI that takes only a case stored
-  in the cloud needs it - where Segmentation and Articulation are such services, a run without it fails at the first
-  of them that has no cached answer. The case is created as `matching-service` creates it: type `MODEL_PREPARATION`,
-  in progress, locked. With `case_id` the case is in the CMS already and the field changes nothing.
-- `upload_result` (also `--upload-result`; `false` for `fast-forward` and `true` for `matching-service` where
-  not given): the result is saved to the CMS and the case is set to `case_status`, charged as `charge_export` says. It needs a case in the CMS: `case_id` or `create_cms_case`.
-  `output_directory` is filled either way, when given - by `matching-service` only without the CMS. Without `upload_result` a case in the CMS is unlocked as the
-  run ends and stays IN_PROGRESS, nothing saved to it: the run only took it to work on.
-- `case_status` (also `--case-status`; `DONE` where not given): the status a result saved to the CMS gets - any
+- `create_cms_case` (also `--create-cms-case`; `true` for `matching-service` and `import-cases`, `false` for the others
+  where not given): a case that is not in the CMS is created there, locked, the scans it is made of uploaded. A case file
+  is created only together with `upload_result`. For `fast-forward` and `matching-service` it is created before the
+  workflow starts, of type `MODEL_PREPARATION`: a cloud AI that takes only a case stored in the cloud needs it - where
+  Segmentation and Articulation are such services, a run without it fails at the first of them that has no cached
+  answer. For the others it is created when the result is saved, of the type of the case. With `case_id` the case is in
+  the CMS already and the field changes nothing.
+- `upload_result` (also `--upload-result`; `true` for `matching-service` and `import-cases`, `false` for the others
+  where not given): the result is saved to the CMS and the case is set to `case_status`, charged as `charge_export`
+  says. It needs a case in the CMS: `case_id` or `create_cms_case`. `output_directory` is filled either way, when given -
+  by `matching-service` only without the CMS. Without `upload_result` nothing is written to a case of the CMS: it keeps
+  its status.
+- `case_status` (also `--case-status`; where not given `DONE` for `fast-forward` and `matching-service`, for the others
+  the status the case had, `IN_PROGRESS` for one that was NEW): the status a result saved to the CMS gets - any
   status of a case but `NEW`, today `IN_PROGRESS` or `DONE`. `IN_PROGRESS` is for a case a later run goes on with by
   `case_id`. The charge does not follow it: `charge_export` alone decides that.
 - `config` is a config layer, nested objects and dotted keys alike. It goes over the configuration service and the
@@ -531,11 +539,16 @@ left something undone - the result went to the CMS and its copy in `output_direc
 stopped before the teeth are matched saved the case `.zip` with no viewer preview `.otps`; `task` is the scenario; `files` lists what the run
 saved into `output_directory`; `case_id` and `output_url` (a presigned link to the case `.zip`) are there when the
 scenario saved to the CMS; `stopped_after` is the step the workflow reached, in a run that succeeded - without
-`stop_after` it is the config's and the user's rights' to say. A run that crashes leaves no report: no report is a
+`stop_after` it is the config's and the user's rights' to say. A run over several cases has `cases`, how many are
+`ok`, `skipped` and `failed`, and `case_results`, one entry for each: `case`, `status` (`ok`, `skipped`, `error`),
+`reason` or `error`, `case_id`, `output_url`, `stopped_after`; the report is written after each case, so a run that died tells
+which cases it has done. A run that crashes leaves no report: no report is a
 failure.
 
 ### Scenarios
-- `fast-forward` — a case from the two scans, the case file of `case`, or the CMS case of `case_id`; run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
+- `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required), or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.
+- `export-cases` — each case as it is into `output_directory` (required, not the folder the case files lie in), the case file `.zip` and, where a setup is ready for the viewer, the preview `.otps`; a case of the CMS is named `case_si_<id>`. The case is opened and saved anew: revisions of other people are merged into the file and an older format becomes the current one. Nothing is written to the CMS; the scans, CBCT and other files it keeps beside the case are not downloaded. The reverse is `import-cases`. (`save` is another thing: the export of a case for ML.)
+- `fast-forward` — run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
 - `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE`, the export reported for billing - what the matching service calls it for. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
 - `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
   `case_id` and `case_ids`, or of the case made of the scans, into `output_directory`, `<cases_root>/screenshots` by

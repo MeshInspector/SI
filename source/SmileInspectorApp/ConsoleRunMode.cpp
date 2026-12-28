@@ -92,6 +92,7 @@ void sRegisterScenarios()
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeSaveScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeCollisionsScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeAlveolarStatsScenario() );
+        ConsoleTask::registerConsoleScenario( ConsoleTask::makeExportCasesScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeImportCasesScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeFastForwardScenario() );
         ConsoleTask::registerConsoleScenario( ConsoleTask::makeMatchingServiceScenario() );

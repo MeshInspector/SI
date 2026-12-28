@@ -26,11 +26,18 @@ namespace
 
 constexpr const char* cUsage = R"(SmileInspectorConsole - headless case tooling (no GUI).
 
-Mode 1 - new local case (same pipeline as NewCasePlugin: prepareScans + createCaseFromScans):
+Any mode takes any case: --case <case.zip>, --cases-root <dir>, --case-id <cms id>, --case-ids <id,id,...>, or
+  --upper-scan / --lower-scan. A mode that stores the case (-new, -open, -reset, -export-cases) saves it into --out-dir <dir>, to the
+  CMS with --upload-result (--create-cms-case for a case that is not there), or both; a case file given neither is
+  saved in place. Several cases go one by one, one that fails does not stop the others.
+
+Mode 1 - case file of a NEW case, made of jaw scans (same pipeline as NewCasePlugin: prepareScans + createCaseFromScans):
   SmileInspectorConsole -new --no-sign-in --out-dir <dir> --case-name <name> \
     --patient-first <str> --patient-last <str> \
     [--doctor-first <str>] [--doctor-last <str>] \
     (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both) [--scan-format <ext>]
+  SmileInspectorConsole -new (--case-id <cms id> | --case-ids <id,id,...>) [--out-dir <dir>] [--upload-result]
+    A case of the CMS that is not NEW is skipped.
 
 Mode 2 - open local case, optional gingiva / teeth folder, optional single-file landmarks & revisions JSON, save:
   SmileInspectorConsole -open --no-sign-in --case <path/to/case.zip> \
@@ -59,7 +66,7 @@ Mode 3 - reset local case to "new" minimal state (one setup, jaw scans + metadat
   Drops extra jaw pairs, removes teeth/gingiva/trimline/staging/CBCT/skull links on setup 0 (same cleanup as OcclusalFacialSetup reset).
   If the case stores OriginalScan per jaw (technical.NewCase.keepOriginalScansInCase), JawScan meshes are restored from those,
   global facial/occlusal axes cleared, then the same default OF alignment as console `-open` (`setupOcclusalFacial`) runs.
-  Otherwise a warning is logged and axes/meshes stay as after cleanup only. Writes the zip in place.
+  Otherwise a warning is logged and axes/meshes stay as after cleanup only. Writes the zip in place, or as above.
 
 Mode 4 - export ML pack from an existing case (open only, no modifications, no save):
   SmileInspectorConsole -save --no-sign-in (--case <path/to/case.zip> | --cases-root <dir>) --export-folder </path/to/folder> \
@@ -119,7 +126,12 @@ Mode 7 - import cases into the CMS of the account (signs in, as the application 
   locked case is skipped, a case that fails does not stop the others, the run fails if any did; a refused sign-in
   ends the run with code 3. Tokens are flags only, never keys of a task.
 
-Mode 8 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
+Mode 8 - export cases into a folder, the reverse of -import-cases:
+  SmileInspectorConsole -export-cases (--case-id <cms id> | --case-ids <id,id,...> | --case <case.zip> | ...) --out-dir <dir>
+  Each case is opened and saved into <dir> as case file and viewer preview; nothing is written to the CMS. Scans, CBCT
+  and other files the CMS keeps beside the case are not downloaded.
+
+Mode 9 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
   SmileInspectorConsole --run fast-forward|matching-service \
     (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both | --case <path/to/case.zip> | --case-id <cms id>) \
     [--stop-after <step>] \
@@ -131,8 +143,7 @@ Mode 8 - scenario of workflow, as the application's --run (signs in, takes the c
   case_id, stop_after, output_directory, output_status, ...). fast-forward walks the steps of
   technical.Workflow.FastForward.Enabled that run on their own up to stop_after; matching-service stops after
   MatchTeeth and keeps the result in the CMS. --case-id opens the case as Open Case does: a NEW one is made of its
-  scans, any other is its saved case, continued from the first step with work - scans beside it are refused; so is
-  --case, kept in its folder, never in the CMS.
+  scans, any other is its saved case, continued from the first step with work - scans beside it are refused.
   A result saved to the CMS is set DONE, or what --case-status (case_status) names: IN_PROGRESS for a case a later
   run goes on with; charge_export decides the charge on its own. No window: every step runs below the plugins.
   Codes: 0 done, 1 failed, 2 wrong arguments, 3 authorization failed.
@@ -145,11 +156,9 @@ Optional: --no-sign-in - any mode or scenario on the local configuration, with n
 token is taken. Without it every run signs in first.
 
 Cases: --case <path/to/case.zip>, --cases-root <dir> (its *.zip), --case-id <cms id> and --case-ids <id,id,...>
-(case_id, case_ids: of the CMS, signed in) are the same for every mode and scenario, each taking as many as it works
-on: -save, -alveolar-stats and -import-cases any number, -open, -reset and -collisions one, -new none. A saved case of
-the CMS opens as Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a
-run that writes to the CMS always locks its case, and a lock the run took is given back when it ends. -open and
--reset save the case back into its file and -import-cases puts files into the CMS, so they take case files only.
+(case_id, case_ids: of the CMS, signed in) are the same for every mode and scenario. A saved case of the CMS opens as
+Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a run whose result
+goes to the CMS always locks its case, and a lock the run took is given back when it ends.
 
 Optional: --config-dir <dir>  - directory containing GeneralConfig.json and SmileInspectorConsoleConfig.json
 (default: current working directory). Run from the build output folder (bin) where configs are copied.
@@ -157,7 +166,7 @@ Optional: --config-dir <dir>  - directory containing GeneralConfig.json and Smil
 Every mode is a scenario: -<mode> is --run <mode>, and a mode takes only its own options.
 Any mode from a task instead of flags, as the application's --run takes one:
   SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>] [--config-dir <dir>]
-  "scenario": new | open | reset | save | collisions | alveolar-stats | import-cases names the mode; every option
+  "scenario": new | open | reset | save | collisions | alveolar-stats | export-cases | import-cases names the mode; every option
   is a key of the same name in snake_case ("export_folder", "no_meshes", "log_level", ...), but --case-name, which is
   "caseName" as in the CMS; a switch is true or false. Relative paths are taken from the folder of the task. "config"
   is applied under the -config.<path> values of the command line, and "output_status" names the report.json written
@@ -261,6 +270,7 @@ void sRegisterScenarios()
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeSaveScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeCollisionsScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeAlveolarStatsScenario() );
+    ConsoleTask::registerConsoleScenario( ConsoleTask::makeExportCasesScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeImportCasesScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeFastForwardScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeMatchingServiceScenario() );

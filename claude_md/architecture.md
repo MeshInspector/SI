@@ -225,7 +225,7 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   `alveolar-stats` calls `AlveolarDiscrepancy` (DentalGeometry) for a given setup and stage, the plugins' calculator
   only caches it for the screen, and `save --cases-root` exports for ML.
 - **Every console mode is a scenario, and both applications run every scenario from one core.** The modes - `new`,
-  `open`, `reset`, `save`, `collisions`, `alveolar-stats`, `import-cases` - and the scenarios of the workflow -
+  `open`, `reset`, `save`, `collisions`, `alveolar-stats`, `export-cases`, `import-cases` - and the scenarios of the workflow -
   `fast-forward`, `matching-service` - live in `DataModelUtils/Console`, `screenshots` in the application (`ConsoleScenario`, `ConsoleRun`,
   `ModeScenarios`): the arguments and the task (`findRunScenario`, `takeRunArg`, `finishRunArgs`), the case,
   `Workflow::runSteps`, the CMS and the report are there, and each application registers the scenarios it runs and
@@ -236,18 +236,18 @@ not `SmileInspectorCommonPlugins`, not `SmileInspectorPlugins`, not even header-
   `ConsoleTask::Loop`, with no window and no Xvfb. Every step of a run is below the plugins; one that has a dialog
   only ends the run with an error and is moved below, never handed to its dialog - `FastForwardPlugin` takes no part
   in a run.
-- **A scenario declares the cases it takes, and the run opens them.** The keys of a case - `case`, `cases_root`,
-  `case_id`, `case_ids`, `lock_case` - are the same for every scenario; `IConsoleScenario::caseInput` says how many it
-  works on, whether a case of the CMS is one of them and whether it writes to the CMS, and `checkRunRequest` refuses
-  what does not fit before any work. A scenario does not open a case itself: `ConsoleScenarioContext::openCase` does,
-  `closeCase` closes it, `runOverCases` goes over the cases of the run one by one. A case of the CMS opens as Open Case
-  opens it, by the status of its card (`CaseManagement::isNewCase`): a NEW one is made of its scans only where the
-  scenario builds one (the workflow) and set IN_PROGRESS, any other is its saved case, opened through
-  `openCaseFromServerSync` with the revisions of others merged. It is locked where the scenario writes to the CMS or
-  `lock_case` asks, and only then is the merge saved; the context keeps the lock it took and gives it back when the
-  case is closed and, whatever happened, when the run ends. A workflow continues a saved case from the first step
-  that has work, its status and type kept; scans beside it are refused. A scenario that writes into the case file
-  (`open`, `reset`) or puts files into the CMS (`import-cases`) takes case files only.
+- **Any scenario takes any case, and the run opens and stores it.** The keys of a case - `case`, `cases_root`,
+  `case_id`, `case_ids`, `scan_upper` / `scan_lower`, `lock_case` - and those of the result - `output_directory`,
+  `create_cms_case`, `upload_result`, `case_status` - are the same for every scenario; `IConsoleScenario::settings` says
+  what the run does where they are not given, the status of the cases it takes among it, and `checkRunRequest` refuses
+  only keys that contradict each other. A scenario does not open or save a case itself: `workOnCases` goes over the
+  cases of the run, `ConsoleScenarioContext::openCase`, `storeResult` and `closeCase` do the rest, and the scenario
+  gives the action between them. A case of the CMS opens as Open Case opens it, by the status of its card
+  (`CaseManagement::isNewCase`): a NEW one is made of its scans, any other is its saved case, opened through
+  `openCaseFromServerSync` with the revisions of others merged. It is locked where the result goes to the CMS, the
+  workflow runs or `lock_case` asks, and only then is the merge saved; the context keeps the lock it took and gives it
+  back when the case is closed and, whatever happened, when the run ends. A workflow continues a saved case from the
+  first step that has work; scans beside it are refused. More in [console.md](console.md).
 - **A run signs in unless told not to, and nothing decides that for it.** By default each application signs in and
   applies the account's configuration the way the start of the application does - the console on a queue of its own
   it drains (`startSignInWithConfiguration`), the run starting once `whenAccountReady` says so. `--no-sign-in`

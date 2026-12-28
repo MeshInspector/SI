@@ -16,7 +16,6 @@ namespace ConsoleTask
 // Options of mode scenarios, from flags or keys of task; each mode reads its own
 struct ModeArgs
 {
-    std::filesystem::path outDir;
     std::optional<std::filesystem::path> upperGingiva;
     std::optional<std::filesystem::path> lowerGingiva;
     std::optional<std::filesystem::path> teethDir;
@@ -45,11 +44,6 @@ struct ModeArgs
     bool resolveTwice = false;
     std::string resolveJaw; // upper, lower, or empty for both
     std::optional<float> cancelAfterSeconds;
-
-    std::string patientFirst;
-    std::string patientLast;
-    std::string doctorFirst;
-    std::string doctorLast;
 };
 
 // Options of table named by @p keys, their keys of task: a mode takes only its own

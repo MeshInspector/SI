@@ -61,9 +61,6 @@ class ScreenshotsScenario : public ConsoleTask::ConsoleScenarioWithOptions<Scree
 public:
     std::string name() const override { return "screenshots"; }
 
-    // only reads: case of CMS is locked only when lock_case asks
-    ConsoleTask::CaseInput caseInput() const override { return { .count = ConsoleTask::CaseCount::Many }; }
-
     const std::vector<ConsoleTask::Option<ScreenshotsArgs>>& options() const override
     {
         static const std::vector<ConsoleTask::Option<ScreenshotsArgs>> options = {
@@ -107,7 +104,7 @@ private:
             *ctx_,
             [this](
                 const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
-                std::function<void( ConsoleTask::CaseOutcome )> caseDone )
+                std::function<void( ConsoleTask::CaseResult )> caseDone )
             { shoot_( source, opened, std::move( caseDone ) ); },
             [this]( const ConsoleTask::CaseTally& tally ) { endShooting_( tally ); } );
     }
@@ -125,12 +122,12 @@ private:
     {
         Logs::error( "Screenshots: {}: {}.", current_, reason );
         ctx_->report().addWarning( current_ + ": " + reason );
-        endCase_( outcome );
+        endCase_( { outcome, reason } );
     }
 
     void shoot_(
         const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
-        std::function<void( ConsoleTask::CaseOutcome )> caseDone )
+        std::function<void( ConsoleTask::CaseResult )> caseDone )
     {
         caseDone_ = std::move( caseDone );
         current_ = source.name();
@@ -158,17 +155,17 @@ private:
         endCase_( ConsoleTask::CaseOutcome::Ok );
     }
 
-    void endCase_( const ConsoleTask::CaseOutcome outcome )
+    void endCase_( const ConsoleTask::CaseResult& result )
     {
         auto caseDone = std::move( caseDone_ );
         caseDone_ = {};
-        caseDone( outcome );
+        caseDone( result );
     }
 
     ConsoleTask::ConsoleScenarioContext* ctx_ = nullptr;
     std::filesystem::path outDir_;
     // of case being shot: runOverCases goes on once it is called
-    std::function<void( ConsoleTask::CaseOutcome )> caseDone_;
+    std::function<void( ConsoleTask::CaseResult )> caseDone_;
     std::string current_;
 };
 

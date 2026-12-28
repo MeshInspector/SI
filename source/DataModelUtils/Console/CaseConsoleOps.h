@@ -27,18 +27,21 @@ MR::Expected<void> addLandmarksFromDirectory( const std::optional<std::filesyste
 /// Call after `addTeethFromDirectory` on the active (main) jaw pair.
 MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::path>& path );
 
-/// Folder new case is saved into, created; error for @p caseName file cannot have.
-MR::Expected<void> prepareNewCaseFolder( const std::filesystem::path& outDir, const std::string& caseName );
+/// Error for @p caseName file cannot have
+MR::Expected<void> checkCaseName( const std::string& caseName );
 
-/// Case made of scans saved into @p outDir under its own name; its comment is name of folder above.
-MR::Expected<void> saveNewCaseLocal( const std::filesystem::path& outDir );
+/// Comment of case being saved into @p folder: name of folder above
+void setCaseCommentToParentOf( const std::filesystem::path& folder );
+
+/// Drops what console keeps of open case: next one starts without it
+void dropCaseCache();
 
 // Checks the path is a file, then CaseManagement::openCaseSync, then drops what the console caches per case.
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath );
 
 /// Reset opened local case to its post-`createCaseFromScans`/`-new` state: single jaw pair, metadata unchanged,
 /// no teeth/trimline/staging/extra setups. Restores jaw meshes from embedded `OriginalScan`, reapplies default
-/// occlusal/facial, and saves back to the opened zip path.
+/// occlusal/facial. Case is not saved.
 MR::Expected<void> resetCaseToNewLocalState();
 
 /// Apply default facial/occlusal axis (as OcclusalFacialSetupPlugin), assuming initial mesh axes occlusal=+Y,
@@ -50,6 +53,7 @@ MR::Expected<void> addGingivaScans(
     const std::optional<std::filesystem::path>& pathToUpperGingiva,
     const std::optional<std::filesystem::path>& pathToLowerGingiva );
 
+/// Open case saved into its own file
 MR::Expected<void> saveOpenedCaseLocally();
 
 /// Clone jaw pair **index 0** (default / main setup), append as a new jaw pair, switch active to the new pair.
