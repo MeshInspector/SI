@@ -474,7 +474,9 @@ file is meant to be read the same by every application that runs a scenario.
   lock somebody else held, nor one the account itself held before - only `fast-forward` and `matching-service` give that
   back too, as a run that died may have left it. Without the lock nothing is written to the CMS - the revisions of other people are merged
   into what the run sees (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A run whose
-  result goes to the CMS always locks; `fast-forward` and `matching-service` lock unless `lock_case` is `false`.
+  result goes to the CMS always locks, and so does one that creates the case there (`create_cms_case`);
+  `fast-forward` and `matching-service` lock unless `lock_case` is `false`, the others, `new` included, only when it is
+  `true`.
 - A run over several cases goes on past one that fails and then fails itself, exit code `1`; so does a run with no case
   to take, a `cases_root` without a `.zip` included.
 - Where the case goes, for the scenarios whose result is the case itself - `new`, `open`, `reset`, `fast-forward`,
