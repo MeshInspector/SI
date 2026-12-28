@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <fstream>
 
 namespace
@@ -244,7 +245,7 @@ void Report::addWarning( const std::string& text )
     warning += ( warning.empty() ? "" : "; " ) + text;
 }
 
-MR::Expected<void> Report::prepare() const
+MR::Expected<void> Report::prepare()
 {
     if ( statusPath.empty() )
         return {};
@@ -273,8 +274,30 @@ MR::Expected<void> Report::prepare() const
     removeFile();
     if ( !std::ofstream( statusPath ) )
         return refuse( "the file cannot be written" );
+    if ( const auto created = std::filesystem::last_write_time( statusPath, ec ); !ec )
+        startedAt = created;
     removeFile();
     return {};
+}
+
+void Report::markStart( const std::filesystem::path& dir )
+{
+    if ( statusPath.empty() )
+        return;
+    std::error_code ec;
+    if ( !std::filesystem::is_directory( dir, ec ) )
+    {
+        // folder is still to be made: all its files will be of this run
+        startedAt = std::filesystem::file_time_type::min();
+        return;
+    }
+    const auto probe =
+        dir / fmt::format( ".run_start_{}", std::chrono::system_clock::now().time_since_epoch().count() );
+    if ( !std::ofstream( probe ) )
+        return;
+    if ( const auto created = std::filesystem::last_write_time( probe, ec ); !ec )
+        startedAt = created;
+    std::filesystem::remove( probe, ec );
 }
 
 void Report::write( const bool ok, const std::string& message ) const
@@ -300,7 +323,7 @@ void Report::write( const bool ok, const std::string& message ) const
     std::error_code ec;
     if ( ok && !outputDirectory.empty() )
         for ( const auto& entry : std::filesystem::directory_iterator( outputDirectory, ec ) )
-            if ( entry.is_regular_file( ec ) )
+            if ( entry.is_regular_file( ec ) && entry.last_write_time( ec ) >= startedAt )
                 files.append( PathUtils::pathToString( entry.path().filename() ) );
     report["files"] = files;
     // run that failed before it saved anything has made no folder yet, and report of failure is one caller waits for

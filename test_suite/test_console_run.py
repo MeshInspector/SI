@@ -425,6 +425,26 @@ def test_output_directory_that_cannot_be_made_is_refused(run_exe, tmp_path):
     check.is_in("in_the_way/out", report.get("error", ""))
 
 
+@pytest.mark.timeout(300)
+def test_report_lists_only_files_of_its_run(run_exe, tmp_path):
+    # the output is not cleaned: what an earlier run left stays there and is not named, what is written over is
+    output = tmp_path / "output"
+    output.mkdir()
+    hour_ago = time.time() - 3600
+    for name in ("earlier.zip", "source.zip"):
+        (output / name).write_bytes(b"of an earlier run")
+        os.utime(output / name, (hour_ago, hour_ago))
+    source = tmp_path / "source.zip"
+    shutil.copy(Path(__file__).parent / "cases" / "4_Matched.zip", source)
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "case": str(source), "output_directory": "output",
+        "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.is_in("source.zip", report.get("files", []))
+    check.is_not_in("earlier.zip", report.get("files", []))
+    check.equal((output / "earlier.zip").read_bytes(), b"of an earlier run")
+
+
 def start_console(exe, folder: Path, task: dict) -> subprocess.Popen:
     """A run Ctrl+Break may be sent to; no keyboard, so it asks nothing."""
     task_file = folder / "task.json"

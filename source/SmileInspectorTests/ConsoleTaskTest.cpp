@@ -1042,6 +1042,59 @@ TEST( SmileInspectorTests_ConsoleTask, ReportOfEarlierRunIsRemovedBeforeRun )
     EXPECT_FALSE( std::filesystem::exists( report.statusPath ) );
 }
 
+TEST( SmileInspectorTests_ConsoleTask, ReportListsOnlyFilesOfItsRun )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    const auto output = root / "output";
+    std::filesystem::create_directory( output );
+    for ( const char* const name : { "old.zip", "again.zip" } )
+    {
+        std::ofstream( output / name ) << "old";
+        std::filesystem::last_write_time(
+            output / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours( 1 ) );
+    }
+    ConsoleTask::Report report;
+    report.statusPath = root / "report.json";
+    report.outputDirectory = output;
+    ASSERT_TRUE( report.prepare().has_value() );
+    std::ofstream( output / "again.zip" ) << "new";
+    std::ofstream( output / "new.zip" ) << "new";
+    report.write( true, {} );
+    const auto written = MR::deserializeJsonValue( report.statusPath );
+    ASSERT_TRUE( written.has_value() ) << written.error();
+    std::set<std::string> files;
+    for ( const auto& file : ( *written )["files"] )
+        files.insert( file.asString() );
+    EXPECT_EQ( files, ( std::set<std::string>{ "again.zip", "new.zip" } ) );
+    EXPECT_TRUE( std::filesystem::exists( output / "old.zip" ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, StartOfRunIsByClockOfOutputDirectory )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    const auto output = root / "output";
+    std::filesystem::create_directory( output );
+    ConsoleTask::Report report;
+    report.statusPath = root / "report.json";
+    report.outputDirectory = output;
+    // clock of report is hour ahead of that of output
+    report.startedAt = std::filesystem::file_time_type::clock::now() + std::chrono::hours( 1 );
+    report.markStart( output );
+    EXPECT_TRUE( std::filesystem::is_empty( output ) );
+    std::ofstream( output / "new.zip" ) << "new";
+    report.write( true, {} );
+    const auto written = MR::deserializeJsonValue( report.statusPath );
+    ASSERT_TRUE( written.has_value() ) << written.error();
+    ASSERT_EQ( ( *written )["files"].size(), 1u );
+    EXPECT_EQ( ( *written )["files"][0].asString(), "new.zip" );
+
+    report.markStart( root / "not made yet" );
+    EXPECT_EQ( report.startedAt, std::filesystem::file_time_type::min() );
+    EXPECT_FALSE( std::filesystem::exists( root / "not made yet" ) );
+}
+
 TEST( SmileInspectorTests_ConsoleTask, ReportThatCannotBeRemovedIsEmptied )
 {
     const MR::UniqueTemporaryFolder folder;

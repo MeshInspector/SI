@@ -69,7 +69,8 @@ be written, one whose path is the task, the case or a scan, and an `output_direc
 with code 2. A report that could not be written at the end is an error of the log only: the result is there, and a
 failure would have the caller run it again. The report of an earlier run is gone before the configuration is loaded, so
 a run that crashed or was killed leaves none - or an empty file, where the report cannot be removed but can be
-written, as one mounted into a container. Nothing else is removed from `output_directory`.
+written, as one mounted into a container. Nothing else is removed from `output_directory`:
+what earlier runs left there stays, and `files` of the report names only what was written since this run started.
 
 Ctrl+C on Windows (`sOnCtrlEvent` of the console; Ctrl+Break is the same):
 

@@ -288,8 +288,11 @@ struct Report
     std::filesystem::path statusPath; // empty: no report
     std::string task;
     std::string caseName;
-    // its files are listed in report of good run
+    // its files written since startedAt are listed in report of good run
     std::filesystem::path outputDirectory;
+    // by clock of file system, set by prepare and markStart: files of earlier runs stay in folder and are not of this
+    // one
+    std::filesystem::file_time_type startedAt = std::filesystem::file_time_type::min();
     Json::Value unknownFields{ Json::objectValue };
     // written as they are
     Json::Value fields{ Json::objectValue };
@@ -299,7 +302,9 @@ struct Report
 
     DATAMODELUTILS_API void addWarning( const std::string& text );
     // Before run: report of earlier one is removed, so that killed run leaves none, and new one is proved writable
-    DATAMODELUTILS_API MR::Expected<void> prepare() const;
+    DATAMODELUTILS_API MR::Expected<void> prepare();
+    // Before first file is written into @p dir: its file system may have clock other than that of report
+    DATAMODELUTILS_API void markStart( const std::filesystem::path& dir );
     // Before exit: application may crash on shutdown even after good run
     DATAMODELUTILS_API void write( bool ok, const std::string& message ) const;
 };
