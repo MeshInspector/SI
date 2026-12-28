@@ -1,4 +1,4 @@
-#include "Settings/global_config.h"
+#include "Settings/AppConfig.h"
 
 #include "MRMesh/MRSystemPath.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
@@ -43,6 +43,15 @@ struct SplitConfig
     std::filesystem::path added = folder / "Added.json";
 };
 
+// Files of the application for one test, those of the run are back however it ends
+struct ApplicationFiles
+{
+    explicit ApplicationFiles( std::vector<std::string> files ) { AppConfig::Files::setConfig( std::move( files ) ); }
+    ~ApplicationFiles() { AppConfig::Files::setConfig( std::move( filesOfRun ) ); }
+
+    std::vector<std::string> filesOfRun = AppConfig::Files::config();
+};
+
 } // namespace
 
 TEST( SmileInspectorTests_GlobalConfig, FileThatMayAddFieldsBringsOneTheBaseLacks )
@@ -63,8 +72,79 @@ TEST( SmileInspectorTests_GlobalConfig, OtherFileOnlyOverrides )
     EXPECT_NO_THROW( sCombine( { { files.base, false }, { files.added, false, true }, { files.added, false } } ) );
 }
 
+TEST( SmileInspectorTests_GlobalConfig, UnusedFieldThrowsOnlyInCheckedFile )
+{
+    const SplitConfig files;
+    const auto misspelled = files.folder / "Misspelled.json";
+    std::ofstream( misspelled ) << R"({ "technical": { "LogLevell": "warn" } })";
+    EXPECT_NO_THROW( sCombine( { { files.base, false }, { files.added, false, true }, { misspelled, false, true } } ) );
+    EXPECT_THROW(
+        sCombine( { { files.base, false }, { files.added, false, true }, { misspelled, true, true } } ),
+        std::exception );
+}
+
+// The file that brings an object the base lacks is checked inside that object too
+TEST( SmileInspectorTests_GlobalConfig, UnusedFieldOfAddedObjectThrows )
+{
+    const SplitConfig files;
+    auto config = sCombine( { { files.base, false }, { files.added, false, true } } );
+    Json::Value own;
+    own["technical"]["NewCase"] = config["technical"]["NewCase"];
+    config["technical"].removeMember( "NewCase" );
+
+    const auto base = files.folder / "BaseWithoutObject.json";
+    const auto added = files.folder / "AddedObject.json";
+    std::ofstream( base ) << config.toStyledString();
+    std::ofstream( added ) << own.toStyledString();
+    EXPECT_NO_THROW( sCombine( { { base, false }, { added, true, true } } ) );
+
+    own["technical"]["NewCase"]["keepOriginalScansInCasee"] = true;
+    std::ofstream( added ) << own.toStyledString();
+    EXPECT_NO_THROW( sCombine( { { base, false }, { added, false, true } } ) );
+    EXPECT_THROW( sCombine( { { base, false }, { added, true, true } } ), std::exception );
+}
+
+// Such a field is read by another application, or by another build of this one
+TEST( SmileInspectorTests_GlobalConfig, UnusedFieldOfEarlierFileDoesNotThrow )
+{
+    const SplitConfig files;
+    auto config = sCombine( { { files.base, false }, { files.added, false, true } } );
+    config["technical"]["ReadByNobody"]["Field"] = 1;
+    Json::Value own;
+    own["technical"]["ReadByNobody"]["Field"] = 2;
+
+    const auto base = files.folder / "BaseWithUnread.json";
+    const auto same = files.folder / "SameUnread.json";
+    std::ofstream( base ) << config.toStyledString();
+    std::ofstream( same ) << own.toStyledString();
+    EXPECT_NO_THROW( sCombine( { { base, false }, { same, true, true } } ) );
+
+    own["technical"]["ReadByNobody"]["Fieldd"] = 2;
+    std::ofstream( same ) << own.toStyledString();
+    EXPECT_THROW( sCombine( { { base, false }, { same, true, true } } ), std::exception );
+}
+
 TEST( SmileInspectorTests_GlobalConfig, FieldOfNoFileThrows )
 {
     const SplitConfig files;
     EXPECT_THROW( sCombine( { { files.base, false } } ), std::exception );
+}
+
+// The two below hold AppConfig to the rule: the files are absolute here, so the folder of resources does not matter
+
+TEST( SmileInspectorTests_GlobalConfig, FileOfApplicationMayAddFields )
+{
+    const SplitConfig files;
+    const ApplicationFiles application( { files.base.string(), files.added.string() } );
+    EXPECT_FALSE( AppConfig::currentJson().empty() );
+    // and what it added is there for the file of an account to override
+    EXPECT_EQ( AppConfig::validateJson( R"({ "technical": { "LogLevel": "err" } })" ), "" );
+}
+
+TEST( SmileInspectorTests_GlobalConfig, FileOfAccountOnlyOverrides )
+{
+    const SplitConfig files;
+    const ApplicationFiles application( { files.base.string() } );
+    const auto error = AppConfig::validateJson( R"({ "technical": { "LogLevel": "err" } })" );
+    EXPECT_NE( error.find( "missing from the previous files" ), std::string::npos ) << error;
 }

@@ -382,7 +382,7 @@ void sSetupConsoleEnvironment(
     MR::setupLoggerByDefault();
     Logs::setupConsoleLogLevel( logLevel );
 
-    AppConfig::load( true );
+    AppConfig::load( true, true );
 }
 
 // Flags of console itself, beside any scenario; keys of the same name in task

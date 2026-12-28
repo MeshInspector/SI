@@ -203,7 +203,7 @@ if(MR_EMSCRIPTEN)
       set(WASM_MEMORY_FLAGS "${WASM_MEMORY_FLAGS} -s MAXIMUM_MEMORY=4GB -sASYNCIFY_STACK_SIZE=1048576")
     endif()
 
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -DMLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS -fexperimental-library")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -fexperimental-library")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-limited-postlink-optimizations -s USE_FREETYPE=1 -s USE_BOOST_HEADERS=1 ")
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-limited-postlink-optimizations -s USE_BOOST_HEADERS=1 -s USE_FREETYPE=1 ")
 

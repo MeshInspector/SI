@@ -413,7 +413,7 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     Logs::info( "Application name: {}, version: {}", appName, appVersion_ );
     Logs::info( "Based on code: {}", codeBase_ );
 
-    AppConfig::load( true );
+    AppConfig::load( true, true );
 
 #ifdef NDEBUG // only in release
     const auto logLevel = MLHelpers::getConfig<spdlog::level::level_enum, "technical.LogLevel">();
