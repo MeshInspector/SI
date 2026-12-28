@@ -208,13 +208,15 @@ namespace
 
 // Builds the ordered chain of config sources (later files override earlier ones):
 // base resources config, then the web layer, then command-line overrides.
+// Files of the application may add fields to the ones before them, so what only one application reads lives in its own
+// file. The web layer and the command line only override: they come from outside and are not the place of a default.
 // If `webOverride` is set, it replaces the current web-config layer (used to preview/apply an edited config).
 std::vector<MLHelpers::GlobalConfig::Source> buildSources(
     const bool detectUnusedFields, const std::optional<std::filesystem::path>& webOverride = {} )
 {
     std::vector<MLHelpers::GlobalConfig::Source> sources;
     for ( const auto& configFile : Files::config() )
-        sources.emplace_back( MR::SystemPath::getResourcesDirectory() / configFile, detectUnusedFields );
+        sources.emplace_back( MR::SystemPath::getResourcesDirectory() / configFile, detectUnusedFields, true );
     if ( webOverride )
         sources.emplace_back( *webOverride, detectUnusedFields );
     else
