@@ -1329,7 +1329,12 @@ MR::Expected<void> sPrepareOutput( const ConsoleTask::ConsoleScenarioParams& par
     const auto& settings = params.settings;
     const bool savesToFolder = settings.storesCase && !params.outputDirectory.empty() &&
         ( !settings.uploadResult || settings.copyUploadedToFolder );
-    return savesToFolder ? sMakeOutputDirectory( params.outputDirectory ) : MR::Expected<void>{};
+    if ( !savesToFolder )
+        return {};
+    if ( auto made = sMakeOutputDirectory( params.outputDirectory ); !made )
+        return made;
+    report.markStart( params.outputDirectory );
+    return {};
 }
 
 // Flags every scenario takes: --no-sign-in, and of session, which checkRunRequest refuses beside it

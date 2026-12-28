@@ -111,6 +111,7 @@ private:
             return MR::unexpected(
                 "cannot create output directory " + PathUtils::pathToString( outDir_ ) + ": " + ec.message() );
         ctx_->report().outputDirectory = outDir_;
+        ctx_->report().markStart( outDir_ );
         return {};
     }
 

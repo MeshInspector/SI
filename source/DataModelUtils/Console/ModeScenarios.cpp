@@ -326,6 +326,8 @@ public:
 
     void run( ConsoleTask::ConsoleScenarioContext& ctx ) override
     {
+        if ( !args_.exportFolder.empty() )
+            ctx.report().markStart( args_.exportFolder );
         run_(
             args_, ctx,
             [this, &ctx]( const MR::Expected<void>& result )
