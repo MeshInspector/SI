@@ -1,0 +1,87 @@
+# MCP: an agent drives the running application
+
+An AI agent - Claude Code, Claude Desktop, MCP Inspector - reads and drives a running SmileInspector over the
+Model Context Protocol. The server is MeshLib's; what is ours is a set of tools in it and a gate in front of
+MeshLib's own. The plan is epic SI-4728.
+
+## The server is MeshLib's
+
+`MRMcp` (`thirdparty/MeshLib/source/MRMcp/MRMcp.h`) is an HTTP+SSE server on fastmcpp, on `127.0.0.1`, port
+7887 by default, with no authorization. MRViewer registers 32 tools in it - `scene_*`, `tools_*`, `ui_*`,
+`viewer_*`, `system_*` - and `ViewerSetup::setupMcp()` starts it once the libraries are loaded:
+
+- `-mcpPort N` on the command line starts it on port N;
+- otherwise it starts only if `mcp.enableByDefault` is set in MeshLib's `MR::Config`, on `mcp.port`. We have no
+  switch for it in our settings yet (SI-4742), so without the flag it stays off.
+
+Only the desktop build has it: the `.vcxproj` build links `MRMcp`, and the root `CMakeLists.txt` defines
+`MESHLIB_NO_MCP` for wasm, Linux and mac. Our MCP code sits under `#ifndef MESHLIB_NO_MCP`, so it is compiled
+out there, and `-p:MESHLIB_BUILD_MCP=OFF` compiles it out of the `.vcxproj` build too, as it does MeshLib's.
+`MRMcp.dll` and `fastmcpp_core.dll` are in `build\Release_x64`, so the installer takes them.
+
+Of MeshLib's tools, `tools_listAll` / `tools_action` see our plugins, which are in `RibbonSchemaHolder`, and
+`ui_listEntries` / `ui_pressButton` see the buttons our widgets draw through `UI::TestEngine::createButton`.
+`viewer_*` and `system_log` work as they do in MeshInspector.
+
+## The gate
+
+`Mcp/McpToolGate.cpp` gives the server a validator (`Server::setToolValidator`), asked before every call:
+
+| tool | refused | why |
+|---|---|---|
+| `scene_addObject`, `scene_removeObject`, `scene_setObjectState` | always | a case keeps its objects in a structure of its own: an object added or removed past it, or a tooth moved by its xf, leaves the case broken |
+| `viewer_shutdown` | while a case is open | it closes the application without the prompt to save the case and leaves the case locked in the CMS |
+
+A refusal is an error of the call with the reason, which tells the agent what to do instead. The validator is
+called outside MRMcp's own `try`, so it may not throw: it catches the busy error of `MR::Mcp::runOnMainThread`
+and returns it.
+
+## Our tools
+
+| tool | file | |
+|---|---|---|
+| `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file, setups |
+
+The tasks of the epic add the rest: level 1 reads (SI-4730 - SI-4735), level 2 acts through the headless
+functions the console runs already have (SI-4736 - SI-4741).
+
+## Adding a tool
+
+MeshLib's rules hold for ours - `thirdparty/MeshLib/.claude/mcp-tooling.md`: ids `<area>_<lowerCamelCase>`,
+the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_error`, state collapsed into one
+`status` string for the agent. On top of them:
+
+- A file `<Area>Mcp.cpp` in `source/SmileInspectorCommonPlugins/Mcp/`, its whole body under
+  `#ifndef MESHLIB_NO_MCP`, the tools registered in `MR_ON_INIT` inside its anonymous namespace; listed in the
+  `.vcxproj` and under the `MCP` filter of the `.vcxproj.filters`. CommonPlugins is in the main application and
+  in the doctor viewer, both of which open cases.
+- The handler only translates: arguments to a call of DataModelUtils / DentalGeometry, its result to json. A
+  computation the agent needs and the application does not have yet goes there, not into the handler.
+- The handler runs on a thread of the server. The model is read and changed only inside `runOnMainThread`, which
+  gives up after 20 s with an error that tells the agent to wait; a long operation is started there and the
+  agent waits for it through `ui_progressStatus`.
+- Nothing about the patient or the doctor goes out - names, birth dates, comments: what a tool answers goes to
+  the cloud of the agent's model.
+- A tool that changes nothing passes `readOnly = true` to `addTool`. The MeshLib we pin takes a `bool`; its
+  master has `ToolEffect` instead (`ReadOnly` / `NonDestructive` / `Destructive`), so the calls change when
+  MeshLib is bumped past #7870.
+- Errors and descriptions are English and untranslated: they are for the agent.
+
+## nlohmann json must be the one MRMcp is built with
+
+`MRMcp`'s API passes `nlohmann::json` - the tool function is `std::function<json( const json& )>` - and MRMcp is
+built against vcpkg's nlohmann. Ours comes from `thirdparty/nlohmann`, which stands first on the include path,
+so the two must be the same version: nlohmann puts its version into an inline namespace (`json_abi_v3_12_0`),
+and with two versions `addTool` does not link (unresolved external that names the namespace). When a vcpkg bump
+in MeshLib raises nlohmann, raise the submodule to the same tag.
+
+## Checking a tool
+
+Start the application with `-mcpPort 7887`, then either
+
+- the REST routes of MRMcp: `GET http://127.0.0.1:7887/api/tools/list`,
+  `POST http://127.0.0.1:7887/api/tools/call/case_getInfo` with a json body of the arguments (`{}`); or
+- MCP Inspector (`npx @modelcontextprotocol/inspector`), transport SSE, `http://localhost:7887/sse`, as
+  `thirdparty/MeshLib/docs/testing_mcp.md` describes.
+
+A refused or failed call answers HTTP 500 with the message on the REST route, an `isError` result over MCP.

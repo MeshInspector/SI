@@ -122,6 +122,9 @@
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRIOExtras\MRIOExtras.vcxproj">
       <Project>{99eb9674-abbf-47cd-a8d5-ee122eb5da0c}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMcp\MRMcp.vcxproj" Condition="'$(MESHLIB_BUILD_MCP)'!='OFF'">
+      <Project>{c8250f26-e01d-4a63-98cd-68069d818080}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
       <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
     </ProjectReference>
@@ -144,6 +147,8 @@
     <ClCompile Include="LastActivityTime.cpp" />
     <ClCompile Include="MeasureFeatureDistancePlugin.cpp" />
     <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp" />
+    <ClCompile Include="Mcp\CaseMcp.cpp" />
+    <ClCompile Include="Mcp\McpToolGate.cpp" />
     <ClCompile Include="OcclusogramUtils.cpp" />
     <ClCompile Include="TeethContactsTacker.cpp" />
     <ClCompile Include="TeethOcclusionTacker.cpp" />
@@ -378,6 +383,12 @@
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
+  <!-- -p:MESHLIB_BUILD_MCP=OFF mirrors the CMake option of the same name, as MeshLib's projects do -->
+  <ItemDefinitionGroup Condition="'$(MESHLIB_BUILD_MCP)'=='OFF'">
+    <ClCompile>
+      <PreprocessorDefinitions>MESHLIB_NO_MCP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

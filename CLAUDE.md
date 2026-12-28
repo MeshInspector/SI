@@ -26,6 +26,7 @@ Read on-demand when the area is in scope:
 | The Configuration Service: what an account's files bend, the manifest, checksums, caching | [claude_md/config-service.md](claude_md/config-service.md) |
 | Brand colours, the theme palette, `UserTheme.json` per account | [claude_md/branding.md](claude_md/branding.md) |
 | Customizing `GeneralConfig.json` via the config service: the DIFF workflow and merge rules | [claude_md/config-customization.md](claude_md/config-customization.md) — the per-field reference is the annotated [GeneralConfig.json](source/Settings/GeneralConfig.json) itself; the full per-group reference is the client-facing Confluence guide it links |
+| MCP: MeshLib's server in the desktop app, our tools in it, the gate in front of MeshLib's, adding and checking a tool | [claude_md/mcp.md](claude_md/mcp.md) |
 | Glossary for Russian translation | [locale_tr/ru/GLOSSARY.md](locale_tr/ru/GLOSSARY.md) |
 
 ## General patterns
@@ -97,7 +98,7 @@ Read on-demand when the area is in scope:
 
   MRCommonPlugins
 
-  MRIOExtras, MRMesh, MRSymbolMesh, MRViewer, MRVoxels   // peers too: one alphabetical block
+  MRIOExtras, MRMcp, MRMesh, MRSymbolMesh, MRViewer, MRVoxels   // peers too: one alphabetical block
 
   the rest of the third-party libraries in <>, alphabetical
 
