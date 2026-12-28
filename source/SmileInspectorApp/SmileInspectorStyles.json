@@ -922,6 +922,10 @@
       "FramePadding": [ 0.0, 0.0 ],
       "FrameRounding": 2.4
     },
+    // a box that still ticks, with a grey caption: the attachment checks the Checks tab switched off
+    "CheckboxGrayCaption": {
+      "TextColor": "Gray"
+    },
     // an empty box that cannot be ticked
     "CheckboxDisabled": {
       "BackgroundColor": "SecondaryGray",

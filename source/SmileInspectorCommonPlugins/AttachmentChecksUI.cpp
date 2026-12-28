@@ -16,7 +16,7 @@ std::string checkLabel( const DataModel::AttachmentCheck check )
     switch ( check )
     {
     case DataModel::AttachmentCheck::ToothContact:
-        return s_tr( "Contact with the tooth" );
+        return s_tr( "Contact with its own tooth" );
     case DataModel::AttachmentCheck::StageRange:
         return s_tr( "Empty stage range" );
     case DataModel::AttachmentCheck::OppositeJawTeeth:
@@ -38,7 +38,7 @@ std::string checkTooltip( const DataModel::AttachmentCheck check )
     switch ( check )
     {
     case DataModel::AttachmentCheck::ToothContact:
-        return s_tr( "An attachment that does not touch its tooth, or is sunk into it." );
+        return s_tr( "An attachment that does not touch the tooth it belongs to, or is sunk into it." );
     case DataModel::AttachmentCheck::StageRange:
         return s_tr( "An availability range that puts the attachment on no stage." );
     case DataModel::AttachmentCheck::OppositeJawTeeth:
@@ -48,9 +48,10 @@ std::string checkTooltip( const DataModel::AttachmentCheck check )
     case DataModel::AttachmentCheck::GingivaCollision:
         return s_tr( "An attachment that intersects the gingiva. Checking it is noticeably slower." );
     case DataModel::AttachmentCheck::CloseToGum:
-        return s_tr( "An attachment closer to the gingiva than the distance below." );
+        return s_tr( "An attachment closer to the gingiva than the distance set for this check." );
     case DataModel::AttachmentCheck::CloseToNeighbor:
-        return s_tr( "An attachment closer than the distance below to a neighboring tooth or to its attachments." );
+        return s_tr(
+            "An attachment closer than the distance set for this check to a neighboring tooth or to its attachments." );
     }
     MLHelpers::fatalError( "Attachments: a check without its tooltip" );
 }
@@ -70,13 +71,17 @@ bool drawCheckExceptions( DataModel::AttachmentCheckExceptions& exceptions, cons
     ImGui::BeginDisabled( noChecks );
     for ( const DataModel::AttachmentCheck check : DataModel::cAttachmentChecks )
     {
+        const bool checkRuns = settings.isOn( check );
         bool takesPart = !exceptions.isSwitchedOff( check );
-        if ( SI::UI::checkbox( checkLabel( check ).c_str(), &takesPart ) )
+        if ( SI::UI::checkbox(
+                 checkLabel( check ).c_str(), &takesPart, checkRuns ? "" : SI::UI::cCheckboxGrayCaptionStyle ) )
         {
             exceptions.setSwitchedOff( check, !takesPart );
             changed = true;
         }
-        if ( !settings.isOn( check ) )
+        if ( checkRuns )
+            ImGuiHelpers::setEnabledTooltipIfHovered( checkTooltip( check ).c_str() );
+        else
             ImGuiHelpers::setEnabledTooltipIfHovered(
                 _tr( "Switched off in the Checks tab: it runs for no attachment until it is switched on there." ) );
     }
