@@ -13332,11 +13332,11 @@ msgstr "Проверки"
 msgid "Problems to report"
 msgstr "Какие проблемы искать"
 
-msgid "Contact with the tooth"
-msgstr "Контакт с зубом"
+msgid "Contact with its own tooth"
+msgstr "Контакт со своим зубом"
 
-msgid "An attachment that does not touch its tooth, or is sunk into it."
-msgstr "Аттачмент не касается своего зуба или целиком утоплен в него."
+msgid "An attachment that does not touch the tooth it belongs to, or is sunk into it."
+msgstr "Аттачмент не касается зуба, которому принадлежит, или целиком утоплен в него."
 
 msgid "Empty stage range"
 msgstr "Пустой диапазон этапов"
@@ -13371,8 +13371,8 @@ msgstr "Расстояние до соседа"
 msgid "Too close to the gingiva"
 msgstr "Слишком близко к десне"
 
-msgid "An attachment closer to the gingiva than the distance below."
-msgstr "Аттачмент ближе к десне, чем расстояние ниже."
+msgid "An attachment closer to the gingiva than the distance set for this check."
+msgstr "Аттачмент ближе к десне, чем расстояние, заданное для этой проверки."
 
 msgid "Whole treatment plan"
 msgstr "Весь план лечения"
@@ -13418,8 +13418,8 @@ msgstr "Расстояние до десны проверяется только
 msgid "Too close to a neighboring tooth"
 msgstr "Слишком близко к соседнему зубу"
 
-msgid "An attachment closer than the distance below to a neighboring tooth or to its attachments."
-msgstr "Аттачмент ближе расстояния ниже к соседнему зубу или к его аттачментам."
+msgid "An attachment closer than the distance set for this check to a neighboring tooth or to its attachments."
+msgstr "Аттачмент ближе расстояния, заданного для этой проверки, к соседнему зубу или к его аттачментам."
 
 msgid "Checks of the attachment on tooth {}"
 msgstr "Проверки аттачмента на зубе {}"
