@@ -7,22 +7,56 @@
 #include "DataModelUtils/Console/ConsoleTask.h"
 
 #include "Settings/AppConfig.h"
+#include "Utils/TaskLoopTimer.h"
 
+#include "MRMesh/MRLog.h"
 #include "MRMesh/MRSystem.h"
 
 #include <spdlog/common.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
 #endif
 
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <vector>
 
 namespace
 {
+
+#ifdef _WIN32
+// Ctrl+C held down repeats itself: only one after such pause is second
+constexpr auto cCtrlRepeat = std::chrono::seconds( 1 );
+constexpr int cKeysPollPeriodMs = 100;
+// Nobody answers for so long: question is withdrawn
+constexpr auto cAnswerTimeout = std::chrono::seconds( 30 );
+
+enum class CtrlState
+{
+    None,
+    Asked,
+    Stopping
+};
+
+// Ctrl+C of user: each comes on thread of its own, answer on thread of timer
+struct CtrlC
+{
+    std::mutex mutex;
+    CtrlState state = CtrlState::None;
+    // last event, repeats of held key included
+    std::chrono::steady_clock::time_point pressedAt;
+    std::chrono::steady_clock::time_point askedAt;
+    // of log on screen, silent while question is there
+    spdlog::level::level_enum screenLevel = spdlog::level::level_enum::warn;
+    Utils::Platform::TaskLoopTimer keys;
+};
+#endif
 
 constexpr const char* cUsage = R"(SmileInspectorConsole - headless case tooling (no GUI).
 
@@ -193,6 +227,146 @@ std::vector<std::string> sUtf8Arguments()
 }
 #endif
 
+#ifdef _WIN32
+CtrlC& sCtrlC()
+{
+    static CtrlC ctrlC;
+    return ctrlC;
+}
+
+// As crash does. Default handler ends threads and then waits in destructors of DLLs for their tasks: process hangs
+void sEndProcess()
+{
+    TerminateProcess( GetCurrentProcess(), static_cast<UINT>( STATUS_CONTROL_C_EXIT ) );
+}
+
+void sStopAfterCase( CtrlC& ctrlC )
+{
+    ctrlC.state = CtrlState::Stopping;
+    ConsoleTask::stopAfterCase();
+    Logs::warn( "Console run: it stops after the case in work. Ctrl+C again ends it at once." );
+}
+
+// Window of console, wherever output of process goes
+bool sTellUser( const std::string& text )
+{
+    std::ofstream window( "CONOUT$" );
+    window << text << std::endl;
+    return window.good();
+}
+
+// Level of log on screen alone, file goes on; returns previous one
+spdlog::level::level_enum sSetScreenLogLevel( const spdlog::level::level_enum level )
+{
+    auto before = level;
+    for ( const auto& sink : MR::Logger::instance().getSpdLogger()->sinks() )
+        if ( const auto screen = std::dynamic_pointer_cast<spdlog::sinks::stdout_color_sink_mt>( sink ) )
+        {
+            before = screen->level();
+            screen->set_level( level );
+        }
+    return before;
+}
+
+// Virtual code of key pressed since last call, whatever keyboard layout is; 0 - none
+WORD sPressedKey()
+{
+    const HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
+    DWORD count = 0;
+    while ( GetNumberOfConsoleInputEvents( input, &count ) && count > 0 )
+    {
+        INPUT_RECORD record{};
+        if ( !ReadConsoleInputW( input, &record, 1, &count ) || count == 0 )
+            return 0;
+        const auto& key = record.Event.KeyEvent;
+        // Ctrl alone has no character
+        if ( record.EventType == KEY_EVENT && key.bKeyDown && key.uChar.UnicodeChar != 0 )
+            return key.wVirtualKeyCode;
+    }
+    return 0;
+}
+
+// Run goes on while user thinks. Called till end of run: loop ended with its question could miss one asked meanwhile
+bool sTakeAnswer()
+{
+    auto& ctrlC = sCtrlC();
+    const std::lock_guard lock( ctrlC.mutex );
+    if ( ctrlC.state != CtrlState::Asked )
+        return true;
+    const WORD key = sPressedKey();
+    if ( key == 0 && std::chrono::steady_clock::now() - ctrlC.askedAt < cAnswerTimeout )
+        return true;
+    if ( key == 'K' )
+        sEndProcess();
+    sSetScreenLogLevel( ctrlC.screenLevel );
+    if ( key == 'F' )
+    {
+        sStopAfterCase( ctrlC );
+        return true;
+    }
+    ctrlC.state = CtrlState::None;
+    sTellUser( key == 0 ? "No answer, the run goes on." : "The run goes on." );
+    return true;
+}
+
+// False - no keyboard or window to ask in: run of service, script or CI
+bool sAskUser( const ConsoleTask::CaseInWork& at )
+{
+    const HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
+    DWORD mode = 0;
+    if ( !GetConsoleMode( input, &mode ) )
+        return false;
+    FlushConsoleInputBuffer( input );
+    return sTellUser(
+        fmt::format(
+            "\nCtrl+C: {} of {} cases done, working on case {}.\n"
+            "  [F] finish this case, save it and stop\n"
+            "  [K] kill the run now: a case of the CMS stays locked, no report\n"
+            "  any other key: go on",
+            at.done, at.total, at.name ) );
+}
+
+BOOL WINAPI sOnCtrlEvent( const DWORD event )
+{
+    // logoff of any user is told to services too, and run under one goes on
+    if ( event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT && event != CTRL_CLOSE_EVENT )
+        return FALSE;
+    auto& ctrlC = sCtrlC();
+    const std::lock_guard lock( ctrlC.mutex );
+    const auto now = std::chrono::steady_clock::now();
+    const bool again = ctrlC.state != CtrlState::None;
+    const bool repeated = again && now - ctrlC.pressedAt < cCtrlRepeat;
+    ctrlC.pressedAt = now;
+    if ( repeated && event != CTRL_CLOSE_EVENT )
+        return TRUE;
+    const auto at = ConsoleTask::caseInWork();
+    // system waits few seconds for window being closed; without case in work there is nothing to finish
+    if ( again || !at || event == CTRL_CLOSE_EVENT )
+        sEndProcess();
+    ctrlC.askedAt = now;
+    ctrlC.screenLevel = sSetScreenLogLevel( spdlog::level::level_enum::off );
+    if ( at && sAskUser( *at ) )
+    {
+        ctrlC.state = CtrlState::Asked;
+        ctrlC.keys.start( sTakeAnswer, cKeysPollPeriodMs );
+        return TRUE;
+    }
+    sSetScreenLogLevel( ctrlC.screenLevel );
+    sStopAfterCase( ctrlC );
+    return TRUE;
+}
+
+// Run that ended under question said how into file of log alone
+void sTellEndUnderQuestion( const ConsoleTask::ExitCode code )
+{
+    auto& ctrlC = sCtrlC();
+    ctrlC.keys.stop();
+    const std::lock_guard lock( ctrlC.mutex );
+    if ( ctrlC.state == CtrlState::Asked )
+        sTellUser( fmt::format( "The run has ended, exit code {}.", static_cast<int>( code ) ) );
+}
+#endif
+
 void sSetupConsoleEnvironment(
     int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel,
     const Json::Value& taskConfig )
@@ -282,6 +456,7 @@ int main( int argc, char** argv )
 {
     Utils::System::setupInitialLocale();
 #ifdef _WIN32
+    SetConsoleCtrlHandler( sOnCtrlEvent, TRUE );
     // paths are taken as UTF-8 (PathUtils::stringToPath), as the application takes them
     auto utf8Arguments = sUtf8Arguments();
     std::vector<char*> utf8Argv;
@@ -341,5 +516,9 @@ int main( int argc, char** argv )
     // loop of main thread before anything is posted to it: setup starts services that do
     ConsoleTask::Loop loop;
     sSetupConsoleEnvironment( argc, argv, host.configDir, host.logLevel, ConsoleTask::runConfig() );
-    return static_cast<int>( SmileInspectorConsole::runScenario( std::move( runArgs.request ), loop ) );
+    const auto code = SmileInspectorConsole::runScenario( std::move( runArgs.request ), loop );
+#ifdef _WIN32
+    sTellEndUnderQuestion( code );
+#endif
+    return static_cast<int>( code );
 }

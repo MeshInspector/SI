@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -350,6 +351,82 @@ def test_failed_scan_url_is_named_without_query(run_exe, tmp_path, file_name, er
     check.is_in(error, report.get("error", ""))
     check.is_in(address, report.get("error", ""))
     check.is_not_in("only-for-caller", json.dumps(report))
+
+
+def start_console(exe, folder: Path, task: dict) -> subprocess.Popen:
+    """A run Ctrl+Break may be sent to; no keyboard, so it asks nothing."""
+    task_file = folder / "task.json"
+    task_file.write_text(json.dumps(task), encoding="utf-8")
+    return subprocess.Popen(
+        [str(exe), "--task", str(task_file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the console event of Windows")
+@pytest.mark.timeout(120)
+def test_second_ctrl_break_ends_console_at_once(si_cli_exe_path, tmp_path):
+    # the download never ends: the first event waits for the case, the second must not wait for the busy worker
+    asked, release = threading.Event(), threading.Event()
+
+    class SilentHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.set()
+            release.wait(100)
+
+        def log_message(self, *args):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), SilentHandler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        process = start_console(si_cli_exe_path, tmp_path, {
+            "scenario": "new", "no_sign_in": True, "output_directory": "output", "output_status": "report.json",
+            "scan_upper": f"http://127.0.0.1:{server.server_port}/upper.stl", **NEW_CASE_NAMES})
+        try:
+            assert asked.wait(60), "the scan was not asked for"
+            # held down: it repeats itself, and that is not the second one
+            for _ in range(8):
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+                time.sleep(0.25)
+            time.sleep(1.5)
+            check.is_none(process.poll(), "the case in work is not waited for")
+            process.send_signal(signal.CTRL_BREAK_EVENT)
+            check.not_equal(process.wait(10), SUCCESS)
+        finally:
+            process.kill()
+            release.set()
+            server.shutdown()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the console event of Windows")
+@pytest.mark.timeout(300)
+def test_ctrl_break_stops_batch_after_case(si_cli_exe_path, tmp_path):
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    names = [f"case{number:02}" for number in range(20)]
+    for name in names:
+        shutil.copy(Path(__file__).parent / "cases" / "4_Matched.zip", cases / f"{name}.zip")
+    report_file = tmp_path / "report.json"
+    process = start_console(si_cli_exe_path, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "cases_root": str(cases), "output_directory": "output",
+        "output_status": "report.json"})
+    try:
+        # written after each case
+        deadline = time.time() + 100
+        while not report_file.exists() and time.time() < deadline:
+            time.sleep(0.02)
+        assert report_file.exists(), "no case was done"
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+        assert process.wait(60) == FAILURE
+    finally:
+        process.kill()
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    results = report.get("case_results", [])
+    check.is_in(f"stopped on request: {len(results)} of {len(names)} cases done", report.get("error", ""))
+    check.less(len(results), len(names))
+    # every case begun is whole, none is begun after
+    check.equal([(result["case"], result["status"]) for result in results],
+                [(name, "ok") for name in names[:len(results)]])
+    check.equal(sorted(path.stem for path in (tmp_path / "output").glob("*.zip")), names[:len(results)])
 
 
 NEW_CASE_NAMES = {"caseName": "x", "patientFirstName": "a", "patientLastName": "b"}

@@ -261,6 +261,8 @@ struct CaseTally
     std::string firstFailed;
     // reason of failed one, without name
     std::string failedReason;
+    // left by stopAfterCase
+    size_t notStarted = 0;
 };
 
 /// What run comes to when it skipped every case
@@ -270,7 +272,8 @@ enum class AllSkipped
     Succeeds
 };
 
-/// Result of run over cases, one rule for every scenario: any failed case fails it, only case with its own error
+/// Result of run over cases, one rule for every scenario: any failed case fails it, only case with its own error, and
+/// so does any case not started
 DATAMODELUTILS_API MR::Expected<void> resultOfCases(
     const CaseTally& tally, const AllSkipped allSkipped = AllSkipped::Fails );
 
@@ -284,6 +287,20 @@ using CaseWork = std::function<void(
 /// once all are done
 DATAMODELUTILS_API void runOverCases(
     ConsoleScenarioContext& ctx, CaseWork work, std::function<void( const CaseTally& )> onEnd );
+
+/// Where runOverCases is
+struct CaseInWork
+{
+    std::string name;
+    size_t done = 0;
+    size_t total = 0;
+};
+
+/// From any thread; empty while no case is in work: before first one and after last
+DATAMODELUTILS_API std::optional<CaseInWork> caseInWork();
+
+/// From any thread: case in work is finished as usual, no other is started, and run fails if any is left
+DATAMODELUTILS_API void stopAfterCase();
 
 /// Whether open case can be worked on, asked before anything is written to CMS
 using CaseCheck = std::function<MR::Expected<void>()>;

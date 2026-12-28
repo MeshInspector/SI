@@ -62,6 +62,19 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
 Exit codes: 0 success, 1 failure, 2 wrong arguments, 3 authorization failed, 4 not completed (crash or abnormal
 exit).
 
+Ctrl+C on Windows (`sOnCtrlEvent` of the console; Ctrl+Break is the same):
+
+- A case is in work: the console asks, and the run goes on meanwhile; the log on the screen is silent till the
+  answer, for 30 s at most, the log file is whole. `F` - `stopAfterCase()`: the case is finished,
+  stored and unlocked, no other is started, and the run ends with code 1 and a report that says how many are done; with
+  no case left it ends as usual. `K` or a second Ctrl+C ends the process at once. Any other key: the run goes on.
+- No keyboard to answer from (a service, a script, CI): the first one is `F`, the second is `K`.
+- No case in work, or the window of the console is closed: the process ends at once.
+
+Ended at once it is as a crash: code 0xC000013A, no report, the case in work stays locked in the CMS. That takes
+`TerminateProcess`: the default handler hangs in the destructors that wait for background tasks. On Linux Ctrl+C always
+ends the process at once.
+
 ## Hosts
 
 | | `SmileInspectorApp` | `SmileInspectorConsole` |

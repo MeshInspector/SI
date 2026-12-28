@@ -7,15 +7,31 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <utility>
 
 namespace
 {
 
+// What other threads ask of loop over cases and tell it
+struct LoopState
+{
+    std::mutex mutex;
+    std::optional<ConsoleTask::CaseInWork> inWork;
+    bool stopAsked = false;
+};
+
 std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>>& sRegistry()
 {
     static std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>> instance;
     return instance;
+}
+
+LoopState& sLoopState()
+{
+    static LoopState state;
+    return state;
 }
 
 // Cases of run one by one; holds itself through callbacks of context till last case is done
@@ -31,8 +47,11 @@ public:
     void next()
     {
         const auto& cases = ctx_.params().cases;
-        if ( next_ >= cases.size() )
+        if ( !take_() )
+        {
+            tally_.notStarted = cases.size() - next_;
             return onEnd_( tally_ );
+        }
         source_ = cases[next_++];
         Logs::info( "Console run: ({}/{}) {}", next_, cases.size(), source_.name() );
         ctx_.openCase(
@@ -40,6 +59,19 @@ public:
             { self->onOpened_( opened ); } );
     }
 private:
+    // Whether there is next case to work on
+    bool take_()
+    {
+        const auto& cases = ctx_.params().cases;
+        auto& state = sLoopState();
+        const std::lock_guard lock( state.mutex );
+        state.inWork.reset();
+        if ( next_ >= cases.size() || state.stopAsked )
+            return false;
+        state.inWork = { .name = cases[next_].name(), .done = next_, .total = cases.size() };
+        return true;
+    }
+
     void onOpened_( const MR::Expected<ConsoleTask::CaseOpening>& opened )
     {
         if ( opened && !opened->skipped.empty() )
@@ -202,6 +234,12 @@ std::string CaseSource::name() const
 MR::Expected<void> resultOfCases( const CaseTally& tally, const AllSkipped allSkipped )
 {
     const size_t total = tally.ok + tally.skipped + tally.failed;
+    if ( tally.notStarted > 0 )
+        return MR::unexpected(
+            fmt::format(
+                "stopped on request: {} of {} cases done, {} not started", total, total + tally.notStarted,
+                tally.notStarted ) +
+            ( tally.failed > 0 ? fmt::format( "; {} failed: {}", tally.failed, tally.firstFailed ) : "" ) );
     if ( total == 0 )
         return MR::unexpected( std::string( "no case to work on" ) );
     if ( tally.failed > 0 )
@@ -215,7 +253,26 @@ MR::Expected<void> resultOfCases( const CaseTally& tally, const AllSkipped allSk
 
 void runOverCases( ConsoleScenarioContext& ctx, CaseWork work, std::function<void( const CaseTally& )> onEnd )
 {
+    {
+        auto& state = sLoopState();
+        const std::lock_guard lock( state.mutex );
+        state.stopAsked = false;
+    }
     std::make_shared<CaseLoop>( ctx, std::move( work ), std::move( onEnd ) )->next();
+}
+
+std::optional<CaseInWork> caseInWork()
+{
+    auto& state = sLoopState();
+    const std::lock_guard lock( state.mutex );
+    return state.inWork;
+}
+
+void stopAfterCase()
+{
+    auto& state = sLoopState();
+    const std::lock_guard lock( state.mutex );
+    state.stopAsked = true;
 }
 
 void workOnCases(
