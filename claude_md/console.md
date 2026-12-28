@@ -91,7 +91,7 @@ ends the process at once.
 |---|---|---|
 | main thread | loop of the hidden window (real GL context) | `ConsoleTask::Loop`: a queue drained while the console waits for its work |
 | who installs its loop | `ViewerSetup`, through `AppUtils::ViewerSetupBase` | `ConsoleTask::Loop`, made in `main` |
-| configuration files | those of the application | `GeneralConfig.json`, then `SmileInspectorConsoleConfig.json` over it (`--config-dir`) |
+| configuration files | those of the application | `GeneralConfig.json`, then `SmileInspectorConsoleConfig.json` over it |
 | `beforeWorkflow` | 2 s for window, DPI and ribbon to settle | none |
 | `exit` | ends the process with the code | nothing: the loop ends on `runExitCode()` |
 | sign-in | the application signs in with the session of the arguments (`setStartupSession`), then `whenAccountReady` | `startSignInWithConfiguration`, then `whenAccountReady` |
@@ -105,6 +105,21 @@ every scenario, service and workflow step reaches it through `Threading::MainThr
 
 `SmileInspectorConsoleConfig.json` holds only what differs in the console. A key both applications share, such as the
 clean-up of new scans (`technical.personal.InitialScansCleanUp`), stays in `GeneralConfig.json` alone.
+
+## The configuration of a run
+
+Layers, each over the ones above it:
+
+| layer | set by |
+|---|---|
+| files of the application, taken from beside the executable whatever the current folder | the build |
+| files of the account from the configuration service; not with `no_sign_in` | the account |
+| `-config.file <file>`, one or several | the command line |
+| `config` of the task; then `config` of its `metadata`, which takes only `technical.GlobalOcclusalDirection` | the task |
+| `-config.<key> <value>` | the command line |
+
+A flag beside `--task` replaces its own key only and wins over it: `--log-level` over `log_level`, `--no-sign-in` over
+`"no_sign_in": false`.
 
 ## With an account and without (`no_sign_in`)
 

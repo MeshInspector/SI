@@ -366,6 +366,40 @@ def stats_task(**overrides) -> dict:
 
 
 @pytest.mark.timeout(180)
+@pytest.mark.parametrize("key, flag, logs_steps", [
+    (None, None, False), ("info", None, True), (None, "info", True), ("info", "error", False), ("error", "info", True),
+])
+def test_log_level_flag_wins_over_task(si_cli_exe_path, tmp_path, key, flag, logs_steps):
+    task = stats_task(**({"log_level": key} if key else {}))
+    process, report = run_task(si_cli_exe_path, tmp_path, task, ["--log-level", flag] if flag else [])
+    assert process.returncode == SUCCESS, output_text(process)
+    # MeshLib logs a few lines before the level is set
+    check.equal("Console run: scenario" in output_text(process), logs_steps)
+    check.is_not_in("unknown_fields", report)
+
+
+@pytest.mark.timeout(180)
+def test_no_sign_in_flag_wins_over_task(run_exe, tmp_path):
+    # a case of the CMS is refused before anything signs in
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "reset", "no_sign_in": False, "case_id": "1", "output_directory": "output",
+        "output_status": "report.json"}, ["--no-sign-in"])
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    check.is_in("signs in nowhere", report["error"])
+
+
+@pytest.mark.timeout(180)
+def test_folder_of_configs_is_not_taken(si_cli_exe_path, tmp_path):
+    # configs are those beside the executable, wherever it is started from
+    process, report = run_task(si_cli_exe_path, tmp_path, stats_task(config_dir="missing"))
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("unknown_fields"), {"task": ["config_dir"]})
+    process = run_args(si_cli_exe_path, ["--task", tmp_path / "task.json", "--config-dir", tmp_path])
+    check.equal(process.returncode, WRONG_ARGUMENTS)
+    check.is_in("Unknown argument: --config-dir", output_text(process))
+
+
+@pytest.mark.timeout(180)
 @pytest.mark.parametrize("output_status", ["in_the_way/report.json", "folder", "task.json"],
                          ids=["file-for-folder", "folder-for-file", "task-itself"])
 def test_report_that_cannot_be_written_is_refused(run_exe, tmp_path, output_status):

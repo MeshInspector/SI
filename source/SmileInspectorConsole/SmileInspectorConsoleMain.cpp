@@ -20,10 +20,10 @@
 #endif
 
 #include <chrono>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -194,12 +194,9 @@ Cases: --case <path/to/case.zip>, --cases-root <dir> (its *.zip), --case-id <cms
 Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a run whose result
 goes to the CMS always locks its case, and a lock the run took is given back when it ends.
 
-Optional: --config-dir <dir>  - directory containing GeneralConfig.json and SmileInspectorConsoleConfig.json
-(default: current working directory). Run from the build output folder (bin) where configs are copied.
-
 Every mode is a scenario: -<mode> is --run <mode>, and a mode takes only its own options.
 Any mode from a task instead of flags, as the application's --run takes one:
-  SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>] [--config-dir <dir>]
+  SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>]
   "scenario": new | open | reset | save | collisions | alveolar-stats | export-cases | import-cases names the mode; every option
   is a key of the same name in snake_case ("export_folder", "no_meshes", "log_level", ...), but --case-name, which is
   "caseName" as in the CMS; a switch is true or false. Relative paths are taken from the folder of the task. "config"
@@ -368,15 +365,9 @@ void sTellEndUnderQuestion( const ConsoleTask::ExitCode code )
 #endif
 
 void sSetupConsoleEnvironment(
-    int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel,
-    const Json::Value& taskConfig )
+    const int argc, char** const argv, const spdlog::level::level_enum logLevel, const Json::Value& taskConfig )
 {
     std::vector<std::string> configFiles = { "GeneralConfig.json", "SmileInspectorConsoleConfig.json" };
-    if ( !configDir.empty() )
-    {
-        for ( auto& f : configFiles )
-            f = ( configDir / f ).string();
-    }
     AppConfig::Files::setConfig( std::move( configFiles ) );
     // the same -config.<path> <json> overrides the applications take, applied on top of the files just named
     AppConfig::Files::setConfigFromCommandLine( argc, argv, taskConfig );
@@ -397,9 +388,7 @@ void sSetupConsoleEnvironment(
 // Flags of console itself, beside any scenario; keys of the same name in task
 struct HostArgs
 {
-    std::filesystem::path configDir;
-    // quiet by default: a batch over eighty cases should not spew, and a hard case is debugged with --log-level
-    spdlog::level::level_enum logLevel = spdlog::level::level_enum::warn;
+    std::optional<spdlog::level::level_enum> logLevel;
 };
 
 std::string sSetLogLevel( HostArgs& args, const std::string& level )
@@ -423,9 +412,6 @@ const std::vector<ConsoleTask::Option<HostArgs>>& sHostOptions()
 {
     static const std::vector<ConsoleTask::Option<HostArgs>> options = {
         { .flag = "--log-level", .key = "log_level", .text = sSetLogLevel },
-        { .flag = "--config-dir",
-          .key = "config_dir",
-          .path = []( HostArgs& a, const std::filesystem::path& v ) { a.configDir = v; } },
     };
     return options;
 }
@@ -473,7 +459,6 @@ int main( int argc, char** argv )
     ConsoleTask::RunArgs runArgs;
     ConsoleTask::findRunScenario( argc, argv, runArgs );
     HostArgs host;
-    bool hostFlagGiven = false;
     for ( int i = 1; i < argc; ++i )
     {
         const std::string a = argv[i];
@@ -498,24 +483,25 @@ int main( int argc, char** argv )
             return sUsageError( option.error() );
         if ( !*option )
             return sUsageError( "Unknown argument: " + a );
-        hostFlagGiven = true;
     }
     if ( !ConsoleTask::isRunAsked( runArgs ) )
         return sUsageError( "no mode given" );
     // flag of console beside task wins over its key
-    const auto readHostTask = [&host, hostFlagGiven]( ConsoleTask::Reader& task, std::vector<std::string>& known )
+    const auto readHostTask = [&host]( ConsoleTask::Reader& task, std::vector<std::string>& known )
     {
-        HostArgs fromTask = host;
+        HostArgs fromTask;
         ConsoleTask::readOptions( task, sHostOptions(), fromTask, known );
-        if ( !hostFlagGiven )
-            host = fromTask;
+        if ( !host.logLevel )
+            host.logLevel = fromTask.logLevel;
     };
     if ( const auto finished = ConsoleTask::finishRunArgs( runArgs, readHostTask ); !finished )
         return sUsageError( finished.error() );
 
     // loop of main thread before anything is posted to it: setup starts services that do
     ConsoleTask::Loop loop;
-    sSetupConsoleEnvironment( argc, argv, host.configDir, host.logLevel, ConsoleTask::runConfig() );
+    // quiet by default: a batch over eighty cases should not spew
+    sSetupConsoleEnvironment(
+        argc, argv, host.logLevel.value_or( spdlog::level::level_enum::warn ), ConsoleTask::runConfig() );
     const auto code = SmileInspectorConsole::runScenario( std::move( runArgs.request ), loop );
 #ifdef _WIN32
     sTellEndUnderQuestion( code );

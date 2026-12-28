@@ -322,7 +322,10 @@ MR::Expected<void> sLoadTask(
     // unknown scenario is refused by checkRunRequest
     ConsoleTask::IConsoleScenario* const scenario = ConsoleTask::findConsoleScenario( req.scenario );
     std::vector<std::string> known = { "scenario", "config", "output_status", ConsoleTask::NO_SIGN_IN_KEY };
-    task.flag( ConsoleTask::NO_SIGN_IN_KEY, req.noSignIn );
+    // flag beside task wins over its key
+    bool noSignIn = false;
+    task.flag( ConsoleTask::NO_SIGN_IN_KEY, noSignIn );
+    req.noSignIn = req.noSignIn || noSignIn;
     ConsoleTask::readOptions( task, sCaseOptions(), req, known );
     sLoadScans( task, req, known );
     sLoadCaseName( task, req, known );

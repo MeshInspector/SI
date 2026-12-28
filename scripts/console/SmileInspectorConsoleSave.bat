@@ -24,6 +24,5 @@ SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder
 REM Full options example (uncomment):
 REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --export-in-final
 REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --no-bases --no-xfs
-REM SmileInspectorConsole.exe -save --no-sign-in --case "%CASE_ZIP%" --export-folder "%EXPORT_FOLDER%" --config-dir "%~dp0.."
 
 pause
