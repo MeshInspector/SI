@@ -67,7 +67,6 @@ inline constexpr char cCheckboxStyle[] = "Checkbox";
 inline constexpr char cCheckboxCheckedStyle[] = "CheckboxChecked";
 inline constexpr char cCheckboxDisabledStyle[] = "CheckboxDisabled";
 inline constexpr char cCheckboxCheckedDisabledStyle[] = "CheckboxCheckedDisabled";
-inline constexpr char cCheckboxGrayCaptionStyle[] = "CheckboxGrayCaption";
 // ticked radio button differs: colour is on dot, not on circle around it
 inline constexpr char cRadioButtonCheckedStyle[] = "RadioButtonChecked";
 inline constexpr char cRadioButtonCheckedDisabledStyle[] = "RadioButtonCheckedDisabled";
