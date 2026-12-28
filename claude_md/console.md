@@ -105,6 +105,7 @@ run lives in the context:
 - `afterHostSettles`: wait for the host before drawing or running steps;
 - `runFastForwardUntil`: workflow steps, after the libraries they need;
 - `prepareCase`, `createCaseInCms`, `storeResult`: the case in the CMS and the result of a run;
+- `uploadFiles`: files a scenario made of the case, into a folder of its case of the CMS, with `upload_result`;
 - `report()`: fields of the report; `succeed`, `fail` and `failOnHungWork` end the run through `finish_`.
 
 ## Input, action, output
@@ -120,6 +121,7 @@ the keys over them into `params().settings` before sign-in.
 |---|---|---|
 | `open` | - | status of the cases taken: `Any`, `New`, `InProgress`, `Done` |
 | `storesCase` | - | the result is the case itself; the keys of output are read |
+| `uploadsFiles` | - | the result is files made of a case; `upload_result` is read and puts them into its case of the CMS |
 | `runsWorkflow` | - | steps of the workflow: the record is made before them, of type ModelPreparation; `stop_after` |
 | `createCmsCase` | `create_cms_case` | a case not in the CMS is created there |
 | `uploadResult` | `upload_result` | the result is saved to the CMS |
@@ -138,7 +140,8 @@ What each scenario sets, the rest being off:
 | `reset` | back to the scans | `storesCase` |
 | `fast-forward` | steps of the workflow up to `stop_after` | `storesCase`, `runsWorkflow`, `lockCases`, `caseStatus = DONE` |
 | `matching-service` | the same steps, up to MatchTeeth | those of `fast-forward`, `createCmsCase`, `uploadResult`; the folder is not filled when the result goes to the CMS |
-| `save`, `collisions`, `alveolar-stats`, `screenshots` | write files of their own | none |
+| `screenshots` | shots into a folder, with `upload_result` into the case | `uploadsFiles` |
+| `save`, `collisions`, `alveolar-stats` | write files of their own | none |
 
 A new scenario is its settings and its action: opening, the loop over cases, storing and the report are common.
 
@@ -188,9 +191,9 @@ of them, the scenario does not know which. Scans beside `case_id` are files of t
      NEW            -> lock if asked, case made of the scans of the CMS (or of scan_upper / scan_lower);
                        opening writes nothing to the CMS; before steps of the workflow it gets the type
                        ModelPreparation and, with upload_result, is set IN_PROGRESS
-  -> main thread: the lock the run took becomes heldLock_; for a run that writes to the CMS or runs the workflow
-     a lock the account already held counts as the run's too, so it is given back at the end, a case that did not
-     open included
+  -> main thread: the lock the run took becomes heldLock_ and is given back; one the account already held stays,
+     but for a run of the workflow, which takes over the lock a run that died has left: it is given back at the
+     end, a case that did not open included
 ```
 
 ## The scenario
@@ -201,6 +204,19 @@ of them, the scenario does not know which. Scans beside `case_id` are files of t
   output of their own over all cases, use it directly. The next case is posted, so the stack does not grow; the tally is
   `CaseTally`. With several cases the report gets `cases { ok, skipped, failed }` and `case_results`, for each case its
   name, status, the reason or the error; the report is written after each case.
+- `screenshots` with `upload_result` puts the shots of each case into its case of the CMS where the window puts them: the
+  folder `FolderName` of `PreviewScreenshots`, the same names. The case has to be there (`case_id`, `case_ids`) and is
+  locked; the shots change neither its case file nor its status, a NEW case stays NEW (opening under the lock saves the
+  merge of the revisions of other people, as always). `output_directory` is not needed then, given it
+  gets the shots too. The visibility is the scenario's own - teeth and gingiva, scans only where there are no teeth -
+  while the window shoots the scene as it is. A set of shots not taken whole is not uploaded; it, or an upload that
+  failed, is an error of that case.
+- The settings of the shots, with or without `upload_result`, are those of a save that closes the case
+  (`PreviewScreenshots::optionsFromConfig`): `PreviewScreenshots`, or `PreviewScreenshotsOnSave` where only that one is
+  enabled. With both disabled it is `PreviewScreenshots`: the run asked for the shots.
+- `resultOfCases` is the result of a run over cases, one rule for every scenario: any failed case fails the run, the
+  only one with its own error. A run with no case at all fails, a `cases_root` without a `.zip` included. A run that
+  skipped every case fails too, but for `import-cases`, `alveolar-stats` and `save` of several cases.
 - Workflow: `runFastForwardUntil( stopAfter )`, waiting for libraries, then `afterHostSettles` and `Workflow::runSteps`.
 
 ## Result, status and the end

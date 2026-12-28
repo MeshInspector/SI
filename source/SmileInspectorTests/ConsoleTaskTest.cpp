@@ -26,8 +26,10 @@
 namespace
 {
 
-// scenario that only reads cases, one that stores them, one that makes them of scans, workflow
+// scenario that only reads cases, one whose files may go to CMS, one that stores cases, one that makes them of scans,
+// workflow
 const ConsoleTask::RunSettings cReads{};
+const ConsoleTask::RunSettings cUploads{ .uploadsFiles = true };
 const ConsoleTask::RunSettings cStores{ .storesCase = true };
 const ConsoleTask::RunSettings cTakesNew{ .open = ConsoleTask::OpenStatus::New, .storesCase = true };
 const ConsoleTask::RunSettings cWorkflow{
@@ -153,16 +155,23 @@ std::string sCheckError( ConsoleTask::RunRequest& request )
     return checked ? std::string{} : checked.error();
 }
 
-// request read from task of test-reads with @p keys, or its error
-MR::Expected<ConsoleTask::RunRequest> sReadScansTask( const std::filesystem::path& folder, const std::string& keys )
+// request read from task with @p keys over @p request of its scenario, or its error
+MR::Expected<ConsoleTask::RunRequest> sReadTask(
+    const std::filesystem::path& folder, const ConsoleTask::RunRequest& request, const std::string& keys )
 {
     ConsoleTask::RunArgs args;
-    args.request = sCasesRequest( "test-reads", cReads );
+    args.request = request;
     args.taskPath = folder / "task.json";
     std::ofstream( args.taskPath ) << "{ " << keys << " }";
     if ( const auto read = ConsoleTask::finishRunArgs( args, {} ); !read )
         return MR::unexpected( read.error() );
     return args.request;
+}
+
+// request read from task of test-reads
+MR::Expected<ConsoleTask::RunRequest> sReadScansTask( const std::filesystem::path& folder, const std::string& keys )
+{
+    return sReadTask( folder, sCasesRequest( "test-reads", cReads ), keys );
 }
 
 // Context without case: opening answers what @p answers say for name of case, storing succeeds
@@ -197,6 +206,13 @@ public:
     void storeResult( std::function<void( MR::Expected<void> )> onDone ) override
     {
         steps.push_back( "store" );
+        onDone( {} );
+    }
+
+    void uploadFiles(
+        const std::vector<std::filesystem::path>&, const std::filesystem::path&,
+        std::function<void( MR::Expected<void> )> onDone ) override
+    {
         onDone( {} );
     }
 
@@ -686,6 +702,52 @@ TEST( SmileInspectorTests_ConsoleTask, ResultInCmsAlwaysLocks )
     EXPECT_FALSE( request.params.settings.lockCases );
 }
 
+TEST( SmileInspectorTests_ConsoleTask, FilesOfCaseGoToItsCaseInCms )
+{
+    const auto uploads = sCasesRequest( "test-uploads", cUploads );
+    auto request = uploads;
+    request.caseIds = { "7", "8" };
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_FALSE( request.params.settings.uploadResult );
+    EXPECT_FALSE( request.params.settings.lockCases );
+    request.uploadResult = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_TRUE( request.params.settings.uploadResult );
+    EXPECT_TRUE( request.params.settings.lockCases );
+    request.lockCase = false;
+    EXPECT_EQ(
+        sCheckError( request ),
+        "test-uploads: result goes to CMS, its case is always locked: lock_case cannot be false." );
+
+    // files have no case there
+    const std::string refused = "test-uploads: result goes to CMS, which needs a case there: give case_id or case_ids.";
+    request = uploads;
+    request.uploadResult = true;
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.scans = {};
+    request.casePath = "a.zip";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.caseId.clear();
+    request.noSignIn = true;
+    EXPECT_EQ( sCheckError( request ), "--no-sign-in signs in nowhere: result cannot go to the CMS." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, UploadResultIsReadWhereFilesMayGoToCms )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::string keys = R"("case_id": "7", "upload_result": true)";
+    const auto uploads = sReadTask( folder, sCasesRequest( "test-uploads", cUploads ), keys );
+    ASSERT_TRUE( uploads ) << uploads.error();
+    EXPECT_TRUE( uploads->params.settings.uploadResult );
+    // others name it among unknown keys
+    const auto reads = sReadTask( folder, sCasesRequest( "test-reads", cReads ), keys );
+    ASSERT_TRUE( reads ) << reads.error();
+    EXPECT_FALSE( reads->params.settings.uploadResult );
+}
+
 TEST( SmileInspectorTests_ConsoleTask, CaseSourceIsNamedByFileOrId )
 {
     EXPECT_EQ( ( ConsoleTask::CaseSource{ .file = "dir/4_Matched.zip" } ).name(), "4_Matched" );
@@ -910,6 +972,29 @@ TEST( SmileInspectorTests_ConsoleTask, ReportIsWrittenAfterEachCase )
     ASSERT_TRUE( report.has_value() ) << report.error();
     EXPECT_EQ( ( *report )["error"].asString(), "interrupted after 2" );
     EXPECT_EQ( ( *report )["case_results"].size(), 2u );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, RunOverCasesFailsWithAnyOfThem )
+{
+    const auto errorOf = []( const ConsoleTask::CaseTally& tally, const ConsoleTask::AllSkipped allSkipped )
+    {
+        const auto result = ConsoleTask::resultOfCases( tally, allSkipped );
+        return result ? std::string{} : result.error();
+    };
+    for ( const auto allSkipped : { ConsoleTask::AllSkipped::Fails, ConsoleTask::AllSkipped::Succeeds } )
+    {
+        EXPECT_EQ( errorOf( { .ok = 2, .skipped = 1, .firstSkipped = "a: locked" }, allSkipped ), "" );
+        EXPECT_EQ(
+            errorOf( { .ok = 2, .failed = 1, .firstFailed = "b: broken", .failedReason = "broken" }, allSkipped ),
+            "1 of 3 cases failed: b: broken" );
+        // only case: told without its name
+        EXPECT_EQ(
+            errorOf( { .failed = 1, .firstFailed = "b: broken", .failedReason = "broken" }, allSkipped ), "broken" );
+        EXPECT_EQ( errorOf( {}, allSkipped ), "no case to work on" );
+    }
+    const ConsoleTask::CaseTally skipped{ .skipped = 2, .firstSkipped = "a: locked" };
+    EXPECT_EQ( errorOf( skipped, ConsoleTask::AllSkipped::Fails ), "no case to work on: a: locked" );
+    EXPECT_EQ( errorOf( skipped, ConsoleTask::AllSkipped::Succeeds ), "" );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, OnlyCaseFailsWithItsOwnError )

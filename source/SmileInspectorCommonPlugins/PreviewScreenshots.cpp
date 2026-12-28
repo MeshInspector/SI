@@ -61,6 +61,18 @@ const PreviewScreenshotsParams* paramsForThisSave( const bool beforeClose )
     return nullptr;
 }
 
+// Asked for by caller, not by save: disabled settings do not turn shots off
+const PreviewScreenshotsParams& paramsForCapture()
+{
+    const auto* const prm = paramsForThisSave( true );
+    return prm ? *prm : params();
+}
+
+std::filesystem::path folderInCase( const PreviewScreenshotsParams& prm )
+{
+    return PathUtils::stringToPath( prm.folderName );
+}
+
 DataModel::StageID stageIdFor( Stage s )
 {
     auto& ctrl = DataModel::StageController::instance();
@@ -162,7 +174,7 @@ std::optional<std::filesystem::path> prepareScreenshotsFolder(
     const std::filesystem::path& outputFolder, const PreviewScreenshotsParams& prm )
 {
     // FolderName may be empty -> write directly into the case root (no subfolder).
-    const auto subFolderName = std::filesystem::path( prm.folderName );
+    const auto subFolderName = folderInCase( prm );
     if ( subFolderName.empty() )
         return outputFolder;
 
@@ -231,7 +243,7 @@ std::filesystem::path captureOneShot(
 void captureForSetup(
     const std::shared_ptr<DataModel::JawPair>& jp, const std::filesystem::path& folder, const std::string& caseId,
     const std::vector<Stage>& stages, const std::vector<CameraUtils::Projection>& projections, ImageFormat fmt,
-    bool useSetupName, MR::Viewer& viewer, std::vector<std::filesystem::path>& result )
+    bool useSetupName, MR::Viewer& viewer, CaptureResult& result )
 {
     const auto setupId = setupIdForFilename( *jp, useSetupName );
     for ( const auto stage : stages )
@@ -243,8 +255,10 @@ void captureForSetup(
         for ( const auto projection : projections )
         {
             const auto path = captureOneShot( folder, caseId, setupId, stageName, projection, fmt, viewer );
-            if ( !path.empty() )
-                result.push_back( path );
+            if ( path.empty() )
+                ++result.failed;
+            else
+                result.files.push_back( path );
         }
     }
 }
@@ -274,7 +288,7 @@ std::vector<std::filesystem::path> sCapture(
 
     std::vector<std::filesystem::path> result;
     MR::CommandLoop::runCommandFromGUIThread( [&result, &screenshotsFolder, &opts]()
-                                              { result = captureOnGuiThread( *screenshotsFolder, opts ); } );
+                                              { result = captureOnGuiThread( *screenshotsFolder, opts ).files; } );
 
     Logs::info( "PreviewScreenshots: wrote {} file(s).", result.size() );
     return result;
@@ -284,13 +298,17 @@ std::vector<std::filesystem::path> sCapture(
 
 CaptureOptions optionsFromConfig()
 {
-    return optionsFrom( params() );
+    return optionsFrom( paramsForCapture() );
 }
 
-std::vector<std::filesystem::path> captureOnGuiThread(
-    const std::filesystem::path& outputFolder, const CaptureOptions& opts )
+std::filesystem::path folderInCaseFromConfig()
 {
-    std::vector<std::filesystem::path> result;
+    return folderInCase( paramsForCapture() );
+}
+
+CaptureResult captureOnGuiThread( const std::filesystem::path& outputFolder, const CaptureOptions& opts )
+{
+    CaptureResult result;
 
     if ( !DataModel::isCaseOpened() )
         return result;

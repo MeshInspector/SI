@@ -75,6 +75,8 @@ struct RunSettings
     OpenStatus open = OpenStatus::Any;
     // result is case itself: it is saved where output keys say, case file without them where it is
     bool storesCase = false;
+    // result is files made of case: with upload_result they go into case of CMS they are made of
+    bool uploadsFiles = false;
     // steps of workflow run on case: its record in CMS is made before them, as cloud AI needs, of type and with names
     // of matching service
     bool runsWorkflow = false;
@@ -158,6 +160,12 @@ public:
     /// Open case saved where settings say: to CMS - created there first if need be, set its status, charged - into
     /// outputDirectory, or into its own file. Asynchronous; `onDone` runs on main thread.
     virtual void storeResult( std::function<void( MR::Expected<void> )> onDone ) = 0;
+
+    /// @p files made of open case put into @p folderInCase of its case of CMS; nothing without settings.uploadResult.
+    /// Files stay until `onDone`. Asynchronous; `onDone` runs on main thread.
+    virtual void uploadFiles(
+        const std::vector<std::filesystem::path>& files, const std::filesystem::path& folderInCase,
+        std::function<void( MR::Expected<void> )> onDone ) = 0;
 
     /// Close open case and give back lock run took on it. Asynchronous; `onDone` runs on main thread.
     virtual void closeCase( std::function<void()> onDone ) = 0;
@@ -251,7 +259,20 @@ struct CaseTally
     // reason of first one, with name of case
     std::string firstSkipped;
     std::string firstFailed;
+    // reason of failed one, without name
+    std::string failedReason;
 };
+
+/// What run comes to when it skipped every case
+enum class AllSkipped
+{
+    Fails,
+    Succeeds
+};
+
+/// Result of run over cases, one rule for every scenario: any failed case fails it, only case with its own error
+DATAMODELUTILS_API MR::Expected<void> resultOfCases(
+    const CaseTally& tally, const AllSkipped allSkipped = AllSkipped::Fails );
 
 /// Work on one case of runOverCases, on main thread: @p opened is error of opening if case did not open. Calls
 /// @p done once

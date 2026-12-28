@@ -471,15 +471,18 @@ file is meant to be read the same by every application that runs a scenario.
 - `new` takes only NEW cases: scans, and cases of the CMS that are NEW. A case of another status, and a case file, is
   skipped and told in the report; a run that skipped every case fails.
 - `lock_case` (also `--lock-case`) locks a case of the CMS while the run works and gives the lock back after, never a
-  lock somebody else held. Without the lock nothing is written to the CMS - the revisions of other people are merged
+  lock somebody else held, nor one the account itself held before - only `fast-forward` and `matching-service` give that
+  back too, as a run that died may have left it. Without the lock nothing is written to the CMS - the revisions of other people are merged
   into what the run sees (`technical.OpenCase.MergeRevisions` in `config` turns that off) and not saved. A run whose
   result goes to the CMS always locks; `fast-forward` and `matching-service` lock unless `lock_case` is `false`.
+- A run over several cases goes on past one that fails and then fails itself, exit code `1`; so does a run with no case
+  to take, a `cases_root` without a `.zip` included.
 - Where the case goes, for the scenarios whose result is the case itself - `new`, `open`, `reset`, `fast-forward`,
   `matching-service`, `export-cases`, `import-cases`: into the folder of `output_directory` (`out_dir` is read too), to the CMS with
   `upload_result`, or both. Given neither, a case file is saved in place, and a case of the CMS or of scans is refused:
   its result would go nowhere. Of two cases with one file name in one run the second is an error, not saved over the
   first. The other scenarios write files of their own: `screenshots` with no `cases_root` to put
-  them in need `output_directory`, `alveolar-stats` without a case file needs `out_file`.
+  them in need `output_directory` or `upload_result`, `alveolar-stats` without a case file needs `out_file`.
 - `stop_after` (also `--stop-after`): the workflow step the run goes up to and including - `OcclusalFacialSetup`,
   `Articulation`, `Segmentation`, `MatchTeeth`, `RealGingiva`, `FinalPos`, `Staging`, `Attachments`, … as
   `WorkflowType` names them. `Attachments` is the automatic placement of the attachment preset
@@ -549,13 +552,18 @@ failure.
 - `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required), or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.
 - `export-cases` — each case as it is into `output_directory` (required, not the folder the case files lie in), the case file `.zip` and, where a setup is ready for the viewer, the preview `.otps`; a case of the CMS is named `case_si_<id>`. The case is opened and saved anew: revisions of other people are merged into the file and an older format becomes the current one. Nothing is written to the CMS; the scans, CBCT and other files it keeps beside the case are not downloaded. The reverse is `import-cases`. (`save` is another thing: the export of a case for ML.)
 - `fast-forward` — run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
-- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE`, the export reported for billing - what the matching service calls it for. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
+- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE` - what the matching service calls it for. The export is charged only with `charge_export`. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
 - `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
   `case_id` and `case_ids`, or of the case made of the scans, into `output_directory`, `<cases_root>/screenshots` by
   default. The scans are shown where a case has no teeth yet. The files are named by the id of a case of the CMS, else by
   the name of the case; for scans it is `caseName` (also `--case-name`), `console_run` where not given, so give it when
-  several runs share one folder: a file of the same name is replaced. A case that does not open is a warning of the
-  report; a run without a single screenshot fails.
+  several runs share one folder: a file of the same name is replaced. A case that does not open, or whose screenshots
+  were not all taken, fails the run, the others are shot all the same. What is shot is set by
+  `technical.Plugins.Save.PreviewScreenshots`, or by `PreviewScreenshotsOnSave` beside it where only that one is enabled,
+  as in the window; a task overrides them in its `config`. `upload_result` (task only, `case_id` or `case_ids`) puts the
+  shots into the case of the CMS, where the window puts them on closing a case: folder `Preview`, the same names; the
+  case is locked meanwhile, its status is not changed, its case file only by the merge of revisions a locked opening
+  saves. `output_directory` is not needed then, given it gets them too.
 
 ### Scan input (local file or URL)
 `scan_upper` / `scan_lower` (flags `--upper-scan` / `--lower-scan`) accept either a local file path or an `http(s)://` URL (a presigned S3 link or a plain one — treated the same). A URL is downloaded to a temporary file before processing, which simplifies containerized / AWS Lambda deployment (only `/tmp` is written, no local staging or S3 SDK).

@@ -154,9 +154,7 @@ MR::Expected<void> sEndAlveolarStats(
     report.fields["cases"]["skipped"] = Json::UInt64( tally.skipped );
     report.fields["cases"]["failed"] = Json::UInt64( tally.failed );
     report.fields["out_file"] = PathUtils::pathToString( stats.outFile );
-    if ( tally.failed > 0 )
-        return MR::unexpected( fmt::format( "{} of {} cases failed", tally.failed, stats.total ) );
-    return {};
+    return ConsoleTask::resultOfCases( tally, ConsoleTask::AllSkipped::Succeeds );
 }
 
 } // namespace

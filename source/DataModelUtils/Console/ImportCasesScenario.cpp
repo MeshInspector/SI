@@ -63,8 +63,8 @@ private:
         const size_t total = tally.ok + tally.skipped + tally.failed;
         Logs::info( "Import cases: OK={} SKIP={} FAIL={} (of {})", tally.ok, tally.skipped, tally.failed, total );
         end_();
-        if ( tally.failed > 0 )
-            ctx_->fail( fmt::format( "{} of {} cases failed", tally.failed, total ) );
+        if ( const auto result = ConsoleTask::resultOfCases( tally, ConsoleTask::AllSkipped::Succeeds ); !result )
+            ctx_->fail( result.error() );
         else
             ctx_->succeed( {} );
     }

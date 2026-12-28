@@ -39,13 +39,24 @@ struct CaptureOptions
     std::function<void( const std::shared_ptr<DataModel::JawPair>& )> applyVisibility;
 };
 
-// CaptureOptions from technical.Plugins.Save.PreviewScreenshots (applyVisibility left null).
+// Images written, and how many of those asked for were not.
+struct CaptureResult
+{
+    std::vector<std::filesystem::path> files;
+    size_t failed = 0;
+};
+
+// CaptureOptions of save that closes case, BeforeClose below; PreviewScreenshots where both settings are disabled
+// (applyVisibility left null).
 COREPLUGINS_API CaptureOptions optionsFromConfig();
+
+// Folder of case shots go into, FolderName of same settings; empty - root of case.
+COREPLUGINS_API std::filesystem::path folderInCaseFromConfig();
 
 // GUI thread only. One image per setup x stage x projection into outputFolder, rebuilding the
 // gingiva per stage. Filename: <Projection>_<CaseID>_<SetupId>_<Stage>.<ext>.
-COREPLUGINS_API std::vector<std::filesystem::path> captureOnGuiThread(
-    const std::filesystem::path& outputFolder, const CaptureOptions& opts );
+COREPLUGINS_API CaptureResult
+captureOnGuiThread( const std::filesystem::path& outputFolder, const CaptureOptions& opts );
 
 // The screenshots a save asked for in SaveCaseParams::previews; registered as CaseManagement::PreviewsTaker by the
 // application at its start. Which settings and setups:
