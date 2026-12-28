@@ -7,7 +7,7 @@ MeshLib's own. The plan is epic SI-4728.
 ## The server is MeshLib's
 
 `MRMcp` (`thirdparty/MeshLib/source/MRMcp/MRMcp.h`) is an HTTP+SSE server on fastmcpp, on `127.0.0.1`, port
-7887 by default, with no authorization. MRViewer registers 32 tools in it - `scene_*`, `tools_*`, `ui_*`,
+7887 by default, with no authorization. MRViewer registers 38 tools in it - `scene_*`, `tools_*`, `ui_*`,
 `viewer_*`, `system_*` - and `ViewerSetup::setupMcp()` starts it once the libraries are loaded:
 
 - `-mcpPort N` on the command line starts it on port N;
@@ -22,8 +22,8 @@ out there, and `-p:MESHLIB_BUILD_MCP=OFF` compiles it out of the `.vcxproj` buil
 Of MeshLib's tools, `ui_listEntries` / `ui_pressButton` see the buttons our widgets draw through
 `UI::TestEngine::createButton` - the ribbon, the quick access bar, our dialogs - and only what is drawn, so an
 agent reaches what a user sees. `tools_listAll` / `tools_getInfo` list every item of `RibbonSchemaHolder`: ours,
-and MeshLib's that the application links but does not show (Open files, Save scene, ...). `viewer_*` and
-`system_log` work as they do in MeshInspector.
+and MeshLib's that the application links but does not show (Open files, Save scene, ...). `viewer_*` but
+`viewer_shutdown`, and `system_log`, work as they do in MeshInspector.
 
 ## The gate
 
@@ -33,13 +33,19 @@ and MeshLib's that the application links but does not show (Open files, Save sce
 |---|---|---|
 | `scene_addObject`, `scene_removeObject`, `scene_setObjectState` | always | a case keeps its objects in a structure of its own: an object added or removed past it, or a tooth moved by its xf, leaves the case broken |
 | `tools_action` | always | it runs any item of `RibbonSchemaHolder`, MeshLib's hidden ones too: Open files loads a mesh past the case. `ui_pressButton` presses only what is drawn |
+| `tools_reset` | always | it replaces the plugin with a new instance, while `PluginsManager` keeps raw pointers to the old one in static lists (relations, locked revisions, autosave) and `instance()` turns null: the next availability check reads freed memory, and the new instance is missing from the locked-revision list |
 | `viewer_shutdown` | while a case is open | it closes the application without the prompt to save the case and leaves the case locked in the CMS |
 
 A refusal is an error of the call with the reason, which tells the agent what to do instead. The validator sees
 the id of the tool and nothing of its arguments, so a tool is refused whole: `scene_setObjectState` takes away
 selecting and hiding objects too, which the agent does through the application (a click, the visibility widget)
 until a tool of ours does it. `tools_action` can come back once the validator sees the arguments, or the items
-MeshLib's tools see are only those the application shows - a change in MeshLib.
+MeshLib's tools see are only those the application shows - a change in MeshLib; `tools_reset` once our plugins
+stop keeping pointers to themselves past a reset.
+
+The check of `viewer_shutdown` and the stop it lets through are two commands on the main thread, not one: a case
+whose opening was queued before, without a progress bar, can still open between them. Only a tool of ours that
+checks and stops in one command closes that.
 
 The validator is called outside MRMcp's own `try`, so it may not throw: it catches the busy error of
 `MR::Mcp::runOnMainThread` and returns it. The server keeps one validator, and `setToolValidator` replaces it

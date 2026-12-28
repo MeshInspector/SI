@@ -23,7 +23,7 @@ constexpr std::string_view cChangesSceneReason =
     "it changes objects of the scene past the case they belong to, which leaves the case broken. Work through what "
     "SmileInspector shows instead: `ui_listEntries` lists it";
 
-constexpr std::array<RefusedTool, 4> cRefusedTools{ {
+constexpr std::array<RefusedTool, 5> cRefusedTools{ {
     { "scene_addObject", cChangesSceneReason },
     { "scene_removeObject", cChangesSceneReason },
     { "scene_setObjectState", cChangesSceneReason },
@@ -31,6 +31,9 @@ constexpr std::array<RefusedTool, 4> cRefusedTools{ {
       "it runs any item MeshLib registers, among them items SmileInspector does not show, such as Open files, which "
       "loads a mesh past the case. Press the button of the item with `ui_pressButton` instead: `ui_listEntries` "
       "lists what SmileInspector shows" },
+    { "tools_reset",
+      "it replaces the tool with a new instance, while SmileInspector keeps pointers to the old one: the next check of "
+      "the tools reads freed memory. Close the tool with `ui_pressButton` instead" },
 } };
 
 const RefusedTool* findRefusedTool( const std::string& toolId )
