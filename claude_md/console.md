@@ -213,7 +213,9 @@ of them, the scenario does not know which. Scans beside `case_id` are files of t
   failed, is an error of that case.
 - The settings of the shots, with or without `upload_result`, are those of a save that closes the case
   (`PreviewScreenshots::optionsFromConfig`): `PreviewScreenshots`, or `PreviewScreenshotsOnSave` where only that one is
-  enabled. With both disabled it is `PreviewScreenshots`: the run asked for the shots.
+  enabled. With both disabled it is `PreviewScreenshots`: the run asked for the shots. `Size` there is the size of a
+  shot, whatever the window; a task changes it through `config`; with a side above 8192 or an area above
+  that of 3840 x 2160, unless it is the size of the window itself, nothing is shot and the case fails.
 - `resultOfCases` is the result of a run over cases, one rule for every scenario: any failed case fails the run, the
   only one with its own error. A run with no case at all fails, a `cases_root` without a `.zip` included. A run that
   skipped every case fails too, but for `import-cases`, `alveolar-stats` and `save` of several cases.

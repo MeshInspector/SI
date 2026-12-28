@@ -35,6 +35,10 @@ struct CaptureOptions
     bool allSetups = true;
     bool useSetupName = false;
     ImageFormat format = ImageFormat::Png;
+    // Pixels of one shot; side that is not positive is taken from window.
+    MR::Vector2i size;
+    // View cube with its arrows is left out of shots; in window it stays.
+    bool hideViewCube = true;
     // Applied to the active jaw pair per setup; null = keep the current scene visibility.
     std::function<void( const std::shared_ptr<DataModel::JawPair>& )> applyVisibility;
 };
