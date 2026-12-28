@@ -298,6 +298,8 @@ struct Report
     std::string warning;
 
     DATAMODELUTILS_API void addWarning( const std::string& text );
+    // Before run: report of earlier one is removed, so that killed run leaves none, and new one is proved writable
+    DATAMODELUTILS_API MR::Expected<void> prepare() const;
     // Before exit: application may crash on shutdown even after good run
     DATAMODELUTILS_API void write( bool ok, const std::string& message ) const;
 };

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 
 namespace
 {
@@ -241,6 +242,39 @@ MR::Expected<void> checkSession( const WebServices::StartupSession& session )
 void Report::addWarning( const std::string& text )
 {
     warning += ( warning.empty() ? "" : "; " ) + text;
+}
+
+MR::Expected<void> Report::prepare() const
+{
+    if ( statusPath.empty() )
+        return {};
+    const auto refuse = [this]( const std::string& reason )
+    {
+        return MR::unexpected( "cannot write the report " + PathUtils::pathToString( statusPath ) + ": " + reason );
+    };
+    std::error_code ec;
+    if ( std::filesystem::is_directory( statusPath, ec ) )
+        return refuse( "it is a folder" );
+    if ( statusPath.has_parent_path() )
+    {
+        std::filesystem::create_directories( statusPath.parent_path(), ec );
+        if ( ec )
+            return refuse( MR::systemToUtf8( ec.message() ) );
+    }
+    // device or pipe has no old report, and opening it would be seen by its reader
+    if ( std::filesystem::exists( statusPath, ec ) && !std::filesystem::is_regular_file( statusPath, ec ) )
+        return {};
+    // file mounted into container cannot be removed and link is not ours to remove: opening empties them
+    const auto removeFile = [this, &ec]()
+    {
+        if ( !std::filesystem::is_symlink( statusPath, ec ) )
+            std::filesystem::remove( statusPath, ec );
+    };
+    removeFile();
+    if ( !std::ofstream( statusPath ) )
+        return refuse( "the file cannot be written" );
+    removeFile();
+    return {};
 }
 
 void Report::write( const bool ok, const std::string& message ) const

@@ -547,7 +547,8 @@ scenario saved to the CMS; `stopped_after` is the step the workflow reached, in 
 `reason` or `error`, `case_id`, `output_url`, `stopped_after`; the report is written after each case, so a run that died tells
 which cases it has done. A run that crashes or is killed leaves no report: no report is a
 failure. Ctrl+C on Windows asks whether to finish the case in work and stop, with a report and code `1`, or to kill the
-run at once; a second Ctrl+C kills it, and a case of the CMS it worked on stays locked.
+run at once; a second Ctrl+C kills it, and a case of the CMS it worked on stays locked. The report of an earlier run is removed before the run starts. A report that cannot be written
+is refused with exit code `2` before any work.
 
 ### Scenarios
 - `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required), or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.

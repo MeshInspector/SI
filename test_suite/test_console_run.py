@@ -353,6 +353,65 @@ def test_failed_scan_url_is_named_without_query(run_exe, tmp_path, file_name, er
     check.is_not_in("only-for-caller", json.dumps(report))
 
 
+OLD_REPORT = {"status": "ok", "task": "of an earlier run"}
+
+
+def stats_task(**overrides) -> dict:
+    """A run of a few seconds that needs no account and writes a file of its own."""
+    case = Path(__file__).parent / "cases" / "4_Matched.zip"
+    task = {"scenario": "alveolar-stats", "no_sign_in": True, "case": str(case), "out_file": "stats.json",
+            "output_status": "report.json"}
+    task.update(overrides)
+    return task
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("output_status", ["in_the_way/report.json", "folder", "task.json"],
+                         ids=["file-for-folder", "folder-for-file", "task-itself"])
+def test_report_that_cannot_be_written_is_refused(run_exe, tmp_path, output_status):
+    (tmp_path / "in_the_way").write_text("a file", encoding="utf-8")
+    (tmp_path / "folder").mkdir()
+    task = stats_task(output_status=output_status)
+    process, _ = run_task(run_exe, tmp_path, task)
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    check.is_false((tmp_path / "stats.json").exists(), "the scenario was run")
+    check.is_true((tmp_path / "folder").is_dir())
+    check.equal(json.loads((tmp_path / "task.json").read_text(encoding="utf-8")), task)
+
+
+@pytest.mark.timeout(180)
+def test_read_only_report_of_earlier_run_does_not_stay(run_exe, tmp_path):
+    # removed or refused, as the system lets; never a success beside the old report
+    old = tmp_path / "report.json"
+    old.write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    old.chmod(0o444)
+    process, report = run_task(run_exe, tmp_path, stats_task())
+    assert process.returncode in (SUCCESS, WRONG_ARGUMENTS), output_text(process)
+    if process.returncode == SUCCESS:
+        check.equal((report or {}).get("task"), "alveolar-stats")
+
+
+@pytest.mark.timeout(180)
+def test_report_that_cannot_be_removed_is_written_over(run_exe, tmp_path):
+    # held open, a file is not removed on Windows, as one mounted into a container; it can still be written
+    old = tmp_path / "report.json"
+    old.write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    with old.open(encoding="utf-8"):
+        process, report = run_task(run_exe, tmp_path, stats_task())
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal((report or {}).get("task"), "alveolar-stats")
+
+
+@pytest.mark.timeout(180)
+def test_crashed_run_leaves_no_report_of_earlier_one(run_exe, tmp_path):
+    # a value of a wrong type ends the process while the configuration is loaded
+    (tmp_path / "report.json").write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    process, report = run_task(run_exe, tmp_path, stats_task(
+        config={"technical.Workflow.FastForward.Enabled.Orthodontical": 5}))
+    assert process.returncode != SUCCESS, output_text(process)
+    assert report != OLD_REPORT
+
+
 def start_console(exe, folder: Path, task: dict) -> subprocess.Popen:
     """A run Ctrl+Break may be sent to; no keyboard, so it asks nothing."""
     task_file = folder / "task.json"
@@ -376,6 +435,7 @@ def test_second_ctrl_break_ends_console_at_once(si_cli_exe_path, tmp_path):
         def log_message(self, *args):
             pass
 
+    (tmp_path / "report.json").write_text(json.dumps(OLD_REPORT), encoding="utf-8")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), SilentHandler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         process = start_console(si_cli_exe_path, tmp_path, {
@@ -395,6 +455,7 @@ def test_second_ctrl_break_ends_console_at_once(si_cli_exe_path, tmp_path):
             process.kill()
             release.set()
             server.shutdown()
+    check.is_false((tmp_path / "report.json").exists(), "the report of an earlier run is left")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="the console event of Windows")

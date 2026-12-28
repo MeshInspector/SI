@@ -1295,6 +1295,31 @@ MR::Expected<void> sTakeCases( const ConsoleTask::IConsoleScenario& scenario, Co
     return {};
 }
 
+// Report replaces file it is written to: path of task, case or scan given by mistake would lose it
+bool sReportIsInput( const std::filesystem::path& reportPath, const ConsoleTask::RunArgs& args )
+{
+    const auto isReport = [&reportPath]( const std::filesystem::path& input )
+    {
+        std::error_code ec;
+        return !input.empty() && std::filesystem::equivalent( reportPath, input, ec );
+    };
+    const auto& request = args.request;
+    return !reportPath.empty() &&
+        ( isReport( args.taskPath ) || isReport( request.casePath ) || isReport( request.scans.upper ) ||
+          isReport( request.scans.lower ) );
+}
+
+// Before sign-in and first step: report found unwritable after them would leave run without one
+MR::Expected<void> sPrepareOutput()
+{
+    auto& report = sRun().report;
+    auto prepared = report.prepare();
+    // nowhere to write refusal either
+    if ( !prepared )
+        report.statusPath.clear();
+    return prepared;
+}
+
 // Flags every scenario takes: --no-sign-in, and of session, which checkRunRequest refuses beside it
 const std::vector<ConsoleTask::Option<ConsoleTask::RunRequest>>& sCommonOptions()
 {
@@ -1525,7 +1550,15 @@ MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTas
             return loaded;
         }
     }
-    const auto checked = checkRunRequest( args.request );
+    if ( sReportIsInput( sRun().report.statusPath, args ) )
+    {
+        const std::string path = PathUtils::pathToString( sRun().report.statusPath );
+        sRun().report.statusPath.clear();
+        return MR::unexpected( "output_status is an input of the run and would be replaced: " + path );
+    }
+    auto checked = checkRunRequest( args.request );
+    if ( checked )
+        checked = sPrepareOutput();
     if ( !checked )
         sRun().report.write( false, checked.error() );
     else if ( args.request.noSignIn )
