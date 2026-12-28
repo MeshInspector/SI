@@ -1028,6 +1028,69 @@ TEST( SmileInspectorTests_ConsoleTask, ReportIsWrittenAfterEachCase )
     EXPECT_EQ( ( *report )["case_results"].size(), 2u );
 }
 
+TEST( SmileInspectorTests_ConsoleTask, ReportOfEarlierRunIsRemovedBeforeRun )
+{
+    const MR::UniqueTemporaryFolder folder;
+    ConsoleTask::Report report;
+    EXPECT_TRUE( report.prepare().has_value() ) << "no report asked for";
+    report.statusPath = std::filesystem::path( folder ) / "new" / "report.json";
+    EXPECT_TRUE( report.prepare().has_value() );
+    EXPECT_TRUE( std::filesystem::is_directory( report.statusPath.parent_path() ) );
+    EXPECT_FALSE( std::filesystem::exists( report.statusPath ) );
+    std::ofstream( report.statusPath ) << R"({ "status": "ok" })";
+    EXPECT_TRUE( report.prepare().has_value() );
+    EXPECT_FALSE( std::filesystem::exists( report.statusPath ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ReportThatCannotBeRemovedIsEmptied )
+{
+    const MR::UniqueTemporaryFolder folder;
+    ConsoleTask::Report report;
+    report.statusPath = std::filesystem::path( folder ) / "report.json";
+    std::ofstream( report.statusPath ) << R"({ "status": "ok" })";
+    // on Windows open file is not removed, as one mounted into container
+    const std::ifstream reader( report.statusPath );
+    EXPECT_TRUE( report.prepare().has_value() );
+    std::error_code ec;
+    EXPECT_TRUE(
+        !std::filesystem::exists( report.statusPath, ec ) || std::filesystem::file_size( report.statusPath, ec ) == 0 );
+}
+
+#ifndef _WIN32
+TEST( SmileInspectorTests_ConsoleTask, LinkGivenAsReportIsKept )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    std::ofstream( root / "file" ) << R"({ "status": "ok" })";
+    for ( const auto& target : { root / "file", std::filesystem::path( "/dev/null" ) } )
+    {
+        ConsoleTask::Report report;
+        report.statusPath = root / ( "to " + PathUtils::pathToString( target.filename() ) );
+        std::filesystem::create_symlink( target, report.statusPath );
+        EXPECT_TRUE( report.prepare().has_value() ) << target;
+        EXPECT_TRUE( std::filesystem::is_symlink( report.statusPath ) ) << target;
+    }
+    EXPECT_EQ( std::filesystem::file_size( root / "file" ), 0u );
+}
+#endif
+
+TEST( SmileInspectorTests_ConsoleTask, ReportThatCannotBeWrittenIsRefused )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    std::ofstream( root / "file" ) << "x";
+    std::filesystem::create_directory( root / "folder" );
+    for ( const auto& path : { root / "file" / "report.json", root / "file" / "sub" / "report.json", root / "folder" } )
+    {
+        ConsoleTask::Report report;
+        report.statusPath = path;
+        const auto prepared = report.prepare();
+        ASSERT_FALSE( prepared.has_value() ) << path;
+        EXPECT_NE( prepared.error().find( PathUtils::pathToString( path ) ), std::string::npos ) << prepared.error();
+    }
+    EXPECT_TRUE( std::filesystem::is_directory( root / "folder" ) );
+}
+
 TEST( SmileInspectorTests_ConsoleTask, RunOverCasesFailsWithAnyOfThem )
 {
     const auto errorOf = []( const ConsoleTask::CaseTally& tally, const ConsoleTask::AllSkipped allSkipped )
