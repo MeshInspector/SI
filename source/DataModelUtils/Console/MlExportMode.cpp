@@ -17,7 +17,6 @@ struct MlExport
     bool mlBasis = false;
     Ml::ExportForMlOptions options;
     bool oneCase = false;
-    std::string error;
     std::filesystem::path outputDirectory;
 };
 
@@ -43,13 +42,14 @@ ConsoleTask::CaseResult sExportOpenedCase(
     if ( !exported )
     {
         Logs::error( "Export for ML: FAIL {}: {}", source.name(), exported.error() );
-        mlExport.error = exported.error();
         return { ConsoleTask::CaseOutcome::Failed, exported.error() };
     }
     if ( *exported == Ml::ExportOutcome::NoFinalPosSignal )
     {
         Logs::warn( "Export for ML: SKIP {} (no FinalPos signal)", source.name() );
-        return { ConsoleTask::CaseOutcome::Skipped, "no FinalPos signal" };
+        return {
+            ConsoleTask::CaseOutcome::Skipped,
+            "no setup has any tooth with a non-identity final transform; nothing to write" };
     }
     // export writes into folder of its own, named as case file
     mlExport.outputDirectory = mlExport.exportFolder / DataModel::Case::instance().getCaseFileName();
@@ -61,22 +61,15 @@ MR::Expected<void> sEndMlExport(
 {
     if ( mlExport.oneCase )
     {
-        if ( tally.failed > 0 )
-            return MR::unexpected( mlExport.error );
-        if ( tally.skipped > 0 )
-            return MR::unexpected(
-                std::string(
-                    "exportForML: no setup has any tooth with a non-identity final transform; nothing to write." ) );
-        report.outputDirectory = mlExport.outputDirectory;
-        return {};
+        if ( tally.ok > 0 )
+            report.outputDirectory = mlExport.outputDirectory;
+        return ConsoleTask::resultOfCases( tally );
     }
     const size_t total = tally.ok + tally.skipped + tally.failed;
     Logs::info(
         "Export for ML: OK={} SKIP={} FAIL={} (of {}) under {}", tally.ok, tally.skipped, tally.failed, total,
         PathUtils::pathToString( mlExport.exportFolder ) );
-    if ( tally.failed > 0 )
-        return MR::unexpected( fmt::format( "{} of {} cases failed", tally.failed, total ) );
-    return {};
+    return ConsoleTask::resultOfCases( tally, ConsoleTask::AllSkipped::Succeeds );
 }
 
 } // namespace

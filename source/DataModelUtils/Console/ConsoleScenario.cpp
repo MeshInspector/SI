@@ -75,7 +75,10 @@ private:
             break;
         case ConsoleTask::CaseOutcome::Failed:
             if ( tally_.failed++ == 0 )
+            {
                 tally_.firstFailed = named;
+                tally_.failedReason = result.reason;
+            }
             break;
         }
     }
@@ -146,19 +149,6 @@ void sWorkOnCase(
         } );
 }
 
-MR::Expected<void> sResultOfCases( const ConsoleTask::CaseTally& tally, const std::string& onlyError )
-{
-    const size_t total = tally.ok + tally.skipped + tally.failed;
-    if ( tally.failed > 0 )
-        return MR::unexpected(
-            total == 1 ? onlyError
-                       : fmt::format( "{} of {} cases failed: {}", tally.failed, total, tally.firstFailed ) );
-    if ( tally.ok == 0 )
-        return MR::unexpected(
-            total == 0 ? std::string( "no case to work on" ) : "no case to work on: " + tally.firstSkipped );
-    return {};
-}
-
 } // namespace
 
 namespace ConsoleTask
@@ -209,6 +199,20 @@ std::string CaseSource::name() const
     return names.caseName.empty() ? "console_run" : names.caseName;
 }
 
+MR::Expected<void> resultOfCases( const CaseTally& tally, const AllSkipped allSkipped )
+{
+    const size_t total = tally.ok + tally.skipped + tally.failed;
+    if ( total == 0 )
+        return MR::unexpected( std::string( "no case to work on" ) );
+    if ( tally.failed > 0 )
+        return MR::unexpected(
+            total == 1 ? tally.failedReason
+                       : fmt::format( "{} of {} cases failed: {}", tally.failed, total, tally.firstFailed ) );
+    if ( tally.ok == 0 && allSkipped == AllSkipped::Fails )
+        return MR::unexpected( "no case to work on: " + tally.firstSkipped );
+    return {};
+}
+
 void runOverCases( ConsoleScenarioContext& ctx, CaseWork work, std::function<void( const CaseTally& )> onEnd )
 {
     std::make_shared<CaseLoop>( ctx, std::move( work ), std::move( onEnd ) )->next();
@@ -219,24 +223,16 @@ void workOnCases(
     std::function<void( const MR::Expected<void>& )> onEnd )
 {
     const auto steps = std::make_shared<const CaseSteps>( CaseSteps{ std::move( check ), std::move( action ) } );
-    // of only case: told without its name
-    const auto onlyError = std::make_shared<std::string>();
     runOverCases(
         ctx,
-        [&ctx, steps, onlyError](
+        [&ctx, steps](
             const CaseSource& source, const MR::Expected<void>& opened, const std::function<void( CaseResult )>& done )
         {
-            const auto doneWithError = [onlyError, done]( const CaseResult& result )
-            {
-                *onlyError = result.reason;
-                done( result );
-            };
             if ( !opened )
-                return doneWithError( sResultOf( opened ) );
-            sWorkOnCase( ctx, steps, source, doneWithError );
+                return done( sResultOf( opened ) );
+            sWorkOnCase( ctx, steps, source, done );
         },
-        [onlyError, onEnd = std::move( onEnd )]( const CaseTally& tally )
-        { onEnd( sResultOfCases( tally, *onlyError ) ); } );
+        [onEnd = std::move( onEnd )]( const CaseTally& tally ) { onEnd( resultOfCases( tally ) ); } );
 }
 
 void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario )

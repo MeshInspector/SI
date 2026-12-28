@@ -185,7 +185,10 @@ def cms_screenshots_task(**overrides) -> dict:
     (cms_screenshots_task(case_ids=["1"], no_sign_in=True), "signs in nowhere"),
     (cms_screenshots_task(case_ids=["1", ""]), "empty case id"),
     (dict(cms_screenshots_task(lock_case=True), cases_root="screenshots_case"), "lock_case is for a case of the CMS"),
-], ids=["no-output", "id-and-ids", "no-sign-in", "empty-id", "lock-without-case"])
+    (dict(cms_screenshots_task(upload_result=True), cases_root="screenshots_case"), "give case_id or case_ids"),
+    (cms_screenshots_task(case_ids=["1"], upload_result=True, lock_case=False), "lock_case cannot be false"),
+], ids=["no-output", "id-and-ids", "no-sign-in", "empty-id", "lock-without-case", "upload-of-file",
+        "upload-without-lock"])
 def test_screenshots_of_cms_cases_refused(si_exe_path, tmp_path, task, error):
     task = {key: value for key, value in task.items() if value is not None}
     if "cases_root" in task:
@@ -222,8 +225,35 @@ def test_screenshots_without_any_shot_fail(si_exe_path, tmp_path):
     assert process.returncode == FAILURE, output_text(process)
     assert report is not None
     check.equal(report.get("status"), "error")
-    check.is_in("no screenshots", report.get("error", ""))
+    check.is_in("case creation failed", report.get("error", ""))
     check.is_in("case creation failed", report.get("warning", ""))
+
+
+@pytest.mark.timeout(300)
+def test_screenshots_fail_with_any_of_cases(si_exe_path, tmp_path):
+    # a case that does not open fails the run as in every other scenario; the others are shot all the same
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    shutil.copy(next((TASKS_DIR / "screenshots_case").glob("*.zip")), cases / "good.zip")
+    (cases / "bad.zip").write_bytes(b"not a case")
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(no_sign_in=True, cases_root=str(cases)))
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("1 of 2 cases failed: bad:", report.get("error", ""))
+    check.equal(report.get("cases"), {"ok": 1, "skipped": 0, "failed": 1})
+    check.greater(len(list((tmp_path / "output").glob("*.png"))), 0, "the good case was not shot")
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("scenario", ["save", "alveolar-stats"])
+def test_folder_without_cases_fails(run_exe, tmp_path, scenario):
+    empty = tmp_path / "no-cases"
+    empty.mkdir()
+    task = {"scenario": scenario, "no_sign_in": True, "cases_root": str(empty), "output_status": "output/report.json"}
+    if scenario == "save":
+        task["export_folder"] = "output/ml"
+    process, report = run_task(run_exe, tmp_path, task)
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no case to work on", report.get("error", ""))
 
 
 @pytest.mark.timeout(300)
@@ -579,6 +609,10 @@ def test_screenshots_of_folder_without_cases_fails(si_exe_path, tmp_path):
     check.is_in("no .zip case files", report.get("error", ""))
 
 
+# the account held the lock before the run, e.g. the cache service still sends files of the case: the run leaves it
+HELD_BEFORE = "is already locked by current user"
+
+
 def app_log_since(start: float) -> str:
     """Logs of the application written after `start`: a window application has no output to read them from."""
     logs = Path(tempfile.gettempdir()) / "MeshLib" / "Logs"
@@ -666,7 +700,46 @@ def test_screenshots_of_cms_case(si_exe_path, tmp_path):
         log = app_log_since(start)
         if log:
             check.equal("CMS Lock Case" in log, lock, f"lock_case {lock}")
-            check.equal("CMS Unlock Case" in log, lock, f"lock_case {lock}")
+            check.equal("CMS Unlock Case" in log, lock and HELD_BEFORE not in log, f"lock_case {lock}")
+
+
+@online
+@pytest.mark.timeout(4 * RUN_TIMEOUT)
+def test_screenshots_go_to_cms_case(si_exe_path, tmp_path):
+    # upload_result puts the shots into the Preview folder of the case, named as the window names them, and leaves the
+    # status alone; output_directory is not needed, with it the same shots are in the folder too
+    first_dir = tmp_path / "case"
+    first_dir.mkdir()
+    process, report = run_task(
+        si_exe_path, first_dir,
+        example_task(
+            "fast_forward_segmentation.json", upload_result=True, case_status="IN_PROGRESS", charge_export=False))
+    assert process.returncode == SUCCESS, output_text(process)
+    case_id = report.get("case_id")
+    assert case_id, f"the first run names no CMS case: {report}"
+
+    for folder in (None, "output"):
+        shots_dir = tmp_path / f"upload-{folder}"
+        shots_dir.mkdir()
+        task = cms_screenshots_task(case_id=case_id, upload_result=True, output_directory=folder)
+        start = time.time()
+        process, report = run_task(
+            si_exe_path, shots_dir, {key: value for key, value in task.items() if value is not None})
+        assert process.returncode == SUCCESS, output_text(process)
+        check.equal(report.get("status"), "ok", report.get("error"))
+        check.is_not_in("warning", report)
+        check.is_not_in("unknown_fields", report)
+        log = app_log_since(start)
+        assert log, "no log of the run"
+        uploaded = set(re.findall(rf"Preview/(\w+_{case_id}_[^\"\\?\n]+\.png)", log))
+        check.greater(len(uploaded), 0, "no shot went to the Preview folder of the case")
+        # locked while it is shot; given back when it closes, unless the account held the lock before the run
+        check.is_in("CMS Lock Case", log)
+        check.equal("CMS Unlock Case" in log, HELD_BEFORE not in log)
+        check.is_not_in("CMS Case Set Status", log)
+        check.is_not_in(f"case_si_{case_id}.zip", log.split("PreviewScreenshots: capturing")[-1])
+        shots = {Path(f).name for f in report.get("files", [])}
+        check.equal(shots, uploaded if folder else set())
 
 
 @online

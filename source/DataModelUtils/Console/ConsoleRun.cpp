@@ -317,7 +317,14 @@ MR::Expected<void> sLoadTask(
     sLoadCaseName( task, req, known );
     Json::Value droppedConfig( Json::arrayValue );
     if ( scenario && !scenario->settings().storesCase )
+    {
         task.config( task.json(), run.taskConfig, nullptr, droppedConfig );
+        if ( scenario->settings().uploadsFiles )
+        {
+            task.flag( "upload_result", req.uploadResult );
+            known.push_back( "upload_result" );
+        }
+    }
     else
     {
         // names of metadata go over them
@@ -480,6 +487,21 @@ public:
             { onDone( onCmsCaseOpened_( cloudId, res ) ); } );
     }
 
+    void uploadFiles(
+        const std::vector<std::filesystem::path>& files, const std::filesystem::path& folderInCase,
+        std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        if ( !params_.settings.uploadResult )
+            return onDone( {} );
+        std::vector<CaseManagement::SaveFileData> filesData;
+        for ( const auto& file : files )
+            filesData.push_back(
+                { .path = file,
+                  .pathOnServer = PathUtils::pathToString( folderInCase / file.filename() ),
+                  .allowDeleteSourceFile = false } );
+        saveFilesToCms_( std::move( filesData ), "file", std::move( onDone ) );
+    }
+
     void closeCase( std::function<void()> onDone ) override
     {
         if ( DataModel::isCaseOpened() )
@@ -640,14 +662,22 @@ private:
             return;
         }
         // scans stay where run keeps them (resolvedUpper_ / resolvedLower_, its scanTmp_) until it ends
+        saveFilesToCms_( std::move( filesData ), "scan", onDone );
+    }
+
+    // @p what files are, for error
+    static void saveFilesToCms_(
+        std::vector<CaseManagement::SaveFileData> files, const std::string& what,
+        std::function<void( MR::Expected<void> )> onDone )
+    {
         Threading::runInBackground(
-            [filesData]() { return CaseManagement::saveFilesToCaseSync( filesData ); },
-            [onDone]( MR::Expected<void> res )
+            [files = std::move( files )]() { return CaseManagement::saveFilesToCaseSync( files ); },
+            [what, onDone = std::move( onDone )]( const MR::Expected<void>& saved )
             {
                 if ( !onDone )
                     return;
-                if ( !res )
-                    return onDone( MR::unexpected( "scan upload to CMS failed: " + res.error() ) );
+                if ( !saved )
+                    return onDone( MR::unexpected( what + " upload to CMS failed: " + saved.error() ) );
                 onDone( {} );
             } );
     }
@@ -1047,14 +1077,14 @@ private:
         return res;
     }
 
-    // Main thread: lock is kept even when case did not open, finish_ gives it back. Lock account already held (e.g. by
-    // run that died) counts as taken for run that writes to CMS or runs workflow
+    // Main thread: lock is kept even when case did not open, finish_ gives it back. Lock account already held
+    // stays, but for run of workflow: it takes over one left by run that died
     MR::Expected<ConsoleTask::CaseOpening> onCmsCaseOpened_( const std::string& cloudId, const OpenedCmsCase& res )
     {
         if ( !res.skipped.empty() )
             return ConsoleTask::CaseOpening{ .skipped = res.skipped };
         const auto& settings = params_.settings;
-        const bool lockIsOfRun = settings.lockCases && ( settings.uploadResult || settings.runsWorkflow );
+        const bool lockIsOfRun = settings.lockCases && settings.runsWorkflow;
         if ( res.locked || ( res.lockedBefore && lockIsOfRun ) )
             heldLock_ = cloudId;
         if ( !res.error.empty() )
@@ -1179,18 +1209,22 @@ MR::Expected<void> sCheckResult( const ConsoleTask::RunRequest& request, const s
 {
     const std::string& name = request.scenario;
     const auto& settings = request.params.settings;
-    if ( !settings.storesCase )
+    if ( !settings.storesCase && !settings.uploadsFiles )
         return {};
     if ( request.noSignIn && ( settings.createCmsCase || settings.uploadResult ) )
         return MR::unexpected( std::string( "--no-sign-in signs in nowhere: result cannot go to the CMS." ) );
     const bool notInCms = files || cmsCases == 0;
     if ( settings.uploadResult && !settings.createCmsCase && notInCms )
         return MR::unexpected(
-            name + ": result goes to CMS, which needs a case there: give case_id or create_cms_case." );
+            name + ": result goes to CMS, which needs a case there: give case_id or " +
+            ( settings.storesCase ? "create_cms_case." : "case_ids." ) );
     if ( request.createCmsCase == true && !settings.uploadResult && files )
         return MR::unexpected( name + ": case file goes to CMS with its record: give upload_result too." );
     if ( settings.uploadResult && cmsCases > 0 && request.lockCase == false )
         return MR::unexpected( name + ": result goes to CMS, its case is always locked: lock_case cannot be false." );
+    // folder of its files is up to scenario
+    if ( !settings.storesCase )
+        return {};
     // case file is saved where it is, record of scans is result too
     const bool scansCreated = settings.createCmsCase && !files && cmsCases == 0;
     if ( settings.uploadResult || scansCreated || !request.params.outputDirectory.empty() ||
