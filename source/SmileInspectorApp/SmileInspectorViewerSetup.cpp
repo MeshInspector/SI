@@ -46,7 +46,6 @@
 #include "DataModelUtils/ExternalStorage.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/L10nDictionary.h"
-#include "DataModelUtils/WebServices/ConfigurationService.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkWin.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
@@ -1318,10 +1317,8 @@ void ViewerSettingsManager::loadSettings( MR::Viewer& viewer )
 {
     MR::ViewerSettingsManager::loadSettings( viewer );
 
-    // With the Config Service off nothing brands ours: it is set here, before the window appears and the splash goes,
-    // not in a command after them. With the service on, ConfigServiceSync applies it with the account's over it
-    if ( !WebServices::isWebConfigurationServiceEnabled() )
-        setupTheme_();
+    // Ours stands from start, before window appears: account's is laid over it once it comes, and may never come
+    setupTheme_();
 
     AppStatePlugin::setupLocaleAndRecalcItemSizes();
 

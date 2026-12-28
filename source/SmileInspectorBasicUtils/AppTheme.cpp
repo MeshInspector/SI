@@ -157,9 +157,15 @@ void load()
 #ifndef __EMSCRIPTEN__
     const std::filesystem::path userTheme = MR::ColorTheme::getUserThemesDirectory() / themeFile;
     if ( sWriteTheme( theme, userTheme ) )
-        MR::ColorTheme::setupByTypeName( MR::ColorTheme::Type::User, MR::utf8string( themeFile.stem() ) );
+    {
+        MR::ColorTheme::setupByTypeName( MR::ColorTheme::Type::User, PathUtils::pathToString( themeFile.stem() ) );
+        // file is shared by running instances: another one may be writing it while it is read above
+        MR::ColorTheme::setupFromJson( theme.value() );
+    }
     else
+    {
         MR::ColorTheme::setupFromFile( appTheme );
+    }
 #else
     if ( theme )
         MR::ColorTheme::setupFromJson( theme.value() );
