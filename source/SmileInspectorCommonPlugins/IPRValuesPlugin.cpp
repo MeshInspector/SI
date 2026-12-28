@@ -30,6 +30,7 @@
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRImGuiVectorOperators.h"
+#include "MRViewer/MRRibbonMenu.h"
 #include "MRViewer/MRRibbonSchema.h"
 
 namespace
@@ -129,6 +130,14 @@ void sDrawIPContactLine( ImVec2 pos1, ImVec2 pos2 )
 {
     ImDrawList* list = ImGui::GetBackgroundDrawList();
     list->AddLine( pos1, pos2, MR::Color::gray().getUInt32() );
+}
+
+void sNotifyIPRAddedOnInitialStage( const int shownStage )
+{
+    Logs::info( "IPR added on stage 0 instead of the shown final stage {}", shownStage );
+    MR::pushNotification(
+        { .text = s_tr( "On the final stage, IPR is added on stage 0, after the last movement." ),
+          .type = MR::NotificationType::Warning } );
 }
 
 } // namespace
@@ -758,6 +767,9 @@ void IPRValuesPlugin::drawIPRValueInput_(
                 {
                     MR::AppendHistory<SI::HistoryActions::IPRChanged>();
 
+                    const int currentStage = AppUtils::getCurrentStage();
+                    const bool isFinalStage =
+                        currentStage != 0 && currentStage == DataModel::StageController::instance().getFinal().index;
                     const int stageToApply = stageForContact_( toothPairId, sEditedIPRStage( params ) );
                     if ( params.doEditSingleIPR )
                         TeethIPRUtils::mergeTeethIPR( *jawPair, toothPairId, params.maxIprValue );
@@ -769,14 +781,15 @@ void IPRValuesPlugin::drawIPRValueInput_(
                     {
                         // No IPR on given stage or before - add minimal
                         TeethIPRUtils::setTeethIPR( 0.1f, *jawPair, toothPairId, stageToApply );
+                        Logs::info(
+                            "IPR value 0.1 is assigned between teeth {} and {}", toothPairId.toothId.fdi(),
+                            toothPairId.nextToothId.fdi() );
+                        if ( !params.doEditSingleIPR && isFinalStage )
+                            sNotifyIPRAddedOnInitialStage( currentStage );
                     }
 
                     selectedToothPairId_ = toothPairId;
                     editingCanceled_ = false; // no need to cancel when we select another IPR to edit
-
-                    Logs::info(
-                        "IPR value 0.1 is assigned between teeth {} and {}", toothPairId.toothId.fdi(),
-                        toothPairId.nextToothId.fdi() );
                 }
             }
 
