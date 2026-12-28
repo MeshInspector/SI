@@ -1091,6 +1091,22 @@ TEST( SmileInspectorTests_ConsoleTask, ReportThatCannotBeWrittenIsRefused )
     EXPECT_TRUE( std::filesystem::is_directory( root / "folder" ) );
 }
 
+TEST( SmileInspectorTests_ConsoleTask, OutputDirectoryIsMadeBeforeRun )
+{
+    const auto request = sCasesRequest( "test-stores", cStores );
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    const std::string scan = R"("scan_upper": "u.stl", )";
+    EXPECT_TRUE( sReadTask( root, request, scan + R"("output_directory": "out")" ).has_value() );
+    EXPECT_TRUE( std::filesystem::is_directory( root / "out" ) );
+
+    std::ofstream( root / "file" ) << "x";
+    const auto refused = sReadTask( root, request, scan + R"("output_directory": "file/out")" );
+    ASSERT_FALSE( refused.has_value() );
+    EXPECT_NE( refused.error().find( PathUtils::pathToString( root / "file" / "out" ) ), std::string::npos )
+        << refused.error();
+}
+
 TEST( SmileInspectorTests_ConsoleTask, RunOverCasesFailsWithAnyOfThem )
 {
     const auto errorOf = []( const ConsoleTask::CaseTally& tally, const ConsoleTask::AllSkipped allSkipped )
