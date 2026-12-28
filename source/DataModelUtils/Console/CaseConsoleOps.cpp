@@ -111,31 +111,6 @@ struct MainRevisionCalculationResult
     int nonIdentityFinalCount = -1;
 };
 
-/// `CaseMetadata::comment` := folder name one level above the case directory (`getCasePath()`).
-void sSetCaseCommentToParentOfCaseFolder()
-{
-    const std::filesystem::path& caseDir = DataModel::Case::instance().getCasePath();
-    if ( caseDir.empty() )
-        return;
-    const std::filesystem::path parent = caseDir.parent_path();
-    if ( parent.empty() )
-        return;
-    const auto folderName = parent.filename();
-    if ( folderName.empty() )
-        return;
-    DataModel::Case::instance().setComment( MR::utf8string( folderName ) );
-}
-
-MR::Expected<void> sValidateCaseName( const std::string& caseName )
-{
-    if ( caseName.empty() )
-        return MR::unexpected( std::string( "Case name is empty." ) );
-    if ( caseName.find_first_of( INVALID_CASE_NAME_CHARACTERS ) != std::string::npos )
-        return MR::unexpected(
-            fmt::format( "Case name contains invalid characters (forbidden: {})", INVALID_CASE_NAME_CHARACTERS ) );
-    return {};
-}
-
 // Picks the gingiva hole loop whose COM lies inside the watertight tooth (winding via `Mesh::isOutside`), ties broken
 // by COM-to-tooth-center distance; fallback to nearest hole if none inside. `loops` is precomputed by the caller.
 MR::Expected<GingivaHolePick> sFindGingivaHoleContainingTooth(
@@ -2048,30 +2023,28 @@ MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::pa
     return {};
 }
 
-MR::Expected<void> prepareNewCaseFolder( const std::filesystem::path& outDir, const std::string& caseName )
+MR::Expected<void> checkCaseName( const std::string& caseName )
 {
-    if ( auto validated = sValidateCaseName( caseName ); !validated )
-        return validated;
-    std::error_code ec;
-    std::filesystem::create_directories( outDir, ec );
-    if ( ec )
-        return MR::unexpected( fmt::format( "Cannot create output directory: {}", ec.message() ) );
+    if ( caseName.empty() )
+        return MR::unexpected( std::string( "Case name is empty." ) );
+    if ( caseName.find_first_of( INVALID_CASE_NAME_CHARACTERS ) != std::string::npos )
+        return MR::unexpected(
+            fmt::format( "Case name contains invalid characters (forbidden: {})", INVALID_CASE_NAME_CHARACTERS ) );
     return {};
 }
 
-MR::Expected<void> saveNewCaseLocal( const std::filesystem::path& outDir )
+void setCaseCommentToParentOf( const std::filesystem::path& folder )
 {
-    auto& theCase = DataModel::Case::instance();
-    theCase.setCaseFolder( std::filesystem::absolute( outDir ) );
-    sSetCaseCommentToParentOfCaseFolder();
+    if ( folder.empty() )
+        return;
+    const auto parentName = std::filesystem::absolute( folder ).parent_path().filename();
+    if ( !parentName.empty() )
+        DataModel::Case::instance().setComment( PathUtils::pathToString( parentName ) );
+}
 
-    const std::filesystem::path savePath = outDir / theCase.getCaseFileName();
-    if ( const auto saved = theCase.save( savePath, {} ); !saved )
-        return MR::unexpected( saved.error() );
-
+void dropCaseCache()
+{
     g_occlusalFacialTeethAlignXf.reset();
-    Logs::info( "Saved new case: {}", PathUtils::pathToString( std::filesystem::absolute( savePath ) ) );
-    return {};
 }
 
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
@@ -2168,8 +2141,7 @@ MR::Expected<void> resetCaseToNewLocalState()
     jp->setRevisionStatus( DataModel::RevisionStatus::None );
     jp->setRevisionCanBeUnlocked( true );
     jp->lockRevision( false );
-
-    return saveOpenedCaseLocally();
+    return {};
 }
 
 void setupOcclusalFacial()
@@ -2262,14 +2234,12 @@ MR::Expected<void> saveOpenedCaseLocally()
     if ( !DataModel::isCaseOpened() )
         return MR::unexpected( std::string( "No case is open." ) );
 
-    sSetCaseCommentToParentOfCaseFolder();
-
     auto path = DataModel::Case::instance().getCasePath() / DataModel::Case::instance().getCaseFileName();
     const auto saved = DataModel::Case::instance().save( path, {} );
     if ( !saved )
         return MR::unexpected( saved.error() );
 
-    Logs::info( "Saved case: {}", MR::utf8string( std::filesystem::absolute( path ) ) );
+    Logs::info( "Saved case: {}", PathUtils::pathToString( std::filesystem::absolute( path ) ) );
     return {};
 }
 

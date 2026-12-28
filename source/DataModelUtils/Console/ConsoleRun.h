@@ -38,7 +38,11 @@ struct RunRequest
     std::string caseId;
     std::vector<std::string> caseIds;
     JawScans scans;
+    // keys over settings of scenario, applied by checkRunRequest; not given - as scenario does by itself
     std::optional<bool> lockCase;
+    std::optional<bool> createCmsCase;
+    std::optional<bool> uploadResult;
+    std::optional<bool> chargeExport;
     WebServices::StartupSession session;
     // web authorization turned off for process: scenario that needs account is refused
     bool noSignIn = false;
@@ -78,7 +82,7 @@ DATAMODELUTILS_API const std::vector<Option<RunRequest>>& runOptions();
 DATAMODELUTILS_API void findRunScenario( int argc, char** argv, RunArgs& args );
 
 // Takes argv[@p i], with its value, if it is flag of run: --run, --task, -<name> of scenario, flags of session and of
-// case, of workflow where scenario reads them, of scenario itself. False - not flag of run
+// case, of result where scenario stores case, of scenario itself. False - not flag of run
 DATAMODELUTILS_API MR::Expected<bool> takeRunArg( int argc, char** argv, int& i, RunArgs& args );
 
 // Whether command line asks for run: --run or --task
@@ -92,8 +96,8 @@ using ReadHostTask = std::function<void( Reader& task, std::vector<std::string>&
 // names one
 DATAMODELUTILS_API MR::Expected<void> finishRunArgs( RunArgs& args, const ReadHostTask& readHostTask = {} );
 
-// Whether application runs request: stop_after parsed into params, scenario registered, cases it takes, its params
-// and session valid
+// Whether application runs request: scenario registered, its settings with keys over them and cases put into params,
+// which are valid, as session is
 DATAMODELUTILS_API MR::Expected<void> checkRunRequest( RunRequest& request );
 
 // Host of run, set before it starts or fails

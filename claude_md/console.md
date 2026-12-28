@@ -21,8 +21,8 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
         v
  finishRunArgs -> checkRunRequest -----------------------------+ refused: report output_status, exit 2
         |          - scenario is in the registry                |
-        |          - sTakeCases: case keys against the          |
-        |            scenario's caseInput() -> params.cases     |
+        |          - sTakeCases: keys over the scenario's       |
+        |            settings() -> params.settings, cases       |
         |          - scenario->validate( params )               |
         |          - no_sign_in without tokens                  |
         |                                                       |
@@ -39,19 +39,20 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
  startRun                                                       |
         |  - cases_root -> its *.zip into params.cases          | no folder -> exit 1
         |  - with account: sAuthorizeHeadless                   | -> exit 3
-        |  - RunContext( params, caseInput, host )              |
+        |  - RunContext( params, host )                         |
         v                                                       |
  scenario->run( ctx )                                           |
-        |   for each case (runOverCases):                       |
-        |     ctx.openCase( source )                            |
-        |     work of the scenario on the open case             |
+        |   for each case, one that fails stops no other:       |
+        |     ctx.openCase( source ) -> skipped by status       |
+        |     ctx.prepareCase                                   |
+        |     action of the scenario on the open case           |
+        |     ctx.storeResult                                   |
         |     ctx.closeCase()  -> lock given back               |
         v                                                       v
  ctx.succeed / ctx.fail / failOnHungWork                      endRun
         |                                                       - report, exit( code )
         v
  finish_ (the single exit)
-   - case_id into the report
    - report output_status, log line
    - safety net: unlock the lock the run still holds
    - close the case if open
@@ -90,7 +91,7 @@ clean-up of new scans (`technical.personal.InitialScansCleanUp`), stays in `Gene
 | sign-in | refresh, access or service token, then the rights of the account | web authorization off for the process |
 | configuration | files of the account from the configuration service, or its cache; a required file that fails ends the run, exit 1 | local: `config` of the task, the cache |
 | waits before the scenario | configuration and rights, up to 5 min | console nothing, window its initialization |
-| cases | case files, `cases_root`, `case_id`, `case_ids` | case files and `cases_root` |
+| cases | case files, `cases_root`, `case_id`, `case_ids`, scans | case files, `cases_root`, scans |
 | libraries | fast-forward and matching-service wait for those their steps need, up to 5 min | the same |
 | CMS | open, lock, save the result, status, charge | none |
 
@@ -99,23 +100,58 @@ clean-up of new scans (`technical.personal.InitialScansCleanUp`), stays in `Gene
 `RunContext` is made by `startRun`, one per run. A scenario is stateless and registered once; whatever lives for the
 run lives in the context:
 
-- `params()`: keys of the run, `cases` already resolved into `CaseSource { file | cmsId }`, and `lockCases`;
+- `params()`: keys of the run, `cases` already resolved into `CaseSource { file | cmsId | scans }`, and `settings`;
 - `openCase` / `closeCase`: open and close a case; the lock the run took is held in `heldLock_`;
 - `afterHostSettles`: wait for the host before drawing or running steps;
 - `runFastForwardUntil`: workflow steps, after the libraries they need;
-- `storeResult`, `uploadCaseScansToCms`, `finalizeCmsExport`: the result of a run;
+- `prepareCase`, `createCaseInCms`, `storeResult`: the case in the CMS and the result of a run;
 - `report()`: fields of the report; `succeed`, `fail` and `failOnHungWork` end the run through `finish_`.
 
-## Cases a scenario takes
+## Input, action, output
 
-`IConsoleScenario::caseInput()` declares them, and `checkRunRequest` checks the case keys against it before sign-in.
-The keys are the same for every scenario: `case`, `cases_root`, `case_id`, `case_ids`, `lock_case`, `scan_upper`,
-`scan_lower` (`upper_scan` / `lower_scan` are their aliases), `scan_format`, `caseName` (alias `case_name`). A key and
-its alias given with different values is an error.
+The three do not depend on each other. Any scenario takes any case and any number of them; a key is refused only when
+it contradicts another one, never because of the scenario. What an action needs of a case the action itself checks:
+`collisions` fails on a case without teeth.
+
+A scenario declares `settings()`, `RunSettings`: what the run does where its keys do not say. `checkRunRequest` puts
+the keys over them into `params().settings` before sign-in.
+
+| setting | key | what for |
+|---|---|---|
+| `open` | - | status of the cases taken: `Any`, `New`, `InProgress`, `Done` |
+| `storesCase` | - | the result is the case itself; the keys of output are read |
+| `runsWorkflow` | - | steps of the workflow: the record is made before them, of type ModelPreparation; `stop_after` |
+| `createCmsCase` | `create_cms_case` | a case not in the CMS is created there |
+| `uploadResult` | `upload_result` | the result is saved to the CMS |
+| `chargeExport` | `charge_export` | and charged; off in every scenario, the backend that calls the run charges it |
+| `caseStatus` | `case_status` | and given this status (`resultStatus` where none) |
+| `lockCases` | `lock_case` | a case of the CMS is locked; always with `uploadResult` |
+
+What each scenario sets, the rest being off:
+
+| scenario | action | settings |
+|---|---|---|
+| `new` | none | `open = New`, `storesCase` |
+| `export-cases` | none; `output_directory` is required, not the folder of the case files | `storesCase` |
+| `import-cases` | none; its two keys of the CMS cannot be `false` | `storesCase`, `createCmsCase`, `uploadResult` |
+| `open` | fills the case from files | `storesCase` |
+| `reset` | back to the scans | `storesCase` |
+| `fast-forward` | steps of the workflow up to `stop_after` | `storesCase`, `runsWorkflow`, `lockCases`, `caseStatus = DONE` |
+| `matching-service` | the same steps, up to MatchTeeth | those of `fast-forward`, `createCmsCase`, `uploadResult`; the folder is not filled when the result goes to the CMS |
+| `save`, `collisions`, `alveolar-stats`, `screenshots` | write files of their own | none |
+
+A new scenario is its settings and its action: opening, the loop over cases, storing and the report are common.
+
+NEW is a case that is only scans: scans given, always; a case of the CMS, by its card; a case file, never, whatever is
+written in it. A case of a status not taken is skipped before it is locked or downloaded.
+
+The keys of cases: `case`, `cases_root`, `case_id`, `case_ids`, `lock_case`, `scan_upper`, `scan_lower` (`upper_scan` /
+`lower_scan` are their aliases), `scan_format`, `caseName` (alias `case_name`). A key and its alias given with different
+values is an error.
 
 A case made of scans is named by `caseName`, `console_run` where not given: the case file and the screenshots go by it,
-characters a file cannot have replaced, a long name cut to 150 bytes; `new` requires the name and refuses such characters. For any other case
-`caseName` only goes to the report.
+characters a file cannot have replaced, a long name cut to 150 bytes; `new` requires the name and refuses such
+characters. For any other case `caseName` only goes to the report.
 
 ### How keys are named
 
@@ -128,26 +164,12 @@ The task follows `task.json` of DgmlService and the CMS:
 - a flag is the key in kebab-case: `--case-id`, `--case-name`.
 
 A new key follows the rule; one that means the same as an existing key is not added. An old name is kept as an alias,
-read by `sLoadByAlias`. Not renamed yet: `out_dir`, `export_folder` (the output folder), `patient_first` /
-`patient_last` of `new`, the flags `--outputDirectory`, `--accessToken`, `--upper-scan` / `--lower-scan`.
+read by `sLoadByAlias`: `out_dir`, `patient_first`, `patient_last`, `doctor_first`, `doctor_last`, and the flag
+`--outputDirectory`. Not renamed yet: `export_folder`, the flags `--accessToken`, `--upper-scan` / `--lower-scan`.
 
 A case comes from one of three sources, `CaseSource`: a case file, a case of the CMS, jaw scans. `openCase` opens any
-of them, the scenario does not know which. A scenario that works only on a saved case declares `scans = false`: it
-refuses scans before sign-in, and a NEW case of the CMS, which has nothing but scans, as soon as its status is known.
-What a saved case must hold is checked by the scenario itself: `collisions` fails on one without teeth. Scans beside
-`case_id` are files of that case, never a URL; beside `case` or `cases_root` they are refused.
-
-| scenario | cases | sources | writes to the CMS |
-|---|---|---|---|
-| `new` | one | scans only | - |
-| `open`, `reset` | one | case file only | - |
-| `import-cases` | many | case files only | puts the files into the CMS itself |
-| `collisions` | one | file or `case_id`, saved | no |
-| `save`, `alveolar-stats` | many | files and ids, saved | no |
-| `screenshots` (window only) | many | files and ids, or scans | no |
-| `fast-forward`, `matching-service` | one | file, `case_id` or scans | yes |
-
-A case is locked when the scenario writes to the CMS (`lock_case: false` is refused then) or when `lock_case` asks.
+of them, the scenario does not know which. Scans beside `case_id` are files of that case, never a URL; beside `case` or
+`cases_root` they are refused.
 
 ## Opening a case
 
@@ -157,36 +179,42 @@ A case is locked when the scenario writes to the CMS (`lock_case: false` is refu
  scans       -> worker: a URL is downloaded; main thread: case made in memory, nothing in the CMS
 
  case of CMS -> worker: getCaseInfo( id )
+     status not taken -> skipped
      status not NEW -> openCaseFromServerSync( ignoreLock = !lockCases )
                        - lock if asked, download, merge the revisions of other people
                        - the merge is written to the server only while holding the lock
                        - scans beside it are refused
                        its status and type are kept; work goes on from the first step with work left
-     NEW, scenario takes no scans -> error: no saved case
-     NEW, any other -> lock if asked, case made of the scans of the CMS (or of scan_upper / scan_lower);
-                       opening writes nothing to the CMS; fast-forward / matching-service then give it the
-                       type ModelPreparation and set it IN_PROGRESS, no other scenario does
-  -> main thread: the lock the run took becomes heldLock_; for a scenario that writes to the CMS a lock the
-     account already held counts as the run's too, so it is given back at the end, a case that did not open
-     included
+     NEW            -> lock if asked, case made of the scans of the CMS (or of scan_upper / scan_lower);
+                       opening writes nothing to the CMS; before steps of the workflow it gets the type
+                       ModelPreparation and, with upload_result, is set IN_PROGRESS
+  -> main thread: the lock the run took becomes heldLock_; for a run that writes to the CMS or runs the workflow
+     a lock the account already held counts as the run's too, so it is given back at the end, a case that did not
+     open included
 ```
 
 ## The scenario
 
-- One case: the mode opens it through the context, does its work, and the case closes.
-- Many cases: `runOverCases` opens a case, does the work, closes it and posts the next one, so the stack does not
-  grow; the tally is `CaseTally { ok, skipped, failed }`.
-- Workflow (`fast-forward`, `matching-service`): `runFastForwardUntil( stopAfter )`, waiting for libraries, then
-  `afterHostSettles`, `Workflow::runSteps`, and `storeResult`.
+- `workOnCases` is the whole run of a scenario that has one action on an open case: over each case it opens, checks,
+  prepares, does the action, stores and closes; it fails if any case failed or none was taken.
+- `runOverCases` under it only opens and closes; `screenshots`, `save`, `alveolar-stats` and `import-cases`, which write
+  output of their own over all cases, use it directly. The next case is posted, so the stack does not grow; the tally is
+  `CaseTally`. With several cases the report gets `cases { ok, skipped, failed }` and `case_results`, for each case its
+  name, status, the reason or the error; the report is written after each case.
+- Workflow: `runFastForwardUntil( stopAfter )`, waiting for libraries, then `afterHostSettles` and `Workflow::runSteps`.
 
 ## Result, status and the end
 
 ```
  storeResult
-   export_folder -> the case saved into the folder
-   upload_result / case of CMS -> finalizeCmsExport on a worker:
+   storesCase is off -> nothing: the scenario wrote its own output
+   case not in the CMS, create_cms_case -> created there, locked, its scans uploaded
+   output_directory -> case file and viewer preview saved into the folder; after the CMS where both are given;
+                       a file name this run has already saved there is an error of the case
+   neither, case file -> saved in place; a case of the CMS or of scans was refused by checkRunRequest
+   upload_result -> saveToCms_ on a worker:
        - case saved to the CMS
-       - status = case_status (DONE where not given; IN_PROGRESS for a case a later run goes on with)
+       - status = case_status; not given, that of the settings, else the one the case had, IN_PROGRESS for a NEW one
        - charge when charge_export
        - unlock when the lock is the run's on this case
        - link to the case into the report

@@ -3,9 +3,7 @@
 
 #include "ConsoleScenario.h"
 
-#include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/MainThread.h"
-#include "DataModelUtils/WebServices/CMSCommunication.h"
 
 #include "Utils/TaskLoopTimer.h"
 
@@ -18,17 +16,23 @@ namespace
 constexpr auto cCaseTimeout = std::chrono::minutes( 10 );
 constexpr int cProgressCheckPeriodMs = 10000;
 
-// Each case into CMS of account the run signed in to. Case goes in steps - open on main thread, record and upload on
-// worker, as main thread of application may not wait for them - so what workers hand to main thread runs between them
+// Each case into CMS of account run signed in to; report names case being uploaded, and those done, as it goes
 class ImportCasesScenario : public ConsoleTask::IConsoleScenario
 {
 public:
     std::string name() const override { return "import-cases"; }
 
-    // case of CMS is there already: case files are what is imported
-    ConsoleTask::CaseInput caseInput() const override
+    ConsoleTask::RunSettings settings() const override
     {
-        return { .count = ConsoleTask::CaseCount::Many, .cms = false, .scans = false };
+        return { .storesCase = true, .createCmsCase = true, .uploadResult = true };
+    }
+
+    MR::Expected<void> validate( const ConsoleTask::ConsoleScenarioParams& params ) const override
+    {
+        if ( !params.settings.createCmsCase || !params.settings.uploadResult )
+            return MR::unexpected(
+                std::string( "import-cases puts cases into CMS: create_cms_case and upload_result cannot be false." ) );
+        return {};
     }
 
     void run( ConsoleTask::ConsoleScenarioContext& ctx ) override
@@ -47,7 +51,7 @@ public:
             ctx,
             [this](
                 const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
-                std::function<void( ConsoleTask::CaseOutcome )> caseDone )
+                std::function<void( ConsoleTask::CaseResult )> caseDone )
             { importCase_( source, opened, std::move( caseDone ) ); },
             [this]( const ConsoleTask::CaseTally& tally ) { endImport_( tally ); } );
     }
@@ -79,80 +83,56 @@ private:
         progressCheck_.stop();
     }
 
-    // Main thread: case opened by context is recorded in CMS, on worker
+    // Main thread: record of case opened by context is made in CMS
     void importCase_(
         const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
-        std::function<void( ConsoleTask::CaseOutcome )> caseDone )
+        std::function<void( ConsoleTask::CaseResult )> caseDone )
     {
         if ( done_ )
             return;
         caseDone_ = std::move( caseDone );
-        current_ = PathUtils::pathToString( source.file.filename() );
+        current_ = source.file.empty() ? source.name() : PathUtils::pathToString( source.file.filename() );
         lastProgress_ = std::chrono::steady_clock::now();
         if ( !opened )
             return finishCase_( MR::unexpected( "open failed: " + opened.error() ) );
-        if ( DataModel::isCaseLocked() )
+        if ( source.cmsId.empty() && DataModel::isCaseLocked() )
             return finishCase_( std::string{} );
-        // worker reads its own copy of card, object of scene, which clone() makes
-        const auto metadata =
-            std::dynamic_pointer_cast<DataModel::CaseMetadata>( DataModel::Case::instance().getCaseMetadata().clone() );
-        Threading::runInBackground(
-            [metadata]() { return WebServices::createCase( *metadata ); },
-            [this]( const MR::Expected<WebServices::CaseDataResult>& created ) { uploadCase_( created ); } );
+        ctx_->createCaseInCms( [this]( const MR::Expected<void>& created ) { uploadCase_( created ); } );
     }
 
-    // Main thread: record is made - case becomes it and is uploaded, on worker
-    void uploadCase_( const MR::Expected<WebServices::CaseDataResult>& created )
+    // Main thread: record is made - case is saved into it
+    void uploadCase_( const MR::Expected<void>& created )
     {
-        if ( !created )
-            return finishCase_( MR::unexpected( "createCase failed: " + created.error() ) );
         if ( done_ )
             return;
-        if ( created->code.empty() )
-            return finishCase_( MR::unexpected( std::string( "createCase answered no case id" ) ) );
+        if ( !created )
+            return finishCase_( MR::unexpected( created.error() ) );
         lastProgress_ = std::chrono::steady_clock::now();
-        const std::string cloudId = created->code;
+        const std::string cloudId = DataModel::Case::instance().getCloudCMSId();
         // in CMS from now on: told before its upload, which may never end
-        Logs::info( "Import cases: {} created as CMS case {}, uploading", current_, cloudId );
+        Logs::info( "Import cases: {} is CMS case {}, uploading", current_, cloudId );
         auto& report = ctx_->report();
         report.fields["in_flight"]["caseFile"] = current_;
         report.fields["in_flight"]["case_id"] = cloudId;
         report.write( false, "interrupted while uploading " + current_ );
-        const std::string inProgress = CaseManagement::getCaseStatusAsString( CaseManagement::CaseStatus::IN_PROGRESS );
-        auto& theCase = DataModel::Case::instance();
-        theCase.invalidateCaseFolder();
-        theCase.setCaseFileName(
-            DataModel::composeCaseFileNameForCMSWithExtension( cloudId, DataModel::CaseFileType::Default ) );
-        theCase.setCloudCMSId( cloudId );
-        theCase.setCaseStatus( inProgress );
-        const bool preview = CaseManagement::isSaveViewerPreviewFileEveryCaseSaving();
-        Threading::runInBackground(
-            [preview, cloudId, inProgress]() -> MR::Expected<void>
+        // record is made: failed upload leaves it empty, no CMS delete to roll it back
+        ctx_->storeResult(
+            [this, cloudId]( const MR::Expected<void>& stored )
             {
-                // record is made: failed upload leaves it empty IN_PROGRESS, no CMS delete to roll it back
-                if ( const auto saved = CaseManagement::saveCaseSync( { .saveViewerPreviewFile = preview } ); !saved )
-                    return MR::unexpected( "save/upload of CMS case " + cloudId + " failed: " + saved.error() );
-                if ( const auto status = WebServices::setCaseStatus( cloudId, inProgress ); !status )
-                    Logs::warn( "Import cases: setCaseStatus failed for {}: {}", cloudId, status.error() );
-                return {};
-            },
-            [this, cloudId]( const MR::Expected<void>& saved )
-            {
-                if ( !saved )
-                    return finishCase_( MR::unexpected( saved.error() ) );
-                DataModel::Case::instance().setLastSavedTime( std::chrono::system_clock::now() );
-                DataModel::signal()( Event::Type::CaseSaved );
+                if ( !stored )
+                    return finishCase_(
+                        MR::unexpected( "save/upload of CMS case " + cloudId + " failed: " + stored.error() ) );
                 finishCase_( cloudId );
             } );
     }
 
-    // Main thread: case is closed, counted and reported, runOverCases takes next. Empty id - case is locked, skipped
+    // Main thread: case is counted and reported, runOverCases closes it and takes next. Empty id - case is locked,
+    // skipped
     void finishCase_( const MR::Expected<std::string>& res )
     {
         // run has ended meanwhile: result handed over late changes nothing
         if ( done_ )
             return;
-        CaseManagement::closeCase( true );
         auto& report = ctx_->report();
         report.fields.removeMember( "in_flight" );
         if ( !res )
@@ -180,17 +160,18 @@ private:
         // after each case: run that hangs or dies still tells which cases it created
         report.write( false, "interrupted after " + current_ );
         lastProgress_ = std::chrono::steady_clock::now();
-        const ConsoleTask::CaseOutcome outcome = !res ? ConsoleTask::CaseOutcome::Failed
-            : res->empty()                            ? ConsoleTask::CaseOutcome::Skipped
-                                                      : ConsoleTask::CaseOutcome::Ok;
+        const ConsoleTask::CaseResult result = !res
+            ? ConsoleTask::CaseResult( ConsoleTask::CaseOutcome::Failed, res.error() )
+            : res->empty() ? ConsoleTask::CaseResult( ConsoleTask::CaseOutcome::Skipped, "case is locked" )
+                           : ConsoleTask::CaseResult();
         auto caseDone = std::move( caseDone_ );
         caseDone_ = {};
-        caseDone( outcome );
+        caseDone( result );
     }
 
     ConsoleTask::ConsoleScenarioContext* ctx_ = nullptr;
     // of case being imported: runOverCases goes on once it is called
-    std::function<void( ConsoleTask::CaseOutcome )> caseDone_;
+    std::function<void( ConsoleTask::CaseResult )> caseDone_;
     size_t ok_ = 0;
     size_t skipped_ = 0;
     size_t failed_ = 0;

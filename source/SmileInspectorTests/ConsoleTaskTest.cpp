@@ -1,3 +1,5 @@
+#include "TestMainLoop.h"
+
 #include "DataModelUtils/Console/ConsoleRun.h"
 #include "DataModelUtils/Console/ConsoleScenario.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
@@ -5,26 +7,31 @@
 
 #include "Utils/PathUtils.h"
 
+#include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
 {
 
-constexpr ConsoleTask::CaseInput cOneCase{ .count = ConsoleTask::CaseCount::One };
-constexpr ConsoleTask::CaseInput cOneCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false, .scans = false };
-constexpr ConsoleTask::CaseInput cScansOnly{ .count = ConsoleTask::CaseCount::One, .files = false, .cms = false };
-constexpr ConsoleTask::CaseInput cSavedCase{ .count = ConsoleTask::CaseCount::One, .scans = false };
-constexpr ConsoleTask::CaseInput cManyCases{ .count = ConsoleTask::CaseCount::Many };
-constexpr ConsoleTask::CaseInput cWritesCase{ .count = ConsoleTask::CaseCount::One, .writesToCms = true };
+// scenario that only reads cases, one that stores them, one that makes them of scans, workflow
+const ConsoleTask::RunSettings cReads{};
+const ConsoleTask::RunSettings cStores{ .storesCase = true };
+const ConsoleTask::RunSettings cTakesNew{ .open = ConsoleTask::OpenStatus::New, .storesCase = true };
+const ConsoleTask::RunSettings cWorkflow{
+    .storesCase = true, .runsWorkflow = true, .lockCases = true, .caseStatus = CaseManagement::CaseStatus::DONE };
 
 // what parse of flags fills: session, and one option of its own beside it
 struct SessionArgs
@@ -107,31 +114,33 @@ ConsoleTask::RunRequest sFastForwardRequest()
     ConsoleTask::RunRequest request;
     request.scenario = "fast-forward";
     request.scans.upper = "upper.stl";
+    request.params.outputDirectory = "output";
     return request;
 }
 
-// Scenario that only declares cases it takes: rules of keys of case are common to every scenario
-class CasesScenario : public ConsoleTask::IConsoleScenario
+// Scenario that only declares its settings: rules of keys are common to every scenario
+class SettingsScenario : public ConsoleTask::IConsoleScenario
 {
 public:
-    CasesScenario( std::string name, const ConsoleTask::CaseInput& input ) : name_( std::move( name ) ), input_( input )
+    SettingsScenario( std::string name, const ConsoleTask::RunSettings& settings )
+      : name_( std::move( name ) ), settings_( settings )
     {}
 
     std::string name() const override { return name_; }
 
-    ConsoleTask::CaseInput caseInput() const override { return input_; }
+    ConsoleTask::RunSettings settings() const override { return settings_; }
 
     void run( ConsoleTask::ConsoleScenarioContext& ) override {}
 private:
     std::string name_;
-    ConsoleTask::CaseInput input_;
+    ConsoleTask::RunSettings settings_;
 };
 
-// request of registered scenario declaring @p input
-ConsoleTask::RunRequest sCasesRequest( const std::string& name, const ConsoleTask::CaseInput& input )
+// request of registered scenario with @p settings
+ConsoleTask::RunRequest sCasesRequest( const std::string& name, const ConsoleTask::RunSettings& settings )
 {
     if ( !ConsoleTask::findConsoleScenario( name ) )
-        ConsoleTask::registerConsoleScenario( std::make_unique<CasesScenario>( name, input ) );
+        ConsoleTask::registerConsoleScenario( std::make_unique<SettingsScenario>( name, settings ) );
     ConsoleTask::RunRequest request;
     request.scenario = name;
     return request;
@@ -144,16 +153,96 @@ std::string sCheckError( ConsoleTask::RunRequest& request )
     return checked ? std::string{} : checked.error();
 }
 
-// request read from task of test-one-case with @p keys, or its error
+// request read from task of test-reads with @p keys, or its error
 MR::Expected<ConsoleTask::RunRequest> sReadScansTask( const std::filesystem::path& folder, const std::string& keys )
 {
     ConsoleTask::RunArgs args;
-    args.request = sCasesRequest( "test-one-case", cOneCase );
+    args.request = sCasesRequest( "test-reads", cReads );
     args.taskPath = folder / "task.json";
     std::ofstream( args.taskPath ) << "{ " << keys << " }";
     if ( const auto read = ConsoleTask::finishRunArgs( args, {} ); !read )
         return MR::unexpected( read.error() );
     return args.request;
+}
+
+// Context without case: opening answers what @p answers say for name of case, storing succeeds
+class LoopContext : public ConsoleTask::ConsoleScenarioContext
+{
+public:
+    using Answers = std::map<std::string, MR::Expected<ConsoleTask::CaseOpening>>;
+
+    LoopContext( const std::vector<std::string>& ids, Answers answers ) : answers_( std::move( answers ) )
+    {
+        for ( const auto& id : ids )
+            params_.cases.push_back( { .cmsId = id } );
+    }
+
+    const ConsoleTask::ConsoleScenarioParams& params() const override { return params_; }
+
+    void openCase(
+        const ConsoleTask::CaseSource& source,
+        std::function<void( MR::Expected<ConsoleTask::CaseOpening> )> onDone ) override
+    {
+        steps.push_back( "open " + source.name() );
+        const auto answer = answers_.find( source.name() );
+        onDone(
+            answer == answers_.end() ? MR::Expected<ConsoleTask::CaseOpening>( ConsoleTask::CaseOpening{} )
+                                     : answer->second );
+    }
+
+    void prepareCase( std::function<void( MR::Expected<void> )> onDone ) override { onDone( {} ); }
+
+    void createCaseInCms( std::function<void( MR::Expected<void> )> onDone ) override { onDone( {} ); }
+
+    void storeResult( std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        steps.push_back( "store" );
+        onDone( {} );
+    }
+
+    void closeCase( std::function<void()> onDone ) override
+    {
+        steps.push_back( "close" );
+        onDone();
+    }
+
+    void runFastForwardUntil( WorkflowType, std::function<void( MR::Expected<void> )> onDone ) override
+    {
+        onDone( {} );
+    }
+
+    void afterHostSettles( std::function<void()> next ) override { next(); }
+
+    ConsoleTask::Report& report() override { return report_; }
+
+    void succeed( const std::string& ) override {}
+    void fail( const std::string& ) override {}
+    void failOnHungWork( const std::string& ) override {}
+
+    std::vector<std::string> steps;
+private:
+    ConsoleTask::ConsoleScenarioParams params_;
+    Answers answers_;
+    ConsoleTask::Report report_;
+};
+
+// what workOnCases ends with; work fails on case named "bad work"
+MR::Expected<void> sWorkOnCases( LoopContext& ctx )
+{
+    std::optional<MR::Expected<void>> ended;
+    ConsoleTask::workOnCases(
+        ctx, {},
+        [&ctx]( const ConsoleTask::CaseSource& source, const std::function<void( MR::Expected<void> )>& done )
+        {
+            ctx.steps.push_back( "work" );
+            done(
+                source.name() == "bad work" ? MR::Expected<void>( MR::unexpected( std::string( "work failed" ) ) )
+                                            : MR::Expected<void>{} );
+        },
+        [&ended]( const MR::Expected<void>& result ) { ended = result; } );
+    for ( int i = 0; i < 100 && !ended; ++i )
+        testMainLoop()->drain( std::chrono::milliseconds( 1 ) );
+    return ended ? *ended : MR::Expected<void>( MR::unexpected( std::string( "did not end" ) ) );
 }
 
 } // namespace
@@ -266,12 +355,50 @@ TEST( SmileInspectorTests_ConsoleTask, ValidRunRequestGetsItsStopAfter )
     EXPECT_EQ( request.params.stopAfter, WorkflowType::MatchTeeth );
 }
 
-TEST( SmileInspectorTests_ConsoleTask, CaseStatusIsDoneUnlessGiven )
+TEST( SmileInspectorTests_ConsoleTask, WorkflowSetsDoneUnlessStatusIsGiven )
 {
     auto request = sFastForwardRequest();
-    const auto checked = ConsoleTask::checkRunRequest( request );
-    ASSERT_TRUE( checked.has_value() ) << checked.error();
-    EXPECT_EQ( request.params.caseStatus, CaseManagement::CaseStatus::DONE );
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.settings.caseStatus, CaseManagement::CaseStatus::DONE );
+
+    request = sCasesRequest( "test-stores", cStores );
+    request.casePath = "case.zip";
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_FALSE( request.params.settings.caseStatus.has_value() );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, StatusOfResult )
+{
+    // given one is set whatever case had
+    EXPECT_EQ( ConsoleTask::resultStatus( CaseManagement::CaseStatus::DONE, "NEW" ), CaseManagement::CaseStatus::DONE );
+    EXPECT_EQ(
+        ConsoleTask::resultStatus( CaseManagement::CaseStatus::IN_PROGRESS, "DONE" ),
+        CaseManagement::CaseStatus::IN_PROGRESS );
+    // not given: saved case keeps its own
+    EXPECT_EQ( ConsoleTask::resultStatus( {}, "DONE" ), CaseManagement::CaseStatus::DONE );
+    EXPECT_EQ( ConsoleTask::resultStatus( {}, "IN_PROGRESS" ), CaseManagement::CaseStatus::IN_PROGRESS );
+    // NEW one, one created by run and one of unknown status have work ahead
+    EXPECT_EQ( ConsoleTask::resultStatus( {}, "NEW" ), CaseManagement::CaseStatus::IN_PROGRESS );
+    EXPECT_EQ( ConsoleTask::resultStatus( {}, {} ), CaseManagement::CaseStatus::IN_PROGRESS );
+    EXPECT_EQ( ConsoleTask::resultStatus( {}, "SOMETHING" ), CaseManagement::CaseStatus::IN_PROGRESS );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseOfCmsIsTakenByStatus )
+{
+    for ( const std::string status : { "NEW", "IN_PROGRESS", "DONE", "SOMETHING" } )
+    {
+        EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::Any, status ), "" ) << status;
+        EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::New, status ).empty(), status == "NEW" ) << status;
+        EXPECT_EQ(
+            ConsoleTask::skipReason( ConsoleTask::OpenStatus::InProgress, status ).empty(), status == "IN_PROGRESS" )
+            << status;
+        EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::Done, status ).empty(), status == "DONE" )
+            << status;
+    }
+    // no status in card: case was never saved
+    EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::New, {} ), "" );
+    EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::Done, {} ), "status NEW, DONE is taken" );
+    EXPECT_EQ( ConsoleTask::skipReason( ConsoleTask::OpenStatus::New, "DONE" ), "status DONE, NEW is taken" );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, CaseStatusInProgressIsTaken )
@@ -280,7 +407,7 @@ TEST( SmileInspectorTests_ConsoleTask, CaseStatusInProgressIsTaken )
     request.caseStatus = "IN_PROGRESS";
     const auto checked = ConsoleTask::checkRunRequest( request );
     ASSERT_TRUE( checked.has_value() ) << checked.error();
-    EXPECT_EQ( request.params.caseStatus, CaseManagement::CaseStatus::IN_PROGRESS );
+    EXPECT_EQ( request.params.settings.caseStatus, CaseManagement::CaseStatus::IN_PROGRESS );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, CaseStatusNewOrUnknownIsRefused )
@@ -328,29 +455,167 @@ TEST( SmileInspectorTests_ConsoleTask, CmsCaseWithoutSignInIsRefused )
     EXPECT_TRUE( ConsoleTask::cmsCaseIds( "", {}, true ).has_value() );
 }
 
-TEST( SmileInspectorTests_ConsoleTask, WorkflowTakesOneLockedCase )
+TEST( SmileInspectorTests_ConsoleTask, EveryScenarioTakesAnyInput )
 {
-    auto request = sFastForwardRequest();
-    request.scans = {};
-    request.caseId = "7";
-    ASSERT_TRUE( ConsoleTask::checkRunRequest( request ).has_value() );
-    ASSERT_EQ( request.params.cases.size(), 1u );
-    EXPECT_EQ( request.params.cases.front().cmsId, "7" );
-    EXPECT_TRUE( request.params.lockCases );
+    const auto root = std::filesystem::temp_directory_path();
+    for ( const auto& [name, settings] :
+          { std::pair{ "test-reads", cReads }, std::pair{ "test-stores", cStores },
+            std::pair{ "test-workflow", cWorkflow } } )
+    {
+        auto request = sCasesRequest( name, settings );
+        request.params.outputDirectory = "output";
+        const auto empty = request;
+        request.casePath = "a.zip";
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        request = empty;
+        request.casesRoot = root;
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        request = empty;
+        request.caseId = "7";
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        request = empty;
+        request.caseIds = { "1", "2" };
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        EXPECT_EQ( request.params.cases.size(), 2u ) << name;
+        request = empty;
+        request.scans.lower = "lower.stl";
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        request = empty;
+        request.casePath = "a.zip";
+        request.caseIds = { "1", "2" };
+        EXPECT_EQ( sCheckError( request ), "" ) << name;
+        EXPECT_EQ( request.params.cases.size(), 3u ) << name;
+    }
+}
 
-    request = sFastForwardRequest();
-    request.caseIds = { "1", "2" };
-    const auto many = ConsoleTask::checkRunRequest( request );
-    ASSERT_FALSE( many.has_value() );
-    EXPECT_EQ( many.error(), "fast-forward works on one case: give case, case_id or scan_upper / scan_lower." );
-
-    request = sFastForwardRequest();
-    request.caseId = "7";
-    request.lockCase = false;
-    const auto unlocked = ConsoleTask::checkRunRequest( request );
-    ASSERT_FALSE( unlocked.has_value() );
+TEST( SmileInspectorTests_ConsoleTask, ScenarioOfNewCasesTakesScansAndCasesOfCms )
+{
+    auto request = sCasesRequest( "test-takes-new", cTakesNew );
+    request.params.outputDirectory = "output";
+    const auto empty = request;
     EXPECT_EQ(
-        unlocked.error(), "fast-forward writes to the CMS: its case is always locked, lock_case cannot be false." );
+        sCheckError( request ), "test-takes-new requires a case: give case_id, case_ids or scan_upper / scan_lower." );
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), "" );
+    request = empty;
+    request.caseIds = { "1", "2" };
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( request.params.settings.open, ConsoleTask::OpenStatus::New );
+
+    // file is case already created, whatever is written in it
+    const std::string refused = "test-takes-new takes NEW cases: a case file is a case already created.";
+    request = empty;
+    request.casePath = "a.zip";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request = empty;
+    request.casesRoot = std::filesystem::temp_directory_path();
+    EXPECT_EQ( sCheckError( request ), refused );
+    // beside case of CMS it is skipped, as case of other status is
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), "" );
+    request.uploadResult = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ResultNeedsPlace )
+{
+    // file is saved where it is
+    auto request = sCasesRequest( "test-stores", cStores );
+    request.casePath = "a.zip";
+    EXPECT_EQ( sCheckError( request ), "" );
+
+    const std::string refused = "test-stores: result goes nowhere: give output_directory or upload_result.";
+    request = sCasesRequest( "test-stores", cStores );
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.uploadResult = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_TRUE( request.params.settings.uploadResult );
+    EXPECT_FALSE( request.params.settings.createCmsCase );
+
+    request = sCasesRequest( "test-stores", cStores );
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.createCmsCase = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+
+    // scenario that stores no case has output of its own
+    request = sCasesRequest( "test-reads", cReads );
+    request.caseId = "7";
+    EXPECT_EQ( sCheckError( request ), "" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ResultGoesToCmsWhereCaseIs )
+{
+    const std::string refused =
+        "test-stores: result goes to CMS, which needs a case there: give case_id or create_cms_case.";
+    auto request = sCasesRequest( "test-stores", cStores );
+    request.uploadResult = true;
+    const auto upload = request;
+    request.scans.upper = "upper.stl";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.createCmsCase = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+
+    request = upload;
+    request.casePath = "a.zip";
+    EXPECT_EQ( sCheckError( request ), refused );
+    request.createCmsCase = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+
+    // record without case it is made for
+    request.uploadResult = false;
+    EXPECT_EQ( sCheckError( request ), "test-stores: case file goes to CMS with its record: give upload_result too." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CmsWithoutSignInIsRefused )
+{
+    auto request = sCasesRequest( "test-stores", cStores );
+    request.casePath = "a.zip";
+    request.createCmsCase = request.uploadResult = true;
+    request.noSignIn = true;
+    EXPECT_EQ( sCheckError( request ), "--no-sign-in signs in nowhere: result cannot go to the CMS." );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, KeysOverrideSettingsOfScenario )
+{
+    auto request = sCasesRequest( "test-workflow", cWorkflow );
+    request.caseId = "7";
+    request.uploadResult = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_TRUE( request.params.settings.uploadResult );
+    EXPECT_TRUE( request.params.settings.lockCases );
+    EXPECT_FALSE( request.params.settings.chargeExport );
+    request.chargeExport = true;
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_TRUE( request.params.settings.chargeExport );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, NothingIsChargedUnlessAsked )
+{
+    EXPECT_FALSE( ConsoleTask::makeFastForwardScenario()->settings().chargeExport );
+    EXPECT_FALSE( ConsoleTask::makeMatchingServiceScenario()->settings().chargeExport );
+    EXPECT_FALSE( ConsoleTask::makeImportCasesScenario()->settings().chargeExport );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ExportDoesNotGoOverItsSource )
+{
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    const auto scenario = ConsoleTask::makeExportCasesScenario();
+    ConsoleTask::ConsoleScenarioParams params;
+    params.cases.push_back( { .file = root / "case.zip" } );
+    EXPECT_FALSE( scenario->validate( params ).has_value() );
+    params.outputDirectory = root;
+    EXPECT_FALSE( scenario->validate( params ).has_value() );
+    params.outputDirectory = root / "output";
+    EXPECT_TRUE( scenario->validate( params ).has_value() );
+
+    params.cases.clear();
+    params.casesRoot = root;
+    EXPECT_TRUE( scenario->validate( params ).has_value() );
+    params.outputDirectory = root;
+    EXPECT_FALSE( scenario->validate( params ).has_value() );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, LockCaseWithoutCaseIsRefused )
@@ -364,62 +629,22 @@ TEST( SmileInspectorTests_ConsoleTask, LockCaseWithoutCaseIsRefused )
 
 TEST( SmileInspectorTests_ConsoleTask, NoLockForCaseFileIsAccepted )
 {
-    auto request = sCasesRequest( "test-many-cases", cManyCases );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.casePath = "case.zip";
     request.lockCase = false;
     EXPECT_EQ( sCheckError( request ), "" );
 }
 
-TEST( SmileInspectorTests_ConsoleTask, ScenarioWithoutCasesRefusesThem )
+TEST( SmileInspectorTests_ConsoleTask, FilesAndIdsAreTakenTogether )
 {
-    auto request = sCasesRequest( "test-no-case", {} );
-    EXPECT_EQ( sCheckError( request ), "" );
-    request.casesRoot = "cases";
-    EXPECT_EQ(
-        sCheckError( request ), "test-no-case takes no case: case, cases_root, case_id and case_ids are not for it." );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, OneCaseScenarioTakesExactlyOne )
-{
-    auto request = sCasesRequest( "test-one-case", cOneCase );
-    EXPECT_EQ(
-        sCheckError( request ), "test-one-case requires a case: give case, case_id or scan_upper / scan_lower." );
-    request.casePath = "a.zip";
-    request.caseId = "7";
-    EXPECT_EQ(
-        sCheckError( request ), "test-one-case works on one case: give case, case_id or scan_upper / scan_lower." );
-
-    request = sCasesRequest( "test-one-case", cOneCase );
-    request.casesRoot = "cases";
-    EXPECT_EQ(
-        sCheckError( request ), "test-one-case works on one case: give case, case_id or scan_upper / scan_lower." );
-
-    request = sCasesRequest( "test-one-case", cOneCase );
-    request.caseId = "7";
-    EXPECT_EQ( sCheckError( request ), "" );
-    ASSERT_EQ( request.params.cases.size(), 1u );
-    EXPECT_EQ( request.params.cases.front().cmsId, "7" );
-    EXPECT_FALSE( request.params.lockCases );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, CaseFileScenarioRefusesCaseOfCms )
-{
-    auto request = sCasesRequest( "test-case-file", cOneCaseFile );
-    EXPECT_EQ( sCheckError( request ), "test-case-file requires a case: give case." );
-    request.caseId = "7";
-    EXPECT_EQ( sCheckError( request ), "test-case-file works on case files: case_id and case_ids are not for it." );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, ManyCasesScenarioTakesFilesAndIds )
-{
-    auto request = sCasesRequest( "test-many-cases", cManyCases );
+    auto request = sCasesRequest( "test-reads", cReads );
     EXPECT_EQ(
         sCheckError( request ),
-        "test-many-cases requires cases: give case, cases_root, case_id, case_ids or scan_upper / scan_lower." );
+        "test-reads requires a case: give case, cases_root, case_id, case_ids or scan_upper / scan_lower." );
     request.casePath = "a.zip";
     request.casesRoot = "no-such-folder";
     request.caseIds = { "1", "2" };
-    EXPECT_EQ( sCheckError( request ), "test-many-cases: cases_root is not a directory: no-such-folder" );
+    EXPECT_EQ( sCheckError( request ), "test-reads: cases_root is not a directory: no-such-folder" );
     // its *.zip are listed when run starts
     const auto root = std::filesystem::temp_directory_path();
     request.casesRoot = root;
@@ -430,31 +655,35 @@ TEST( SmileInspectorTests_ConsoleTask, ManyCasesScenarioTakesFilesAndIds )
     EXPECT_EQ( cases[1].cmsId, "1" );
     EXPECT_EQ( cases[2].cmsId, "2" );
     EXPECT_EQ( request.params.casesRoot, root );
-    EXPECT_FALSE( request.params.lockCases );
+    EXPECT_FALSE( request.params.settings.lockCases );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, ReadingScenarioLocksOnlyWhenAsked )
 {
-    auto request = sCasesRequest( "test-many-cases", cManyCases );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.caseIds = { "1" };
     request.lockCase = true;
     EXPECT_EQ( sCheckError( request ), "" );
-    EXPECT_TRUE( request.params.lockCases );
+    EXPECT_TRUE( request.params.settings.lockCases );
 }
 
-TEST( SmileInspectorTests_ConsoleTask, WritingScenarioAlwaysLocks )
+TEST( SmileInspectorTests_ConsoleTask, ResultInCmsAlwaysLocks )
 {
-    auto request = sCasesRequest( "test-writes-case", cWritesCase );
+    auto request = sCasesRequest( "test-stores", cStores );
     request.caseId = "7";
+    request.uploadResult = true;
     EXPECT_EQ( sCheckError( request ), "" );
-    EXPECT_TRUE( request.params.lockCases );
-
-    request = sCasesRequest( "test-writes-case", cWritesCase );
-    request.caseId = "7";
+    EXPECT_TRUE( request.params.settings.lockCases );
     request.lockCase = false;
     EXPECT_EQ(
         sCheckError( request ),
-        "test-writes-case writes to the CMS: its case is always locked, lock_case cannot be false." );
+        "test-stores: result goes to CMS, its case is always locked: lock_case cannot be false." );
+
+    // nothing is written there: lock is up to caller
+    request.uploadResult = false;
+    request.params.outputDirectory = "output";
+    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_FALSE( request.params.settings.lockCases );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, CaseSourceIsNamedByFileOrId )
@@ -465,7 +694,7 @@ TEST( SmileInspectorTests_ConsoleTask, CaseSourceIsNamedByFileOrId )
 
 TEST( SmileInspectorTests_ConsoleTask, ScansAreCaseOfRun )
 {
-    auto request = sCasesRequest( "test-one-case", cOneCase );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.scans = { .upper = "upper.stl", .lower = "lower.stl", .format = "stl" };
     EXPECT_EQ( sCheckError( request ), "" );
     ASSERT_EQ( request.params.cases.size(), 1u );
@@ -476,7 +705,7 @@ TEST( SmileInspectorTests_ConsoleTask, ScansAreCaseOfRun )
     EXPECT_EQ( source.scans.lower, std::filesystem::path( "lower.stl" ) );
     EXPECT_EQ( source.scans.format, "stl" );
 
-    request = sCasesRequest( "test-many-cases", cManyCases );
+    request = sCasesRequest( "test-reads", cReads );
     request.scans.lower = "lower.stl";
     EXPECT_EQ( sCheckError( request ), "" );
     EXPECT_EQ( request.params.cases.size(), 1u );
@@ -484,7 +713,7 @@ TEST( SmileInspectorTests_ConsoleTask, ScansAreCaseOfRun )
 
 TEST( SmileInspectorTests_ConsoleTask, CaseOfScansIsNamedByRun )
 {
-    auto request = sCasesRequest( "test-one-case", cOneCase );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.scans.upper = "upper.stl";
     EXPECT_EQ( sCheckError( request ), "" );
     EXPECT_EQ( request.params.cases.front().names.caseName, "" );
@@ -502,7 +731,7 @@ TEST( SmileInspectorTests_ConsoleTask, CaseOfScansIsNamedByRun )
 TEST( SmileInspectorTests_ConsoleTask, CaseNameIsKeyOfEveryScenario )
 {
     const MR::UniqueTemporaryFolder folder;
-    // test-one-case reads no parameters of workflow
+    // test-reads reads no parameters of workflow
     for ( const std::string keys :
           { R"("caseName": "case 1.1")", R"("case_name": "case 1.1")",
             R"("caseName": "case 1.1", "case_name": "case 1.1")", R"("caseName": "case 1.1", "case_name": "")" } )
@@ -527,24 +756,22 @@ TEST( SmileInspectorTests_ConsoleTask, CaseNameIsKeyOfEveryScenario )
 
 TEST( SmileInspectorTests_ConsoleTask, ScansBesideCaseFilesAreRefused )
 {
-    auto request = sCasesRequest( "test-one-case", cOneCase );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.scans.upper = "upper.stl";
     request.casePath = "case.zip";
     EXPECT_EQ(
-        sCheckError( request ),
-        "test-one-case: case file is continued as it is, scans are only for case made of them." );
+        sCheckError( request ), "test-reads: case file is continued as it is, scans are only for case made of them." );
 
-    request = sCasesRequest( "test-many-cases", cManyCases );
+    request = sCasesRequest( "test-reads", cReads );
     request.scans.upper = "upper.stl";
     request.casesRoot = std::filesystem::temp_directory_path();
     EXPECT_EQ(
-        sCheckError( request ),
-        "test-many-cases: case file is continued as it is, scans are only for case made of them." );
+        sCheckError( request ), "test-reads: case file is continued as it is, scans are only for case made of them." );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, ScansBesideCaseOfCmsAreFilesInIt )
 {
-    auto request = sCasesRequest( "test-one-case", cOneCase );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.scans.upper = "input/upper.stl";
     request.caseId = "7";
     EXPECT_EQ( sCheckError( request ), "" );
@@ -552,42 +779,10 @@ TEST( SmileInspectorTests_ConsoleTask, ScansBesideCaseOfCmsAreFilesInIt )
     EXPECT_EQ( request.params.cases.front().cmsId, "7" );
     EXPECT_EQ( request.params.cases.front().scans.upper, std::filesystem::path( "input/upper.stl" ) );
 
-    request = sCasesRequest( "test-many-cases", cManyCases );
+    request = sCasesRequest( "test-reads", cReads );
     request.scans.upper = "input/upper.stl";
     request.caseIds = { "1", "2" };
-    EXPECT_EQ( sCheckError( request ), "test-many-cases: scans belong to one case, not to several." );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, SavedCaseScenarioRefusesScans )
-{
-    auto request = sCasesRequest( "test-saved-case", cSavedCase );
-    EXPECT_EQ( sCheckError( request ), "test-saved-case requires a case: give case or case_id." );
-    request.scans.upper = "upper.stl";
-    EXPECT_EQ( sCheckError( request ), "test-saved-case works on saved case: scans are not for it." );
-    request.caseId = "7";
-    EXPECT_EQ( sCheckError( request ), "test-saved-case works on saved case: scans are not for it." );
-    request.scans = {};
-    EXPECT_EQ( sCheckError( request ), "" );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, CaseFileScenarioRefusesScans )
-{
-    auto request = sCasesRequest( "test-case-file", cOneCaseFile );
-    request.scans.lower = "lower.stl";
-    EXPECT_EQ( sCheckError( request ), "test-case-file works on saved case: scans are not for it." );
-}
-
-TEST( SmileInspectorTests_ConsoleTask, ScansOnlyScenarioTakesNoOtherCase )
-{
-    auto request = sCasesRequest( "test-scans-only", cScansOnly );
-    EXPECT_EQ( sCheckError( request ), "test-scans-only requires a case: give scan_upper / scan_lower." );
-    request.casePath = "case.zip";
-    EXPECT_EQ(
-        sCheckError( request ),
-        "test-scans-only takes no case: case, cases_root, case_id and case_ids are not for it." );
-    request.casePath.clear();
-    request.scans.upper = "upper.stl";
-    EXPECT_EQ( sCheckError( request ), "" );
+    EXPECT_EQ( sCheckError( request ), "test-reads: scans belong to one case, not to several." );
 }
 
 TEST( SmileInspectorTests_ConsoleTask, BothPairsOfScanKeysAreRead )
@@ -620,13 +815,13 @@ TEST( SmileInspectorTests_ConsoleTask, ScansOfCaseOfCmsAreNotPathsOnDisk )
 
 TEST( SmileInspectorTests_ConsoleTask, UrlIsNotFileOfCaseOfCms )
 {
-    const std::string refused = "test-one-case: scans beside case_id are files of that case, not URL.";
+    const std::string refused = "test-reads: scans beside case_id are files of that case, not URL.";
     const MR::UniqueTemporaryFolder folder;
     const auto task = sReadScansTask( folder, R"("case_id": "7", "scan_lower": "https://host/l.stl?a=1")" );
     ASSERT_FALSE( task );
     EXPECT_EQ( task.error(), refused );
 
-    auto request = sCasesRequest( "test-one-case", cOneCase );
+    auto request = sCasesRequest( "test-reads", cReads );
     request.caseId = "7";
     request.scans.upper = "http://host/u.stl";
     EXPECT_EQ( sCheckError( request ), refused );
@@ -639,4 +834,89 @@ TEST( SmileInspectorTests_ConsoleTask, CaseOfScansIsNamedByItsCaseName )
     EXPECT_EQ( source.name(), "console_run" );
     source.names.caseName = "P7235";
     EXPECT_EQ( source.name(), "P7235" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, KeysOfNamesAndFolderHaveOldNames )
+{
+    sCasesRequest( "test-stores", cStores );
+    const MR::UniqueTemporaryFolder folder;
+    const std::filesystem::path root = folder;
+    for ( const std::string keys :
+          { R"("output_directory": "out", "patientFirstName": "A", "patientLastName": "B")",
+            R"("out_dir": "out", "patient_first": "A", "patient_last": "B")" } )
+    {
+        ConsoleTask::RunArgs args;
+        args.taskPath = root / "task.json";
+        std::ofstream( args.taskPath ) << R"({ "scenario": "test-stores", "scan_upper": "u.stl", )" << keys << " }";
+        const auto read = ConsoleTask::finishRunArgs( args, {} );
+        ASSERT_TRUE( read ) << keys << ": " << read.error();
+        EXPECT_EQ( args.request.params.outputDirectory, root / "out" ) << keys;
+        EXPECT_EQ( args.request.params.patientFirstName, "A" ) << keys;
+        EXPECT_EQ( args.request.params.cases.front().names.patientLast, "B" ) << keys;
+    }
+}
+
+TEST( SmileInspectorTests_ConsoleTask, CaseIsWorkedOnStoredAndClosed )
+{
+    LoopContext ctx( { "1" }, {} );
+    EXPECT_TRUE( sWorkOnCases( ctx ).has_value() );
+    EXPECT_EQ( ctx.steps, ( std::vector<std::string>{ "open 1", "work", "store", "close" } ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, SkippedCaseIsNotWorkedOn )
+{
+    LoopContext ctx( { "1", "2" }, { { "1", ConsoleTask::CaseOpening{ .skipped = "status DONE, NEW is taken" } } } );
+    EXPECT_TRUE( sWorkOnCases( ctx ).has_value() );
+    EXPECT_EQ( ctx.steps, ( std::vector<std::string>{ "open 1", "close", "open 2", "work", "store", "close" } ) );
+    const Json::Value& fields = ctx.report().fields;
+    EXPECT_EQ( fields["cases"]["ok"].asInt(), 1 );
+    EXPECT_EQ( fields["cases"]["skipped"].asInt(), 1 );
+    EXPECT_EQ( fields["cases"]["failed"].asInt(), 0 );
+    ASSERT_EQ( fields["case_results"].size(), 2u );
+    EXPECT_EQ( fields["case_results"][0]["case"].asString(), "1" );
+    EXPECT_EQ( fields["case_results"][0]["status"].asString(), "skipped" );
+    EXPECT_EQ( fields["case_results"][0]["reason"].asString(), "status DONE, NEW is taken" );
+    EXPECT_EQ( fields["case_results"][1]["status"].asString(), "ok" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, RunWithEveryCaseSkippedFails )
+{
+    LoopContext ctx( { "1" }, { { "1", ConsoleTask::CaseOpening{ .skipped = "status DONE, NEW is taken" } } } );
+    const auto ended = sWorkOnCases( ctx );
+    ASSERT_FALSE( ended.has_value() );
+    EXPECT_EQ( ended.error(), "no case to work on: 1: status DONE, NEW is taken" );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, FailedCaseDoesNotStopOthers )
+{
+    LoopContext ctx( { "1", "bad work", "3" }, { { "1", MR::unexpected( std::string( "not opened" ) ) } } );
+    const auto ended = sWorkOnCases( ctx );
+    ASSERT_FALSE( ended.has_value() );
+    EXPECT_EQ( ended.error(), "2 of 3 cases failed: 1: not opened" );
+    EXPECT_EQ(
+        ctx.steps,
+        ( std::vector<std::string>{
+            "open 1", "close", "open bad work", "work", "close", "open 3", "work", "store", "close" } ) );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, ReportIsWrittenAfterEachCase )
+{
+    const MR::UniqueTemporaryFolder folder;
+    LoopContext ctx( { "1", "2" }, {} );
+    ctx.report().statusPath = std::filesystem::path( folder ) / "report.json";
+    EXPECT_TRUE( sWorkOnCases( ctx ).has_value() );
+    // context of test writes nothing at end: what is there is written by loop
+    const auto report = MR::deserializeJsonValue( ctx.report().statusPath );
+    ASSERT_TRUE( report.has_value() ) << report.error();
+    EXPECT_EQ( ( *report )["error"].asString(), "interrupted after 2" );
+    EXPECT_EQ( ( *report )["case_results"].size(), 2u );
+}
+
+TEST( SmileInspectorTests_ConsoleTask, OnlyCaseFailsWithItsOwnError )
+{
+    LoopContext ctx( { "bad work" }, {} );
+    const auto ended = sWorkOnCases( ctx );
+    ASSERT_FALSE( ended.has_value() );
+    EXPECT_EQ( ended.error(), "work failed" );
+    EXPECT_TRUE( ctx.report().fields["case_results"].isNull() );
 }
