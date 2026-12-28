@@ -21,6 +21,7 @@
     <ClCompile Include="WorkflowStepArticulationTest.cpp" />
     <ClCompile Include="WorkflowStepOcclusalFacialTest.cpp" />
     <ClCompile Include="ConsoleTaskTest.cpp" />
+    <ClCompile Include="GlobalConfigTest.cpp" />
     <ClCompile Include="WorkflowStepSegmentationTest.cpp" />
     <ClCompile Include="WorkflowRunOrderTest.cpp" />
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />

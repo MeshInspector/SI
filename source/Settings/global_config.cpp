@@ -306,7 +306,7 @@ void GlobalConfig::loadFromJson(
         Json::Value finalJson = jsonChain.front(); // Here `jsonChain` will never be empty.
         for ( std::size_t i = 1 /*sic*/; i < jsonChain.size(); i++ )
         {
-            auto combineJson = [&state, &i](
+            auto combineJson = [&state, &i, mayAddFields = filePaths[i].mayAddFields](
                                    auto& combineJson, Json::Value& curTarget, Json::Value& curOverride,
                                    const std::string& path /*has a trailing dot*/ ) -> void
             {
@@ -319,8 +319,8 @@ void GlobalConfig::loadFromJson(
                 {
                     std::string keyPath = path + key + ".";
 
-                    if ( auto it = state.items.lower_bound( keyPath );
-                         it != state.items.end() && it->first.starts_with( keyPath ) && !targetMembers.contains( key ) )
+                    if ( auto it = state.items.lower_bound( keyPath ); !mayAddFields && it != state.items.end() &&
+                         it->first.starts_with( keyPath ) && !targetMembers.contains( key ) )
                         throw std::runtime_error( MLHELPERS_FMT(
                             "File ({}) attempts to override `{}`, which is missing from the previous files.", i + 1,
                             removeTrailingDot( keyPath ) ) );

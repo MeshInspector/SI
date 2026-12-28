@@ -143,10 +143,14 @@ over it, and what it says nothing about stays ours.** None of them replaces anyt
   the json files from the resources directory, then the downloaded `AppConfigDiff.json`, then
   whatever the command line passed. `AppConfig::load` reads the chain anew and raises
   `ConfigParamsChanged`, so a value that arrives late reaches whoever is already running.
-  A later source may only override a field an earlier one has: a field only one application reads
-  still goes into `GeneralConfig.json`, with that application's file overriding it. Otherwise that
-  application alone fails at start, and in wasm with nothing but `Uncaught <number>`.
-  `scripts/check_config_chains.py` holds every chain to this on CI.
+  The files an application passes to `AppConfig::Files::setConfig` may add fields the ones before them
+  lack (`Source::mayAddFields`): an application built on this repository, OraCAD first of all, keeps
+  what only it reads in its own file. The account's file and the command line may only override: a
+  field the code reads and the files of the application lack fails the loading, and in wasm with
+  nothing but `Uncaught <number>`. So does a required field that is in no file at all.
+  The applications of this repository still keep every field in `GeneralConfig.json`, their own files
+  overriding it; `scripts/check_config_chains.py` holds them to this on CI, which also catches a
+  misspelled name.
 * **The theme** of ours is set at start and stands where the account sends none, or nobody signs in; once the
   account's comes, ours is read anew, the account's palette overlaid name by name, and the references resolved
   afterwards — so a name an account did not brand is worked out from the accent it did brand, and

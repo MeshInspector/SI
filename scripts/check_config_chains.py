@@ -9,12 +9,10 @@ Usage:
 Exits 1 when anything is off, printing one `chain: file: field` per finding.
 
 An application loads its config as a chain - GeneralConfig.json, then its own file, then
-the one of its wasm build - and every later file may only override what the earlier ones
-already have. GlobalConfig::loadFromJson enforces that at start, and only for the fields the
-running binary reads, so a field that only one application reads fails in that application
-alone: the test binary never sees it, and in wasm the error is a bare `Uncaught <number>`
-out of callMain. This check holds every field to the rule, read or not, since a field the earlier
-files lack is either that bug waiting for its reader or one nobody reads.
+the one of its wasm build. GlobalConfig::loadFromJson lets those files add fields, for the
+applications built on this repository that keep their own ones in their own file. The ones of this
+repository keep every field in GeneralConfig.json, and their files only override it: here a field
+the earlier files lack is a misspelled name or one nobody reads, and at start neither is reported.
 
 The chains are read out of the code - every brace list that starts with "GeneralConfig.json" -
 so a new application or a new file in a chain is checked without being listed here.

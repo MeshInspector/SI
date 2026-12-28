@@ -22,10 +22,11 @@ over the base config. The merge is `combineJson` in
 - **Arrays and scalars are replaced whole** — no element/index merge. A diff that
   changes one element of an array must restate the whole array. Such fields are
   flagged "a diff replaces the whole array wholesale" in the comments.
-- A diff may **only** override keys that already exist in the base config;
-  overriding an absent key is rejected at load. The one exception is the
-  `personal.Shortcuts` map, whose children are not code-registered keys, so new
-  entries may be added there.
+- A diff may **only** override keys that already exist in the base config. A key
+  the code reads and the base lacks is rejected at load, and so is an unknown
+  member of an object the code reads whole. Any other unknown key, a misspelled
+  one above all, is ignored without a word. New entries may be added to the
+  `personal.Shortcuts` map, whose children are not code-registered keys.
 - The parser allows `//` comments and trailing commas (`allowComments` /
   `allowTrailingCommas` in `global_config.cpp`), which is why the annotated
   template loads unchanged.
