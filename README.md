@@ -420,7 +420,7 @@ How a run goes - sign-in, the run context, opening and closing a case, the end -
 ```
 SmileInspector --task <task.json> [--window-mode hide|show] [auth] [-config.<key> <value> ...]
 
-SmileInspectorConsole --task <task.json> [auth] [-config.<key> <value> ...] [--log-level <level>] [--config-dir <dir>]
+SmileInspectorConsole --task <task.json> [auth] [-config.<key> <value> ...] [--log-level <level>]
 
 # older form, an alias: the keys of the task as flags
 SmileInspector --run <scenario> --upper-scan <mesh-or-url> --lower-scan <mesh-or-url> \

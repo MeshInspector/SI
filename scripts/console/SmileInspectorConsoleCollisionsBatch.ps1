@@ -12,7 +12,6 @@ param(
     [Parameter(Mandatory = $true)][string]$CasesDir,
     [Parameter(Mandatory = $true)][string]$Exe,
     [string]$OutDir = (Join-Path $PSScriptRoot "collisions_report"),
-    [string]$ConfigDir = "",
     [string[]]$Stagings = @("keep", "simple-average", "simple-max")
 )
 
@@ -20,7 +19,6 @@ $ErrorActionPreference = "Continue"
 
 if (-not (Test-Path $CasesDir)) { Write-Error "CasesDir not found: $CasesDir"; exit 1 }
 if (-not (Test-Path $Exe)) { Write-Error "Console executable not found: $Exe"; exit 1 }
-if ([string]::IsNullOrEmpty($ConfigDir)) { $ConfigDir = Split-Path -Parent (Resolve-Path $Exe) }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
@@ -33,7 +31,7 @@ foreach ($staging in $Stagings) {
     New-Item -ItemType Directory -Force -Path $stagingOut | Out-Null
     foreach ($case in $cases) {
         Write-Host "[$staging] $($case.Name)"
-        & $Exe -collisions --no-sign-in --case $case.FullName --export-folder $stagingOut --staging $staging --config-dir $ConfigDir
+        & $Exe -collisions --no-sign-in --case $case.FullName --export-folder $stagingOut --staging $staging
         if ($LASTEXITCODE -ne 0) {
             Write-Host "  FAILED exit=$LASTEXITCODE"
             $failed++

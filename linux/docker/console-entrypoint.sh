@@ -3,8 +3,7 @@
 #
 # Runs SmileInspectorConsole directly: it opens no window and needs no display,
 # so there is no xvfb here. Any arguments passed to `docker run <image> ...` are
-# forwarded to it. It reads GeneralConfig.json and SmileInspectorConsoleConfig.json
-# from the current directory unless --config-dir says otherwise, hence the cd.
+# forwarded to it.
 #
 # LD_LIBRARY_PATH - belt-and-suspenders fallback; the build already sets an
 #                   $ORIGIN runpath on every .so via patchelf.
