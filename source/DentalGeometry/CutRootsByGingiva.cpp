@@ -1,6 +1,10 @@
 #include "CutRootsByGingiva.h"
 
+#include "GingivaData.h"
+
+#include "DataModel/CaseObjects.h"
 #include "DataModel/FakeGingiva.h"
+#include "DataModel/RealGingiva.h"
 #include "DataModel/ToothStagesUtils.h"
 
 #include "MRMesh/MRBitSetParallelFor.h"
@@ -319,6 +323,7 @@ struct JawWork
 {
     JawType jawType = JawType::Unknown;
     std::shared_ptr<DataModel::Gingiva> gingiva;
+    bool isRealGingiva = false;
     int lastStageIndex = 0;
     DentalContainer<std::shared_ptr<DataModel::Tooth>> teeth;
 };
@@ -328,7 +333,7 @@ std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& 
     std::vector<JawWork> out;
     for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
     {
-        const auto gingiva = DataModel::getFakeGingiva( jawPair, jawType );
+        const auto gingiva = findGingivaToCutRootsBy( jawPair, jawType );
         if ( !gingiva )
             continue;
 
@@ -339,6 +344,7 @@ std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& 
         JawWork work;
         work.jawType = jawType;
         work.gingiva = gingiva;
+        work.isRealGingiva = std::dynamic_pointer_cast<DataModel::RealGingiva>( gingiva ) != nullptr;
         work.lastStageIndex = DataModel::lastStageOf( jawType );
         work.teeth = std::move( teeth );
         out.push_back( std::move( work ) );
@@ -350,9 +356,12 @@ std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& 
 class StageGingivaCache
 {
 public:
-    StageGingivaCache( const JawWork& jawWork, const float foldedZoneRadius )
-      : gingiva_( *jawWork.gingiva ), jawType_( jawWork.jawType ), foldedZoneRadius_( foldedZoneRadius ),
-        stages_( jawWork.lastStageIndex + 1 )
+    StageGingivaCache(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const JawWork& jawWork,
+        std::shared_ptr<RealGingiva::PreparedDeformers> realPrepared, const float foldedZoneRadius )
+      : jawPair_( jawPair ), gingiva_( *jawWork.gingiva ), jawType_( jawWork.jawType ),
+        realPrepared_( jawWork.isRealGingiva ? std::move( realPrepared ) : nullptr ),
+        foldedZoneRadius_( foldedZoneRadius ), stages_( jawWork.lastStageIndex + 1 )
     {}
 
     MR::Expected<const GingivaSurface*> get( const int stageIndex )
@@ -360,7 +369,7 @@ public:
         auto& stage = stages_[stageIndex];
         if ( !stage )
         {
-            auto maybeGingiva = gingiva_.generatePerStageMesh( stageIndex );
+            auto maybeGingiva = generateStageGingiva_( stageIndex );
             if ( !maybeGingiva )
             {
                 return MR::unexpected(
@@ -376,8 +385,22 @@ public:
         return &*stage;
     }
 private:
+    // a real gingiva pushed off its roots would hide them all; built here, it needs no builder of the deform plugin
+    MR::Expected<DataModel::GingivaResult> generateStageGingiva_( const int stageIndex ) const
+    {
+        if ( !realPrepared_ )
+            return gingiva_.generatePerStageMesh( stageIndex );
+
+        return buildStageGingiva(
+            jawPair_, jawType_, DataModel::GingivaType::RealGingiva, stageIndex, false,
+            { .realPrepared = realPrepared_, .realFreeOfRoots = true } );
+    }
+
+    const std::shared_ptr<DataModel::JawPair>& jawPair_;
     const DataModel::Gingiva& gingiva_;
     JawType jawType_ = JawType::Unknown;
+    // set for a real gingiva only
+    std::shared_ptr<RealGingiva::PreparedDeformers> realPrepared_;
     float foldedZoneRadius_ = 0.f;
     // GingivaSurface keeps a reference to its mesh, so the meshes outlive it in a deque, not in a vector
     std::deque<MR::Mesh> meshes_;
@@ -429,6 +452,18 @@ DentalContainer<ToothWork> initTeethWork(
 }
 
 } // namespace
+
+std::shared_ptr<DataModel::Gingiva> findGingivaToCutRootsBy(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
+{
+    auto gingiva = DataModel::getGingiva( jawPair, jawType );
+    const bool isFake = std::dynamic_pointer_cast<DataModel::FakeGingiva>( gingiva ) != nullptr;
+    const bool isBuiltReal = std::dynamic_pointer_cast<DataModel::RealGingiva>( gingiva ) != nullptr &&
+        DataModel::hasZeroStageGingiva( jawPair, jawType );
+    if ( !isFake && !isBuiltReal )
+        gingiva.reset();
+    return gingiva;
+}
 
 std::optional<MR::VertCoords> cutToothRootByGingiva(
     const MR::Mesh& toothMesh, const MR::FaceBitSet& crownFaces, const std::vector<ToothStageGingiva>& stages,
@@ -494,6 +529,8 @@ MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
     if ( totalSteps == 0 )
         return CutRootsByGingivaResult{};
 
+    // the deformers of a real gingiva are prepared once for all its stages and passes
+    const auto realPrepared = std::make_shared<RealGingiva::PreparedDeformers>();
     CutRootsByGingivaResult result;
     int doneSteps = 0;
     for ( const auto& jawWork : jaws )
@@ -510,7 +547,10 @@ MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
             continue;
         }
 
-        StageGingivaCache gingivaCache( jawWork, params.foldedZoneRadius );
+        Logs::info(
+            "Cut roots by gingiva: the {} jaw is cut by its {} gingiva", toString( jawWork.jawType ),
+            jawWork.isRealGingiva ? "real" : "fake" );
+        StageGingivaCache gingivaCache( jawPair, jawWork, realPrepared, params.foldedZoneRadius );
         const auto sweepStages = [&]() -> MR::Expected<void>
         {
             for ( int stageIndex = 0; stageIndex <= jawWork.lastStageIndex; ++stageIndex )

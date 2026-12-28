@@ -2,8 +2,6 @@
 
 #include "DentalGeometry/CutRootsByGingiva.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "MRMesh/MRChangeMeshAction.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRProgressBar.h"
@@ -85,7 +83,7 @@ std::string CutRootsByGingivaPlugin::isAvailable( const std::vector<std::shared_
 
     for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
     {
-        if ( DataModel::getFakeGingiva( jawPair, jawType ) )
+        if ( CaseExport::findGingivaToCutRootsBy( jawPair, jawType ) )
             return {};
     }
     return _tr( "Gingiva is not generated" );

@@ -93,9 +93,11 @@ private:
 };
 
 // The jaw's real gingiva after its teeth moved to these jaw-local transforms; its tooth not among them is missing.
+// freeOfRoots: the gingiva is not pushed off the roots, it lies as if the teeth had none.
 DENTALGEOMETRY_API MR::Expected<DataModel::GingivaResult> deformRealGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const DentalContainer<MR::AffineXf3f>& targetToothXfs, PreparedDeformers* preparedDeformers = nullptr );
+    const DentalContainer<MR::AffineXf3f>& targetToothXfs, PreparedDeformers* preparedDeformers = nullptr,
+    const bool freeOfRoots = false );
 
 // What the shown gingiva gets: the moved points of the zero-stage topology, or a mesh of its own.
 struct ShownGingivaDeform
