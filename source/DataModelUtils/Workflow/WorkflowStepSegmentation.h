@@ -33,7 +33,7 @@ public:
     DATAMODELUTILS_API virtual const std::string& stepName() const override;
 
     virtual bool runsHeadless() const override { return true; }
-    // AI and separation of next jaw to segment, lower first as fast forward goes
+    // AI and separation of every jaw left to segment, one after another, lower first as fast forward goes
     DATAMODELUTILS_API virtual void runHeadless(
         const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& run,
         std::function<void( MR::Expected<void> )> onDone ) override;

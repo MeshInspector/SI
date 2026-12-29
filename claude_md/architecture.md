@@ -373,7 +373,9 @@ it, and `getWorkflowPath` says which steps a case type goes through.
 **The walk itself is down there now** (2026-09-30). The interface asks a step for `isAvailable()`, its
 `stepName()` and its `getWorkflowType()`; `registerStep` / `getStep` hold the registry the plugins fill as
 they register; `findFirstStepReadyToWork` is what Next walks and `findFirstStepForFastForward` what a run
-walks - not the same step, because a run passes by what it may not drive rather than stopping there.
+walks - not the same step, because a run passes by what it may not drive rather than stopping there. A run never
+splits a step by another: `runHeadless` does the whole step, and the run in the window, where a dialog works in pieces,
+looks for the next step only once this one has no work left.
 
 **Where a run ends is data too** (2026-10-23, SI-4303). The last step of
 `technical.Workflow.FastForward.Enabled.<CaseType>` is the landing: `Workflow::getFastForwardLanding`. A

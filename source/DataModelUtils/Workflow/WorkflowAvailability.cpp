@@ -8,12 +8,26 @@
 #include "../PermissionsUtils.h"
 #include "../WebServices/ConfigurationService.h"
 
+#include <algorithm>
+#include <array>
+#include <mutex>
+
 // implementation in WorkflowVeneerAvailability.cpp
 extern MR::Expected<void> checkWorkflowVeneerTypeAvailableImpl(
     const WorkflowType workFlowType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
 namespace
 {
+
+// Automatic steps in order each builds on ones before. OcclusalFacialSetup is not here: its points are placed by hand
+constexpr std::array cSwitchableSteps{ WorkflowType::Segmentation, WorkflowType::Articulation, WorkflowType::MatchTeeth,
+                                       WorkflowType::RealGingiva,  WorkflowType::FinalPos,     WorkflowType::Staging,
+                                       WorkflowType::Attachments };
+
+// run asks for steps on its thread while settings change them on main one
+std::mutex gChoiceMutex;
+Workflow::FastForwardChoice gChoice;
+
 // The right the automatic part of a step needs, from technical.Workflow.FastForward.Steps
 struct FastForwardStep
 {
@@ -62,7 +76,7 @@ MR::Expected<void> checkArticulation( const std::shared_ptr<DataModel::JawPair>&
         return check;
     if ( const auto check = DataModel::checkJawScanExists( jawPair, JawType::Lower ); !check )
         return check;
-    return {};
+    return DataModel::checkScansFacialOcclusalAdjusted( jawPair );
 }
 MR::Expected<void> checkSegmentation( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
@@ -165,6 +179,54 @@ MR::Expected<void> checkWorkflowTypeAvailableImpl(
     };
 }
 
+// Steps this product lets run take on its own, from technical.Workflow.FastForward.Enabled
+const std::vector<WorkflowType>& sConfiguredSteps( const Utils::CaseType caseType )
+{
+    static const std::vector<WorkflowType> none;
+    switch ( caseType )
+    {
+    case Utils::CaseType::Orthodontical:
+        return MLHelpers::getConfig<
+            std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Orthodontical">();
+    case Utils::CaseType::Retainer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Retainer">();
+    case Utils::CaseType::Veneer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Veneer">();
+    case Utils::CaseType::Nightguards:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Nightguards">();
+    case Utils::CaseType::Braces:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Braces">();
+    default:
+        // Product nobody described automates nothing, safe way round for one that exports. ModelPreparation
+        // lands here and never comes up: matching service types CMS case only, jaw pair stays Orthodontical
+        return none;
+    }
+}
+
+// List of product with choice of user over it. Step switched on goes right after last listed one it follows in
+// cSwitchableSteps, first if none: step of user's that ends run stays last
+std::vector<WorkflowType> sApplyChoice( std::vector<WorkflowType> steps, const std::map<WorkflowType, bool>& choice )
+{
+    for ( auto option = cSwitchableSteps.begin(); option != cSwitchableSteps.end(); ++option )
+    {
+        const auto chosen = choice.find( *option );
+        if ( chosen == choice.end() )
+            continue;
+        if ( !chosen->second )
+        {
+            std::erase( steps, *option );
+            continue;
+        }
+        if ( std::ranges::find( steps, *option ) != steps.end() )
+            continue;
+        const auto previous = std::find_if(
+            steps.rbegin(), steps.rend(), [option]( const WorkflowType step )
+            { return std::find( cSwitchableSteps.begin(), option, step ) != option; } );
+        steps.insert( previous.base(), *option );
+    }
+    return steps;
+}
+
 } // namespace
 
 namespace Workflow
@@ -192,33 +254,57 @@ bool isAutomaticStep( const WorkflowType workFlowType )
     return sFastForwardStep( workFlowType ) != nullptr;
 }
 
-// The steps this product lets a run take on its own, from technical.Workflow.FastForward.Enabled
-const std::vector<WorkflowType>& getFastForwardSteps( const Utils::CaseType caseType )
+std::vector<WorkflowType> getFastForwardSteps( const Utils::CaseType caseType )
 {
-    static const std::vector<WorkflowType> none;
-    switch ( caseType )
+    const auto& configured = sConfiguredSteps( caseType );
+    const std::scoped_lock lock( gChoiceMutex );
+    const auto choice = gChoice.find( caseType );
+    return choice == gChoice.end() ? configured : sApplyChoice( configured, choice->second );
+}
+
+void setFastForwardChoice( const FastForwardChoice& choice )
+{
+    const std::scoped_lock lock( gChoiceMutex );
+    gChoice = choice;
+}
+
+FastForwardChoice getFastForwardChoice()
+{
+    const std::scoped_lock lock( gChoiceMutex );
+    return gChoice;
+}
+
+void chooseFastForwardStep( const Utils::CaseType caseType, const WorkflowType workFlowType, const bool inRun )
+{
+    const auto& configured = sConfiguredSteps( caseType );
+    const bool inRunByProduct = std::ranges::find( configured, workFlowType ) != configured.end();
+    const std::scoped_lock lock( gChoiceMutex );
+    auto& steps = gChoice[caseType];
+    if ( inRun == inRunByProduct )
+        steps.erase( workFlowType );
+    else
+        steps[workFlowType] = inRun;
+    if ( steps.empty() )
+        gChoice.erase( caseType );
+}
+
+std::vector<WorkflowType> getFastForwardOptions(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    const auto path = getWorkflowPath( caseType, jawPair );
+    const bool movesTeeth = std::ranges::find( path, WorkflowType::FinalPos ) != path.end();
+    std::vector<WorkflowType> options;
+    for ( const auto step : cSwitchableSteps )
     {
-    case Utils::CaseType::Orthodontical:
-        return MLHelpers::getConfig<
-            std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Orthodontical">();
-    case Utils::CaseType::Retainer:
-        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Retainer">();
-    case Utils::CaseType::Veneer:
-        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Veneer">();
-    case Utils::CaseType::Nightguards:
-        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Nightguards">();
-    case Utils::CaseType::Braces:
-        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Braces">();
-    default:
-        // Product nobody described automates nothing, safe way round for one that exports. ModelPreparation
-        // lands here and never comes up: matching service types CMS case only, jaw pair stays Orthodontical
-        return none;
+        if ( step == WorkflowType::Attachments ? movesTeeth : canBeInRun( path, step ) )
+            options.push_back( step );
     }
+    return options;
 }
 
 MR::Expected<void> checkFastForwardEnabled( const Utils::CaseType caseType, const WorkflowType workFlowType )
 {
-    const auto& enabled = getFastForwardSteps( caseType );
+    const auto enabled = getFastForwardSteps( caseType );
     if ( std::find( enabled.begin(), enabled.end(), workFlowType ) == enabled.end() )
         return MR::unexpected( s_tr( STEP_IS_NOT_RUN_AUTOMATICALLY ) );
 

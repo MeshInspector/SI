@@ -21,7 +21,7 @@ MR::Expected<void> checkVeneerArticulation( const std::shared_ptr<DataModel::Jaw
     const auto checkLowerJawScan = DataModel::checkJawScanExists( jawPair, JawType::Lower );
     if ( checkUpperJawScan || checkLowerJawScan )
     {
-        return {};
+        return DataModel::checkScansFacialOcclusalAdjusted( jawPair );
     }
     return !checkUpperJawScan ? checkUpperJawScan : checkLowerJawScan;
 }

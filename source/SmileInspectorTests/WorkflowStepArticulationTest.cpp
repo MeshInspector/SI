@@ -1,3 +1,4 @@
+#include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowStepArticulation.h"
 
 #include "DataModel/CaseObjects.h"
@@ -40,6 +41,7 @@ std::shared_ptr<DataModel::JawPair> makeJawPair( const bool withScans )
     jawPair->setCaseType( Utils::CaseType::Orthodontical );
     addJaw( jawPair, JawType::Upper, withScans );
     addJaw( jawPair, JawType::Lower, withScans );
+    jawPair->setGlobalFacialOcclusalDirections( MR::Vector3f::plusY(), MR::Vector3f::plusZ() );
     return jawPair;
 }
 
@@ -73,6 +75,18 @@ TEST( ArticulationStep, TwoScannedJawsAreWork )
     Workflow::Articulation::Step step;
 
     EXPECT_TRUE( step.hasWork( makeJawPair( true ) ).hasWork );
+}
+
+// jaws are not articulated before axes of pair are known, by hand, in run or in console alike
+TEST( ArticulationStep, PairWithoutAxesIsNoWork )
+{
+    const auto jawPair = makeJawPair( true );
+    jawPair->resetGlobalFacialOcclusalDirections();
+    Workflow::Articulation::Step step;
+
+    EXPECT_FALSE( step.hasWork( jawPair ).hasWork );
+    for ( const auto caseType : { Utils::CaseType::Orthodontical, Utils::CaseType::Veneer } )
+        EXPECT_FALSE( Workflow::checkWorkflowTypeAvailable( caseType, WorkflowType::Articulation, jawPair ) );
 }
 
 // a run articulates after the segmentation, so by then the pair has its crowns; only the articulation

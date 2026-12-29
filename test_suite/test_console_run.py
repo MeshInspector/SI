@@ -709,6 +709,22 @@ def test_fast_forward_up_to_segmentation(run_exe, tmp_path):
 
 
 @online
+@pytest.mark.timeout(RUN_TIMEOUT)
+def test_fast_forward_does_not_split_segmentation(run_exe, tmp_path):
+    # Articulation is listed first and gets its axes from the first jaw cut, yet both jaws are cut before it
+    task = example_task(
+        "fast_forward_segmentation.json",
+        config={"technical.Workflow.FastForward.Enabled.Orthodontical": ["Articulation", "Segmentation"]})
+    process, report = run_task(run_exe, tmp_path, task)
+    output = output_text(process)
+    assert process.returncode == SUCCESS, output
+    check.equal(report.get("stopped_after"), "Segmentation")
+    steps = [line.split("Workflow run: step ", 1)[1].strip() for line in output.splitlines()
+             if "Workflow run: step " in line]
+    check.equal(steps, ["Segmentation", "Articulation"])
+
+
+@online
 @pytest.mark.timeout(2 * RUN_TIMEOUT)
 def test_fast_forward_continues_saved_case(run_exe, tmp_path):
     # a case of the CMS that is no longer NEW is continued from its saved case, as Open Case does: saved after
