@@ -13,6 +13,7 @@
 #include "Settings/AppConfig.h"
 
 #include <gtest/gtest.h>
+#include <json/value.h>
 
 #include <algorithm>
 #include <map>
@@ -367,4 +368,68 @@ TEST( WorkflowRunOrder, ArticulationWaitsForAxesWithoutSegmentation )
 
     sSetAxes( jawPair );
     EXPECT_EQ( sNextInRun( jawPair ), WorkflowType::Articulation );
+}
+
+// options go as run takes them: in order of list, unlisted ones where they would stand once switched on
+TEST( WorkflowRunOrder, OptionsGoInOrderOfList )
+{
+    const ScopedRunList list( R"("Articulation", "Segmentation", "FinalPos", "Export")" );
+    const std::vector<WorkflowType> expected{ WorkflowType::Articulation, WorkflowType::Segmentation,
+                                              WorkflowType::MatchTeeth,   WorkflowType::FinalPos,
+                                              WorkflowType::Staging,      WorkflowType::Attachments };
+    EXPECT_EQ( Workflow::getFastForwardOptions( Utils::CaseType::Orthodontical, sMakeTwoJaws() ), expected );
+}
+
+// what user switched counts only where run goes other way than configuration alone would have it
+TEST( WorkflowRunOrder, ChangedStepsAreThoseRunTakesOtherwise )
+{
+    const ScopedRunList list( R"("Segmentation", "MatchTeeth", "FinalPos")" );
+    const auto changed = []
+    {
+        return Workflow::getFastForwardChangedSteps( Utils::CaseType::Orthodontical, sMakeTwoJaws() );
+    };
+    EXPECT_TRUE( changed().empty() );
+
+    const ScopedChoice choice(
+        { { WorkflowType::Staging, true },
+          { WorkflowType::MatchTeeth, false },
+          { WorkflowType::FinalPos, true },
+          { WorkflowType::Articulation, false } } );
+    const std::vector<WorkflowType> expected{ WorkflowType::MatchTeeth, WorkflowType::Staging };
+    EXPECT_EQ( changed(), expected );
+
+    // configuration came to do the same, choice stays stored and changes nothing
+    const ScopedRunList sameAsChoice( R"("Segmentation", "FinalPos", "Staging")" );
+    EXPECT_TRUE( changed().empty() );
+}
+
+// with no case open jaws are not known: options are those of case with both
+TEST( WorkflowRunOrder, OptionsWithoutCaseAreThoseOfTwoJaws )
+{
+    for ( const auto caseType :
+          { Utils::CaseType::Orthodontical, Utils::CaseType::Retainer, Utils::CaseType::Veneer,
+            Utils::CaseType::Nightguards, Utils::CaseType::Braces } )
+        EXPECT_EQ(
+            Workflow::getFastForwardOptions( caseType, nullptr ),
+            Workflow::getFastForwardOptions( caseType, sMakeTwoJaws() ) );
+}
+
+// choice comes back from user config as it was put there; what it does not know there is skipped
+TEST( WorkflowRunOrder, ChoiceIsReadBackAsStored )
+{
+    const Workflow::FastForwardChoice choice{
+        { Utils::CaseType::Orthodontical, { { WorkflowType::Staging, true }, { WorkflowType::FinalPos, false } } },
+        { Utils::CaseType::Retainer, { { WorkflowType::MatchTeeth, false } } } };
+    auto stored = Workflow::serializeFastForwardChoice( choice );
+    EXPECT_EQ( Workflow::parseFastForwardChoice( stored ), choice );
+
+    stored["NoSuchCaseType"]["Staging"] = true;
+    stored["Orthodontical"]["NoSuchStep"] = true;
+    stored["Orthodontical"]["Attachments"] = "yes";
+    stored["Braces"] = 1;
+    EXPECT_EQ( Workflow::parseFastForwardChoice( stored ), choice );
+
+    EXPECT_TRUE( Workflow::parseFastForwardChoice( {} ).empty() );
+    EXPECT_TRUE( Workflow::parseFastForwardChoice( "text" ).empty() );
+    EXPECT_TRUE( Workflow::parseFastForwardChoice( Workflow::serializeFastForwardChoice( {} ) ).empty() );
 }

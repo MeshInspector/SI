@@ -62,6 +62,9 @@ public:
     /// delete external settings with UI combo box
     void delComboSettings( const TabType tab, const ExternalSettings* settings );
 
+    /// adds tab after those of Clinical, its name is msgid of caption; no call, no tab
+    COREPLUGINS_API void addClinicalTab( const std::shared_ptr<ExternalSettings>& settings );
+
     /// returns instance of this plugin if it is registered
     /// nullptr otherwise
     COREPLUGINS_API static ViewerSettingsPlugin* instance();
@@ -90,25 +93,27 @@ private:
     void drawToothNumberingCombo_( float menuScaling );
     // Axes compass on tooth stands along and table of movements reads in, and where they start
     void drawToothAxesCombos_( float menuScaling );
-    void drawClinicalParametersTab_( float menuWidth, float menuScaling );
-    void drawCollisionResolveControls_( float menuScaling );
+    void drawClinicalParametersTab_( const float menuWidth, const float menuScaling );
+    void drawCollisionResolveControls_( const float menuScaling );
 
-    void drawStageRestrictionsControls_( float menuWidth, float menuScaling );
-    void drawTreatmentRestrictionsControls_( float menuWidth, float menuScaling );
+    void drawStageRestrictionsControls_( const float menuWidth, const float menuScaling );
+    void drawTreatmentRestrictionsControls_( const float menuWidth, const float menuScaling );
 
     void drawToothChartWithUnassignedTeeth_(
         std::vector<DataModel::TeethStageRestriction>& teethStageRestrictions, const std::string& presetName,
-        const std::function<void()>& onClicked, float menuWidth, float menuScaling, const std::string postfix );
+        const std::function<void()>& onClicked, const float menuWidth, const float menuScaling,
+        const std::string& postfix );
 
     void drawToothChart_(
         DataModel::TeethStageRestriction& teethStageRestriction,
         std::vector<DataModel::TeethStageRestriction>& teethStageRestrictions,
-        DataModel::TreatmentPlanStrategy& treatmentPlanStrategy, const std::string& presetName, int teethGroupsCounter,
-        const std::function<void()>& onClicked, float menuWidth, float menuScaling, const std::string postfix );
+        DataModel::TreatmentPlanStrategy& treatmentPlanStrategy, const std::string& presetName,
+        const int teethGroupsCounter, const std::function<void()>& onClicked, const float menuWidth,
+        const float menuScaling, const std::string& postfix );
     void drawParameterControls_(
-        DataModel::ClinicalRestriction& toothRestrictions, const std::string& presetName, int teethGroupsCounter,
-        const std::function<void()>& onValueChanged, float menuScaling, const std::string postfix,
-        bool isStageRestrictions );
+        DataModel::ClinicalRestriction& toothRestrictions, const std::string& presetName, const int teethGroupsCounter,
+        const std::function<void()>& onValueChanged, const float menuScaling, const std::string& postfix,
+        const bool isStageRestrictions );
 
     void loadStageRestrictionsPresets_();
     void loadTreatmentRestrictionsPresets_();
@@ -203,6 +208,7 @@ private:
     TabType orderedTab_ = TabType::Count; // invalid
 
     std::array<std::vector<std::shared_ptr<ExternalSettings>>, size_t( TabType::Count )> comboSettings_;
+    std::vector<std::shared_ptr<ExternalSettings>> clinicalTabs_;
 
     MR::MruFormatParameters mruFormatParameters_;
 

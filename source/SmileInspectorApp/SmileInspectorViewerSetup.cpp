@@ -5,6 +5,7 @@
 #include "SmileInspectorPlugins/AboutPlugin.h"
 #include "SmileInspectorPlugins/BillingWidget.h"
 #include "SmileInspectorPlugins/ExportToViewerPlugin.h"
+#include "SmileInspectorPlugins/FastForwardPlugin.h"
 #include "SmileInspectorPlugins/PluginsManager.h"
 #include "SmileInspectorPlugins/QuickAccessToolbarPlugin.h"
 #include "SmileInspectorPlugins/RegisterShortcuts.h"
@@ -1253,6 +1254,8 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     }
     ViewerSettings::applyStoredToothIdFormat();
     ViewerSettings::applyStoredToothAxes();
+    if ( drawsStart_ )
+        addAutoPrepSettings();
 
     config.setJsonValue( "codeBase", codeBase_ );
 

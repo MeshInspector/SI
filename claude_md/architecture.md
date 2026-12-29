@@ -399,6 +399,18 @@ that delegate to `Workflow::checkStepPermission` / `checkFastForwardEnabled`. Th
 `isSupportFastForward()` that used to answer the first question is gone: it lived on the plugin, and the
 same `SegmentationPlugin` must answer differently for a retainer and for an orthodontic case.
 
+**A user may switch the steps over that list**, in Settings, Clinical, Auto Prep. `Workflow::FastForwardChoice` keeps
+by case type only what the user switched and what differs from the list, and `getFastForwardSteps` answers with the
+two laid together, so whoever asks for the steps of a run needs to know of neither. A step switched off is walked past;
+one switched on that the list lacks goes right after the last listed step it builds on. What may be switched is
+`getFastForwardOptions`: automatic steps of the path, and Attachments where the path moves teeth, in the
+order of the list, the unlisted ones where they would stand once switched on. The tab names the type it shows: that of
+the open case, or `Application::type()` with both jaws assumed while none is open. What
+the user changed is `getFastForwardChangedSteps`, the run compared with what the configuration alone would give and not
+the stored choice, which stays when the configuration comes to agree with it. The window reads the choice from the user
+config at start (`addAutoPrepSettings`); `--task` in either application never does, so a run of a server depends on
+the configuration alone.
+
 **`OcclusalFacialSetup` is deliberately in none of those lists** (2026-10-01), and it is worth knowing why
 before anyone puts it back. The step has no automatic part: the three points are placed by hand. The
 directions a run needs are set by the segmentation that follows it anyway -

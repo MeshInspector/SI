@@ -8,6 +8,9 @@
 #include "../PermissionsUtils.h"
 #include "../WebServices/ConfigurationService.h"
 
+#include <json/value.h>
+#include <magic_enum/magic_enum.hpp>
+
 #include <algorithm>
 #include <array>
 #include <mutex>
@@ -288,18 +291,71 @@ void chooseFastForwardStep( const Utils::CaseType caseType, const WorkflowType w
         gChoice.erase( caseType );
 }
 
+Json::Value serializeFastForwardChoice( const FastForwardChoice& choice )
+{
+    Json::Value root;
+    for ( const auto& [caseType, steps] : choice )
+        for ( const auto& [step, inRun] : steps )
+            root[std::string( magic_enum::enum_name( caseType ) )][std::string( magic_enum::enum_name( step ) )] =
+                inRun;
+    return root;
+}
+
+FastForwardChoice parseFastForwardChoice( const Json::Value& root )
+{
+    FastForwardChoice choice;
+    if ( !root.isObject() )
+        return choice;
+    for ( const auto& caseTypeName : root.getMemberNames() )
+    {
+        const auto caseType = magic_enum::enum_cast<Utils::CaseType>( caseTypeName );
+        const auto& steps = root[caseTypeName];
+        if ( !caseType || !steps.isObject() )
+            continue;
+        for ( const auto& stepName : steps.getMemberNames() )
+        {
+            const auto step = magic_enum::enum_cast<WorkflowType>( stepName );
+            if ( step && steps[stepName].isBool() )
+                choice[*caseType][*step] = steps[stepName].asBool();
+        }
+    }
+    return choice;
+}
+
 std::vector<WorkflowType> getFastForwardOptions(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     const auto path = getWorkflowPath( caseType, jawPair );
     const bool movesTeeth = std::ranges::find( path, WorkflowType::FinalPos ) != path.end();
-    std::vector<WorkflowType> options;
+    std::map<WorkflowType, bool> options;
     for ( const auto step : cSwitchableSteps )
     {
-        if ( step == WorkflowType::Attachments ? movesTeeth : canBeInRun( path, step ) )
-            options.push_back( step );
+        // path of no jaws lacks Articulation, though case with both would have it
+        const bool goesWithMovedTeeth =
+            step == WorkflowType::Attachments || ( step == WorkflowType::Articulation && !jawPair );
+        if ( goesWithMovedTeeth ? movesTeeth : canBeInRun( path, step ) )
+            options[step] = true;
     }
-    return options;
+    // all switched on, they stand as run would take them
+    auto steps = sApplyChoice( sConfiguredSteps( caseType ), options );
+    std::erase_if( steps, [&options]( const WorkflowType step ) { return !options.contains( step ); } );
+    return steps;
+}
+
+std::vector<WorkflowType> getFastForwardChangedSteps(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    const auto& configured = sConfiguredSteps( caseType );
+    const auto inRun = getFastForwardSteps( caseType );
+    auto steps = getFastForwardOptions( caseType, jawPair );
+    std::erase_if(
+        steps,
+        [&configured, &inRun]( const WorkflowType step )
+        {
+            const bool inRunByProduct = std::ranges::find( configured, step ) != configured.end();
+            return inRunByProduct == ( std::ranges::find( inRun, step ) != inRun.end() );
+        } );
+    return steps;
 }
 
 MR::Expected<void> checkFastForwardEnabled( const Utils::CaseType caseType, const WorkflowType workFlowType )

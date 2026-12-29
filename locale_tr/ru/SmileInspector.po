@@ -6888,6 +6888,26 @@ msgstr "Нет подходящего плагина для запуска"
 msgid "Run workflow automatically from {}"
 msgstr "Запустить сценарий автоматически с {}"
 
+#, c++-format
+msgid "Switched off: {}"
+msgstr "Выключено: {}"
+
+msgid "Auto Prep"
+msgstr "Авто-подготовка"
+
+#, c++-format
+msgid "Steps Auto Prep runs in cases of type {}. A step switched off is left for manual work"
+msgstr "Шаги, которые «Авто-подготовка» выполняет в заказах типа {}. Выключенный шаг остаётся для ручной работы"
+
+msgid "The steps are as the configuration says"
+msgstr "Шаги уже соответствуют конфигурации"
+
+msgid "Reset to Config"
+msgstr "Сбросить к конфигурации"
+
+msgid "Put the steps back to what the configuration says"
+msgstr "Вернуть шаги к заданным в конфигурации"
+
 #: source/SmileInspectorPlugins/FinalPosAiModelsService.cpp:17
 #: source/SmileInspectorPlugins/FinalPosAiModelsService.cpp:37
 msgid "Default"

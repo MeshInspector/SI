@@ -431,6 +431,11 @@ void ViewerSettingsPlugin::addComboSettings( const TabType tab, std::shared_ptr<
     comboSettings_[size_t( tab )].push_back( settings );
 }
 
+void ViewerSettingsPlugin::addClinicalTab( const std::shared_ptr<ExternalSettings>& settings )
+{
+    clinicalTabs_.push_back( settings );
+}
+
 void ViewerSettingsPlugin::delComboSettings( const TabType tab, const ExternalSettings* settings )
 {
     [[maybe_unused]] auto c =
@@ -1503,37 +1508,52 @@ void ViewerSettingsPlugin::drawToothAxesCombos_( float menuScaling )
         table->refresh();
 }
 
-void ViewerSettingsPlugin::drawClinicalParametersTab_( float menuWidth, float menuScaling )
+void ViewerSettingsPlugin::drawClinicalParametersTab_( const float menuWidth, const float menuScaling )
 {
     drawToothNumberingCombo_( menuScaling );
     drawToothAxesCombos_( menuScaling );
     ImGui::Text( "" );
 
-    if ( MR::UI::beginTabBar( "##ClinicalParametersTabs" ) )
+    const auto stageTab = s_tr( "Stage Restrictions" );
+    const auto treatmentTab = s_tr( "Treatment Plan Restrictions" );
+    const auto collisionTab = s_tr( "Collision Resolve" );
+    std::vector<std::string> captions{ stageTab, treatmentTab, collisionTab };
+    for ( const auto& tab : clinicalTabs_ )
+        captions.push_back( s_tr( tab->getName().c_str() ) );
+    if ( !SI::UI::beginTabBar( "##ClinicalParametersTabs", captions ) )
+        return;
+
+    if ( SI::UI::beginTabItem( stageTab.c_str() ) )
     {
-        if ( MR::UI::beginTabItem( _tr( "Stage Restrictions" ), nullptr ) )
-        {
-            drawStageRestrictionsControls_( menuWidth, menuScaling );
-            MR::UI::endTabItem();
-        }
-
-        if ( MR::UI::beginTabItem( _tr( "Treatment Plan Restrictions" ), nullptr ) )
-        {
-            drawTreatmentRestrictionsControls_( menuWidth, menuScaling );
-            MR::UI::endTabItem();
-        }
-
-        if ( MR::UI::beginTabItem( _tr( "Collision Resolve" ), nullptr ) )
-        {
-            drawCollisionResolveControls_( menuScaling );
-            MR::UI::endTabItem();
-        }
-
-        MR::UI::endTabBar();
+        drawStageRestrictionsControls_( menuWidth, menuScaling );
+        SI::UI::endTabItem();
     }
+
+    if ( SI::UI::beginTabItem( treatmentTab.c_str() ) )
+    {
+        drawTreatmentRestrictionsControls_( menuWidth, menuScaling );
+        SI::UI::endTabItem();
+    }
+
+    if ( SI::UI::beginTabItem( collisionTab.c_str() ) )
+    {
+        drawCollisionResolveControls_( menuScaling );
+        SI::UI::endTabItem();
+    }
+
+    for ( const auto& tab : clinicalTabs_ )
+    {
+        if ( SI::UI::beginTabItem( _tr( tab->getName().c_str() ) ) )
+        {
+            tab->draw();
+            SI::UI::endTabItem();
+        }
+    }
+
+    SI::UI::endTabBar();
 }
 
-void ViewerSettingsPlugin::drawCollisionResolveControls_( float menuScaling )
+void ViewerSettingsPlugin::drawCollisionResolveControls_( const float menuScaling )
 {
     StagingCollisionResolve::ResolveParams& params = StagingCollisionResolve::sessionResolveParams();
 
@@ -1542,47 +1562,48 @@ void ViewerSettingsPlugin::drawCollisionResolveControls_( float menuScaling )
     ImGui::SetNextItemWidth( itemWidth );
     const auto maxExtraStagesLabel = s_tr( "Max Extra Stages" ) + "##CollisionResolve";
     MR::UI::drag<MR::NoUnit>( maxExtraStagesLabel.c_str(), params.maxExtraStages, 1, 0, 15 );
-    MR::UI::setTooltipIfHovered(
+    ImGuiHelpers::setEnabledTooltipIfHovered(
         _tr( "How many stages the resolver may add to the treatment plan to clear collisions" ) );
 
     ImGui::SetNextItemWidth( itemWidth );
     const auto plannerShareLabel = s_tr( "Planner Stage Share" ) + "##CollisionResolve";
     MR::UI::drag<MR::NoUnit>( plannerShareLabel.c_str(), params.plannerStageShare, 1, 0, 60 );
-    MR::UI::setTooltipIfHovered( _tr(
+    ImGuiHelpers::setEnabledTooltipIfHovered( _tr(
         "How many of the extra stages the stage-by-stage planner may spend before the resolver finishes its plan" ) );
 
     ImGui::SetNextItemWidth( itemWidth );
     const auto holdStepsLabel = s_tr( "Hold Strength Steps" ) + "##CollisionResolve";
     MR::UI::drag<MR::NoUnit>( holdStepsLabel.c_str(), params.holdStrengthSteps, 1, 1, 16 );
-    MR::UI::setTooltipIfHovered(
+    ImGuiHelpers::setEnabledTooltipIfHovered(
         _tr( "How many hold strengths are tried on a collision, from the mildest down to a full stop" ) );
 
     ImGui::SetNextItemWidth( itemWidth );
     const auto maxIterationsLabel = s_tr( "Max Iterations" ) + "##CollisionResolve";
     MR::UI::drag<MR::NoUnit>( maxIterationsLabel.c_str(), params.maxIterations, 10, 1, 2000 );
-    MR::UI::setTooltipIfHovered( _tr( "Hard stop for the resolve loop" ) );
+    ImGuiHelpers::setEnabledTooltipIfHovered( _tr( "Hard stop for the resolve loop" ) );
 
     const auto stopAtFirstCleanLabel = s_tr( "Stop at First Clean Candidate" ) + "##CollisionResolve";
     SI::UI::checkbox( stopAtFirstCleanLabel.c_str(), &params.stopAtFirstCleanCandidate );
-    MR::UI::setTooltipIfHovered( _tr(
+    ImGuiHelpers::setEnabledTooltipIfHovered( _tr(
         "A candidate that leaves no tooth colliding ends the run; off, all three are tried and the shortest clean plan wins" ) );
 
     const auto resetLabel = s_tr( "Reset to Config" ) + "##CollisionResolve";
     if ( SI::UI::button(
-             SI::UI::ButtonType::Cancel, resetLabel.c_str(), MR::Vector2f{ itemWidth, 32 * menuScaling },
+             SI::UI::ButtonType::Secondary, resetLabel.c_str(), MR::Vector2f{ itemWidth, 32 * menuScaling },
              _tr( "Put the values back to what the configuration says" ) ) )
     {
         params = StagingCollisionResolve::configuredResolveParams();
     }
 }
 
-void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, float menuScaling )
+void ViewerSettingsPlugin::drawStageRestrictionsControls_( const float menuWidth, const float menuScaling )
 {
     const auto& style = ImGui::GetStyle();
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { style.ItemSpacing.x, style.ItemSpacing.y * 1.5f } );
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { style.FramePadding.x, MR::cButtonPadding * menuScaling } );
 
     const std::string postFix = "Stage";
+    const MR::Vector2f presetButtonSize{ 0.0f, 32.0f * menuScaling };
 
     const auto& defaultTreatmentRestrictionsPreset = DataModel::readDefaultStageRestrictionsPreset();
     const auto presetNames = DataModel::readStageRestrictionPresetNames();
@@ -1624,7 +1645,7 @@ void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, floa
             ImGui::PushItemWidth( 200.0f * menuScaling );
 
             std::string presetNameEdited = presetName;
-            if ( MR::UI::inputText(
+            if ( SI::UI::inputText(
                      ( "##" + presetName + "StageRestrictionsPresetName" ).c_str(), presetNameEdited,
                      ImGuiInputTextFlags_EnterReturnsTrue ) )
             {
@@ -1654,7 +1675,7 @@ void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, floa
 
             const MR::Vector2f removeButtonSize{ 100.0f * menuScaling, 32 * menuScaling };
             if ( SI::UI::button(
-                     SI::UI::ButtonType::Cancel, ( s_tr( "Remove" ) + "##Stage" + presetName ).c_str(),
+                     SI::UI::ButtonType::Destructive, ( s_tr( "Remove" ) + "##Stage" + presetName ).c_str(),
                      removeButtonSize, _tr( "Remove this preset." ),
                      presetNames.size() < 2 ? _tr( "At least one preset must exist" ) : nullptr ) )
             {
@@ -1704,7 +1725,9 @@ void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, floa
                     }
                 }
             }
-            if ( MR::UI::button( ( s_tr( "Add Teeth Group" ) + "##" + presetName + postFix ).c_str() ) )
+            if ( SI::UI::button(
+                     SI::UI::ButtonType::Secondary, ( s_tr( "Add Teeth Group" ) + "##" + presetName + postFix ).c_str(),
+                     presetButtonSize ) )
             {
                 addNewTeethGroupToStageRestrictions_( presetName );
             }
@@ -1713,33 +1736,35 @@ void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, floa
 
     drawSeparator_( "" );
 
-    if ( MR::UI::button( ( s_tr( "Save Presets" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button(
+             SI::UI::ButtonType::Secondary, ( s_tr( "Save Presets" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         saveStageRestrictionsPresets_();
     }
 
     ImGui::SameLine();
 
-    if ( MR::UI::button( ( s_tr( "Load Presets" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button(
+             SI::UI::ButtonType::Secondary, ( s_tr( "Load Presets" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         loadStageRestrictionsPresets_();
     }
 
-    if ( MR::UI::button( ( s_tr( "Add" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button( SI::UI::ButtonType::Secondary, ( s_tr( "Add" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         addNewStageRestrictionsPreset_();
     }
 
     ImGui::SameLine();
 
-    MR::UI::inputText( "##NewStageRestrictionPresetName", newStageRestrictionPresetName_ );
+    SI::UI::inputText( "##NewStageRestrictionPresetName", newStageRestrictionPresetName_ );
 
     ImGui::SameLine();
 
     const MR::Vector2f resetAllButtonSize{ 75.0f * menuScaling, 32 * menuScaling };
     const auto resetStageLabel = s_tr( "Reset" ) + "##StageRestrictions";
     if ( SI::UI::button(
-             SI::UI::ButtonType::Cancel, resetStageLabel.c_str(), resetAllButtonSize,
+             SI::UI::ButtonType::Destructive, resetStageLabel.c_str(), resetAllButtonSize,
              _tr( "Reset stage restrictions to default." ) ) )
     {
         resetStageRestrictionsToDefault_();
@@ -1749,13 +1774,14 @@ void ViewerSettingsPlugin::drawStageRestrictionsControls_( float menuWidth, floa
     ImGui::PopStyleVar();
 }
 
-void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, float menuScaling )
+void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( const float menuWidth, const float menuScaling )
 {
     const auto& style = ImGui::GetStyle();
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { style.ItemSpacing.x, style.ItemSpacing.y * 1.5f } );
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { style.FramePadding.x, MR::cButtonPadding * menuScaling } );
 
     const std::string postFix = "Treatment";
+    const MR::Vector2f presetButtonSize{ 0.0f, 32.0f * menuScaling };
 
     const auto& defaultTreatmentRestrictionsPreset = DataModel::readDefaultTreatmentRestrictionsPreset();
     const auto presetNames = DataModel::readTreatmentRestrictionPresetNames();
@@ -1798,7 +1824,7 @@ void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, 
             ImGui::SetNextItemWidth( 200.0f * menuScaling );
 
             std::string presetNameEdited = presetName;
-            if ( MR::UI::inputText(
+            if ( SI::UI::inputText(
                      ( "##" + presetName + "TreatmentRestrictionsPresetName" ).c_str(), presetNameEdited,
                      ImGuiInputTextFlags_EnterReturnsTrue ) )
             {
@@ -1826,7 +1852,7 @@ void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, 
 
             const MR::Vector2f removeButtonSize{ 100.0f * menuScaling, 32 * menuScaling };
             if ( SI::UI::button(
-                     SI::UI::ButtonType::Cancel, ( s_tr( "Remove" ) + "##Treatment" + presetName ).c_str(),
+                     SI::UI::ButtonType::Destructive, ( s_tr( "Remove" ) + "##Treatment" + presetName ).c_str(),
                      removeButtonSize, _tr( "Remove this preset." ),
                      presetNames.size() < 2 ? _tr( "At least one preset must exist" ) : nullptr ) )
             {
@@ -1878,7 +1904,9 @@ void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, 
                     }
                 }
             }
-            if ( MR::UI::button( ( s_tr( "Add Teeth Group" ) + "##" + presetName + postFix ).c_str() ) )
+            if ( SI::UI::button(
+                     SI::UI::ButtonType::Secondary, ( s_tr( "Add Teeth Group" ) + "##" + presetName + postFix ).c_str(),
+                     presetButtonSize ) )
             {
                 addNewTeethGroupToTreatmentRestrictions_( presetName );
             }
@@ -1887,33 +1915,35 @@ void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, 
 
     drawSeparator_( "" );
 
-    if ( MR::UI::button( ( s_tr( "Save Presets" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button(
+             SI::UI::ButtonType::Secondary, ( s_tr( "Save Presets" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         saveTreatmentRestrictionsPresets_();
     }
 
     ImGui::SameLine();
 
-    if ( MR::UI::button( ( s_tr( "Load Presets" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button(
+             SI::UI::ButtonType::Secondary, ( s_tr( "Load Presets" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         loadTreatmentRestrictionsPresets_();
     }
 
-    if ( MR::UI::button( ( s_tr( "Add" ) + "##" + postFix ).c_str() ) )
+    if ( SI::UI::button( SI::UI::ButtonType::Secondary, ( s_tr( "Add" ) + "##" + postFix ).c_str(), presetButtonSize ) )
     {
         addNewTreatmentRestrictionsPreset_();
     }
 
     ImGui::SameLine();
 
-    MR::UI::inputText( "##NewStageRestrictionPresetName", newTreatmentRestrictionPresetName_ );
+    SI::UI::inputText( "##NewStageRestrictionPresetName", newTreatmentRestrictionPresetName_ );
 
     ImGui::SameLine();
 
     const MR::Vector2f resetAllButtonSize{ 75.0f * menuScaling, 32 * menuScaling };
     const auto resetTreatmentLabel = s_tr( "Reset" ) + "##StageRestrictions" + postFix;
     if ( SI::UI::button(
-             SI::UI::ButtonType::Cancel, resetTreatmentLabel.c_str(), resetAllButtonSize,
+             SI::UI::ButtonType::Destructive, resetTreatmentLabel.c_str(), resetAllButtonSize,
              _tr( "Reset stage restrictions to default." ) ) )
     {
         resetTreatmentRestrictionsToDefault_();
@@ -1925,7 +1955,7 @@ void ViewerSettingsPlugin::drawTreatmentRestrictionsControls_( float menuWidth, 
 
 void ViewerSettingsPlugin::drawToothChartWithUnassignedTeeth_(
     std::vector<DataModel::TeethStageRestriction>& teethStageRestrictions, const std::string& presetName,
-    const std::function<void()>& onClicked, float menuWidth, float menuScaling, const std::string postfix )
+    const std::function<void()>& onClicked, const float menuWidth, const float menuScaling, const std::string& postfix )
 {
     ImGui::TextColored( MR::Color::red(), "%s", _tr( "Unassigned Teeth:" ) );
 
@@ -1982,8 +2012,8 @@ void ViewerSettingsPlugin::drawToothChart_(
     DataModel::TeethStageRestriction& teethStageRestriction,
     std::vector<DataModel::TeethStageRestriction>& teethStageRestrictions,
     [[maybe_unused]] DataModel::TreatmentPlanStrategy& treatmentPlanStrategy, const std::string& presetName,
-    int teethGroupsCounter, const std::function<void()>& onClicked, float menuWidth, float menuScaling,
-    const std::string postfix )
+    const int teethGroupsCounter, const std::function<void()>& onClicked, const float menuWidth,
+    const float menuScaling, const std::string& postfix )
 {
     DentalBitset selectedTeeth;
     for ( const auto& tid : teethStageRestriction.tids )
@@ -2045,9 +2075,9 @@ void ViewerSettingsPlugin::drawToothChart_(
 }
 
 void ViewerSettingsPlugin::drawParameterControls_(
-    DataModel::ClinicalRestriction& toothRestrictions, const std::string& presetName, int teethGroupsCounter,
-    const std::function<void()>& onValueChanged, float menuScaling, const std::string postfix,
-    bool isStageRestrictions )
+    DataModel::ClinicalRestriction& toothRestrictions, const std::string& presetName, const int teethGroupsCounter,
+    const std::function<void()>& onValueChanged, const float menuScaling, const std::string& postfix,
+    const bool isStageRestrictions )
 {
     auto uiParamName = [presetName, teethGroupsCounter, postfix]( const char* displayLabel, const char* idSuffix = "" )
     {
@@ -2067,7 +2097,7 @@ void ViewerSettingsPlugin::drawParameterControls_(
 
     const MR::Vector2f removeTeethGroupButtonSize{ 100.0f * menuScaling, 24 * menuScaling };
     if ( SI::UI::button(
-             SI::UI::ButtonType::Cancel, uiParamName( _t( "Remove Range" ) ).c_str(), removeTeethGroupButtonSize,
+             SI::UI::ButtonType::Destructive, uiParamName( _t( "Remove Range" ) ).c_str(), removeTeethGroupButtonSize,
              _tr( "Remove this teeth range." ) ) )
     {
         auto treatmentPlanStrategy =
@@ -3122,6 +3152,8 @@ void ViewerSettingsPlugin::resetSettings_()
     for ( size_t tabType = size_t( 0 ); tabType < size_t( TabType::Count ); tabType++ )
         for ( auto& settings : comboSettings_[tabType] )
             settings->reset();
+    for ( const auto& tab : clinicalTabs_ )
+        tab->reset();
 
     ViewerSettings::resetStoredToothIdFormat();
 

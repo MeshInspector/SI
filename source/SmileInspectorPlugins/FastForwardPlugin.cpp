@@ -4,16 +4,26 @@
 
 #include "SmileInspectorCommonPlugins/ActiveJaw.h"
 #include "SmileInspectorCommonPlugins/PluginsManager.h"
+#include "SmileInspectorCommonPlugins/RibbonUtils.h"
+#include "SmileInspectorCommonPlugins/SIUIElements.h"
 #include "SmileInspectorCommonPlugins/SmileBasePlugin.h"
+#include "SmileInspectorCommonPlugins/UIUtils.h"
+#include "SmileInspectorCommonPlugins/ViewerSettingsPlugin.h"
 
+#include "DataModelUtils/Application.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
+#include "DataModelUtils/Workflow/WorkflowAvailability.h"
 
 #include "Utils/MainLoopKeepAwake.h"
 
+#include "MRMesh/MRConfig.h"
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRRibbonMenu.h"
 
+#include <json/value.h>
+#include <magic_enum/magic_enum.hpp>
+
+#include <algorithm>
 #include <atomic>
 
 const auto MULTITHREAD_WAIT_DURATION = std::chrono::milliseconds( 100 );
@@ -24,6 +34,8 @@ const int MAX_WORKS_PER_PLUGIN = 5;
 
 namespace
 {
+
+constexpr const char* STEPS_CONFIG_KEY = "Personal.AutoPrepSteps";
 
 FastForwardPlugin* fastForwardPlugin{ nullptr };
 
@@ -110,6 +122,102 @@ void sOpenLanding( const std::shared_ptr<DataModel::JawPair> jawPair )
         } );
 }
 
+void sStoreSteps( const Workflow::FastForwardChoice& choice )
+{
+    Workflow::setFastForwardChoice( choice );
+    auto& config = MR::Config::instance();
+    config.setJsonValue( STEPS_CONFIG_KEY, Workflow::serializeFastForwardChoice( choice ) );
+    config.writeToFile();
+}
+
+// Line of tooltip with steps of case user switched off; empty when none is
+std::string sSwitchedOffNote( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    if ( !jawPair )
+        return {};
+    const auto inRun = Workflow::getFastForwardSteps( jawPair->getCaseType() );
+    std::string captions;
+    for ( const auto step : Workflow::getFastForwardChangedSteps( jawPair->getCaseType(), jawPair ) )
+    {
+        if ( std::ranges::find( inRun, step ) == inRun.end() )
+            captions += ( captions.empty() ? "" : ", " ) +
+                HelpersUI::getPluginRibbonName( PluginsManager::getWorkflowPlugin( step ) );
+    }
+    return captions.empty() ? std::string{} : "\n" + fmt::format( f_tr( "Switched off: {}" ), captions );
+}
+
+// Steps of Auto Prep for type of open case, or of application while none is open, switched by user over configuration
+class AutoPrepSettings : public ViewerSettingsPlugin::ExternalSettings
+{
+public:
+    virtual const std::string& getName() const override
+    {
+        static const std::string name = _t( "Auto Prep" );
+        return name;
+    }
+
+    virtual void draw() override
+    {
+        const auto jawPair = DataModel::checkCaseOpened() ? DataModel::getActiveJawPair() : nullptr;
+        const auto caseType = jawPair ? jawPair->getCaseType() : Application::type();
+        const auto note = fmt::format(
+            f_tr( "Steps Auto Prep runs in cases of type {}. A step switched off is left for manual work" ),
+            Utils::getStringByCaseType( caseType ) );
+        ImGui::TextWrapped( "%s", note.c_str() );
+        const std::string busyReason = isFastForwardInProgress() ? s_tr( "Running in progress" ) : std::string{};
+        const auto inRun = Workflow::getFastForwardSteps( caseType );
+        for ( const auto step : Workflow::getFastForwardOptions( caseType, jawPair ) )
+            drawStep_( caseType, step, std::ranges::find( inRun, step ) != inRun.end(), busyReason );
+        drawReset_( caseType, !Workflow::getFastForwardChangedSteps( caseType, jawPair ).empty(), busyReason );
+    }
+
+    virtual void reset() override { sStoreSteps( {} ); }
+private:
+    void drawStep_(
+        const Utils::CaseType caseType, const WorkflowType step, const bool inRun, const std::string& busyReason )
+    {
+        std::string disableReason = busyReason;
+        if ( const auto permission = Workflow::checkStepPermission( step ); disableReason.empty() && !permission )
+            disableReason = permission.error();
+
+        bool checked = inRun;
+        ImGui::BeginDisabled( !disableReason.empty() );
+        const auto label = fmt::format(
+            "{}##AutoPrep{}", HelpersUI::getPluginRibbonName( PluginsManager::getWorkflowPlugin( step ) ),
+            magic_enum::enum_name( step ) );
+        const bool changed = SI::UI::checkbox( label.c_str(), &checked );
+        ImGui::EndDisabled();
+        if ( !disableReason.empty() )
+            ImGuiHelpers::setDisabledTooltipIfHovered( disableReason.c_str() );
+        if ( !changed )
+            return;
+
+        Logs::info(
+            "Auto Prep of {}: step {} is switched {}", magic_enum::enum_name( caseType ), magic_enum::enum_name( step ),
+            checked ? "on" : "off" );
+        Workflow::chooseFastForwardStep( caseType, step, checked );
+        sStoreSteps( Workflow::getFastForwardChoice() );
+    }
+
+    void drawReset_( const Utils::CaseType caseType, const bool changedByUser, const std::string& busyReason )
+    {
+        std::string disableReason = busyReason;
+        if ( disableReason.empty() && !changedByUser )
+            disableReason = s_tr( "The steps are as the configuration says" );
+        const auto label = s_tr( "Reset to Config" ) + "##AutoPrep";
+        if ( !SI::UI::button(
+                 SI::UI::ButtonType::Secondary, label.c_str(), { 0.0f, 32.0f * MR::UI::scale() },
+                 _tr( "Put the steps back to what the configuration says" ),
+                 disableReason.empty() ? nullptr : disableReason.c_str() ) )
+            return;
+
+        Logs::info( "Auto Prep of {}: steps are reset to configuration", magic_enum::enum_name( caseType ) );
+        auto choice = Workflow::getFastForwardChoice();
+        choice.erase( caseType );
+        sStoreSteps( choice );
+    }
+};
+
 } // namespace
 
 FastForwardPlugin::FastForwardPlugin() : RibbonMenuItem( "Fast Forward" )
@@ -136,6 +244,14 @@ bool isFastForwardInProgress()
     return fastForward && fastForward->isInProgress();
 }
 
+void addAutoPrepSettings()
+{
+    Workflow::setFastForwardChoice(
+        Workflow::parseFastForwardChoice( MR::Config::instance().getJsonValue( STEPS_CONFIG_KEY ) ) );
+    if ( auto* settings = ViewerSettingsPlugin::instance() )
+        settings->addClinicalTab( std::make_shared<AutoPrepSettings>() );
+}
+
 bool FastForwardPlugin::action()
 {
     stopThread_.store( true, std::memory_order_relaxed );
@@ -146,6 +262,14 @@ bool FastForwardPlugin::action()
 
     // The pair the run works on, taken once: the whole run speaks of it, whatever becomes active meanwhile
     const auto jawPair = DataModel::getActiveJawPair();
+    if ( jawPair )
+    {
+        const auto inRun = Workflow::getFastForwardSteps( jawPair->getCaseType() );
+        for ( const auto step : Workflow::getFastForwardChangedSteps( jawPair->getCaseType(), jawPair ) )
+            Logs::info(
+                "Fast Forward: user switched {} step {}",
+                std::ranges::find( inRun, step ) != inRun.end() ? "on" : "off", magic_enum::enum_name( step ) );
+    }
     // every step goes through the main loop, which a hidden tab would put to sleep; taken here, on the main thread,
     // to be held before this frame's sleep, and kept until run ends
     auto keepAwake = std::make_shared<Utils::MainLoopKeepAwake>();
@@ -275,14 +399,16 @@ std::string FastForwardPlugin::isAvailable( const std::vector<std::shared_ptr<co
     if ( const auto checkCaseEditable = DataModel::checkCaseEditable(); !checkCaseEditable )
         return checkCaseEditable.error();
     isAvailableCheck_ = true;
-    auto basePlugin = sGetNextFastForwardReadyPlugin( DataModel::getActiveJawPair() );
+    const auto jawPair = DataModel::getActiveJawPair();
+    auto basePlugin = sGetNextFastForwardReadyPlugin( jawPair );
     isAvailableCheck_ = false;
+    const auto switchedOff = sSwitchedOffNote( jawPair );
     if ( basePlugin == nullptr )
     {
-        dynamicTooltip_ = _tr( "Run workflow automatically" );
+        dynamicTooltip_ = s_tr( "Run workflow automatically" ) + switchedOff;
         return _tr( "No suitable plugin to run" );
     }
-    dynamicTooltip_ = fmt::format( f_tr( "Run workflow automatically from {}" ), basePlugin->name() );
+    dynamicTooltip_ = fmt::format( f_tr( "Run workflow automatically from {}" ), basePlugin->name() ) + switchedOff;
     return "";
 }
 

@@ -32,3 +32,7 @@ private:
 // Whether an automatic run is going on at all - there may be no plugin to ask. Dialogs ask it to tell a
 // run apart from a person: a check a person must answer is one a run has nobody to answer with
 SMILEINSPECTORPLUGINS_API bool isFastForwardInProgress();
+
+// Adds Auto Prep tab to Clinical settings and applies steps user switched there before. Called once at start, not
+// for console run: that one goes by configuration alone
+SMILEINSPECTORPLUGINS_API void addAutoPrepSettings();
