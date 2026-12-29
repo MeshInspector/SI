@@ -19,6 +19,7 @@ void registerChecker( const Utils::CaseType caseType, const WorkflowType workFlo
 {
     // A blocking checker refuses to let the data live, so it has to be able to delete it.
     assert( checker.severity != CaseValidation::Checker::Severity::Blocking || checker.reset );
+    assert( !checker.name.empty() );
 
     caseCheckers[caseType][workFlowType].push_back( checker );
 }
@@ -26,6 +27,7 @@ void registerChecker( const Utils::CaseType caseType, const WorkflowType workFlo
 CaseValidation::Checker getTrimLineChecker( const JawType jawType )
 {
     CaseValidation::Checker checker;
+    checker.name = fmt::format( "{} jaw trim line", toString( jawType ) );
     checker.check = [jawType]( const std::shared_ptr<DataModel::JawPair>& jawPair )
     {
         return CaseValidation::checkTrimline( jawPair, jawType );
@@ -43,6 +45,7 @@ CaseValidation::Checker getTrimLineChecker( const JawType jawType )
 CaseValidation::Checker getVeneerSegmentationChecker( const JawType jawType )
 {
     CaseValidation::Checker checker;
+    checker.name = fmt::format( "{} jaw crowns for veneers", toString( jawType ) );
     checker.check = [jawType]( const std::shared_ptr<DataModel::JawPair>& jawPair ) -> MR::Expected<void>
     {
         if ( DataModel::getCrowns( jawPair, jawType ).empty() )
@@ -81,6 +84,7 @@ CaseValidation::Checker getAttachmentsChecker()
 {
     CaseValidation::Checker checker;
     checker.severity = CaseValidation::Checker::Severity::Warning;
+    checker.name = "Attachments";
     checker.check = checkAttachments;
     return checker;
 }
@@ -227,6 +231,24 @@ CaseValidationResult validateCase( const Utils::CaseType caseType, const std::sh
         }
     }
     return result;
+}
+
+std::vector<CaseValidationResult> runEveryChecker(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    std::vector<CaseValidationResult> results;
+    for ( const auto workflowType : Workflow::getWorkflowPath( caseType, jawPair ) )
+    {
+        for ( const auto& checker : getDataModelCheckers( caseType, workflowType ) )
+        {
+            if ( !checker.check )
+                continue;
+            auto& result = results.emplace_back( CaseValidationResult{ workflowType, checker, {} } );
+            if ( const auto check = checker.check( jawPair ); !check )
+                result.error = check.error();
+        }
+    }
+    return results;
 }
 
 } // namespace CaseValidation
