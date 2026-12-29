@@ -72,3 +72,14 @@ jobs:
                             --repo ${{ github.repository }} \
                             SmileInspector_mac_${{inputs.app_version}}.pkg \
                             --clobber
+
+      # The pair of the signed marker in codesign-windows.yml: this very file is notarized and stapled.
+      - name: Upload notarized marker
+        run: |
+          file="SmileInspector_mac_${{inputs.app_version}}.pkg"
+          hash=$(shasum -a 256 "$file" | cut -d' ' -f1)
+          printf '{"file":"%s","sha256":"%s"}' "$file" "$hash" > "$file.notarized.json"
+          gh release upload ${{inputs.tag}} \
+                            --repo ${{ github.repository }} \
+                            "$file.notarized.json" \
+                            --clobber

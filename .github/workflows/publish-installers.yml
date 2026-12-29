@@ -1,0 +1,100 @@
+name: Publish installers to S3
+
+# Copies the signed installers of a release to the S3 bucket of its environment, where the configuration service takes
+# them from: scripts/devops/publish_installers.py checks and uploads, the bucket and the role are in terraform/.
+# Only dev has them so far.
+#
+# On a GitHub-hosted runner with a role taken by OIDC: nothing here depends on the rights of a machine of ours.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      environment:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release Tag, v1.2.3.4-dev'
+        required: true
+        type: string
+      app_version:
+        description: 'App Version, v1.2.3.4'
+        required: true
+        type: string
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options:
+          - dev
+        default: "dev"
+
+permissions:
+  # write, though nothing is written: the release is a draft, and a token that only reads does not see drafts
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    env:
+      TAG: ${{ inputs.tag }}
+      APP_VERSION: ${{ inputs.app_version }}
+      DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+      BUCKET: ${{ vars.INSTALLERS_BUCKET }}
+    steps:
+      # until terraform is applied and its outputs are set, a build of main must not turn red for it
+      - name: Check the configuration
+        id: config
+        env:
+          ROLE: ${{ vars.AWS_INSTALLERS_PUBLISH_ARN }}
+        run: |
+          if [ -n "$BUCKET" ] && [ -n "$ROLE" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::not published: INSTALLERS_BUCKET or AWS_INSTALLERS_PUBLISH_ARN is not set in the environment '$DEPLOY_ENVIRONMENT'"
+          fi
+
+      - name: Checkout the script
+        if: ${{ steps.config.outputs.ready == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: false
+          persist-credentials: false
+          sparse-checkout: scripts/devops/publish_installers.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download the installers and their markers
+        if: ${{ steps.config.outputs.ready == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern "SmileInspectorInstaller_${APP_VERSION}.exe*" \
+            --pattern "SmileInspector_mac_${APP_VERSION}.pkg*"
+          # the commit that was built: versioning-release.yml tags it with a "d" at the end
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/${TAG}d" --jq .sha)
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+
+      - name: Configure AWS credentials
+        if: ${{ steps.config.outputs.ready == 'true' }}
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ vars.AWS_INSTALLERS_PUBLISH_ARN }}
+
+      - name: Publish
+        if: ${{ steps.config.outputs.ready == 'true' }}
+        run: |
+          python3 scripts/devops/publish_installers.py --dir dist --bucket "$BUCKET" \
+            --tag "$TAG" --app-version "$APP_VERSION" --environment "$DEPLOY_ENVIRONMENT" --commit "$COMMIT"
