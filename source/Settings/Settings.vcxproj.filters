@@ -12,6 +12,7 @@
     <ClInclude Include="LoadConfigs.h" />
   </ItemGroup>
   <ItemGroup>
+    <CopyFileToFolders Include="dictionary.json" />
     <CopyFileToFolders Include="GeneralConfig.json" />
   </ItemGroup>
 </Project>

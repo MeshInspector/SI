@@ -21,11 +21,8 @@
   <ItemGroup>
     <CopyFileToFolders Include="SmileInspectorAppUI.json" />
     <CopyFileToFolders Include="SmileInspectorItems.json" />
-    <CopyFileToFolders Include="SmileInspectorTheme.json" />
     <CopyFileToFolders Include="SmileInspectorLayout.json" />
-    <CopyFileToFolders Include="SmileInspectorStyles.json" />
     <CopyFileToFolders Include="SmileInspectorAppConfig.json" />
-    <CopyFileToFolders Include="dictionary.json" />
     <CopyFileToFolders Include="RetainerUI.json" />
     <CopyFileToFolders Include="NightguardsUI.json" />
   </ItemGroup>

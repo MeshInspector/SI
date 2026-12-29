@@ -602,7 +602,12 @@ else()
     endif() # MR_EMSCRIPTEN
 
     file(COPY "source/Settings/GeneralConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-    file(COPY "source/SmileInspectorApp/dictionary.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+    # the look of the applications with a window: the console has none
+    if (BUILD_SMILEINSPECTOR OR BUILD_SMILEINSPECTOR_VIEWER OR BUILD_SMILEINSPECTOR_PATIENT_VIEWER OR SI_EXTERNAL_APPLICATION)
+      file(COPY "source/SmileInspectorBasicUtils/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+      file(COPY "source/SmileInspectorBasicUtils/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+    endif()
+    file(COPY "source/Settings/dictionary.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
     # .mo are compiled from locale_tr at build, into <assets>/locale, and are not kept in git
     include(I18nHelpers)
     mr_add_translations(si_translations REQUIRED
@@ -617,8 +622,6 @@ else()
     if (BUILD_SMILEINSPECTOR)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPlugins/CaseSummary/html_template" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorItems.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorLayout.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorAppConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -665,8 +668,6 @@ else()
 
       # Copy SmileInspectorApp assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
         # Copy SmileInspectorViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/SmileInspectorViewerAppUI.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -696,8 +697,6 @@ else()
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/shaders" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_f2.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_v5.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
 
       # Copy SmileInspectorPatientViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPatientViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")

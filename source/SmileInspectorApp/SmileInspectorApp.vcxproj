@@ -154,12 +154,6 @@
     <CopyFileToFolders Include="SmileInspectorLayout.json">
       <FileType>Document</FileType>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="SmileInspectorStyles.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="SmileInspectorTheme.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
     <Content Include="resource\**" Exclude="resource\icons\**">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
@@ -177,9 +171,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\Settings\GeneralConfig.json" />
-    <CopyFileToFolders Include="dictionary.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
     <CopyFileToFolders Include="RetainerUI.json">
       <FileType>Document</FileType>
     </CopyFileToFolders>
