@@ -83,13 +83,14 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
   MeshLib is bumped past #7870.
 - Errors and descriptions are English and untranslated: they are for the agent.
 
-## nlohmann json must be the one MRMcp is built with
+## nlohmann json is the one MRMcp is built with
 
-`MRMcp`'s API passes `nlohmann::json` - the tool function is `std::function<json( const json& )>` - and MRMcp is
-built against vcpkg's nlohmann. Ours comes from `thirdparty/nlohmann`, which stands first on the include path,
-so the two must be the same version: nlohmann puts its version into an inline namespace (`json_abi_v3_12_0`),
-and with two versions `addTool` does not link (unresolved external that names the namespace). When a vcpkg bump
-in MeshLib raises nlohmann, raise the submodule to the same tag.
+`MRMcp`'s API passes `nlohmann::json` - the tool function is `std::function<json( const json& )>` - and nlohmann
+puts its version into an inline namespace (`json_abi_v3_12_0`): code compiled against another version calls
+`addTool` with other types, and it does not link (unresolved external that names the namespace). So there is no
+copy of our own. The MSBuild build takes the header from the vcpkg tree, as MRMcp does - `nlohmann-json` comes
+with MeshLib's `fastmcpp` and our `inja`; the CMake builds, where MCP is off, take the submodule of MeshLib
+(`thirdparty/MeshLib/thirdparty/nlohmann-json`). Never put another `nlohmann/include` on the include path.
 
 ## Checking a tool
 

@@ -13,6 +13,3 @@
 [submodule "thirdparty/inja"]
 	path = thirdparty/inja
 	url = https://github.com/pantor/inja.git
-[submodule "thirdparty/nlohmann"]
-	path = thirdparty/nlohmann
-	url = https://github.com/nlohmann/json

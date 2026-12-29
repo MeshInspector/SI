@@ -93,8 +93,9 @@ Being shipped is not the same as being needed: vcpkg copies the DLLs of every ex
 folder, and the installer takes `*.dll`. The ones only the test programs need, gtest and gmock, are named in
 `scripts/not_shipped.py`: the packing and this script both leave them out, so gtest is not in the document either.
 
-Some ports appear twice by design: inja and nlohmann-json are installed by vcpkg and also compiled from our
-submodules, which win on the include path. The port and the in-tree package are both listed.
+Some ports appear twice by design: inja is installed by vcpkg and also compiled from our submodule, which wins on
+the include path. The port and the in-tree package are both listed. nlohmann-json is only the port on Windows - the
+copy MeshLib's `MRMcp` is built with - and the submodule of MeshLib in the CMake builds.
 
 The step runs after every Release build - in a pull request too, so a port or a submodule the script does not know
 fails the change that adds it.
