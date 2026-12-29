@@ -3,6 +3,8 @@
 
 #include "WorkflowState.h"
 
+#include <json/forwards.h>
+
 #include <map>
 #include <vector>
 
@@ -40,9 +42,16 @@ DATAMODELUTILS_API FastForwardChoice getFastForwardChoice();
 // Switches one step; choice same as product's is dropped, not kept
 DATAMODELUTILS_API void chooseFastForwardStep(
     const Utils::CaseType caseType, const WorkflowType workFlowType, const bool inRun );
+// Choice as user config keeps it, by names: { "Orthodontical": { "Staging": true } }. Name nobody knows is skipped
+DATAMODELUTILS_API Json::Value serializeFastForwardChoice( const FastForwardChoice& choice );
+DATAMODELUTILS_API FastForwardChoice parseFastForwardChoice( const Json::Value& root );
 
-// Steps user may switch, in order of run: automatic ones of path, and attachments where path moves teeth
+// Steps user may switch, in order run takes them by configured list: automatic ones of path, and attachments where path
+// moves teeth. Without pair - those of case with both jaws
 DATAMODELUTILS_API std::vector<WorkflowType> getFastForwardOptions(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
+// Those of them run takes because of user's choice, or leaves because of it: configuration alone has it other way
+DATAMODELUTILS_API std::vector<WorkflowType> getFastForwardChangedSteps(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
 // Libraries run up to @p stopAfter takes and service still fetches: default teeth library for segmentation (its
