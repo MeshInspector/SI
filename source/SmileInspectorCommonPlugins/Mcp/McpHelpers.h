@@ -2,6 +2,7 @@
 
 #ifndef MESHLIB_NO_MCP
 
+#include "DataModel/DentalContainer.h"
 #include "DataModel/JawType.h"
 
 #include "MRMesh/MRExpected.h"
@@ -10,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace DataModel
@@ -24,11 +26,25 @@ namespace McpHelpers
 // The error a tool answers when no case is open
 MR::Expected<void> checkCaseOpen();
 
-// Setup named by argument `revision`, its index as case_getInfo lists them; the active one without it
-MR::Expected<std::shared_ptr<DataModel::JawPair>> revisionFromArguments( const nlohmann::json& args );
+struct SetupJaws
+{
+    std::shared_ptr<DataModel::JawPair> jawPair;
+    std::vector<JawType> jawTypes;
+};
 
-// Jaws named by argument `jaw`, "upper" or "lower"; both without it
-MR::Expected<std::vector<JawType>> jawsFromArguments( const nlohmann::json& args );
+// Setup of argument `revision` (its index in case_getInfo; the active one without it) and jaws of argument `jaw`
+// ("upper" or "lower"; both without it); the error of no case open or of a wrong argument
+MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args );
+
+// Value at @p toothId, empty where @p container holds none: its const operator[] reads past an empty one
+template <typename T>
+T valueOrEmpty( const DentalContainer<T>& container, const ToothID toothId )
+{
+    return container.index()[toothId] ? container[toothId] : T{};
+}
+
+// @p requested as an int when it is a whole number from @p minValue to @p maxValue
+std::optional<int> wholeNumberInRange( const nlohmann::json& requested, const int minValue, const int maxValue );
 
 // "upper" or "lower", as argument `jaw` takes it
 std::string jawName( const JawType jawType );

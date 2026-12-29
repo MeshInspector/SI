@@ -75,19 +75,20 @@ nlohmann::json sRevisionChecks( const Utils::CaseType caseType, const std::share
     return checks;
 }
 
+nlohmann::json sActiveRevisionReport()
+{
+    const auto& openCase = DataModel::Case::instance();
+    const auto& activeJawPair = DataModel::getActiveJawPair();
+    return nlohmann::json::object( {
+        { "revision", openCase.getActiveJawPairIndex() },
+        { "name", activeJawPair->getRevisionName() },
+        { "checks", sRevisionChecks( openCase.getCaseType(), activeJawPair ) },
+    } );
+}
+
 MR::Expected<nlohmann::json> sValidateActiveRevision()
 {
-    return McpHelpers::checkCaseOpen().transform(
-        []
-        {
-            const auto& openCase = DataModel::Case::instance();
-            const auto& activeJawPair = DataModel::getActiveJawPair();
-            return nlohmann::json::object( {
-                { "revision", openCase.getActiveJawPairIndex() },
-                { "name", activeJawPair->getRevisionName() },
-                { "checks", sRevisionChecks( openCase.getCaseType(), activeJawPair ) },
-            } );
-        } );
+    return McpHelpers::checkCaseOpen().transform( sActiveRevisionReport );
 }
 
 nlohmann::json sCaseValidate( const nlohmann::json& )
@@ -110,10 +111,13 @@ MR::Expected<nlohmann::json> sSummaryOfOpenCase()
 
 MR::Expected<nlohmann::json> sOpenCaseSummary()
 {
-    MR::Expected<nlohmann::json> summary = McpHelpers::checkCaseOpen().transform( [] { return nlohmann::json{}; } );
-    if ( summary && DataModel::Case::instance().getCaseType() == Utils::CaseType::Veneer )
+    MR::Expected<nlohmann::json> summary;
+    const auto caseOpen = McpHelpers::checkCaseOpen();
+    if ( !caseOpen )
+        summary = MR::unexpected( caseOpen.error() );
+    else if ( DataModel::Case::instance().getCaseType() == Utils::CaseType::Veneer )
         summary = MR::unexpected( std::string( "SmileInspector makes no case summary for a veneer case." ) );
-    else if ( summary )
+    else
         summary = sSummaryOfOpenCase();
     return summary;
 }

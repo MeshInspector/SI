@@ -58,6 +58,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file name, setups |
 | `case_validate` | `Mcp/CaseMcp.cpp` | the checks of the data along the workflow path, on the active setup only: `AttachmentsCorrectness` reads the stages of `StageController` |
 | `case_getSummary` | `Mcp/CaseMcp.cpp` | the Case Summary json, built in memory without the personal fields: `CaseSummaryJson::buildSummaryJson` |
+| `teeth_list` | `Mcp/TeethMcp.cpp` | the tooth positions of a setup by FDI: status, crown, library match, movement from the initial to the final position |
 
 ## Adding a tool
 
@@ -74,7 +75,10 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
   computation the agent needs and the application does not have yet goes there, not into the handler.
 - The handler runs on a thread of the server. The model is read and changed only inside `runOnMainThread`, which
   gives up after 20 s with an error that tells the agent to wait; a long operation is started there and the
-  agent waits for it through `ui_progressStatus`.
+  agent waits for it through `ui_progressStatus`. `McpHelpers::runOnMainThreadOrThrow` is that call for a body
+  that answers `MR::Expected<json>`; `McpHelpers` also has the no-case error, the arguments the tools share -
+  `revision`, a setup by its index in `case_getInfo`, and `jaw`, `upper` or `lower`, in lower case as the answer
+  writes it (`jawName`) - and `rounded`, which keeps float noise out of a measure.
 - Nothing about the patient or the doctor goes out - names, birth dates, comments: what a tool answers goes to
   the cloud of the agent's model. A path goes out as a file name, without the folders, which name the user and
   often the patient. MeshLib's tools left open are not held to this: a screenshot shows what the screen shows,
