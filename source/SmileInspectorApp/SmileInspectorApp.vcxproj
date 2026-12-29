@@ -154,9 +154,6 @@
     <CopyFileToFolders Include="SmileInspectorLayout.json">
       <FileType>Document</FileType>
     </CopyFileToFolders>
-    <Content Include="resource\**" Exclude="resource\icons\**">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="SmileInspectorApp.rc" />

@@ -131,9 +131,6 @@
     <CopyFileToFolders Include="SmileInspectorPatientViewerAppLayout.json">
       <FileType>Document</FileType>
     </CopyFileToFolders>
-    <Content Include="..\SmileInspectorApp\resource\**\*" Exclude="..\SmileInspectorApp\resource\icons\**" Link="resource\%(RecursiveDir)\%(Filename)%(Extension)">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Content Include="resource\**">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>

@@ -184,6 +184,16 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
       <FileType>Text</FileType>
     </CopyFileToFolders>
   </ItemGroup>
+  <!--
+    The pictures, shaders and fonts of every application with a window. PreserveNewest, not Always: an application
+    copies its own resource folder as Always, after these, so its file of the same name replaces ours.
+    The ribbon icons go in a zip of the application, see PackIconsWithApp.targets
+  -->
+  <ItemGroup>
+    <Content Include="resource\**" Exclude="resource\icons\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

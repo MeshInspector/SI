@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="resource">
+      <UniqueIdentifier>{74d07fb5-0f5b-4e19-a690-e186949c8122}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="resource\fonts">
+      <UniqueIdentifier>{9da55664-519b-4a41-a491-3860a03f718f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="resource\png">
+      <UniqueIdentifier>{1e25388f-11da-413f-8df3-67cda739047e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="resource\shaders">
+      <UniqueIdentifier>{deea801b-0478-400f-b5d7-66afdd5ef0e5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="resource\svg">
+      <UniqueIdentifier>{2472a584-9a94-4251-9a97-87d173ffc99c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="resource\textures">
+      <UniqueIdentifier>{709451a2-7eb2-4423-a1a3-d2a1b5f266a2}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>
