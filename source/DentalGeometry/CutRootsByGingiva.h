@@ -43,6 +43,9 @@ struct ToothStageGingiva
 // New vertex positions per tooth, in the tooth local space; holds only the teeth to be changed.
 using CutRootsByGingivaResult = DentalContainer<MR::VertCoords>;
 
+// Main thread, before the cut: each jaw's fake gingiva, whatever its model, made if missing, with margins and builder.
+DENTALGEOMETRY_API void prepareFakeGingivaToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair );
+
 // Reshape teeth roots to stay under the gingiva on every stage they are presented on.
 // The crown and a protection zone past the marginline keep their shape, topology is never changed.
 // The data model is not modified: the caller applies the returned points.

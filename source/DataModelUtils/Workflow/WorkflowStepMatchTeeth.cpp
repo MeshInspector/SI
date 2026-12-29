@@ -251,6 +251,7 @@ void Step::runHeadless(
             // read here: a worker reads no setting
             const auto cutParams =
                 MLHelpers::getConfig<CaseExport::CutRootsByGingivaParams, "technical.Export.CutTeethRootsByGingiva">();
+            CaseExport::prepareFakeGingivaToCutRootsBy( jawPair );
             Threading::runInBackground(
                 [jawPair, cutParams]()
                 {

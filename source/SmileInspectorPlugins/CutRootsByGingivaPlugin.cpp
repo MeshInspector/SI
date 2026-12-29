@@ -2,8 +2,6 @@
 
 #include "DentalGeometry/CutRootsByGingiva.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "MRMesh/MRChangeMeshAction.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRProgressBar.h"
@@ -82,13 +80,7 @@ std::string CutRootsByGingivaPlugin::isAvailable( const std::vector<std::shared_
     const auto& jawPair = DataModel::getActiveJawPair();
     if ( !jawPair || DataModel::getTeeth( jawPair ).empty() )
         return _tr( "No teeth in the case" );
-
-    for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
-    {
-        if ( DataModel::getFakeGingiva( jawPair, jawType ) )
-            return {};
-    }
-    return _tr( "Gingiva is not generated" );
+    return {};
 }
 
 void CutRootsByGingivaPlugin::order( std::function<void( const MR::Expected<void>& )> onFinished )
@@ -102,6 +94,7 @@ void CutRootsByGingivaPlugin::order( std::function<void( const MR::Expected<void
         return;
     }
 
+    CaseExport::prepareFakeGingivaToCutRootsBy( jawPair );
     const auto params = getCutRootsByGingivaParams();
     const std::string progressBarMessage = s_tr( "Cutting roots by gingiva" );
     MR::ProgressBar::orderWithMainThreadPostProcessing(
