@@ -53,6 +53,12 @@ DENTALGEOMETRY_API MR::Expected<DataModel::GingivaResult> buildStageGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const DataModel::GingivaType type,
     const int stage, const bool isRealTime, const StageGingivaOptions& options = {} );
 
+// The fake gingiva of the jaw on @p stage built from these margins and tuning, not from its object, which may be absent
+DENTALGEOMETRY_API MR::Expected<DataModel::GingivaResult> buildFakeStageGingiva(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
+    const DentalContainer<MR::Contour3f>& margins, const FakeGingivaGeneratorParams& params,
+    const DataModel::ExactToothType toothType, const bool isRealTime );
+
 // Lets generatePerStageMesh build each gingiva of @p type in the pair; call again for a newly added one. By type: each
 // model is served by whoever keeps what it needs, which another must not overwrite
 DENTALGEOMETRY_API void installStageGingivaBuilder(

@@ -251,11 +251,13 @@ void Step::runHeadless(
             // read here: a worker reads no setting
             const auto cutParams =
                 MLHelpers::getConfig<CaseExport::CutRootsByGingivaParams, "technical.Export.CutTeethRootsByGingiva">();
+            auto fakeGingivaParams = CaseExport::collectFakeGingivaParamsToCutRootsBy( jawPair );
             Threading::runInBackground(
-                [jawPair, cutParams]()
+                [jawPair, cutParams, fakeGingivaParams = std::move( fakeGingivaParams )]()
                 {
                     // stopped by the application ending
-                    return CaseExport::computeTeethRootsCutByGingiva( jawPair, cutParams, Threading::stoppable( {} ) );
+                    return CaseExport::computeTeethRootsCutByGingiva(
+                        jawPair, cutParams, fakeGingivaParams, Threading::stoppable( {} ) );
                 },
                 [jawPair, finishMatching]( MR::Expected<CaseExport::CutRootsByGingivaResult> cut ) mutable
                 {
