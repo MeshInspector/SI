@@ -54,14 +54,14 @@ MR::Expected<DataModel::GingivaResult> sBuildFakeStageGingiva(
 
 MR::Expected<DataModel::GingivaResult> sBuildRealStageGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
-    RealGingiva::PreparedDeformers* preparedDeformers )
+    const StageGingivaOptions& options )
 {
     // only the teeth the stage presents: a deformer treats a tooth extracted by then as missing
     const DentalBitset presentedTeeth =
         DataModel::getTeethPresented( jawPair, stage, jawType, DataModel::ExactToothType::Any ).index();
     return RealGingiva::deformRealGingiva(
         jawPair, jawType, DataModel::calcTeethStageOrCurrentTransforms( jawPair, presentedTeeth, stage ),
-        preparedDeformers );
+        options.realPrepared.get(), options.realFreeOfRoots );
 }
 
 GingivaData sMakeGingivaData(
@@ -193,7 +193,7 @@ MR::Expected<DataModel::GingivaResult> buildStageGingiva(
     case DataModel::GingivaType::FakeGingiva:
         return sBuildFakeStageGingiva( jawPair, jawType, stage, options.fakeToothType, isRealTime );
     case DataModel::GingivaType::RealGingiva:
-        return sBuildRealStageGingiva( jawPair, jawType, stage, options.realPrepared.get() );
+        return sBuildRealStageGingiva( jawPair, jawType, stage, options );
     case DataModel::GingivaType::FixedTrimLineGingiva:
         return MR::unexpected( std::string( "A gingiva of a fixed trim line has no stages to build" ) );
     }

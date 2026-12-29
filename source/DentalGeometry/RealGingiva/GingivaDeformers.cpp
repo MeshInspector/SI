@@ -236,13 +236,17 @@ MR::Expected<DeformSource> collectDeformSource(
 
 MR::Expected<DataModel::GingivaResult> deformRealGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType,
-    const DentalContainer<MR::AffineXf3f>& targetToothXfs, PreparedDeformers* preparedDeformers /*= nullptr*/ )
+    const DentalContainer<MR::AffineXf3f>& targetToothXfs, PreparedDeformers* preparedDeformers /*= nullptr*/,
+    const bool freeOfRoots /*= false*/ )
 {
     const auto source = collectDeformSource( jawPair, jawType, targetToothXfs, preparedDeformers );
     if ( !source )
         return MR::unexpected( source.error() );
     const DentalContainer<const MR::Mesh*> toothMeshViews = source->viewToothMeshes();
-    return source->deformer->deform( sMakeDeformerInput( *source, toothMeshViews, false ) );
+    DataModel::GingivaDeformerInput input = sMakeDeformerInput( *source, toothMeshViews, false );
+    if ( freeOfRoots )
+        input.toothMeshes = nullptr;
+    return source->deformer->deform( input );
 }
 
 MR::Expected<ShownGingivaDeform> deformShownRealGingiva(

@@ -17,6 +17,11 @@
 #include <optional>
 #include <vector>
 
+namespace DataModel
+{
+class Gingiva;
+} // namespace DataModel
+
 namespace CaseExport
 {
 
@@ -42,6 +47,10 @@ struct ToothStageGingiva
 
 // New vertex positions per tooth, in the tooth local space; holds only the teeth to be changed.
 using CutRootsByGingivaResult = DentalContainer<MR::VertCoords>;
+
+// The gingiva of the model the jaw is set to that roots are cut by: a fake one, or a real one with its zero stage.
+DENTALGEOMETRY_API std::shared_ptr<DataModel::Gingiva> findGingivaToCutRootsBy(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType );
 
 // Reshape teeth roots to stay under the gingiva on every stage they are presented on.
 // The crown and a protection zone past the marginline keep their shape, topology is never changed.

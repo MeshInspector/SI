@@ -43,6 +43,8 @@ struct StageGingivaOptions
 {
     // real: the deformers prepared once and kept; none - prepared for each call
     std::shared_ptr<RealGingiva::PreparedDeformers> realPrepared;
+    // real: the stage not pushed off the roots, the zero stage's wall kept as built
+    bool realFreeOfRoots = false;
     // fake: the teeth it stands around
     DataModel::ExactToothType fakeToothType = DataModel::ExactToothType::Any;
 };
