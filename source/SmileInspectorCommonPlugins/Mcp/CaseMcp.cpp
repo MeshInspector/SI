@@ -1,11 +1,14 @@
 #ifndef MESHLIB_NO_MCP
 
+#include "McpHelpers.h"
+
+#include "DataModelUtils/CaseSummaryJson.h"
 #include "DataModelUtils/CaseValidation.h"
 
 #include "MRMcp/MRMcp.h"
 #include "MRMesh/MROnInit.h"
-#include "MRViewer/MRMcpCommon.h"
 
+#include <json/writer.h>
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
 
@@ -43,16 +46,14 @@ nlohmann::json sOpenCaseInfo()
     } );
 }
 
+MR::Expected<nlohmann::json> sCaseInfo()
+{
+    return DataModel::isCaseOpened() ? sOpenCaseInfo() : nlohmann::json::object( { { "open", false } } );
+}
+
 nlohmann::json sCaseGetInfo( const nlohmann::json& )
 {
-    auto info = nlohmann::json::object( { { "open", false } } );
-    MR::Mcp::runOnMainThread(
-        [&info]
-        {
-            if ( DataModel::isCaseOpened() )
-                info = sOpenCaseInfo();
-        } );
-    return info;
+    return McpHelpers::runOnMainThreadOrThrow( sCaseInfo );
 }
 
 std::string sSeverityName( const CaseValidation::Checker::Severity severity )
@@ -76,28 +77,50 @@ nlohmann::json sRevisionChecks( const Utils::CaseType caseType, const std::share
 
 MR::Expected<nlohmann::json> sValidateActiveRevision()
 {
-    MR::Expected<nlohmann::json> report = MR::unexpected(
-        std::string( "No case is open in SmileInspector. Open one first: `case_getInfo` tells whether one is open." ) );
-    if ( DataModel::isCaseOpened() )
-    {
-        const auto& openCase = DataModel::Case::instance();
-        const auto& activeJawPair = DataModel::getActiveJawPair();
-        report = nlohmann::json::object( {
-            { "revision", openCase.getActiveJawPairIndex() },
-            { "name", activeJawPair->getRevisionName() },
-            { "checks", sRevisionChecks( openCase.getCaseType(), activeJawPair ) },
+    return McpHelpers::checkCaseOpen().transform(
+        []
+        {
+            const auto& openCase = DataModel::Case::instance();
+            const auto& activeJawPair = DataModel::getActiveJawPair();
+            return nlohmann::json::object( {
+                { "revision", openCase.getActiveJawPairIndex() },
+                { "name", activeJawPair->getRevisionName() },
+                { "checks", sRevisionChecks( openCase.getCaseType(), activeJawPair ) },
+            } );
         } );
-    }
-    return report;
 }
 
 nlohmann::json sCaseValidate( const nlohmann::json& )
 {
-    MR::Expected<nlohmann::json> report;
-    MR::Mcp::runOnMainThread( [&report] { report = sValidateActiveRevision(); } );
-    if ( !report )
-        throw std::runtime_error( report.error() );
-    return std::move( *report );
+    return McpHelpers::runOnMainThreadOrThrow( sValidateActiveRevision );
+}
+
+MR::Expected<nlohmann::json> sSummaryOfOpenCase()
+{
+    MR::Expected<nlohmann::json> summary = MR::unexpected( std::string( "The case summary could not be built." ) );
+    Json::StreamWriterBuilder compactWriter;
+    compactWriter["indentation"] = "";
+    const std::string summaryText = Json::writeString(
+        compactWriter, CaseSummaryJson::buildSummaryJson( CaseSummaryJson::PersonalFields::Omitted ) );
+    if ( auto parsedSummary = nlohmann::json::parse( summaryText, nullptr, /*allow_exceptions*/ false );
+         !parsedSummary.is_discarded() )
+        summary = std::move( parsedSummary );
+    return summary;
+}
+
+MR::Expected<nlohmann::json> sOpenCaseSummary()
+{
+    MR::Expected<nlohmann::json> summary = McpHelpers::checkCaseOpen().transform( [] { return nlohmann::json{}; } );
+    if ( summary && DataModel::Case::instance().getCaseType() == Utils::CaseType::Veneer )
+        summary = MR::unexpected( std::string( "SmileInspector makes no case summary for a veneer case." ) );
+    else if ( summary )
+        summary = sSummaryOfOpenCase();
+    return summary;
+}
+
+nlohmann::json sCaseGetSummary( const nlohmann::json& )
+{
+    return McpHelpers::runOnMainThreadOrThrow( sOpenCaseSummary );
 }
 
 MR::Mcp::Schema::String sRevisionStatusSchema()
@@ -148,6 +171,32 @@ MR::Mcp::Schema::Object sCaseValidationSchema()
         .addMember( "checks", MR::Mcp::Schema::Array( sCheckSchema() ) );
 }
 
+MR::Mcp::Schema::Object sCaseSummarySchema()
+{
+    const auto summaryHeader = MR::Mcp::Schema::Object{}
+                                   .addMember( "Order", MR::Mcp::Schema::String{} )
+                                   .addMember( "CaseCloudCMSId", MR::Mcp::Schema::String{} )
+                                   .addMember( "Setups count", MR::Mcp::Schema::Number{} )
+                                   .addMember( "Main Setup", MR::Mcp::Schema::String{} );
+    const auto summarySetup =
+        MR::Mcp::Schema::Object{}
+            .addMember( "Name", MR::Mcp::Schema::String{} )
+            .addMember( "Uid", MR::Mcp::Schema::String{} )
+            .addMember( "Main", MR::Mcp::Schema::Bool{} )
+            .addMember( "Status", MR::Mcp::Schema::String{} )
+            .addMember( "CreatedAt", MR::Mcp::Schema::String{} )
+            .addMember( "Parent", MR::Mcp::Schema::String{} )
+            .addMember( "ParentUid", MR::Mcp::Schema::String{} )
+            .addMember( "Maxillary aligners number", MR::Mcp::Schema::Number{} )
+            .addMember( "Mandibular aligners number", MR::Mcp::Schema::Number{} )
+            .addMember( "IPRSection", MR::Mcp::Schema::Object{} )
+            .addMember( "AttachmentsSection", MR::Mcp::Schema::Array( MR::Mcp::Schema::Object{} ) )
+            .addMember( "AlignersSpecificationSection", MR::Mcp::Schema::Array( MR::Mcp::Schema::Object{} ) );
+    return MR::Mcp::Schema::Object{}
+        .addMember( "Header", summaryHeader )
+        .addMember( "Setups", MR::Mcp::Schema::Array( summarySetup ) );
+}
+
 MR_ON_INIT
 {
     MR::Mcp::getDefaultServer().addTool(
@@ -173,6 +222,16 @@ MR_ON_INIT
         "case is not saved with it; warning: the user may accept it and go on. A step with no checks lists none, so "
         "an empty list says nothing was checked, not that the case is ready. The attachment check may take seconds.",
         MR::Mcp::Schema::Object{}, sCaseValidationSchema(), sCaseValidate, /*readOnly*/ true );
+    MR::Mcp::getDefaultServer().addTool(
+        "case_getSummary", "Get the case summary",
+        "The summary of the open case that SmileInspector writes beside it as case_summary_info_<id>.json, built in "
+        "memory: per setup the aligner count of each jaw, the IPR between neighbouring teeth by stage "
+        "(`IPRSection`, its `ContactIPR` null when there is none), the attachments of each tooth with their stages (`AttachmentsSection`) and the stages each "
+        "tooth moves on (`AlignersSpecificationSection`); teeth by FDI number. The names of the patient and of the "
+        "doctor and the comments of the doctor are left out; `Order` is the name of the case and `Name`, `Parent` and "
+        "`Main Setup` names of setups, all typed by the user, so they may hold the name of the patient. The status strings of the teeth may be in the language of the application. No summary is "
+        "made for a veneer case.",
+        MR::Mcp::Schema::Object{}, sCaseSummarySchema(), sCaseGetSummary, /*readOnly*/ true );
 };
 
 } // namespace

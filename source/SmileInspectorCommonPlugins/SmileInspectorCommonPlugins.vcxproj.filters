@@ -170,6 +170,9 @@
     <ClCompile Include="Mcp\CaseMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\McpHelpers.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\McpToolGate.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
@@ -229,6 +232,9 @@
     <ClCompile Include="MobileTooltipTimeout.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Mcp\McpHelpers.h">
+      <Filter>MCP</Filter>
+    </ClInclude>
     <ClInclude Include="AuthorizationNativeWindow.h" />
     <ClInclude Include="AuthorizationPlugin.h" />
     <ClInclude Include="AuthorizationUI.h" />
