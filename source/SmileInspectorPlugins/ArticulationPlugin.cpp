@@ -1210,8 +1210,7 @@ bool ArticulationPlugin::onSmilePluginDisable_()
     // P.S. do we really need to save transform to scan when case already segmented ???
     if ( !writeTransformIntoMesh &&
          ( activeJawPair_->getCaseType() == Utils::CaseType::Veneer &&
-           MLHelpers::getConfig<
-               bool, "technical.ArticulationPlugin.DialogStyle.writeTransformIntoMeshForVeneerCase">() ) )
+           MLHelpers::getConfig<bool, "technical.ArticulationPlugin.writeTransformIntoMeshForVeneerCase">() ) )
         writeTransformIntoMesh = true;
 
     // save articulation transform to mesh
