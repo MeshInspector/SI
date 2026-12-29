@@ -2,7 +2,7 @@
 
 An AI agent - Claude Code, Claude Desktop, MCP Inspector - reads and drives a running SmileInspector over the
 Model Context Protocol. The server is MeshLib's; what is ours is a set of tools in it and a gate in front of
-MeshLib's own. The plan is epic SI-4728.
+MeshLib's own.
 
 ## The server is MeshLib's
 
@@ -12,7 +12,7 @@ MeshLib's own. The plan is epic SI-4728.
 
 - `-mcpPort N` on the command line starts it on port N;
 - otherwise it starts only if `mcp.enableByDefault` is set in MeshLib's `MR::Config`, on `mcp.port`. We have no
-  switch for it in our settings yet (SI-4742), so without the flag it stays off.
+  switch for it in our settings yet, so without the flag it stays off.
 
 Only the desktop build has it: the `.vcxproj` build links `MRMcp`, and the root `CMakeLists.txt` defines
 `MESHLIB_NO_MCP` for wasm, Linux and mac. Our MCP code sits under `#ifndef MESHLIB_NO_MCP`, so it is compiled
@@ -57,9 +57,6 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 |---|---|---|
 | `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file name, setups |
 
-The tasks of the epic add the rest: level 1 reads (SI-4730 - SI-4735), level 2 acts through the headless
-functions the console runs already have (SI-4736 - SI-4741).
-
 ## Adding a tool
 
 MeshLib's rules hold for ours - `thirdparty/MeshLib/.claude/mcp-tooling.md`: ids `<area>_<lowerCamelCase>`,
@@ -79,8 +76,8 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 - Nothing about the patient or the doctor goes out - names, birth dates, comments: what a tool answers goes to
   the cloud of the agent's model. A path goes out as a file name, without the folders, which name the user and
   often the patient. MeshLib's tools left open are not held to this: a screenshot shows what the screen shows,
-  `ui_listEntries` reads the labels of Case info, `scene_getObject` hands out the scans - whether to close any of
-  them is for SI-4742.
+  `ui_listEntries` reads the labels of Case info, `scene_getObject` hands out the scans, and the gate does not close
+  them yet.
 - A tool that changes nothing passes `readOnly = true` to `addTool`. The MeshLib we pin takes a `bool`; its
   master has `ToolEffect` instead (`ReadOnly` / `NonDestructive` / `Destructive`), so the calls change when
   MeshLib is bumped past #7870.
