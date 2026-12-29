@@ -60,18 +60,17 @@ void sSetFrontColor( const std::shared_ptr<MR::Object>& object, const MR::Color&
         visual->setFrontColor( color, false );
 }
 
-MR::Color sProposedToothColor()
+MR::Color sVeneerColor()
 {
-    return MR::Color(
-        MLHelpers::getConfig<MR::Vector4i, "technical.VisualProperties.VeneerPluginProperties.ProposedToothColor">() );
+    return MLHelpers::getConfig<MR::Color, "technical.VisualProperties.ObjectsColors.Veneer">();
 }
 
 void sApplyTooth( const std::shared_ptr<MR::Object>& object )
 {
-    // a veneer unit is a tooth too, but it is drawn as the proposed tooth
+    // a veneer unit is a tooth too, but it is drawn as the veneer made of it
     const auto parent = object->parent();
     if ( parent && std::string_view( parent->typeName() ) == DataModel::VeneerUnits::TypeName() )
-        sSetFrontColor( object, sProposedToothColor() );
+        sSetFrontColor( object, sVeneerColor() );
     else if ( const auto tooth = std::dynamic_pointer_cast<DataModel::Tooth>( object ) )
         setColorToothDefault( tooth );
 }
@@ -114,13 +113,12 @@ const std::unordered_map<std::string_view, ApplyDefault>& sDefaults()
                   object, MLHelpers::getConfig<MR::Color, "technical.VisualProperties.ObjectsColors.Nightguard">() );
           } },
         { DataModel::Veneer::TypeName(),
-          []( const std::shared_ptr<MR::Object>& object ) { sSetFrontColor( object, sProposedToothColor() ); } },
+          []( const std::shared_ptr<MR::Object>& object ) { sSetFrontColor( object, sVeneerColor() ); } },
         { DataModel::VeneerMinimumThickness::TypeName(),
           []( const std::shared_ptr<MR::Object>& object )
           {
-              const MR::Color color(
-                  MLHelpers::getConfig<
-                      MR::Vector4i, "technical.VisualProperties.VeneerPluginProperties.OffsetColor">() );
+              const auto color =
+                  MLHelpers::getConfig<MR::Color, "technical.VisualProperties.ObjectsColors.VeneerMinimumThickness">();
               if ( const auto visual = object->asType<MR::VisualObject>() )
               {
                   visual->setFrontColor( color, false );
