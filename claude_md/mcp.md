@@ -56,6 +56,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | tool | file | |
 |---|---|---|
 | `case_getInfo` | `Mcp/CaseMcp.cpp` | the open case: name, type, cloud id, status, file name, setups |
+| `case_validate` | `Mcp/CaseMcp.cpp` | the checks of the data along the workflow path, on the active setup only: `AttachmentsCorrectness` reads the stages of `StageController` |
 
 ## Adding a tool
 

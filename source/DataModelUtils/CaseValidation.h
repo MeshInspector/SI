@@ -49,6 +49,7 @@ struct Checker
     };
 
     Severity severity = Severity::Blocking;
+    std::string name; // English, for the agent: "Upper jaw trim line"
     // check data in Data Model
     std::function<MR::Expected<void>( const std::shared_ptr<DataModel::JawPair>& jawPair )> check;
     // unused now (may be fix data in Data Model?)
@@ -72,5 +73,9 @@ struct CaseValidationResult
 // is correct
 DATAMODELUTILS_API CaseValidationResult
 validateCase( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
+
+// Every checker of the workflow path, failing or not, in the order of the path; empty error for a passing one
+DATAMODELUTILS_API std::vector<CaseValidationResult> runEveryChecker(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
 } // namespace CaseValidation
