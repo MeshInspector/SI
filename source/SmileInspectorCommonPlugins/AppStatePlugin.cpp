@@ -599,6 +599,7 @@ void AppStatePlugin::init( MR::Viewer* _viewer )
                     stagePlayerPlugin->enableAnimatingMode( true );
 #endif
                 const auto currentStageIndex = DataModel::getActiveStageIndex();
+                updateAllPonticsXf_( jawPair );
                 sSetupVisibilityOnStageChanged( jawPair, currentStageIndex );
                 CameraUtils::setFrontView( MR::Viewer::instance()->viewport().id );
 

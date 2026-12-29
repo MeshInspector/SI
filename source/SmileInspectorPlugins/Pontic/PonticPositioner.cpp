@@ -2,6 +2,7 @@
 
 #include "DataModel/Arch.h"
 #include "DataModel/Pontic.h"
+#include "DataModel/ToothStagesUtils.h"
 
 #include "Geometry/MeshGeometryUtils.h"
 
@@ -53,12 +54,17 @@ bool validStage(
     return true;
 }
 
+int sJawStagesCount( const JawType jawType )
+{
+    return DataModel::getTeethFinalStageIndex( DataModel::getActiveJawPair(), jawType ) + 1;
+}
+
 void clarifyKeyFramesToCalculate(
-    std::shared_ptr<DataModel::Pontic> pontic, std::shared_ptr<DataModel::Tooth> mesialNeighbor,
-    std::shared_ptr<DataModel::Tooth> distalNeighbor, MR::BitSet& keyFramesToUpdate )
+    const std::shared_ptr<DataModel::Pontic> pontic, const std::shared_ptr<DataModel::Tooth> mesialNeighbor,
+    const std::shared_ptr<DataModel::Tooth> distalNeighbor, MR::BitSet& keyFramesToUpdate )
 {
     auto jawType = pontic->getJawType();
-    auto stagesCount = DataModel::StageController::instance().count( jawType );
+    const int stagesCount = sJawStagesCount( jawType );
 
     MR::BitSet validKeyFrames( stagesCount + 1 );
 
@@ -79,7 +85,7 @@ void clarifyKeyFramesToCalculate(
     if ( lastValid == MR::BitSet::npos )
         return;
     int finalStageIndex = pontic->getStages().getFinalStageIndex();
-    if ( finalStageIndex > int( lastValid ) )
+    if ( finalStageIndex > int( lastValid ) && int( lastValid ) > pontic->getStages().getInitialStageIndex() )
     {
         pontic->getStages().moveKeyPoint( finalStageIndex, int( lastValid ) );
     }
@@ -445,13 +451,14 @@ void resetOrphanedPontics( const DentalBitset& ponticIds )
 namespace PonticHelpful
 {
 
-NeighbourSet getNeighbourCandidates( std::shared_ptr<DataModel::Pontic> pontic, DataModel::ExactToothType type )
+NeighbourSet getNeighbourCandidates(
+    const std::shared_ptr<DataModel::Pontic> pontic, const DataModel::ExactToothType type )
 {
     ToothID tid = pontic->getToothID();
     auto [stageStart, stageEnd] = pontic->getPresenceStages();
 
     // the presence loop below excludes stageEnd, so a jaw with the single stage 0 still has to check that stage
-    const int lastStage = std::max( DataModel::StageController::instance().count( tid.jawType() ) - 1, 1 );
+    const int lastStage = std::max( sJawStagesCount( tid.jawType() ) - 1, 1 );
     stageStart = std::clamp( stageStart, 0, lastStage );
     stageEnd = std::clamp( stageEnd, 0, lastStage );
 
