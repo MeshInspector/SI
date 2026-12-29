@@ -34,6 +34,9 @@
       <Filter>HelpersUI</Filter>
     </ClCompile>
     <ClCompile Include="ShortcutsPlugin.cpp" />
+    <ClCompile Include="Mp4Encoder.cpp" />
+    <ClCompile Include="ScreenRecorder.cpp" />
+    <ClCompile Include="SerialWorker.cpp" />
     <ClCompile Include="ShortcutsUtils.cpp" />
     <ClCompile Include="SmileBasePlugin.cpp" />
     <ClCompile Include="SmileInspectorPluginsUtils.cpp" />
@@ -185,6 +188,9 @@
     <ClCompile Include="Mcp\TeethMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\VideoMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\WorkflowMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
@@ -281,6 +287,9 @@
       <Filter>HelpersUI</Filter>
     </ClInclude>
     <ClInclude Include="ShortcutsPlugin.h" />
+    <ClInclude Include="Mp4Encoder.h" />
+    <ClInclude Include="ScreenRecorder.h" />
+    <ClInclude Include="SerialWorker.h" />
     <ClInclude Include="ShortcutsUtils.h" />
     <ClInclude Include="SmileBasePlugin.h" />
     <ClInclude Include="SmileInspectorPluginsUtils.h" />
