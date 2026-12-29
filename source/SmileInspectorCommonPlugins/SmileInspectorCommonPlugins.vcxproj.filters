@@ -176,6 +176,9 @@
     <ClCompile Include="Mcp\McpToolGate.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\StagingMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\TeethMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>

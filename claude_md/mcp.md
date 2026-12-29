@@ -59,6 +59,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `case_validate` | `Mcp/CaseMcp.cpp` | the checks of the data along the workflow path, on the active setup only: `AttachmentsCorrectness` reads the stages of `StageController` |
 | `case_getSummary` | `Mcp/CaseMcp.cpp` | the Case Summary json, built in memory without the personal fields: `CaseSummaryJson::buildSummaryJson` |
 | `teeth_list` | `Mcp/TeethMcp.cpp` | the tooth positions of a setup by FDI: status, crown, library match, movement from the initial to the final position |
+| `staging_getInfo` | `Mcp/StagingMcp.cpp` | aligners and passive aligners per jaw, IPR by stage, attachments with their stages; the shown stage for the active setup only, as `StageController` holds that one |
 
 ## Adding a tool
 

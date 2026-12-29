@@ -1287,4 +1287,9 @@ int getTeethStagesCount( const std::shared_ptr<JawPair>& jawPair, const JawType 
     return count;
 }
 
+int getAlignersCount( const std::shared_ptr<JawPair>& jawPair, const JawType jawType )
+{
+    return std::max( 0, getTeethStagesCount( jawPair, jawType ) - 1 );
+}
+
 } // namespace DataModel
