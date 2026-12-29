@@ -153,6 +153,8 @@ DATAMODEL_API int getActiveStageIndex();
 // Latest final stage over teeth of jaw (Unknown - both jaws)
 DATAMODEL_API int getTeethFinalStageIndex( const std::shared_ptr<JawPair>& jawPair, const JawType jawType );
 DATAMODEL_API int getTeethStagesCount( const std::shared_ptr<JawPair>& jawPair, const JawType jawType );
+// Aligners of jaw: one for each stage past the initial one
+DATAMODEL_API int getAlignersCount( const std::shared_ptr<JawPair>& jawPair, const JawType jawType );
 DATAMODEL_API MR::AffineXf3f calcToothStageTransform(
     const std::shared_ptr<Tooth>& tooth, const int stageIndex, ToothMotionType motionType = ToothMotionType::All );
 DATAMODEL_API MR::AffineXf3f calcToothStageTransform(

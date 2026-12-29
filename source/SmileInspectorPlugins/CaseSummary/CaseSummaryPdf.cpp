@@ -157,9 +157,8 @@ void addTable( SI::Pdf& pdfFile )
     auto patientName = metadata.patientFirstName + " " + metadata.patientLastName;
 
     const auto& jawPair = DataModel::getActiveJawPair();
-    // SP:: no aligner for initial stage
-    const int upperAlignersNumber = std::max( 0, DataModel::getTeethStagesCount( jawPair, JawType::Upper ) - 1 );
-    const int lowerAlignersNumber = std::max( 0, DataModel::getTeethStagesCount( jawPair, JawType::Lower ) - 1 );
+    const int upperAlignersNumber = DataModel::getAlignersCount( jawPair, JawType::Upper );
+    const int lowerAlignersNumber = DataModel::getAlignersCount( jawPair, JawType::Lower );
 
     pdfFile.newTable( 2 );
     pdfFile.setTableCustomRule(

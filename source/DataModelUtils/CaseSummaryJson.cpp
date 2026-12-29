@@ -13,9 +13,9 @@ namespace
 // first upper, second lower
 std::pair<int, int> sGetStagesCount( const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    int maxU = std::max( 0, DataModel::getTeethStagesCount( jawPair, JawType::Upper ) - 1 );
-    int maxL = std::max( 0, DataModel::getTeethStagesCount( jawPair, JawType::Lower ) - 1 );
-    return { maxU, maxL };
+    return {
+        DataModel::getAlignersCount( jawPair, JawType::Upper ),
+        DataModel::getAlignersCount( jawPair, JawType::Lower ) };
 }
 
 } // namespace
