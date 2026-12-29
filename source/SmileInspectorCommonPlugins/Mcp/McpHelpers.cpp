@@ -28,22 +28,6 @@ MR::Expected<std::shared_ptr<DataModel::JawPair>> sRevisionFromArguments( const 
     return revision;
 }
 
-MR::Expected<std::vector<JawType>> sJawsFromArguments( const nlohmann::json& args )
-{
-    MR::Expected<std::vector<JawType>> jaws = std::vector<JawType>{ JawType::Upper, JawType::Lower };
-    if ( args.contains( "jaw" ) )
-    {
-        const auto& requested = args["jaw"];
-        if ( requested == "upper" )
-            jaws = std::vector<JawType>{ JawType::Upper };
-        else if ( requested == "lower" )
-            jaws = std::vector<JawType>{ JawType::Lower };
-        else
-            jaws = MR::unexpected( fmt::format( "`jaw` is \"upper\" or \"lower\"; got {}", requested.dump() ) );
-    }
-    return jaws;
-}
-
 } // namespace
 
 namespace McpHelpers
@@ -67,11 +51,27 @@ MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args )
         setupJaws = MR::unexpected( caseOpen.error() );
     else if ( const auto jawPair = sRevisionFromArguments( args ); !jawPair )
         setupJaws = MR::unexpected( jawPair.error() );
-    else if ( const auto jawTypes = sJawsFromArguments( args ); !jawTypes )
+    else if ( const auto jawTypes = jawsFromArguments( args ); !jawTypes )
         setupJaws = MR::unexpected( jawTypes.error() );
     else
         setupJaws = SetupJaws{ *jawPair, *jawTypes };
     return setupJaws;
+}
+
+MR::Expected<std::vector<JawType>> jawsFromArguments( const nlohmann::json& args )
+{
+    MR::Expected<std::vector<JawType>> jaws = std::vector<JawType>{ JawType::Upper, JawType::Lower };
+    if ( args.contains( "jaw" ) )
+    {
+        const auto& requested = args["jaw"];
+        if ( requested == "upper" )
+            jaws = std::vector<JawType>{ JawType::Upper };
+        else if ( requested == "lower" )
+            jaws = std::vector<JawType>{ JawType::Lower };
+        else
+            jaws = MR::unexpected( fmt::format( "`jaw` is \"upper\" or \"lower\"; got {}", requested.dump() ) );
+    }
+    return jaws;
 }
 
 std::optional<int> wholeNumberInRange( const nlohmann::json& requested, const int minValue, const int maxValue )
