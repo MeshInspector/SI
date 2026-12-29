@@ -47,7 +47,9 @@ jobs:
         run: |
           if (-not $env:FORMAT_BASE) { Write-Host 'nothing to compare against'; exit 0 }
           # -d drops the deletions: a file this branch removed has nothing left to check.
-          $files = git diff --name-only --diff-filter=d $env:FORMAT_BASE HEAD
+          # Only what the script checks: the names of all the files of a big move do not fit in the
+          # 32767 characters of a Windows command line.
+          $files = git diff --name-only --diff-filter=d $env:FORMAT_BASE HEAD -- '*.json' '*.yml' '*.yaml'
           if (-not $files) { Write-Host 'no files touched'; exit 0 }
           py -3.12 scripts/check_editorconfig.py @files
 
