@@ -2,8 +2,6 @@
 
 #include "DentalGeometry/CutRootsByGingiva.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "MRMesh/MRChangeMeshAction.h"
 #include "MRViewer/MRAppendHistory.h"
 #include "MRViewer/MRProgressBar.h"
@@ -85,7 +83,7 @@ std::string CutRootsByGingivaPlugin::isAvailable( const std::vector<std::shared_
 
     for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
     {
-        if ( DataModel::getFakeGingiva( jawPair, jawType ) )
+        if ( CaseExport::hasGingivaToCutRootsUnder( jawPair, jawType ) )
             return {};
     }
     return _tr( "Gingiva is not generated" );
@@ -103,13 +101,14 @@ void CutRootsByGingivaPlugin::order( std::function<void( const MR::Expected<void
     }
 
     const auto params = getCutRootsByGingivaParams();
+    const auto fakeGingivaParams = CaseExport::collectFakeGingivaParamsToCutRootsBy( jawPair );
     const std::string progressBarMessage = s_tr( "Cutting roots by gingiva" );
     MR::ProgressBar::orderWithMainThreadPostProcessing(
         progressBarMessage.c_str(),
-        [jawPair, params, onFinished]() -> std::function<void()>
+        [jawPair, params, fakeGingivaParams, onFinished]() -> std::function<void()>
         {
-            auto result =
-                CaseExport::computeTeethRootsCutByGingiva( jawPair, params, MR::ProgressBar::callBackSetProgress );
+            auto result = CaseExport::computeTeethRootsCutByGingiva(
+                jawPair, params, fakeGingivaParams, MR::ProgressBar::callBackSetProgress );
             return [jawPair, result = std::move( result ), onFinished]() mutable
             {
                 const auto finished = onJobFinished( jawPair, result );
