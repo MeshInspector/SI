@@ -152,6 +152,7 @@
     <ClCompile Include="Mcp\McpToolGate.cpp" />
     <ClCompile Include="Mcp\StagingMcp.cpp" />
     <ClCompile Include="Mcp\TeethMcp.cpp" />
+    <ClCompile Include="Mcp\WorkflowMcp.cpp" />
     <ClCompile Include="OcclusogramUtils.cpp" />
     <ClCompile Include="TeethContactsTacker.cpp" />
     <ClCompile Include="TeethOcclusionTacker.cpp" />
