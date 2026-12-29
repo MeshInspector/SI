@@ -1,5 +1,7 @@
 #include "CutRootsByGingiva.h"
 
+#include "GingivaData.h"
+
 #include "DataModel/FakeGingiva.h"
 #include "DataModel/ToothStagesUtils.h"
 
@@ -350,9 +352,10 @@ std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& 
 class StageGingivaCache
 {
 public:
-    StageGingivaCache( const JawWork& jawWork, const float foldedZoneRadius )
-      : gingiva_( *jawWork.gingiva ), jawType_( jawWork.jawType ), foldedZoneRadius_( foldedZoneRadius ),
-        stages_( jawWork.lastStageIndex + 1 )
+    StageGingivaCache(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const JawWork& jawWork, const float foldedZoneRadius )
+      : jawPair_( jawPair ), gingiva_( *jawWork.gingiva ), jawType_( jawWork.jawType ),
+        foldedZoneRadius_( foldedZoneRadius ), stages_( jawWork.lastStageIndex + 1 )
     {}
 
     MR::Expected<const GingivaSurface*> get( const int stageIndex )
@@ -360,7 +363,7 @@ public:
         auto& stage = stages_[stageIndex];
         if ( !stage )
         {
-            auto maybeGingiva = gingiva_.generatePerStageMesh( stageIndex );
+            auto maybeGingiva = generateStageGingiva_( stageIndex );
             if ( !maybeGingiva )
             {
                 return MR::unexpected(
@@ -376,6 +379,15 @@ public:
         return &*stage;
     }
 private:
+    // the fake gingiva deform plugin installs no builder when every jaw is set to the real gingiva
+    MR::Expected<DataModel::GingivaResult> generateStageGingiva_( const int stageIndex ) const
+    {
+        if ( gingiva_.hasThreadSafeGingivaDeformer() )
+            return gingiva_.generatePerStageMesh( stageIndex );
+        return buildStageGingiva( jawPair_, jawType_, DataModel::GingivaType::FakeGingiva, stageIndex, false );
+    }
+
+    const std::shared_ptr<DataModel::JawPair>& jawPair_;
     const DataModel::Gingiva& gingiva_;
     JawType jawType_ = JawType::Unknown;
     float foldedZoneRadius_ = 0.f;
@@ -510,7 +522,7 @@ MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
             continue;
         }
 
-        StageGingivaCache gingivaCache( jawWork, params.foldedZoneRadius );
+        StageGingivaCache gingivaCache( jawPair, jawWork, params.foldedZoneRadius );
         const auto sweepStages = [&]() -> MR::Expected<void>
         {
             for ( int stageIndex = 0; stageIndex <= jawWork.lastStageIndex; ++stageIndex )
