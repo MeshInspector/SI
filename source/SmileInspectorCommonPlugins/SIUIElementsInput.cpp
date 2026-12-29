@@ -23,7 +23,8 @@ void sDrawCaption( const std::string& caption )
         return;
     ImGui::SameLine( 0.f, ImGui::GetStyle().ItemInnerSpacing.x );
     ImGui::AlignTextToFramePadding();
-    ImGui::PushFont( ImGui::GetFont(), scaleScreenPoint( cLabelFontSize ) );
+    // the size before the scale of the interface: ImGui multiplies it by FontScaleDpi itself
+    ImGui::PushFont( ImGui::GetFont(), cLabelFontSize );
     ImGui::PushStyleColor( ImGuiCol_Text, styleColor( cInputTextStyle, "LabelColor" ) );
     ImGui::TextUnformatted( caption.c_str() );
     ImGui::PopStyleColor();

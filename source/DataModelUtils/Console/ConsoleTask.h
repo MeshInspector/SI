@@ -17,6 +17,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -287,8 +288,11 @@ struct Report
     std::filesystem::path statusPath; // empty: no report
     std::string task;
     std::string caseName;
-    // its files are listed in report of good run
+    // its files written since startedAt are listed in report of good run
     std::filesystem::path outputDirectory;
+    // by clock of file system, set by prepare and markStart: files of earlier runs stay in folder and are not of this
+    // one
+    std::filesystem::file_time_type startedAt = std::filesystem::file_time_type::min();
     Json::Value unknownFields{ Json::objectValue };
     // written as they are
     Json::Value fields{ Json::objectValue };
@@ -297,6 +301,10 @@ struct Report
     std::string warning;
 
     DATAMODELUTILS_API void addWarning( const std::string& text );
+    // Before run: report of earlier one is removed, so that killed run leaves none, and new one is proved writable
+    DATAMODELUTILS_API MR::Expected<void> prepare();
+    // Before first file is written into @p dir: its file system may have clock other than that of report
+    DATAMODELUTILS_API void markStart( const std::filesystem::path& dir );
     // Before exit: application may crash on shutdown even after good run
     DATAMODELUTILS_API void write( bool ok, const std::string& message ) const;
 };
@@ -304,37 +312,35 @@ struct Report
 // Why no session can come any more, with nobody to sign in; empty while one still may
 DATAMODELUTILS_API std::string signInRefusedReason();
 
-// Loop of a console: a queue of its own on this thread, its main one. What workers hand to the main thread runs while
-// the loop waits for the work of the console - which is posted to it too, a step at a time
+// Loop of console: queue of its own on this thread, installed as loop of main thread - one per process, made before
+// anything is posted. Runs what workers hand to main thread while it waits for console's work, posted to it step by
+// step
 class Loop
 {
 public:
     DATAMODELUTILS_API Loop();
 
-    const Threading::MainThread& mainThread() const { return mainThread_; }
-
     // Drains the queue until @p done holds; without @p timeout there is no limit
     DATAMODELUTILS_API MR::Expected<void> runUntil(
         const std::function<bool()>& done, std::optional<std::chrono::milliseconds> timeout = {} );
 private:
-    Threading::MainThread mainThread_;
+    std::shared_ptr<Threading::QueueMainLoop> queue_;
 };
 
 // What the start of the application does with its viewer, for a console: starts sign-in with @p session - the saved
 // one of the GUI when it holds no token - and the configuration of account and user from Configuration Service, all of
-// it coming back to @p loop; the token starts sending logs to the server, as in the application. Waits for nothing:
+// it coming back to main thread; the token starts sending logs to the server, as in the application. Waits for nothing:
 // Application::whenInitialized on the loop starts the work, its onWaiting tells a refused sign-in
 // (signInRefusedReason); @p onRequiredFailed, on the loop, a file of the account that never came. A failure that may
 // pass, a network one, is left to the authorization task to retry. Background it starts is ended by stopBackground
 DATAMODELUTILS_API void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed );
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed );
 
 // Application::whenInitialized for console run: @p onReady once configuration and rights of account came; @p onFailed
 // once sign-in is refused or they did not come in 5 min. Waiting ends early once @p keepWaiting turns false
 DATAMODELUTILS_API void whenAccountReady(
-    const Threading::MainThread& mainThread, std::function<void()> onReady,
-    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting = {} );
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting = {} );
 
 // Ends background work of startSignInWithConfiguration - authorization task, downloads - and waits for it, then sends
 // the logs collected, before exit; @p loop runs meanwhile, so that a worker handing something to the main thread is not

@@ -13,6 +13,7 @@
 #include "DentalGeometry/StagingConstructivePlanner.h"
 #include "DentalGeometry/TeethContacts.h"
 
+#include "DataModel/CaseObjects.h"
 #include "DataModel/JawPair.h"
 #include "DataModel/JawType.h"
 #include "DataModel/OriginalScan.h"
@@ -109,31 +110,6 @@ struct MainRevisionCalculationResult
     int mainIdx = -1;
     int nonIdentityFinalCount = -1;
 };
-
-/// `CaseMetadata::comment` := folder name one level above the case directory (`getCasePath()`).
-void sSetCaseCommentToParentOfCaseFolder()
-{
-    const std::filesystem::path& caseDir = DataModel::Case::instance().getCasePath();
-    if ( caseDir.empty() )
-        return;
-    const std::filesystem::path parent = caseDir.parent_path();
-    if ( parent.empty() )
-        return;
-    const auto folderName = parent.filename();
-    if ( folderName.empty() )
-        return;
-    DataModel::Case::instance().setComment( MR::utf8string( folderName ) );
-}
-
-MR::Expected<void> sValidateCaseName( const std::string& caseName )
-{
-    if ( caseName.empty() )
-        return MR::unexpected( std::string( "Case name is empty." ) );
-    if ( caseName.find_first_of( INVALID_CASE_NAME_CHARACTERS ) != std::string::npos )
-        return MR::unexpected(
-            fmt::format( "Case name contains invalid characters (forbidden: {})", INVALID_CASE_NAME_CHARACTERS ) );
-    return {};
-}
 
 // Picks the gingiva hole loop whose COM lies inside the watertight tooth (winding via `Mesh::isOutside`), ties broken
 // by COM-to-tooth-center distance; fallback to nearest hole if none inside. `loops` is precomputed by the caller.
@@ -2047,92 +2023,28 @@ MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::pa
     return {};
 }
 
-MR::Expected<void> createNewCaseLocal(
-    const std::filesystem::path& outDir, const std::string& caseName,
-    const std::optional<std::filesystem::path>& upperScan, const std::optional<std::filesystem::path>& lowerScan,
-    const std::string& patientFirstName, const std::string& patientLastName, const std::string& doctorFirstName,
-    const std::string& doctorLastName )
+MR::Expected<void> checkCaseName( const std::string& caseName )
 {
-    if ( patientFirstName.empty() || patientLastName.empty() )
-        return MR::unexpected( std::string( "Patient first and last name are required." ) );
-
-    if ( auto v = sValidateCaseName( caseName ); !v )
-        return v;
-
-    const bool wantUpper = upperScan && !upperScan->empty();
-    const bool wantLower = lowerScan && !lowerScan->empty();
-    if ( !wantUpper && !wantLower )
+    if ( caseName.empty() )
+        return MR::unexpected( std::string( "Case name is empty." ) );
+    if ( caseName.find_first_of( INVALID_CASE_NAME_CHARACTERS ) != std::string::npos )
         return MR::unexpected(
-            std::string( "Provide at least one of --upper-scan or --lower-scan with a mesh file path." ) );
-
-    // Resolve treatment presets before prepareScans (fail fast on config without loading meshes).
-    std::string treatmentPlanStrategy = DataModel::readDefaultStageRestrictionsPreset();
-    const auto presetNames = DataModel::readStageRestrictionPresetNames();
-    if ( std::find( presetNames.begin(), presetNames.end(), treatmentPlanStrategy ) == presetNames.end() )
-    {
-        return MR::unexpected(
-            fmt::format(
-                "Wrong default stage restrictions preset {}; available: [{}]", treatmentPlanStrategy,
-                std::accumulate(
-                    presetNames.begin(), presetNames.end(), std::string(),
-                    []( std::string a, const std::string& b ) { return a.empty() ? b : a + ", " + b; } ) ) );
-    }
-
-    auto treatmentRestrictionsRes = DataModel::readTreatmentRestrictions( "Normal" );
-    if ( !treatmentRestrictionsRes )
-        return MR::unexpected( treatmentRestrictionsRes.error() );
-
-    auto stageRestrictionsRes = DataModel::readStageRestrictions( treatmentPlanStrategy );
-    if ( !stageRestrictionsRes )
-        return MR::unexpected( stageRestrictionsRes.error() );
-
-    auto defaultToothChart = MLHelpers::getConfig<DataModel::ToothChart, "personal.DefaultToothChart">();
-    const bool keepOriginalScansInCase = MLHelpers::getConfig<bool, "technical.NewCase.keepOriginalScansInCase">();
-
-    std::error_code ec;
-    std::filesystem::create_directories( outDir, ec );
-    if ( ec )
-        return MR::unexpected( fmt::format( "Cannot create output directory: {}", ec.message() ) );
-
-    const std::filesystem::path upperPath = wantUpper ? *upperScan : std::filesystem::path{};
-    const std::filesystem::path lowerPath = wantLower ? *lowerScan : std::filesystem::path{};
-
-    const auto& cleanUpSettings = CaseManagement::getInitialScansCleanUpSettingsDefault();
-    constexpr Utils::CaseType caseType = Utils::CaseType::Orthodontical;
-
-    auto prepared = CaseManagement::prepareScans(
-        caseType, upperPath, lowerPath, cleanUpSettings.applyByDefault, cleanUpSettings, {} );
-    if ( !prepared )
-        return MR::unexpected( prepared.error() );
-
-    DataModel::CaseMetadata caseMetadata;
-    caseMetadata.caseName = caseName;
-    caseMetadata.caseType = Utils::CaseType::Orthodontical;
-    caseMetadata.doctorFirstName = doctorFirstName;
-    caseMetadata.doctorLastName = doctorLastName;
-    caseMetadata.patientFirstName = patientFirstName;
-    caseMetadata.patientLastName = patientLastName;
-
-    // createCaseFromScans( ..., treatmentRestrictions, stageRestrictions ) - same order as NewCasePlugin.
-    if ( !CaseManagement::createCaseFromScans(
-             caseName, std::move( caseMetadata ), prepared.value(), std::move( defaultToothChart ),
-             keepOriginalScansInCase, treatmentPlanStrategy, std::move( treatmentRestrictionsRes.value() ),
-             std::move( stageRestrictionsRes.value() ) ) )
-        return MR::unexpected( std::string( "Failed to create case from scans (createCaseFromScans)." ) );
-
-    DataModel::Case::instance().setCaseFolder( std::filesystem::absolute( outDir ) );
-    sSetCaseCommentToParentOfCaseFolder();
-
-    const std::filesystem::path savePath = outDir / DataModel::Case::instance().getCaseFileName();
-    const auto saved = DataModel::Case::instance().save( savePath, {} );
-    if ( !saved )
-        return MR::unexpected( saved.error() );
-
-    DataModel::signal()( Event::Type::CaseOpened );
-    g_occlusalFacialTeethAlignXf.reset();
-
-    Logs::info( "Saved new case: {}", MR::utf8string( std::filesystem::absolute( savePath ) ) );
+            fmt::format( "Case name contains invalid characters (forbidden: {})", INVALID_CASE_NAME_CHARACTERS ) );
     return {};
+}
+
+void setCaseCommentToParentOf( const std::filesystem::path& folder )
+{
+    if ( folder.empty() )
+        return;
+    const auto parentName = std::filesystem::absolute( folder ).parent_path().filename();
+    if ( !parentName.empty() )
+        DataModel::Case::instance().setComment( PathUtils::pathToString( parentName ) );
+}
+
+void dropCaseCache()
+{
+    g_occlusalFacialTeethAlignXf.reset();
 }
 
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
@@ -2140,10 +2052,9 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath )
     if ( !std::filesystem::is_regular_file( casePath ) )
         return MR::unexpected( std::string( "Case path is not a file." ) );
 
-    // the console opens a case on its own main thread, with no viewer to hand the attaching over to
     if ( const auto res = CaseManagement::openCaseSync(
              std::filesystem::absolute( casePath ), DataModel::CaseFileType::Default, /*openCaseLocally=*/true,
-             Threading::MainThread::inPlace(), /*sendSignal=*/true );
+             /*sendSignal=*/true );
          !res )
         return res;
 
@@ -2230,8 +2141,7 @@ MR::Expected<void> resetCaseToNewLocalState()
     jp->setRevisionStatus( DataModel::RevisionStatus::None );
     jp->setRevisionCanBeUnlocked( true );
     jp->lockRevision( false );
-
-    return saveOpenedCaseLocally();
+    return {};
 }
 
 void setupOcclusalFacial()
@@ -2324,14 +2234,12 @@ MR::Expected<void> saveOpenedCaseLocally()
     if ( !DataModel::isCaseOpened() )
         return MR::unexpected( std::string( "No case is open." ) );
 
-    sSetCaseCommentToParentOfCaseFolder();
-
     auto path = DataModel::Case::instance().getCasePath() / DataModel::Case::instance().getCaseFileName();
     const auto saved = DataModel::Case::instance().save( path, {} );
     if ( !saved )
         return MR::unexpected( saved.error() );
 
-    Logs::info( "Saved case: {}", MR::utf8string( std::filesystem::absolute( path ) ) );
+    Logs::info( "Saved case: {}", PathUtils::pathToString( std::filesystem::absolute( path ) ) );
     return {};
 }
 
@@ -2557,6 +2465,8 @@ MR::Expected<void> writeStagingCollisionReport(
     const auto& activeJawPair = DataModel::getActiveJawPair();
     if ( !activeJawPair )
         return MR::unexpected( std::string( "collision report: no active jaw pair in the opened case." ) );
+    if ( !DataModel::hasTeeth( activeJawPair ) )
+        return MR::unexpected( std::string( "collision report: the case has no teeth." ) );
 
     sApplyStagingToBothJaws( staging );
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "../exports.h"
 
-#include "../MainThread.h"
+#include "Response.h"
 
 #include "Utils/TaskLoopTimer.h"
 #include "Utils/WebLogger.h"
@@ -21,9 +21,6 @@ class WebLogService
 {
 public:
     DATAMODELUTILS_API static WebLogService& instance();
-    // Where a token that came from any thread starts the service: set once, before the sign-in. Every application
-    // that makes the service sets it - left unset, two tokens from two threads could start it twice
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
 
     // runLastAndStop sends what is collected before stopping - at exit, after Threading::waitBackground; on the desktop
     // in parts while server takes them, in wasm one part, not waited for. Wasm: start and stop on main thread only, as
@@ -61,7 +58,7 @@ private:
     bool sendBatchMetric_( std::vector<Logs::Metric>&& batch, const std::string& accessToken );
     // how server answered batch of @p count entries; a refusal, first failure of a series and first success after it
     // are logged
-    Answer answer_( const Json::Value& response, const size_t count, const char* what, Backoff& backoff );
+    Answer answer_( const Response& response, const size_t count, const char* const what, Backoff& backoff );
     // a failure puts the next try off - 2, 4, 8 ... periods, up to 5 minutes -, a batch taken brings ticks back
     void noteAttempt_( Backoff& backoff, const bool reached, const std::string& failure );
     void noteNoToken_( const std::string& error );
@@ -80,9 +77,10 @@ private:
     // requests whose answer has not come, and when the last went (steady clock); wasm skips ticks meanwhile
     std::atomic<int> inFlight_ = 0;
     std::atomic<std::chrono::steady_clock::rep> inFlightSince_ = 0;
-    // wasm: a token asked for by getAccessTokenAsync has not come yet; main thread only
+#ifdef __EMSCRIPTEN__
+    // token asked for by getAccessTokenAsync has not come yet; main thread only
     bool tokenAwaited_ = false;
-    Threading::MainThread mainThread_;
+#endif
     boost::signals2::scoped_connection dataConnection_;
 };
 

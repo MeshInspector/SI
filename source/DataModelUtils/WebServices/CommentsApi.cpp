@@ -1,14 +1,13 @@
 
 #include "CommentsApi.h"
 
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "Utils/SensitiveLogger.h"
 #include "Utils/StringUtils.h"
-
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -28,24 +27,24 @@ MR::Expected<std::string> getAccessToken()
 }
 
 // A request of the comments of the case, signed by @p accessToken; what is wrong with its arguments, instead
-MR::Expected<MR::WebRequest> sCommentsRequest(
+MR::Expected<WebServices::Request> sCommentsRequest(
     const std::string& accessToken, const std::string& codeCMSId, const size_t page, const size_t count )
 {
     if ( codeCMSId.empty() )
         return MR::unexpected( CASE_CMS_CODE_NOT_SET );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments" );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments" );
     req.setParameters(
         { { "page", std::to_string( page ) }, { "size", std::to_string( count ) }, { "sort", "createdAt" } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     return req;
 }
 
-MR::Expected<WebServices::CommentsPage> sParseCommentsPage( const Json::Value& resp )
+MR::Expected<WebServices::CommentsPage> sParseCommentsPage( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -57,7 +56,7 @@ MR::Expected<WebServices::CommentsPage> sParseCommentsPage( const Json::Value& r
     return result;
 }
 
-MR::Expected<MR::WebRequest> sPostCommentRequest(
+MR::Expected<WebServices::Request> sPostCommentRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& content )
 {
     if ( codeCMSId.empty() )
@@ -74,17 +73,17 @@ MR::Expected<MR::WebRequest> sPostCommentRequest(
     body["content"] = content;
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( body.toStyledString() );
     Logs::Sensitive::info( "Request: {}", body.toStyledString() );
     return req;
 }
 
-MR::Expected<WebServices::CommentRecord> sParseComment( const Json::Value& resp )
+MR::Expected<WebServices::CommentRecord> sParseComment( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -98,7 +97,7 @@ MR::Expected<WebServices::CommentRecord> sParseComment( const Json::Value& resp 
     return result;
 }
 
-MR::Expected<MR::WebRequest> sPostTagsRequest(
+MR::Expected<WebServices::Request> sPostTagsRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& commentId,
     const std::vector<WebServices::CommentTag>& tags )
 {
@@ -120,17 +119,17 @@ MR::Expected<MR::WebRequest> sPostTagsRequest(
     }
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments/" + commentId + "/tags" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments/" + commentId + "/tags" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( body.toStyledString() );
     Logs::Sensitive::info( "Request: {}", body.toStyledString() );
     return req;
 }
 
-MR::Expected<void> sParseTagsPosted( const Json::Value& resp )
+MR::Expected<void> sParseTagsPosted( const WebServices::Response& resp )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
     return WebServices::parseResponseWithRequiredCodes( resp, { 200, 201 } );
 }
 
@@ -138,13 +137,13 @@ MR::Expected<void> sParseTagsPosted( const Json::Value& resp )
 // @p parse makes of the response, or why there was none - the token among it -, on the main thread
 template <typename T>
 void sSendWithToken(
-    std::function<MR::Expected<MR::WebRequest>( const std::string& accessToken )> makeRequest,
-    std::function<MR::Expected<T>( const Json::Value& resp )> parse,
+    std::function<MR::Expected<WebServices::Request>( const std::string& accessToken )> makeRequest,
+    std::function<MR::Expected<T>( const WebServices::Response& resp )> parse,
     std::function<void( const MR::Expected<T>& outcome )> onDone )
 {
     WebServices::sendRequestWithoutWaiting(
         std::move( makeRequest ), {},
-        [parse = std::move( parse ), onDone = std::move( onDone )]( const Json::Value& resp )
+        [parse = std::move( parse ), onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             // parsed for nobody too: what came is logged there
             const auto outcome = parse( resp );
@@ -248,15 +247,15 @@ MR::Expected<CommentRecord> modifyComment(
     body["content"] = content;
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments/" + commentUID );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments/" + commentUID );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setBody( body.toStyledString() );
     Logs::Sensitive::info( "Request: {}", body.toStyledString() );
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -312,15 +311,15 @@ MR::Expected<bool> deleteComment( const std::string& codeCMSId, const std::strin
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments/" + commentUID );
-    req.setMethod( MR::WebRequest::Method::Delete );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments/" + commentUID );
+    req.setMethod( WebServices::Request::Method::Delete );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
-    if ( resp["code"] != 204 )
+    if ( resp.code != 204 )
     {
         return MR::unexpected( "not valid response code" );
     }
@@ -392,13 +391,13 @@ MR::Expected<bool> deleteTags( const std::string& codeCMSId, const std::string& 
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments/" + commentUID + "/tags" );
-    req.setMethod( MR::WebRequest::Method::Delete );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments/" + commentUID + "/tags" );
+    req.setMethod( WebServices::Request::Method::Delete );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCodes( resp, { 200, 204 } );
     if ( !parseRes )
@@ -420,13 +419,13 @@ MR::Expected<CommentTagItems> getTags( const std::string& codeCMSId, const std::
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/comments/" + commentUID + "/tags" );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( url + "/" + codeCMSId + "/comments/" + commentUID + "/tags" );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
 
     const auto resp = sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = parseResponse( resp );
     if ( !parseRes.has_value() )

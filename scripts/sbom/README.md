@@ -192,8 +192,7 @@ It runs in the build container, after the build: that has the repository, and th
 came with the `-dev` ones. Both take them from the archive of the same day, so the versions are those of the image
 unless an update lands between the two jobs. The licenses of Ubuntu packages are `NOASSERTION`, with the copyright file
 of the package named: Debian's copyright files are not SPDX expressions. What the image carries without the console
-loading it - the base of Ubuntu, the libraries `install_runtime_viewer.sh` adds - is not in the document; a scanner of
-the image, not of the product, lists those.
+loading it - the base of Ubuntu - is not in the document; a scanner of the image, not of the product, lists that.
 
 The job uploads the document as an artifact of the run and, with a tag, attaches it to the release, which takes the
 `contents: write` the caller grants it. To run it by hand, in an Ubuntu where the build ran:

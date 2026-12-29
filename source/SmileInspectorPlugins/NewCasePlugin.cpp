@@ -20,7 +20,6 @@
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
-#include "DataModelUtils/MetadataExtractor.h"
 #include "DataModelUtils/PermissionsUtils.h"
 #include "DataModelUtils/RecognizeFiles.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
@@ -896,10 +895,10 @@ void NewCasePlugin::showNewCaseDialog()
             button->setEnablementCallback(
                 [this]()
                 {
-                    if ( getText( "parentCaseCodeInput" ).empty() )
+                    if ( parentCaseCode_().empty() )
                         return s_tr( "Enter the parent case code first" );
                     else
-                        return std::string();
+                        return malformedParentCaseCodeReason_();
                 } );
         }
 
@@ -971,9 +970,14 @@ void NewCasePlugin::showNewCaseDialog()
                                 disableReason, s_tr( "Required \"Patient Last Name\"" ) );
                     }
 
-                    if ( refinement_ && getText( "parentCaseCodeInput" ).empty() )
-                        disableReason =
-                            Utils::Strings::appendNewLine( disableReason, s_tr( "Required \"Parent case code\"" ) );
+                    if ( refinement_ )
+                    {
+                        const auto parentCodeReason = parentCaseCode_().empty()
+                            ? s_tr( "Required \"Parent case code\"" )
+                            : malformedParentCaseCodeReason_();
+                        if ( !parentCodeReason.empty() )
+                            disableReason = Utils::Strings::appendNewLine( disableReason, parentCodeReason );
+                    }
 
                     if ( !upperScan_.empty() && !lowerScan_.empty() && upperScan_.filename() == lowerScan_.filename() )
                         disableReason = Utils::Strings::appendNewLine(
@@ -1204,10 +1208,7 @@ void NewCasePlugin::preDraw_()
         }
     }
 
-    if ( !ImGui::IsPopupOpen( NEWCASE_DIALOG_ID ) )
-    {
-        ImGui::OpenPopup( NEWCASE_DIALOG_ID );
-    }
+    ImGui::EnqueuePopup( NEWCASE_DIALOG_ID );
 
     const auto useStyle = HelpersUI::WithStyle( "NewCaseWindow" );
     if ( dragActive_ )
@@ -1885,7 +1886,7 @@ void NewCasePlugin::onCreate_()
                     caseMetadata.externalId = getText( "externalIDInput" );
                     caseMetadata.comment = getText( "commentInput" );
                     if ( refinement_ )
-                        caseMetadata.parentCaseCMSId = getText( "parentCaseCodeInput" );
+                        caseMetadata.parentCaseCMSId = parentCaseCode_();
 
                     if ( CaseManagement::createCaseFromScans(
                              getCaseName(), std::move( caseMetadata ), preparedScans, std::move( defaultToothChart ),
@@ -2147,11 +2148,12 @@ bool NewCasePlugin::dragDrop_( const std::vector<std::filesystem::path>& paths )
     {
         if ( paths.size() == 1 )
         {
-            auto inputFile = paths.front();
-            if ( inputFile.extension() == ".zip" )
+            const auto& inputFile = paths.front();
+            if ( PathUtils::hasExtension( inputFile, PathUtils::FileExtension::Zip ) )
             {
                 importFilePath_ = inputFile;
-                updateFileInfo( importFilePath_ );
+                updateFileInfo( importFilePath_, true );
+                updateCaseInfoOnImport( importFilePath_ );
             }
         }
     }
@@ -2209,37 +2211,35 @@ void NewCasePlugin::updateFileInfo( const std::filesystem::path& path, bool forc
         caseSpecificSettings_->setJawScanStatus( !upperScan_.empty(), !lowerScan_.empty() );
 }
 
-void NewCasePlugin::updateCaseInfoOnImport( [[maybe_unused]] const std::filesystem::path& path )
+void NewCasePlugin::updateCaseInfoOnImport( const std::filesystem::path& path )
 {
-    [[maybe_unused]] const bool forceUseFileName =
+    const bool forceUseFileName =
         MLHelpers::getConfig<bool, "technical.NewCase.forceUseFileNameAsCaseNameForImportedCase">();
-#ifndef __APPLE__
-    if ( auto expected_meta = MetadataExtractor::extract( path ) )
+    if ( const auto info = DataModel::readCaseInfo( path ); info && info->metadata )
     {
-        DataModel::CaseMetadata& meta = *expected_meta;
-        if ( !meta.caseName.empty() )
+        const DataModel::CaseMetadata& metadata = *info->metadata;
+        if ( !metadata.caseName.empty() )
         {
             if ( !forceUseFileName )
             {
-                setCaseName( meta.caseName );
+                setCaseName( metadata.caseName );
             }
         }
-        if ( !meta.doctorLastName.empty() )
-            setText( "doctorLastNameInput", meta.doctorLastName );
-        if ( !meta.doctorFirstName.empty() )
-            setText( "doctorFirstNameInput", meta.doctorFirstName );
-        if ( !meta.patientLastName.empty() )
-            setText( "patientLastNameInput", meta.patientLastName );
-        if ( !meta.patientFirstName.empty() )
-            setText( "patientFirstNameInput", meta.patientFirstName );
-        if ( !meta.externalId.empty() )
-            setText( "externalIDInput", meta.externalId );
-        if ( !meta.comment.empty() )
-            setText( "commentInput", meta.comment );
+        if ( !metadata.doctorLastName.empty() )
+            setText( "doctorLastNameInput", metadata.doctorLastName );
+        if ( !metadata.doctorFirstName.empty() )
+            setText( "doctorFirstNameInput", metadata.doctorFirstName );
+        if ( !metadata.patientLastName.empty() )
+            setText( "patientLastNameInput", metadata.patientLastName );
+        if ( !metadata.patientFirstName.empty() )
+            setText( "patientFirstNameInput", metadata.patientFirstName );
+        if ( !metadata.externalId.empty() )
+            setText( "externalIDInput", metadata.externalId );
+        if ( !metadata.comment.empty() )
+            setText( "commentInput", metadata.comment );
     }
     else
-        Logs::warn( "Failed to update case info from impoted zip with error: {}", expected_meta.error() );
-#endif
+        Logs::warn( "No case info in imported {}", PathUtils::pathToString( path ) );
 }
 
 void NewCasePlugin::setCaseType_( const Utils::CaseType caseType )
@@ -2300,7 +2300,7 @@ void NewCasePlugin::showNewCaseDialogForRefinement( const WebServices::CaseDataR
 
 void NewCasePlugin::loadParentCase_()
 {
-    const auto parentCode = getText( "parentCaseCodeInput" );
+    const auto parentCode = parentCaseCode_();
     // a failed Load must not leave the patient of a previously loaded parent in the fields
     const auto caseInfo = WebServices::getCaseInfo( parentCode );
     if ( !caseInfo )
@@ -2328,6 +2328,19 @@ void NewCasePlugin::loadParentCase_()
     setCaseName( loadedParentCaseName_ );
     loadedParentCode_ = parentCode;
     Logs::info( "Loaded patient, doctor and case name from parent case {}", parentCode );
+}
+
+std::string NewCasePlugin::parentCaseCode_() const
+{
+    return Utils::Strings::trimAscii( getText( "parentCaseCodeInput" ) );
+}
+
+std::string NewCasePlugin::malformedParentCaseCodeReason_() const
+{
+    const auto parentCode = parentCaseCode_();
+    if ( parentCode.empty() || WebServices::isWellFormedCaseCode( parentCode ) )
+        return {};
+    return s_tr( "Parent case code may contain only letters, digits, \"-\" and \"_\"" );
 }
 
 void NewCasePlugin::resetParentCase_()

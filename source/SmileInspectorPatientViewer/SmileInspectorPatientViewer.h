@@ -3,7 +3,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#include "MRViewer/MRSetupViewer.h"
+
+#include "SmileInspectorBasicUtils/ViewerSetupBase.h"
+
 #include "MRViewer/MRViewerSettingsManager.h"
 #include "MRViewer/MRRibbonFontManager.h"
 #include "MRViewer/MRRibbonMenu.h"
@@ -55,7 +57,7 @@ protected:
     boost::signals2::scoped_connection themeChangedEventHandler_;
 };
 
-class ViewerSetup : virtual public MR::ViewerSetup
+class ViewerSetup : public AppUtils::ViewerSetupBase
 {
 public:
     ViewerSetup(

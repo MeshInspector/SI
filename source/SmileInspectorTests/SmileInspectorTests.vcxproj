@@ -103,6 +103,7 @@
     <ClCompile Include="AttachmentsCorrectnessTest.cpp" />
     <ClCompile Include="CaseTreeTest.cpp" />
     <ClCompile Include="ConsoleTaskTest.cpp" />
+    <ClCompile Include="GlobalConfigTest.cpp" />
     <ClCompile Include="ContainerUtilsTest.cpp" />
     <ClCompile Include="CutRootsByGingivaTest.cpp" />
     <ClCompile Include="DentalBitsetTest.cpp" />
@@ -154,6 +155,9 @@
     <ClCompile Include="RealGingivaDeformersTest.cpp" />
     <ClCompile Include="RequestedFilesOrderTest.cpp" />
     <ClCompile Include="SHA256FileTest.cpp" />
+    <ClCompile Include="RequestTest.cpp" />
+    <ClCompile Include="TranslatorTest.cpp" />
+    <ClCompile Include="ResponseTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="SmileInspectorTests.cpp" />
     <ClCompile Include="CollapseWaitsTest.cpp" />
@@ -175,6 +179,7 @@
     <ClCompile Include="ZeroStageBuilderTest.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="TestMainLoop.h" />
     <ClInclude Include="XfTestAssertions.h" />
   </ItemGroup>
   <ItemGroup>

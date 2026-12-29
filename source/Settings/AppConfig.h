@@ -53,7 +53,10 @@ SETTINGS_API void setConfigFromCommandLine( int argc, char** argv, const Json::V
 
 } // namespace Files
 
-SETTINGS_API void load( const bool ignoreUnusedFields = false );
+// A field no code of the binary reads is an error, unless `ignoreUnusedFields` is set. `checkOwnFiles` keeps it one in
+// the files of the application itself, those after the first: GeneralConfig.json is common and has fields of the
+// others, while a field of an own file that neither the code nor the files before it know is a misspelled one.
+SETTINGS_API void load( const bool ignoreUnusedFields = false, const bool checkOwnFiles = false );
 
 // Returns the current effective config (base + web + command-line layers merged) as a pretty-printed JSON string.
 SETTINGS_API std::string currentJson();

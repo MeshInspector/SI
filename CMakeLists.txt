@@ -203,7 +203,7 @@ if(MR_EMSCRIPTEN)
       set(WASM_MEMORY_FLAGS "${WASM_MEMORY_FLAGS} -s MAXIMUM_MEMORY=4GB -sASYNCIFY_STACK_SIZE=1048576")
     endif()
 
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -DMLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS -fexperimental-library")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -Wall -Wno-unknown-pragmas -Wno-sign-compare -fvisibility=hidden -pedantic-errors ${WASM_MEMORY_COMPILE_FLAGS} -DIMGUI_ENABLE_FREETYPE -fexperimental-library")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-limited-postlink-optimizations -s USE_FREETYPE=1 -s USE_BOOST_HEADERS=1 ")
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-limited-postlink-optimizations -s USE_BOOST_HEADERS=1 -s USE_FREETYPE=1 ")
 
@@ -434,6 +434,15 @@ else()
       addMeshLibProject(MRVoxels)
     endif()
 
+    # what these libraries bring to a consumer when MeshLib is built in this tree, and imported ones do not (see
+    # mimalloc above): our plugins call glfw, glad and openvdb themselves
+    if(DEFINED MESHLIB_PREBUILT_DIR AND NOT MR_EMSCRIPTEN AND NOT APPLE)
+      set_property(TARGET MRViewer APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+        glfw ${MESHLIB_BUILT_LIBRARIES}/lib/libglad.so)
+      set_property(TARGET MRVoxels APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+        ${MESHLIB_BUILT_LIBRARIES}/lib/libopenvdb.so)
+    endif()
+
     message(STATUS "++++++++++++++++++++ Building Smile Inspector +++++++++++++++++++++++++++")
 
     get_filename_component(SMILEINSPECTOR_PCH_PATH "${PROJECT_SOURCE_DIR}/Precompiled/Precompiled.h" ABSOLUTE)
@@ -449,6 +458,12 @@ else()
     # "-Werror" from those as a substring and leaves "=deprecated-declarations", which clang takes for a file
     if(MR_EMSCRIPTEN OR (UNIX AND NOT APPLE))
       add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror=deprecated-declarations>)
+    endif()
+
+    # Linux links a library with undefined symbols without a word, and it works only while its loader has them.
+    # An error here, as on Windows: every library of ours links what it calls
+    if(NOT MR_EMSCRIPTEN AND UNIX AND NOT APPLE)
+      add_link_options(-Wl,--no-undefined)
     endif()
 
     add_subdirectory(${PROJECT_SOURCE_DIR}/Utils ${SMILEINSPECTOR_BIN_DIR}/Utils)
@@ -587,7 +602,12 @@ else()
     endif() # MR_EMSCRIPTEN
 
     file(COPY "source/Settings/GeneralConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-    file(COPY "source/SmileInspectorApp/dictionary.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+    # the look of the applications with a window: the console has none
+    if (BUILD_SMILEINSPECTOR OR BUILD_SMILEINSPECTOR_VIEWER OR BUILD_SMILEINSPECTOR_PATIENT_VIEWER OR SI_EXTERNAL_APPLICATION)
+      file(COPY "source/SmileInspectorBasicUtils/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+      file(COPY "source/SmileInspectorBasicUtils/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+    endif()
+    file(COPY "source/Settings/dictionary.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
     # .mo are compiled from locale_tr at build, into <assets>/locale, and are not kept in git
     include(I18nHelpers)
     mr_add_translations(si_translations REQUIRED
@@ -601,9 +621,7 @@ else()
 
     if (BUILD_SMILEINSPECTOR)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPlugins/CaseSummary/html_template" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorItems.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorLayout.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorAppConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -618,7 +636,7 @@ else()
           "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/svg/splash.svg")
         file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorWasmConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       endif()
-      si_pack_icons(SmileInspectorApp "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource")
+      si_pack_icons(SmileInspectorApp "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource")
     endif()
 
     # the application of another repository copies its own assets, see SI_EXTERNAL_APPLICATION
@@ -648,10 +666,8 @@ else()
         endforeach()
       endif()
 
-      # Copy SmileInspectorApp assets
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+      # Copy the shared assets
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
         # Copy SmileInspectorViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/SmileInspectorViewerAppUI.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -668,7 +684,7 @@ else()
       # logo of case summary pdf, which viewer has not; logos, which viewer draws none of
       file(REMOVE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/png/SmileInspectorLogo.png")
       file(REMOVE_RECURSE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/logos")
-      si_pack_icons(SmileInspectorViewerApp "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource")
+      si_pack_icons(SmileInspectorViewerApp "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource")
     endif()
 
     if (BUILD_SMILEINSPECTOR_PATIENT_VIEWER)
@@ -677,12 +693,10 @@ else()
         file(COPY "${MESHLIB_PREBUILT_DIR}/bin/assets/NotoSans-Regular.ttf" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       endif()
 
-      # Copy SmileInspectorApp assets
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/shaders" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_f2.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_v5.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorStyles.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorTheme.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
+      # Copy the shared assets
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/shaders" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/textures/recolor_gum_texture_f2.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/textures/recolor_gum_texture_v5.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
 
       # Copy SmileInspectorPatientViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPatientViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")

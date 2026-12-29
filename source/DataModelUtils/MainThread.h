@@ -5,62 +5,81 @@
 #include "MRMesh/MRMeshFwd.h"
 
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <thread>
 #include <type_traits>
 #include <utility>
 
 namespace Threading
 {
 
-// How work gets onto the main thread. Whoever owns the loop of that thread hands this down, so that code below
-// does not have to know whether a viewer runs it, a console loop of its own, or nothing at all.
-class MainThread
+// Loop of process's main thread, as its host runs it: window of viewer in application with one
+class IMainLoop
 {
 public:
-    // nothing to hand over to: a command runs right where it is posted - tests and callers with no background work
-    MainThread() = default;
+    virtual ~IMainLoop() = default;
 
-    // through MR::CommandLoop, which the loop of the viewer drains - the application, the --run mode
-    DATAMODELUTILS_API static MainThread viewer();
-    // a queue of its own, drained by whoever made it, on the thread it was made on - a console
-    DATAMODELUTILS_API static MainThread ownQueue();
-    static MainThread inPlace() { return {}; }
-
-    DATAMODELUTILS_API void post( std::function<void()> command ) const;
-    // post() of what the background hands over with nobody watching - a renewed token among it: the frame the viewer
-    // draws for it is told to the handler of own events, or a case left alone never reaches the inactivity that closes
-    // it
-    DATAMODELUTILS_API void postOwn( std::function<void()> command ) const;
-    // Runs @p command on the main thread and waits for it; on the main thread itself runs it at once. A wait that
-    // drags on is logged once a minute: the queue of the main thread is not being drained
-    DATAMODELUTILS_API void runAndWait( const std::function<void()>& command ) const;
-    // Own queue only, on its thread: runs what has been posted, waiting up to @p timeout for something if empty
-    DATAMODELUTILS_API void drain( std::chrono::milliseconds timeout ) const;
-    // True where a loop reads this main thread's queue over and over, so that a command left there is run soon and a
-    // thread may wait for its answer: the viewer's once it is launched with its event loop - launched without one, a
-    // console run, it reads the queue only where processCommands is called by hand -, an own queue's always, as its
-    // owner drains it; in place there is no queue
-    DATAMODELUTILS_API bool isLoopRunning() const;
-    // Wakes the loop of the viewer, so that it draws a frame and its handlers look at what has come - a response that
-    // arrived while it slept. The other kinds have no frames to draw: nothing happens
-    DATAMODELUTILS_API void wake() const;
-
-    bool isInPlace() const { return kind_ == Kind::InPlace; }
-private:
-    enum class Kind
-    {
-        InPlace,
-        Viewer,
-        OwnQueue
-    };
-    struct Queue;
-
-    bool isOnMainThread_() const;
-
-    Kind kind_ = Kind::InPlace;
-    std::shared_ptr<Queue> queue_;
+    virtual void post( std::function<void()> command ) = 0;
+    // Command posted now runs soon, so thread may wait for its answer
+    virtual bool isRunning() const = 0;
+    // Window draws frame and its handlers look at what has come - response that arrived while it slept
+    virtual void wake() = 0;
+    virtual bool isMainThread() const = 0;
+    // Draws window each turn: its thread may not stand still, and command it runs costs frame
+    virtual bool drawsWindow() const { return false; }
 };
+
+// Installs @p loop of main thread once, at start, before anything is posted to it. Window of application installs it
+// (AppUtils::ViewerSetupBase), console its queue (ConsoleTask::Loop), unit tests one queue for all of them
+DATAMODELUTILS_API void installMainLoop( std::shared_ptr<IMainLoop> loop );
+
+// Loop of console: queue of its own, drained by thread that made it
+class QueueMainLoop : public IMainLoop
+{
+public:
+    DATAMODELUTILS_API QueueMainLoop();
+
+    DATAMODELUTILS_API void post( std::function<void()> command ) override;
+    bool isRunning() const override { return true; }
+    void wake() override {}
+    DATAMODELUTILS_API bool isMainThread() const override;
+
+    // On its thread only: runs what has been posted, waiting up to @p timeout for something if empty
+    DATAMODELUTILS_API void drain( const std::chrono::milliseconds timeout );
+private:
+    std::thread::id owner_;
+    std::mutex mutex_;
+    std::condition_variable posted_;
+    std::deque<std::function<void()>> commands_;
+};
+
+// Main thread of process, one for all: commands reach it through installed loop, whoever runs it. To post before loop
+// is installed is fatal; to ask whether it runs is not - it does not yet
+namespace MainThread
+{
+
+DATAMODELUTILS_API void post( std::function<void()> command );
+// post() of what the background hands over with nobody watching - a renewed token among it: the frame the viewer
+// draws for it is told to the handler of own events, or a case left alone never reaches the inactivity that closes it
+DATAMODELUTILS_API void postOwn( std::function<void()> command );
+// Runs @p command on the main thread and waits for it; on the main thread itself runs it at once. A wait that drags on
+// is logged once a minute: the queue of the main thread is not being drained
+DATAMODELUTILS_API void runAndWait( const std::function<void()>& command );
+// True where a loop reads this main thread's queue over and over, so that a command left there is run soon and a
+// thread may wait for its answer: the viewer's once it is launched with its event loop - launched with -noEventLoop, it
+// reads queue once at launch -, console's queue always, as its owner drains it
+DATAMODELUTILS_API bool isLoopRunning();
+// Loop runs and draws window: its thread may not stand still waiting
+DATAMODELUTILS_API bool drawsWindow();
+// Wakes the loop of the viewer, so that it draws a frame and its handlers look at what has come - a response that
+// arrived while it slept. Console's queue has no frames to draw: nothing happens
+DATAMODELUTILS_API void wake();
+
+} // namespace MainThread
 
 // The handler told of every frame of the viewer drawn for an own event - what the background brings, the pings of a
 // wait, a response nobody draws - so that it is not taken for user's activity; empty to remove. Set once by whoever
@@ -72,8 +91,7 @@ DATAMODELUTILS_API void notifyOwnEvent();
 // Puts @p work on a worker of the background DataModelUtils keeps; what still runs when the application ends is
 // waited for then. Single-threaded wasm: posts it to the main thread instead - with @p own by postOwn, its frame not
 // user's activity. Use runInBackground
-DATAMODELUTILS_API void runInBackgroundImpl(
-    const MainThread& mainThread, std::function<void()> work, const bool own = false );
+DATAMODELUTILS_API void runInBackgroundImpl( std::function<void()> work, const bool own = false );
 
 // The application is ending: background work not started yet is not started, results are not handed to the main
 // thread any more, and what waits long - a request, a pause between attempts, a job of a service - gives up when it
@@ -89,19 +107,13 @@ DATAMODELUTILS_API void waitBackground();
 DATAMODELUTILS_API MR::ProgressCallback stoppable( MR::ProgressCallback progressCb );
 
 // Does @p work in the background and hands its result to @p onDone on the main thread; returns at once.
-// The single-threaded wasm has no worker: both run on the main thread, in a later frame. InPlace runs both now
+// The single-threaded wasm has no worker: both run on the main thread, in a later frame
 template <typename Work, typename OnDone>
-void runInBackground( const MainThread& mainThread, Work work, OnDone onDone )
+void runInBackground( Work work, OnDone onDone )
 {
     using Result = std::invoke_result_t<Work&>;
-    if ( mainThread.isInPlace() )
-    {
-        onDone( work() );
-        return;
-    }
     runInBackgroundImpl(
-        mainThread,
-        [mainThread, work = std::move( work ), onDone = std::move( onDone )]() mutable
+        [work = std::move( work ), onDone = std::move( onDone )]() mutable
         {
             // the application is ending: nothing new starts, and no result goes to a main thread winding down
             if ( stopRequested() )
@@ -110,22 +122,16 @@ void runInBackground( const MainThread& mainThread, Work work, OnDone onDone )
             auto result = std::make_shared<Result>( work() );
             if ( stopRequested() )
                 return;
-            mainThread.post( [onDone, result]() mutable { onDone( std::move( *result ) ); } );
+            MainThread::post( [onDone, result]() mutable { onDone( std::move( *result ) ); } );
         } );
 }
 
 // Does @p work in the background and hands nothing back: no command goes to the main thread, no frame is drawn for it.
-// Single-threaded wasm posts it to the main thread as own event - its frame is not user's activity; InPlace runs it now
+// Single-threaded wasm posts it to the main thread as own event - its frame is not user's activity
 template <typename Work>
-void runInBackground( const MainThread& mainThread, Work work )
+void runInBackground( Work work )
 {
-    if ( mainThread.isInPlace() )
-    {
-        work();
-        return;
-    }
     runInBackgroundImpl(
-        mainThread,
         [work = std::move( work )]() mutable
         {
             // the application is ending: nothing new starts

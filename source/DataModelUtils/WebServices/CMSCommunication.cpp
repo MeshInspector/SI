@@ -2,9 +2,10 @@
 
 #include "../i18n.h"
 #include "../MainThread.h"
+#include "Request.h"
 #include "RequestedFilesOrder.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 #include "WindowsRootCertificates.h"
 
@@ -14,7 +15,6 @@
 
 #include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -66,7 +66,7 @@ WebServices::CaseFilesService sCmsFilesService( const bool ignoreLock )
 }
 
 // The request for the presigned urls of files of the case: to upload them to, or to download them from
-MR::WebRequest sS3FileDataRequest(
+WebServices::Request sS3FileDataRequest(
     const WebServices::CaseFilesService& service, const std::string& accessToken, const std::string& codeCMSId,
     const std::vector<std::string>& filePathsOnServer, const bool upload )
 {
@@ -81,8 +81,8 @@ MR::WebRequest sS3FileDataRequest(
     else
         url += "/files/download-url";
 
-    MR::WebRequest req( std::move( url ) );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( std::move( url ) );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( sFilesJsonHeaders( accessToken ) );
     if ( service.ignoreLock )
         req.setParameters( { { "ignoreLock", *service.ignoreLock ? "true" : "false" } } );
@@ -94,9 +94,9 @@ MR::WebRequest sS3FileDataRequest(
 
 // The urls of the answer, in the order the files were asked for
 MR::Expected<std::vector<WebServices::S3FileDataResult>> sParseS3FileData(
-    const Json::Value& resp, const std::vector<std::string>& filePathsOnServer )
+    const WebServices::Response& resp, const std::vector<std::string>& filePathsOnServer )
 {
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -139,17 +139,17 @@ void sGetS3FileDataAsync(
 {
     WebServices::sendRequestWithoutWaiting(
         [codeCMSId, filePathsOnServer, ignoreLock,
-         upload]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+         upload]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         {
             return sS3FileDataRequest(
                 sCmsFilesService( ignoreLock ), accessToken, codeCMSId, filePathsOnServer, upload );
         },
-        {}, [filePathsOnServer, onDone = std::move( onDone )]( const Json::Value& resp )
+        {}, [filePathsOnServer, onDone = std::move( onDone )]( const WebServices::Response& resp )
         { onDone( sParseS3FileData( resp, filePathsOnServer ) ); } );
 }
 
 // The request telling the server the files are in place
-MR::WebRequest sUploadCompleteRequest(
+WebServices::Request sUploadCompleteRequest(
     const WebServices::CaseFilesService& service, const std::string& accessToken, const std::string& codeCMSId,
     const std::vector<WebServices::S3FileDataResult>& uploadData )
 {
@@ -157,8 +157,8 @@ MR::WebRequest sUploadCompleteRequest(
     for ( size_t index = 0; index < uploadData.size(); ++index )
         body["uids"][Json::ArrayIndex( index )] = uploadData[index].uid;
 
-    MR::WebRequest req( service.casesUrl + "/" + codeCMSId + "/uploads/complete" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( service.casesUrl + "/" + codeCMSId + "/uploads/complete" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( sFilesJsonHeaders( accessToken ) );
     if ( service.ignoreLock )
         req.setParameters( { { "ignoreLock", *service.ignoreLock ? "true" : "false" } } );
@@ -166,9 +166,9 @@ MR::WebRequest sUploadCompleteRequest(
     return req;
 }
 
-MR::Expected<void> sParseUploadComplete( const Json::Value& resp )
+MR::Expected<void> sParseUploadComplete( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
         return MR::unexpected( parseRes.error() );
@@ -192,9 +192,10 @@ void sUploadCompleteAsync(
     std::function<void( const MR::Expected<void>& completed )> onDone )
 {
     WebServices::sendRequestWithoutWaiting(
-        [codeCMSId, uploadData, ignoreLock]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, uploadData, ignoreLock]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sUploadCompleteRequest( sCmsFilesService( ignoreLock ), accessToken, codeCMSId, uploadData ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseUploadComplete( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseUploadComplete( resp ) ); } );
 }
 
 MR::Expected<void> deleteFile( const std::string& codeCMSId, const std::string& fileUid )
@@ -204,13 +205,13 @@ MR::Expected<void> deleteFile( const std::string& codeCMSId, const std::string& 
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/files/" + fileUid );
-    req.setMethod( MR::WebRequest::Method::Delete );
+    WebServices::Request req( url + "/" + codeCMSId + "/files/" + fileUid );
+    req.setMethod( WebServices::Request::Method::Delete );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -231,7 +232,7 @@ std::string sCaseExportArgumentsError( const std::string& codeCMSId, const std::
 }
 
 // POST /v1/cases/export, without the way it is sent; its arguments are checked by sCaseExportArgumentsError
-MR::WebRequest sCaseExportRequest(
+WebServices::Request sCaseExportRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::vector<std::string>& caseTypes )
 {
     Json::Value body;
@@ -240,18 +241,18 @@ MR::WebRequest sCaseExportRequest(
         body["caseTypes"][Json::ArrayIndex( i )] = caseTypes[i];
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/export" );
+    WebServices::Request req( url + "/export" );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setBody( body.toStyledString() );
     req.setLogName( "CMS Case Export Billing" );
     return req;
 }
 
 // The charges of an export from the answer of the CMS, logged
-MR::Expected<WebServices::CaseExportResult> sParseCaseExportResponse( const Json::Value& resp )
+MR::Expected<WebServices::CaseExportResult> sParseCaseExportResponse( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -272,20 +273,21 @@ MR::Expected<WebServices::CaseExportResult> sParseCaseExportResponse( const Json
 }
 
 // POST /v1/cases/{code}/exports/reset, without the way it is sent; the code is checked by who asks
-MR::WebRequest sResetCaseExportCounterRequest( const std::string& accessToken, const std::string& codeCMSId )
+WebServices::Request sResetCaseExportCounterRequest( const std::string& accessToken, const std::string& codeCMSId )
 {
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/exports/reset" );
+    WebServices::Request req( url + "/" + codeCMSId + "/exports/reset" );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setLogName( "CMS Reset Case Export Counter" );
     return req;
 }
 
 // The counter reset from the answer of the CMS; an error is logged
-MR::Expected<WebServices::CaseExportResetResult> sParseResetCaseExportCounterResponse( const Json::Value& resp )
+MR::Expected<WebServices::CaseExportResetResult> sParseResetCaseExportCounterResponse(
+    const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -371,9 +373,9 @@ std::string sFailedToGetUploadUrls( const std::vector<std::string>& filePathsOnS
 }
 
 // What S3 answered a file was put to it with, the progress of the file finished first
-MR::Expected<void> sParseUploadResponse( const Json::Value& resp, const MR::ProgressCallback& progressCb )
+MR::Expected<void> sParseUploadResponse( const WebServices::Response& resp, const MR::ProgressCallback& progressCb )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     if ( !MR::reportProgress( progressCb, 1.f ) )
         return MR::unexpected( MR::stringOperationCanceled() );
     const auto parseRes = WebServices::parseResponseWithRequiredCodes( resp, { 200, 201 } );
@@ -439,25 +441,25 @@ void sUploadNextFileAsync( const std::shared_ptr<UploadFilesAsyncState>& state, 
         MR::subprogress( state->progressCb, progressStart, progressEnd ) );
 }
 
-MR::WebRequest sSetCaseStatusRequest(
+WebServices::Request sSetCaseStatusRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& status )
 {
     Json::Value body;
     body["status"] = status;
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/status" );
+    WebServices::Request req( url + "/" + codeCMSId + "/status" );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Put );
+    req.setMethod( WebServices::Request::Method::Put );
     req.setBody( body.toStyledString() );
     req.setLogName( "CMS Case Set Status" );
     return req;
 }
 
 // The case card the server answers a change of the case with
-MR::Expected<WebServices::CaseDataResult> sParseCaseData( const Json::Value& resp )
+MR::Expected<WebServices::CaseDataResult> sParseCaseData( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -472,19 +474,32 @@ MR::Expected<WebServices::CaseDataResult> sParseCaseData( const Json::Value& res
     return result;
 }
 
-MR::WebRequest sGetCaseInfoRequest( const std::string& accessToken, const std::string& codeCMSId )
+MR::Expected<void> sCheckCaseCode( const std::string& codeCMSId )
 {
-    MR::WebRequest req( WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId );
+    if ( codeCMSId.empty() )
+        return MR::unexpected( CASE_CMS_CODE_NOT_SET );
+    if ( !WebServices::isWellFormedCaseCode( codeCMSId ) )
+    {
+        Logs::error( "Get case info: {} is not a case code", codeCMSId );
+        return MR::unexpected( fmt::format( f_tr( "\"{}\" is not a case code" ), codeCMSId ) );
+    }
+    return {};
+}
+
+WebServices::Request sGetCaseInfoRequest( const std::string& accessToken, const std::string& codeCMSId )
+{
+    WebServices::Request req( WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Get Case Info" );
     return req;
 }
 
 // The card of the case, its failure told the user with the code of the case
-MR::Expected<WebServices::CaseDataResult> sParseCaseInfo( const Json::Value& resp, const std::string& codeCMSId )
+MR::Expected<WebServices::CaseDataResult> sParseCaseInfo(
+    const WebServices::Response& resp, const std::string& codeCMSId )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -497,24 +512,43 @@ MR::Expected<WebServices::CaseDataResult> sParseCaseInfo( const Json::Value& res
                 parseRes.error() ) );
     }
 
+    // the reflection throws on a missing member: an answer of another endpoint ends here instead
+    constexpr auto caseCardFlags = MLHelpers::JsonReflection::Flags::allowUnusedItems;
+    const Json::Value& caseCard = parseRes.value();
+    std::optional<std::string> notCaseCardReason;
+    if ( !caseCard.isObject() )
+        notCaseCardReason = "not an object";
+    else if (
+        const auto missingMember =
+            MLHelpers::JsonReflection::findMissingRequiredMember<caseCardFlags, WebServices::CaseDataResult>(
+                caseCard ) )
+        notCaseCardReason = "no member " + *missingMember;
+    if ( notCaseCardReason )
+    {
+        Logs::error( "Get case info: {} failed, the answer is not a case card: {}", codeCMSId, *notCaseCardReason );
+        return MR::unexpected(
+            fmt::format(
+                f_tr( "Failed to load information for case {} from server, error: {}" ), codeCMSId,
+                s_tr( "the answer is not a case card" ) ) );
+    }
+
     WebServices::CaseDataResult result;
-    MLHelpers::JsonReflection::deserializeObject<MLHelpers::JsonReflection::Flags::allowUnusedItems>(
-        result, parseRes.value() );
+    MLHelpers::JsonReflection::deserializeObject<caseCardFlags>( result, caseCard );
     return result;
 }
 
-MR::WebRequest sGetApplicationLinksRequest( const std::string& accessToken, const std::string& codeCMSId )
+WebServices::Request sGetApplicationLinksRequest( const std::string& accessToken, const std::string& codeCMSId )
 {
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/application-links" );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Get Application Links" );
     return req;
 }
 
 // Read by hand: answer carries links of patient viewer too, which are not taken yet
-MR::Expected<WebServices::ApplicationLinks> sParseApplicationLinks( const Json::Value& resp )
+MR::Expected<WebServices::ApplicationLinks> sParseApplicationLinks( const WebServices::Response& resp )
 {
     const auto payload = WebServices::parseResponsePayloadWithRequiredCode( resp, 200 );
     if ( !payload )
@@ -530,23 +564,23 @@ MR::Expected<WebServices::ApplicationLinks> sParseApplicationLinks( const Json::
     return WebServices::ApplicationLinks{ .appLink = link( "appLink" ), .viewerLink = link( "viewerLink" ) };
 }
 
-MR::WebRequest sSetCaseStatusApprovalRequest(
+WebServices::Request sSetCaseStatusApprovalRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& status )
 {
     Json::Value body;
     body["approvalStatus"] = status;
 
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/approval-status" );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
-    req.setMethod( MR::WebRequest::Method::Put );
+    req.setMethod( WebServices::Request::Method::Put );
     req.setBody( body.toStyledString() );
     req.setLogName( "CMS Case Set Approval Status" );
     return req;
 }
 
 // What happened to a setup, approve or reject, for the history the web panel writes from these events
-MR::WebRequest sRevisionEventRequest(
+WebServices::Request sRevisionEventRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& revisionName,
     const std::string& revisionUid, const std::string& event, const std::string& logName )
 {
@@ -554,18 +588,18 @@ MR::WebRequest sRevisionEventRequest(
     body["revisionUid"] = revisionUid;
     body["revisionName"] = revisionName;
 
-    MR::WebRequest req(
+    WebServices::Request req(
         WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/revisions/" + event );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( body.toStyledString() );
     req.setLogName( logName );
     return req;
 }
 
-MR::Expected<void> sParseRevisionEvent( const Json::Value& resp )
+MR::Expected<void> sParseRevisionEvent( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
         return MR::unexpected( parseRes.error() );
@@ -603,9 +637,10 @@ void sRevisionEventAsync(
 
     WebServices::sendRequestWithoutWaiting(
         [codeCMSId, revisionName, revisionUid, event,
-         logName]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+         logName]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sRevisionEventRequest( accessToken, codeCMSId, revisionName, revisionUid, event, logName ); },
-        {}, [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseRevisionEvent( resp ) ); } );
+        {}, [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseRevisionEvent( resp ) ); } );
 }
 
 // What the server takes as "sort" for @p order: field of file and direction
@@ -630,25 +665,25 @@ const char* sCaseFilesOrderParameter( const WebServices::CaseFilesOrder order )
 }
 
 // The request for one page of the files of the case
-MR::WebRequest sCaseFilesListRequest(
+WebServices::Request sCaseFilesListRequest(
     const std::string& accessToken, const std::string& codeCMSId, const std::string& searchTerm,
     const WebServices::CaseFilesListParams& params )
 {
-    MR::WebRequest req( WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/files" );
+    WebServices::Request req( WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/files" );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken } } );
     req.setParameters(
         { { "searchTerm", searchTerm },
           { "page", params.page ? fmt::format( "{}", *params.page ) : std::string() },
           { "size", params.pageSize ? fmt::format( "{}", *params.pageSize ) : std::string() },
           { "sort", sCaseFilesOrderParameter( params.order ) } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Case Files Info" );
     return req;
 }
 
-MR::Expected<WebServices::CMSFilesInfoResult> sParseCaseFilesList( const Json::Value& resp )
+MR::Expected<WebServices::CMSFilesInfoResult> sParseCaseFilesList( const WebServices::Response& resp )
 {
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -671,12 +706,12 @@ namespace S3
 const int cTimeout = 10 * 60 * 1000; // 10 min
 const std::string cLogName = "S3";
 
-MR::WebRequest uploadWithPresignedUrl(
+WebServices::Request uploadWithPresignedUrl(
     const std::string& url, const std::filesystem::path& file, MR::ProgressCallback callback )
 {
     WebServices::fetchMissingWindowsRootCertificate( url );
-    MR::WebRequest req( url );
-    req.setMethod( MR::WebRequest::Method::Put );
+    WebServices::Request req( url );
+    req.setMethod( WebServices::Request::Method::Put );
     req.setInputPath( file );
     if ( callback )
         req.setUploadProgressCallback( std::move( callback ) );
@@ -685,12 +720,12 @@ MR::WebRequest uploadWithPresignedUrl(
     return req;
 }
 
-MR::WebRequest downloadWithPresignedUrl(
+WebServices::Request downloadWithPresignedUrl(
     const std::string& url, const std::filesystem::path& file, MR::ProgressCallback callback )
 {
     WebServices::fetchMissingWindowsRootCertificate( url );
-    MR::WebRequest req( url );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( url );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setOutputPath( file );
     if ( callback )
         req.setDownloadProgressCallback( std::move( callback ) );
@@ -719,14 +754,14 @@ MR::Expected<S3FileDataResult> getS3FileDataByUid(
 
     auto url = WebServices::getEnvironment().webCaseManagementServiceUrl + "/" + codeCMSId + "/files/" + fileUid +
         "/download-url";
-    MR::WebRequest req( std::move( url ) );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( std::move( url ) );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken.value() } } );
     req.setParameters( { { "ignoreLock", ignoreLock ? "true" : "false" } } );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -775,13 +810,13 @@ MR::Expected<CaseDataResult> createCase( const DataModel::CaseMetadata& caseMeta
     }
 
     const auto& url = getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setBody( body.toStyledString() );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( parseRes.has_value() )
@@ -795,10 +830,19 @@ MR::Expected<CaseDataResult> createCase( const DataModel::CaseMetadata& caseMeta
     return MR::unexpected( parseRes.error() );
 }
 
+bool isWellFormedCaseCode( const std::string_view code )
+{
+    const auto isCodeCharacter = []( const char character )
+    {
+        return std::isalnum( static_cast<unsigned char>( character ) ) || character == '-' || character == '_';
+    };
+    return !code.empty() && std::ranges::all_of( code, isCodeCharacter );
+}
+
 MR::Expected<CaseDataResult> getCaseInfo( const std::string& codeCMSId )
 {
-    if ( codeCMSId.empty() )
-        return MR::unexpected( CASE_CMS_CODE_NOT_SET );
+    if ( const auto codeChecked = sCheckCaseCode( codeCMSId ); !codeChecked )
+        return MR::unexpected( codeChecked.error() );
 
     const auto accessToken = getAccessToken();
     if ( !accessToken )
@@ -811,17 +855,17 @@ MR::Expected<CaseDataResult> getCaseInfo( const std::string& codeCMSId )
 void getCaseInfoAsync(
     const std::string& codeCMSId, std::function<void( const MR::Expected<CaseDataResult>& caseInfo )> onDone )
 {
-    if ( codeCMSId.empty() )
+    if ( const auto codeChecked = sCheckCaseCode( codeCMSId ); !codeChecked )
     {
-        onDone( MR::unexpected( CASE_CMS_CODE_NOT_SET ) );
+        onDone( MR::unexpected( codeChecked.error() ) );
         return;
     }
 
     // token of session comes as parameter: renewed without waiting in wasm, on worker of request on desktop
     sendRequestWithoutWaiting(
-        [codeCMSId]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sGetCaseInfoRequest( accessToken, codeCMSId ); }, {},
-        [onDone = std::move( onDone ), codeCMSId]( const Json::Value& resp )
+        [onDone = std::move( onDone ), codeCMSId]( const WebServices::Response& resp )
         { onDone( sParseCaseInfo( resp, codeCMSId ) ); } );
 }
 
@@ -865,9 +909,9 @@ void setCaseStatusAsync(
     }
 
     sendRequestWithoutWaiting(
-        [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sSetCaseStatusRequest( accessToken, codeCMSId, status ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseData( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp ) { onDone( sParseCaseData( resp ) ); } );
 }
 
 void chargeCaseExportAsync(
@@ -878,7 +922,7 @@ void chargeCaseExportAsync(
         Logs::error( "Failed to charge case export on CMS: {}", error );
         // with next command of main thread, as answer of request comes: never inside this call
         if ( onDone )
-            Threading::MainThread::viewer().postOwn(
+            Threading::MainThread::postOwn(
                 [onDone, error]()
                 {
                     // as every answer of a request: none once the application is ending
@@ -888,9 +932,9 @@ void chargeCaseExportAsync(
         return;
     }
     sendRequestWithoutWaiting(
-        [codeCMSId, caseTypes]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, caseTypes]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sCaseExportRequest( accessToken, codeCMSId, caseTypes ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp )
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             const auto charged = sParseCaseExportResponse( resp );
             if ( !charged )
@@ -933,7 +977,7 @@ void resetCaseExportCounterAsync( const std::string& codeCMSId, ResetCaseExportC
     {
         Logs::error( "Failed to reset case export counter on CMS: {}", CASE_CMS_CODE_NOT_SET );
         if ( callback )
-            Threading::MainThread::viewer().postOwn(
+            Threading::MainThread::postOwn(
                 [callback]()
                 {
                     if ( !Threading::stopRequested() )
@@ -942,9 +986,9 @@ void resetCaseExportCounterAsync( const std::string& codeCMSId, ResetCaseExportC
         return;
     }
     sendRequestWithoutWaiting(
-        [codeCMSId]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sResetCaseExportCounterRequest( accessToken, codeCMSId ); }, {},
-        [callback = std::move( callback )]( const Json::Value& resp )
+        [callback = std::move( callback )]( const WebServices::Response& resp )
         {
             auto reset = sParseResetCaseExportCounterResponse( resp );
             if ( callback )
@@ -976,9 +1020,9 @@ void setCaseStatusApprovalAsync(
     }
 
     sendRequestWithoutWaiting(
-        [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, status]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sSetCaseStatusApprovalRequest( accessToken, codeCMSId, status ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseData( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp ) { onDone( sParseCaseData( resp ) ); } );
 }
 
 MR::Expected<CMSFilesInfoResult> getCaseFilesList(
@@ -1007,9 +1051,10 @@ void getCaseFilesListAsync(
 
     // token of session comes as parameter: renewed without waiting in wasm, on worker of request on desktop
     sendRequestWithoutWaiting(
-        [codeCMSId, searchTerm, params]( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        [codeCMSId, searchTerm, params]( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         { return sCaseFilesListRequest( accessToken, codeCMSId, searchTerm, params ); }, {},
-        [onDone = std::move( onDone )]( const Json::Value& resp ) { onDone( sParseCaseFilesList( resp ) ); } );
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
+        { onDone( sParseCaseFilesList( resp ) ); } );
 }
 
 MR::Expected<void> uploadFile(
@@ -1017,7 +1062,7 @@ MR::Expected<void> uploadFile(
 {
     Logs::info( "Uploading {}...", PathUtils::pathToString( filePath ) );
 
-    MR::WebRequest req = S3::uploadWithPresignedUrl( url, filePath, progressCb );
+    WebServices::Request req = S3::uploadWithPresignedUrl( url, filePath, progressCb );
 
     // the timeout the request carries is repeated here, or the wait would give up on a long upload
     // minutes before the request itself does
@@ -1036,9 +1081,10 @@ void uploadFileAsync(
     // made where it is sent from: in place in wasm, which holds no worker, on worker that waits for it on desktop,
     // where making it may fetch root certificate
     sendRequestWithoutWaiting(
-        [url, filePath, progress]() -> MR::Expected<MR::WebRequest>
+        [url, filePath, progress]() -> MR::Expected<WebServices::Request>
         { return S3::uploadWithPresignedUrl( url, filePath, progress ); }, { .timeoutMs = S3::cTimeout },
-        [onDone, progressCb]( const Json::Value& resp ) { onDone( sParseUploadResponse( resp, progressCb ) ); } );
+        [onDone, progressCb]( const WebServices::Response& resp )
+        { onDone( sParseUploadResponse( resp, progressCb ) ); } );
 }
 
 MR::Expected<CMSFile> uploadFileToServerSync(
@@ -1204,20 +1250,19 @@ void downloadFile( const DownloadParams& params )
 {
     Logs::Sensitive::info( "Downloading file: {}, url: {}...", PathUtils::pathToString( params.filePath ), params.url );
 
-    MR::WebRequest req = S3::downloadWithPresignedUrl( params.url, params.filePath, params.progressCb );
+    WebServices::Request req = S3::downloadWithPresignedUrl( params.url, params.filePath, params.progressCb );
     if ( params.timeout )
         req.setTimeout( *params.timeout );
     if ( !params.parameters.empty() )
         req.setParameters( params.parameters );
     if ( !params.logName.empty() )
         req.setLogName( params.logName );
-    req.setAsync( params.async );
     if ( !params.token.empty() )
         req.setHeaders( { { "Authorization", "Basic " + params.token } } );
 
-    auto postDownloadCallback = [params]( const Json::Value& resp )
+    auto postDownloadCallback = [params]( const WebServices::Response& resp )
     {
-        Logs::Sensitive::debug( "Response: {}", resp.toStyledString() );
+        Logs::Sensitive::debug( "Response: {}", resp.toString() );
 
         const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 200 );
         std::string error;
@@ -1238,8 +1283,7 @@ void downloadFile( const DownloadParams& params )
 
     if ( !params.async )
     {
-        // not WebRequestFuture::get(): it waits with no deadline, and in wasm a download never answers
-        // the thread that asked for it - the request goes out asynchronously there whatever setAsync says
+        // in wasm download never answers thread that sent it: only this wait gets its response
         const auto resp = WebServices::sendRequestAndWait(
             std::move( req ),
             { .timeoutMs = params.timeout.value_or( S3::cTimeout ), .downloadProgress = params.progressCb } );
@@ -1247,7 +1291,7 @@ void downloadFile( const DownloadParams& params )
     }
     else
     {
-        req.send( [postDownloadCallback]( const Json::Value& r ) { postDownloadCallback( r ); } );
+        WebServices::sendRequestAsync( std::move( req ), params.timeout, postDownloadCallback );
     }
 }
 
@@ -1493,7 +1537,7 @@ MR::Expected<CMSFileDownloadResult> downloadFileFromServerByUidSync(
     if ( !MR::reportProgress( progressCb, 0.f ) )
         return MR::unexpected( MR::stringOperationCanceled() );
 
-    const auto fileName = MR::pathFromUtf8( dataForDownloading.filePath ).filename();
+    const auto fileName = PathUtils::stringToPath( dataForDownloading.filePath ).filename();
     const std::filesystem::path filePath = folder / fileName;
 
     const auto resDownload = downloadFile( dataForDownloading.url, filePath, {}, progressCb );
@@ -1561,15 +1605,15 @@ MR::Expected<void> deleteFilesOnServer(
         body["filePaths"][index] = filePathsOnServer[index];
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/files" );
-    req.setMethod( MR::WebRequest::Method::Delete );
+    WebServices::Request req( url + "/" + codeCMSId + "/files" );
+    req.setMethod( WebServices::Request::Method::Delete );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setBody( body.toStyledString() );
     Logs::Sensitive::info( "Request: {}", body.toStyledString() );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -1586,17 +1630,17 @@ MR::Expected<std::vector<CaseDataResult>> getCasesList(
         return MR::unexpected( accessToken.error() );
 
     const auto& url = getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url );
+    WebServices::Request req( url );
     req.setParameters(
         { { "accountUids", accountUid },
           { "q", searchText },
           { "size", pageSize ? fmt::format( "{}", *pageSize ) : std::string() } } );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken.value() } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Get Cases List" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1616,14 +1660,14 @@ MR::Expected<std::vector<CaseDataResult>> getCasesByName( const std::string& cas
         return MR::unexpected( accessToken.error() );
 
     const auto& url = getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url );
+    WebServices::Request req( url );
     req.setParameters( { { "accountUids", accountUid }, { "caseName", caseName } } );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken.value() } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Get Cases By Name" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1644,14 +1688,14 @@ MR::Expected<std::vector<CaseDataResult>> getCasesByExternalId(
         return MR::unexpected( accessToken.error() );
 
     const auto& url = getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url );
+    WebServices::Request req( url );
     req.setParameters( { { "accountUids", accountUid }, { "externalId", externalId } } );
     req.setHeaders( { { "Authorization", "Bearer " + accessToken.value() } } );
-    req.setMethod( MR::WebRequest::Method::Get );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setLogName( "CMS Get Cases By ExternalId" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
-    Logs::Sensitive::debug( "{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "{}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1674,14 +1718,14 @@ MR::Expected<CaseLockResult> lockCase( const std::string& codeCMSId )
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/lock" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/" + codeCMSId + "/lock" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setLogName( "CMS Lock Case" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1704,14 +1748,14 @@ MR::Expected<void> unlockCase( const std::string& codeCMSId )
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/lock" );
-    req.setMethod( MR::WebRequest::Method::Delete );
+    WebServices::Request req( url + "/" + codeCMSId + "/lock" );
+    req.setMethod( WebServices::Request::Method::Delete );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setLogName( "CMS Unlock Case" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponseWithRequiredCode( resp, 204 );
     if ( !parseRes.has_value() )
@@ -1730,13 +1774,13 @@ MR::Expected<CaseLockResult> getLockCaseInfo( const std::string& codeCMSId )
         return MR::unexpected( accessToken.error() );
 
     const auto& url = WebServices::getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/lock" );
-    req.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request req( url + "/" + codeCMSId + "/lock" );
+    req.setMethod( WebServices::Request::Method::Get );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1753,16 +1797,16 @@ void findSyncingCasesAsync( std::function<void( const MR::Expected<std::vector<s
 {
     // token of session comes as parameter: renewed without waiting in wasm, on worker of request on desktop
     sendRequestWithoutWaiting(
-        []( const std::string& accessToken ) -> MR::Expected<MR::WebRequest>
+        []( const std::string& accessToken ) -> MR::Expected<WebServices::Request>
         {
-            MR::WebRequest req( getEnvironment().webCaseManagementServiceUrl + "/syncing" );
-            req.setMethod( MR::WebRequest::Method::Get );
+            WebServices::Request req( getEnvironment().webCaseManagementServiceUrl + "/syncing" );
+            req.setMethod( WebServices::Request::Method::Get );
             req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
             req.setLogName( "CMS Syncing Cases" );
             return req;
         },
         {},
-        [onDone = std::move( onDone )]( const Json::Value& resp )
+        [onDone = std::move( onDone )]( const WebServices::Response& resp )
         {
             const auto answer = parseResponsePayloadWithRequiredCode( resp, 200 );
             if ( !answer )
@@ -1823,15 +1867,15 @@ MR::Expected<std::string> generatePublicToken( const std::string& codeCMSId )
     body["code"] = codeCMSId;
 
     const auto& url = WebServices::getEnvironment().webApiUrl;
-    MR::WebRequest req( url + "/tokens/cases/" + codeCMSId );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/tokens/cases/" + codeCMSId );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setBody( body.toStyledString() );
     req.setLogName( "Generate Public Token" );
 
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), {} );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )
@@ -1875,8 +1919,8 @@ MR::Expected<CaseMeteredActionResult> performMeteredAction( const std::string& c
     body["action"] = MLHelpers::JsonReflection::serializeObject( action );
 
     const auto& url = getEnvironment().webCaseManagementServiceUrl;
-    MR::WebRequest req( url + "/" + codeCMSId + "/metered-actions" );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( url + "/" + codeCMSId + "/metered-actions" );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken.value() } } );
     req.setBody( body.toStyledString() );
     req.setLogName( "Perform Metered Action" );
@@ -1886,7 +1930,7 @@ MR::Expected<CaseMeteredActionResult> performMeteredAction( const std::string& c
     // still a charge
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), { .timeoutMs = 60000 } );
 
-    Logs::Sensitive::info( "Response: {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: {}", resp.toString() );
 
     const auto parseRes = WebServices::parseResponse( resp );
     if ( !parseRes.has_value() )

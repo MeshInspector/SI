@@ -5,9 +5,9 @@
 #
 # The packages are in three scripts, so that an image takes only what its binary needs:
 #   install_runtime_core.sh   - compute and IO, every binary
-#   install_runtime_viewer.sh - what MRViewer needs at load time; the console links it today
+#   install_runtime_viewer.sh - what MRViewer needs at load time, the application only
 #   install_runtime_gui.sh    - GL and python, the application only
-# linux/docker/Dockerfile builds the console image from the first two and the full image from all three.
+# linux/docker/Dockerfile builds the console image from the first and the full image from all three.
 
 set -e
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

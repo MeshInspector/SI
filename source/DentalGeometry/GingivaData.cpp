@@ -40,17 +40,14 @@ MR::Expected<DataModel::GingivaResult> sBuildFakeStageGingiva(
         Logs::warn( "unable to find FakeGingiva object for generate mesh" );
         return MR::unexpected( std::string( "unable to find FakeGingiva object for generate mesh" ) );
     }
-    Logs::trace( "Fake gingiva deformer: {} jaw, stage {}, generating", toString( jawType ), stage );
-    const auto teeth = DataModel::getTeethPresented( jawPair, stage, jawType, toothType );
-    const auto teethTransforms = DataModel::calcTeethStageOrCurrentTransforms( jawPair, teeth.index(), stage );
     if ( fakeGingiva->getMargins().empty() )
     {
         const auto allTeeth = DataModel::getTeeth( jawPair, jawType, DataModel::ExactToothType::Any );
         fakeGingiva->setMargins( SI::calculateMargins( allTeeth ) );
     }
-    return SI::generateFakeGingivaMesh(
-        jawPair, jawType, fakeGingiva->getMargins(), fakeParams.value_or( fakeGingiva->getGeneratorParams() ), teeth,
-        teethTransforms, isRealTime );
+    return buildFakeStageGingiva(
+        jawPair, jawType, stage, fakeGingiva->getMargins(), fakeParams.value_or( fakeGingiva->getGeneratorParams() ),
+        toothType, isRealTime );
 }
 
 MR::Expected<DataModel::GingivaResult> sBuildRealStageGingiva(
@@ -195,6 +192,17 @@ std::shared_ptr<DataModel::FakeGingiva> ensureFakeGingiva(
     DataModel::addFakeGingiva( jawPair, jawType, fakeGingiva );
     fakeGingiva->setGeneratorParams( fakeGingivaParamsFromConfig( getDefaultFakeGingivaPreset().at( jawType ) ) );
     return fakeGingiva;
+}
+
+MR::Expected<DataModel::GingivaResult> buildFakeStageGingiva(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const int stage,
+    const DentalContainer<MR::Contour3f>& margins, const FakeGingivaGeneratorParams& params,
+    const DataModel::ExactToothType toothType, const bool isRealTime )
+{
+    Logs::trace( "Fake gingiva deformer: {} jaw, stage {}, generating", toString( jawType ), stage );
+    const auto teeth = DataModel::getTeethPresented( jawPair, stage, jawType, toothType );
+    const auto teethTransforms = DataModel::calcTeethStageOrCurrentTransforms( jawPair, teeth.index(), stage );
+    return SI::generateFakeGingivaMesh( jawPair, jawType, margins, params, teeth, teethTransforms, isRealTime );
 }
 
 MR::Expected<DataModel::GingivaResult> buildStageGingiva(

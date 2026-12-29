@@ -2,8 +2,8 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!--
     Packs the ribbon icons of an application into resource\icons-$(ProjectName).zip with scripts\pack_si_icons.py,
-    the script si_pack_icons of the CMake build runs too: SmileInspectorApp's icons, then the project's own over them
-    by name. Every application of ours imports it, SmileInspectorApp included, in place of MeshLib's PackIcons.targets;
+    the script si_pack_icons of the CMake build runs too: the icons of SmileInspectorBasicUtils, then
+    the project's own over them by name. Every application of ours imports it, SmileInspectorApp included, in place of MeshLib's PackIcons.targets;
     the Content items of a project leave its icon folders out
   -->
 
@@ -13,15 +13,15 @@
     <_SIPackIconsScript>$(MSBuildThisFileDirectory)..\scripts\pack_si_icons.py</_SIPackIconsScript>
     <_SIPackIconsZip>$(OutDir)resource\icons-$(ProjectName).zip</_SIPackIconsZip>
     <!-- no trailing backslash: before a closing quote it would escape the quote on the command line -->
-    <_SIAppResourceDir>$(MSBuildThisFileDirectory)SmileInspectorApp\resource</_SIAppResourceDir>
+    <_SISharedResourceDir>$(MSBuildThisFileDirectory)SmileInspectorBasicUtils\resource</_SISharedResourceDir>
     <_SIOwnResourceDir>$(ProjectDir)resource</_SIOwnResourceDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <_SIIconFile Include="$(_SIAppResourceDir)\icons\**\*.png;$(_SIAppResourceDir)\icons\**\*.svg" />
-    <_SIIconFile Include="$(_SIAppResourceDir)\object_icons\**\*.png;$(_SIAppResourceDir)\object_icons\**\*.svg" />
-    <_SIIconFile Include="$(_SIAppResourceDir)\independent_icons\**\*.png;$(_SIAppResourceDir)\independent_icons\**\*.svg" />
-    <_SIIconFile Include="$(_SIAppResourceDir)\logos\**\*.png;$(_SIAppResourceDir)\logos\**\*.svg" />
+    <_SIIconFile Include="$(_SISharedResourceDir)\icons\**\*.png;$(_SISharedResourceDir)\icons\**\*.svg" />
+    <_SIIconFile Include="$(_SISharedResourceDir)\object_icons\**\*.png;$(_SISharedResourceDir)\object_icons\**\*.svg" />
+    <_SIIconFile Include="$(_SISharedResourceDir)\independent_icons\**\*.png;$(_SISharedResourceDir)\independent_icons\**\*.svg" />
+    <_SIIconFile Include="$(_SISharedResourceDir)\logos\**\*.png;$(_SISharedResourceDir)\logos\**\*.svg" />
     <_SIIconFile Include="$(_SIOwnResourceDir)\icons\**\*.png;$(_SIOwnResourceDir)\icons\**\*.svg" />
     <_SIIconFile Include="$(_SIOwnResourceDir)\object_icons\**\*.png;$(_SIOwnResourceDir)\object_icons\**\*.svg" />
     <_SIIconFile Include="$(_SIOwnResourceDir)\independent_icons\**\*.png;$(_SIOwnResourceDir)\independent_icons\**\*.svg" />
@@ -33,6 +33,6 @@
     BeforeTargets="Build"
     Inputs="@(_SIIconFile);$(_SIPackIconsScript)"
     Outputs="$(_SIPackIconsZip)">
-    <Exec Command="&quot;$(_SIPackIconsPython)&quot; &quot;$(_SIPackIconsScript)&quot; &quot;$(_SIPackIconsZip)&quot; &quot;$(_SIAppResourceDir)&quot; &quot;$(_SIOwnResourceDir)&quot;" />
+    <Exec Command="&quot;$(_SIPackIconsPython)&quot; &quot;$(_SIPackIconsScript)&quot; &quot;$(_SIPackIconsZip)&quot; &quot;$(_SISharedResourceDir)&quot; &quot;$(_SIOwnResourceDir)&quot;" />
   </Target>
 </Project>

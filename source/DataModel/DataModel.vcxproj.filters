@@ -103,6 +103,7 @@
     <ClCompile Include="SkullBone.cpp" />
     <ClCompile Include="SkullBoneDecimation.cpp" />
     <ClCompile Include="Attachment.cpp" />
+    <ClCompile Include="AttachmentCheck.cpp" />
     <ClCompile Include="AttachmentShape.cpp" />
     <ClCompile Include="AttachmentPresets.cpp">
       <Filter>Utils</Filter>
@@ -272,6 +273,7 @@
     <ClInclude Include="SkullBone.h" />
     <ClInclude Include="SkullBoneDecimation.h" />
     <ClInclude Include="Attachment.h" />
+    <ClInclude Include="AttachmentCheck.h" />
     <ClInclude Include="AttachmentShape.h" />
     <ClInclude Include="AttachmentPresets.h">
       <Filter>Utils</Filter>

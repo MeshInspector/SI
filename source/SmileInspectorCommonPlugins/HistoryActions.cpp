@@ -1,8 +1,8 @@
 #include "HistoryActions.h"
 
-#include "DentalGeometry/GingivaGeneration.h"
-
 #include "DataModelUtils/ToothChartUtils.h"
+
+#include "DentalGeometry/GingivaGeneration.h"
 
 #include "DataModel/DataModelUtils.h"
 #include "DataModel/Pontic.h"
@@ -619,6 +619,39 @@ void AttachmentAvailabilityRangeChanged::action( Type )
 size_t AttachmentAvailabilityRangeChanged::heapBytes() const
 {
     return name_.capacity();
+}
+
+AttachmentCheckExceptionsChanged::AttachmentCheckExceptionsChanged(
+    const std::string& name, const std::vector<std::shared_ptr<DataModel::Attachment>>& attachments )
+  : name_( name )
+{
+    for ( const auto& attachment : attachments )
+        if ( attachment )
+            exceptions_.emplace_back( attachment, attachment->getCheckExceptions() );
+}
+
+std::string AttachmentCheckExceptionsChanged::name() const
+{
+    return name_;
+}
+
+void AttachmentCheckExceptionsChanged::action( Type )
+{
+    if ( exceptions_.empty() )
+        return;
+
+    for ( auto& [attachment, exceptions] : exceptions_ )
+    {
+        const DataModel::AttachmentCheckExceptions exceptionsToRestore = exceptions;
+        exceptions = attachment->getCheckExceptions();
+        attachment->setCheckExceptions( exceptionsToRestore );
+    }
+    DataModel::signal()( Event::Type::AttachmentChecksChanged );
+}
+
+size_t AttachmentCheckExceptionsChanged::heapBytes() const
+{
+    return name_.capacity() + exceptions_.capacity() * sizeof( exceptions_.front() );
 }
 
 DentalMeshDataPartialChangeAndUpdateDentalDataWithBackup::DentalMeshDataPartialChangeAndUpdateDentalDataWithBackup(

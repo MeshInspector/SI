@@ -33,26 +33,47 @@ inline bool isLevelEnabled( spdlog::level::level_enum level )
     return level >= getConsoleCurrentLevel();
 }
 
+// Where message goes: console counts as file, web is log on server
+enum class Target
+{
+    FileAndWeb,
+    FileOnly,
+};
+
 template <typename... Args>
-void info( fmt::format_string<Args...> fmtStr, Args&&... args )
+void info( const Target target, fmt::format_string<Args...> fmtStr, Args&&... args )
 {
     if ( !isLevelEnabled( spdlog::level::level_enum::info ) )
         return;
 
     auto msg = fmt::format( fmtStr, std::forward<Args>( args )... );
     spdlog::info( "{}", msg );
-    WebLogger::instance().log( msg, spdlog::level::level_enum::info );
+    if ( target == Target::FileAndWeb )
+        WebLogger::instance().log( msg, spdlog::level::level_enum::info );
 }
 
 template <typename... Args>
-void warn( fmt::format_string<Args...> fmtStr, Args&&... args )
+void info( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    Logs::info( Target::FileAndWeb, fmtStr, std::forward<Args>( args )... );
+}
+
+template <typename... Args>
+void warn( const Target target, fmt::format_string<Args...> fmtStr, Args&&... args )
 {
     if ( !isLevelEnabled( spdlog::level::level_enum::warn ) )
         return;
 
     auto msg = fmt::format( fmtStr, std::forward<Args>( args )... );
     spdlog::warn( "{}", msg );
-    WebLogger::instance().log( msg, spdlog::level::level_enum::warn );
+    if ( target == Target::FileAndWeb )
+        WebLogger::instance().log( msg, spdlog::level::level_enum::warn );
+}
+
+template <typename... Args>
+void warn( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    Logs::warn( Target::FileAndWeb, fmtStr, std::forward<Args>( args )... );
 }
 
 template <typename... Args>

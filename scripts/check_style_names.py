@@ -33,8 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PALETTE_CPP = ROOT / 'source/SmileInspectorBasicUtils/ColorPalette.cpp'
 STYLE_H = ROOT / 'source/SmileInspectorCommonPlugins/UIStyle.h'
 THEME_CPP = ROOT / 'thirdparty/MeshLib/source/MRViewer/MRColorTheme.cpp'
-APP_THEME = ROOT / 'source/SmileInspectorApp/SmileInspectorTheme.json'
-APP_STYLES = ROOT / 'source/SmileInspectorApp/SmileInspectorStyles.json'
+APP_THEME = ROOT / 'source/SmileInspectorBasicUtils/SmileInspectorTheme.json'
+APP_STYLES = ROOT / 'source/SmileInspectorBasicUtils/SmileInspectorStyles.json'
 
 
 def read(path, required=True):

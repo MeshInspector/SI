@@ -3,7 +3,6 @@
 #include "ColorGingiva.h"
 
 #include "DataModelUtils/Gingiva.h"
-#include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/Threading.h"
 
 #include "MRViewer/MRCommandLoop.h"
@@ -549,7 +548,7 @@ void AnimationWidget::process_( const TaskParams& params, const bool isAsyncTask
     }
     else
     {
-        Gingiva::applyOnMainThread( generateGingivaData_( params ), Threading::MainThread::viewer() );
+        Gingiva::applyOnMainThread( generateGingivaData_( params ) );
         task( params );
     }
 

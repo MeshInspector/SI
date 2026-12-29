@@ -51,6 +51,20 @@ MR::Expected<void> sSaveCaseWithStatusSync(
 namespace CaseManagement
 {
 
+MR::Expected<bool> lockCaseSync( const std::string& cloudId )
+{
+    const auto lockResult = WebServices::lockCase( cloudId );
+    if ( !lockResult )
+        return MR::unexpected( lockResult.error() );
+    return !lockResult->isAlreadyLockedByCurrentUser;
+}
+
+bool isLockedByThisAccount( const WebServices::CaseDataResult& caseInfo )
+{
+    return caseInfo.isLocked &&
+        caseInfo.lockedByUid == WebServices::WebAuthorization::instance().getCredentials().permissions.userUid;
+}
+
 std::string getCaseStatusAsString( const CaseStatus caseStatus )
 {
     switch ( caseStatus )
@@ -104,12 +118,12 @@ CaseStatusApproval getCaseStatusApprovalByString( const std::string& caseStatusA
 
 MR::Expected<void> completeCaseInCmsSync(
     const std::optional<Utils::CaseType> billedAs, const CaseStatus status, const bool unlock,
-    const bool updatePermissions, const Threading::MainThread& mainThread )
+    const bool updatePermissions )
 {
     bool opened = false;
     std::string cloudId;
     SaveCaseParams params;
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [&opened, &cloudId, &params]()
         {
             opened = DataModel::isCaseOpened();
@@ -147,7 +161,7 @@ MR::Expected<void> completeCaseInCmsSync(
         return saved;
 
     // what the case keeps about it changes on the main thread, as saveCaseWithProgress does it
-    mainThread.runAndWait(
+    Threading::MainThread::runAndWait(
         [status]()
         {
             auto& theCase = DataModel::Case::instance();

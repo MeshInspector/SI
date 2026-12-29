@@ -52,6 +52,7 @@
 #include "MRViewer/MRGLMacro.h"
 #include "MRViewer/MRImGuiMultiViewport.h"
 #include "MRViewer/MRImGuiVectorOperators.h"
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRModalDialog.h"
 #include "MRViewer/MRRibbonConstants.h"

@@ -1,5 +1,6 @@
 #include "LibrariesManager.h"
 
+#include "MainThread.h"
 #include "TaskDownload.h"
 #include "TaskManager.h"
 #include "WebServices/CMSCommunication.h"
@@ -17,8 +18,6 @@ namespace
 // characters bring it close to the Windows limit
 constexpr size_t cChecksumCharsInName = 16;
 
-Threading::MainThread sMainThread;
-
 std::string sComposeFileNameWithVersion( const std::string& name, const int version )
 {
     std::filesystem::path fileName = name;
@@ -31,16 +30,6 @@ std::string sComposeFileNameWithVersion( const std::string& name, const int vers
 
 namespace Libraries
 {
-
-void setMainThread( const Threading::MainThread& mainThread )
-{
-    sMainThread = mainThread;
-}
-
-const Threading::MainThread& mainThread()
-{
-    return sMainThread;
-}
 
 std::vector<Utils::CaseType> caseTypesForFile( const Json::Value& descriptionJson )
 {
@@ -281,7 +270,7 @@ void LibrariesManager::initDataFromServer( const Json::Value& manifestJson )
             std::filesystem::remove( resDownload->filePath, ec );
             removeOtherCachedCopies( pathToStoredFile.parent_path(), name, pathToStoredFile );
 
-            sMainThread.post(
+            Threading::MainThread::post(
                 [this, name, pathToStoredFile, casesTypes, allowedCaseTypes, version]
                 {
                     for ( const auto caseType : casesTypes )

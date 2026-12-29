@@ -8,8 +8,11 @@
 #include "MRMesh/MRMesh.h"
 #include "MRMesh/MRSerializer.h"
 #include "MRMesh/MRUniqueTemporaryFolder.h"
+#include "MRMesh/MRZip.h"
 
 #include <gtest/gtest.h>
+
+#include <fstream>
 
 namespace
 {
@@ -48,6 +51,23 @@ void sSaveArticulatedCase( const std::filesystem::path& caseFolder, const int da
     ASSERT_TRUE( caseJson );
     ( *caseJson )["DataModelVersion"] = dataModelVersion;
     ASSERT_TRUE( MR::serializeJsonValue( *caseJson, caseJsonPath ) );
+}
+
+// Root.json is written, as application names root of its cases
+void sSaveCaseWithMetadata( const std::filesystem::path& caseFolder, const bool backup )
+{
+    auto metadata = std::make_shared<DataModel::CaseMetadata>();
+    metadata->setName( "CaseMetadata" );
+    metadata->caseName = "P7235";
+    metadata->doctorLastName = "Doctor";
+    metadata->patientFirstName = "Patient";
+    metadata->cloudCMSId = "7235";
+    metadata->comment = "comment";
+    metadata->backup = backup;
+    MR::Object caseRoot;
+    caseRoot.setName( "Root" );
+    caseRoot.addChild( metadata );
+    ASSERT_TRUE( DataModel::saveToFolder( caseRoot, caseFolder, DataModel::CaseFileType::Autosave ) );
 }
 
 struct OpenedUpperJaw
@@ -123,4 +143,98 @@ TEST( SmileInspectorTests_CaseTree, PrintableModelKeepsItsInterproximalRegion )
     const auto loaded = caseTree->root->find<DataModel::PrintableModel>();
     ASSERT_TRUE( loaded );
     EXPECT_EQ( loaded->getRegions().interproximal, regions.interproximal );
+}
+
+TEST( SmileInspectorTests_CaseTree, InfoIsReadFromZipOfCase )
+{
+    const MR::UniqueTemporaryFolder caseFolder;
+    ASSERT_NO_FATAL_FAILURE( sSaveCaseWithMetadata( caseFolder, false ) );
+    const MR::UniqueTemporaryFolder zipFolder;
+    const std::filesystem::path zipFile = zipFolder / "case.zip";
+    ASSERT_TRUE( MR::compressZip( zipFile, caseFolder ) );
+
+    const auto info = DataModel::readCaseInfo( zipFile );
+    ASSERT_TRUE( info );
+    EXPECT_EQ( info->dataModelVersion, DataModel::getCurrentDataModelVersion() );
+    EXPECT_TRUE( info->savedAt.empty() );
+    ASSERT_TRUE( info->metadata );
+    EXPECT_EQ( info->metadata->caseName, "P7235" );
+    EXPECT_EQ( info->metadata->doctorLastName, "Doctor" );
+    EXPECT_EQ( info->metadata->patientFirstName, "Patient" );
+    EXPECT_EQ( info->metadata->comment, "comment" );
+}
+
+TEST( SmileInspectorTests_CaseTree, InfoOfAutosaveCopyTellsWhenItWasSaved )
+{
+    const MR::UniqueTemporaryFolder caseFolder;
+    ASSERT_NO_FATAL_FAILURE( sSaveCaseWithMetadata( caseFolder, true ) );
+
+    const auto info = DataModel::readCaseInfo( caseFolder / "Root.json" );
+    ASSERT_TRUE( info );
+    EXPECT_FALSE( info->savedAt.empty() );
+    ASSERT_TRUE( info->metadata );
+    EXPECT_EQ( info->metadata->cloudCMSId, "7235" );
+}
+
+TEST( SmileInspectorTests_CaseTree, InfoIsReadPastUnexpectedValues )
+{
+    const MR::UniqueTemporaryFolder caseFolder;
+    ASSERT_NO_FATAL_FAILURE( sSaveCaseWithMetadata( caseFolder, true ) );
+    const std::filesystem::path rootFile = caseFolder / "Root.json";
+    auto root = MR::deserializeJsonValue( rootFile );
+    ASSERT_TRUE( root );
+    // full deserialization throws on each of them
+    bool found = false;
+    for ( auto& child : ( *root )["Children"] )
+    {
+        if ( !child.isMember( "caseName" ) )
+            continue;
+        found = true;
+        child["caseType"] = "NoSuchType";
+        child["doctorLastName"] = Json::Value( Json::arrayValue );
+        child.removeMember( "fileName" );
+    }
+    ASSERT_TRUE( found );
+    ASSERT_TRUE( MR::serializeJsonValue( *root, rootFile ) );
+
+    const auto info = DataModel::readCaseInfo( rootFile );
+    ASSERT_TRUE( info );
+    EXPECT_FALSE( info->savedAt.empty() );
+    ASSERT_TRUE( info->metadata );
+    EXPECT_EQ( info->metadata->caseName, "P7235" );
+    EXPECT_EQ( info->metadata->cloudCMSId, "7235" );
+    EXPECT_TRUE( info->metadata->doctorLastName.empty() );
+}
+
+TEST( SmileInspectorTests_CaseTree, InfoOfNewerFormatIsItsVersionOnly )
+{
+    const MR::UniqueTemporaryFolder caseFolder;
+    ASSERT_NO_FATAL_FAILURE( sSaveCaseWithMetadata( caseFolder, true ) );
+    const std::filesystem::path rootFile = caseFolder / "Root.json";
+    auto root = MR::deserializeJsonValue( rootFile );
+    ASSERT_TRUE( root );
+    const int newerVersion = DataModel::getCurrentDataModelVersion() + 1;
+    ( *root )["DataModelVersion"] = newerVersion;
+    ASSERT_TRUE( MR::serializeJsonValue( *root, rootFile ) );
+
+    const auto info = DataModel::readCaseInfo( rootFile );
+    ASSERT_TRUE( info );
+    EXPECT_EQ( info->dataModelVersion, newerVersion );
+    EXPECT_FALSE( info->metadata );
+}
+
+TEST( SmileInspectorTests_CaseTree, NoInfoWithoutReadableRoot )
+{
+    const MR::UniqueTemporaryFolder folder;
+    EXPECT_FALSE( DataModel::readCaseInfo( folder / "Root.json" ) );
+
+    const MR::UniqueTemporaryFolder otherFiles;
+    ASSERT_TRUE( MR::serializeJsonValue( Json::Value( Json::objectValue ), otherFiles / "other.json" ) );
+    const std::filesystem::path zipWithoutRoot = folder / "no_root.zip";
+    ASSERT_TRUE( MR::compressZip( zipWithoutRoot, otherFiles ) );
+    EXPECT_FALSE( DataModel::readCaseInfo( zipWithoutRoot ) );
+
+    const std::filesystem::path brokenZip = folder / "broken.zip";
+    std::ofstream( brokenZip ) << "not an archive";
+    EXPECT_FALSE( DataModel::readCaseInfo( brokenZip ) );
 }

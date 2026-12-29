@@ -2,6 +2,7 @@
 #include "exports.h"
 
 #include "DataModel/Attachment.h"
+#include "DataModel/AttachmentCheck.h"
 #include "DataModel/ToothId.h"
 
 namespace DataModel
@@ -17,17 +18,15 @@ namespace AttachmentsCorrectness
 
 struct CheckSettings
 {
-    bool checkToothContact = true;
-    bool checkDegenerateRange = true;
-    bool checkOppositeJawTeeth = true;
-    bool checkOtherAttachments = true;
-    bool checkGingiva = false;
-    bool checkCloseToGum = true;
-    bool checkCloseToNeighbor = true;
+    // in the order of DataModel::cAttachmentChecks: all on but the gingiva collision, which is slow
+    std::array<bool, DataModel::cAttachmentChecks.size()> checksOn = { true, true, true, true, false, true, true };
     float closeToGumDistance = 1.0f; // mm
     float closeToNeighborDistance = 1.7f; // mm
     bool checkAllStages = true; // false: only the current stage is checked, the gingiva is checked on it always
     bool checkAllProblems = false; // false: an attachment is not checked any further once it has a problem
+
+    [[nodiscard]] bool isOn( const DataModel::AttachmentCheck check ) const { return checksOn[size_t( check )]; }
+    void setOn( const DataModel::AttachmentCheck check, const bool on ) { checksOn[size_t( check )] = on; }
 
     bool operator==( const CheckSettings& ) const = default;
 };

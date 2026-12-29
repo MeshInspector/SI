@@ -14,9 +14,8 @@
 #             locale/; no plugins, fonts or libraries of teeth. Its modes: -new, -open, -reset, -save, -collisions,
 #             and the scenarios of the workflow, --run / --task fast-forward
 #             and matching-service, which sign in and fetch the libraries of
-#             the account themselves. Not small yet: the console still links
-#             MRViewer, so the system libraries it loads with it
-#             (install_runtime_viewer.sh) are there.
+#             the account themselves. It links no MRViewer, so the system
+#             libraries of a window (install_runtime_viewer.sh) are not there.
 #
 # Build context must be the repository root so the prebuilt bin/ is reachable:
 #
@@ -64,17 +63,15 @@ FROM --platform=${TARGETPLATFORM} ubuntu:24.04 AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Runtime system libraries: compute and IO, and what MRViewer needs at load
-# time - both binaries link it today. The scripts detect root and skip sudo,
-# so they work unchanged inside the image. tini is the PID 1 of both images:
+# Runtime system libraries: compute and IO. The scripts detect root and skip
+# sudo, so they work unchanged inside the image. tini is the PID 1 of both images:
 # as PID 1 itself, xvfb-run waits for ever for the signal of Xvfb being ready,
 # and the binary never starts.
-COPY linux/install_runtime_core.sh linux/install_runtime_viewer.sh /tmp/
-RUN chmod +x /tmp/install_runtime_core.sh /tmp/install_runtime_viewer.sh \
+COPY linux/install_runtime_core.sh /tmp/
+RUN chmod +x /tmp/install_runtime_core.sh \
     && /tmp/install_runtime_core.sh \
-    && /tmp/install_runtime_viewer.sh \
     && apt-get install -y --no-install-recommends ca-certificates tini \
-    && rm -rf /var/lib/apt/lists/* /tmp/install_runtime_core.sh /tmp/install_runtime_viewer.sh
+    && rm -rf /var/lib/apt/lists/* /tmp/install_runtime_core.sh
 
 WORKDIR /app/bin
 
@@ -104,8 +101,12 @@ COPY --from=console-files /app/console/ /app/bin/
 COPY linux/docker/console-entrypoint.sh /usr/local/bin/console-entrypoint.sh
 RUN chmod +x /usr/local/bin/console-entrypoint.sh
 
-# Sanity check: nothing the console loads may be missing.
+# Sanity check: nothing the console loads may be missing, and MRViewer, which
+# would bring the libraries of a window along, is not among it.
 RUN cd /app/bin \
+    && if [ -e libMRViewer.so ]; then \
+         echo "ERROR: the console links MRViewer" >&2; exit 1; \
+       fi \
     && if ldd SmileInspectorConsole 2>/dev/null | grep "not found"; then \
          echo "ERROR: missing shared libraries (see above)" >&2; exit 1; \
        fi
@@ -120,13 +121,14 @@ CMD ["--help"]
 FROM base AS full
 ARG BIN_DIR
 
-# GL, which only the application needs; xvfb provides the virtual X
-# display the entrypoint runs the binary under.
-COPY linux/install_runtime_gui.sh /tmp/install_runtime_gui.sh
-RUN chmod +x /tmp/install_runtime_gui.sh \
+# What only the application needs: the libraries MRViewer loads, and GL; xvfb
+# provides the virtual X display the entrypoint runs the binary under.
+COPY linux/install_runtime_viewer.sh linux/install_runtime_gui.sh /tmp/
+RUN chmod +x /tmp/install_runtime_viewer.sh /tmp/install_runtime_gui.sh \
+    && /tmp/install_runtime_viewer.sh \
     && /tmp/install_runtime_gui.sh \
     && apt-get install -y --no-install-recommends xvfb \
-    && rm -rf /var/lib/apt/lists/* /tmp/install_runtime_gui.sh
+    && rm -rf /var/lib/apt/lists/* /tmp/install_runtime_viewer.sh /tmp/install_runtime_gui.sh
 
 # Application binaries + assets. Application-private .so (libMR*, plugins, ...)
 # ship inside this directory next to the executable.

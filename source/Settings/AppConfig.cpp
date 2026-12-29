@@ -20,14 +20,6 @@
 #include <fstream>
 #include <optional>
 
-#ifndef IGNORE_UNUSED_CONFIG_FIELDS
-#ifdef __EMSCRIPTEN__
-#define IGNORE_UNUSED_CONFIG_FIELDS 1
-#else
-#define IGNORE_UNUSED_CONFIG_FIELDS 0
-#endif
-#endif
-
 namespace
 {
 
@@ -208,13 +200,17 @@ namespace
 
 // Builds the ordered chain of config sources (later files override earlier ones):
 // base resources config, then the web layer, then command-line overrides.
-// If `webOverride` is set, it replaces the current web-config layer (used to preview/apply an edited config).
+// Files of the application may add fields to the ones before them: one built on this repository keeps what only it
+// reads in its own file. The ones of this repository keep every field in GeneralConfig.json, see
+// check_config_chains.py. The web layer and the command line only override: they come from outside and are not the
+// place of a default. If `webOverride` is set, it replaces the current web-config layer (used to preview/apply an
+// edited config).
 std::vector<MLHelpers::GlobalConfig::Source> buildSources(
     const bool detectUnusedFields, const std::optional<std::filesystem::path>& webOverride = {} )
 {
     std::vector<MLHelpers::GlobalConfig::Source> sources;
     for ( const auto& configFile : Files::config() )
-        sources.emplace_back( MR::SystemPath::getResourcesDirectory() / configFile, detectUnusedFields );
+        sources.emplace_back( MR::SystemPath::getResourcesDirectory() / configFile, detectUnusedFields, true );
     if ( webOverride )
         sources.emplace_back( *webOverride, detectUnusedFields );
     else
@@ -235,21 +231,17 @@ std::filesystem::path writeTempConfig( const MR::UniqueTemporaryFolder& folder, 
 
 } // namespace
 
-void load( const bool ignoreUnusedFields )
+void load( const bool ignoreUnusedFields, const bool checkOwnFiles )
 {
     auto sources = buildSources( true );
 
     auto loadConfig = [&]
     {
-#if MLHELPERS_IGNORE_UNUSED_CONFIG_FIELDS
-        // Some plugins are not built on Emscripten, so without this we get a bunch of unused fields.
-        for ( auto& source : sources )
-            source.detectUnusedFields = false;
-#endif
         if ( ignoreUnusedFields )
         {
-            for ( auto& source : sources )
-                source.detectUnusedFields = false;
+            // The files of the application come first in the chain, and GeneralConfig.json is the first of them
+            for ( std::size_t i = 0; i < sources.size(); ++i )
+                sources[i].detectUnusedFields = checkOwnFiles && i > 0 && i < Files::config().size();
         }
 
         Json::Value combinedJson;

@@ -18,10 +18,10 @@
 //     (a preset list, a per-tooth FDI table, a colour ramp) you must restate
 //     the ENTIRE array in your diff — there is no element/index merge. Array
 //     fields are flagged "a diff replaces the whole array wholesale" below.
-//   * Your diff may ONLY touch keys that ALREADY EXIST here. Overriding a key
-//     that is absent from this base config is rejected at load — you cannot
-//     invent new keys (the map inside "personal.Shortcuts" is the one place new
-//     entries may be added, because its children are not code-registered keys).
+//   * Your diff may ONLY touch keys that ALREADY EXIST here — you cannot invent
+//     new keys. Check the spelling: an unknown key is IGNORED without a message,
+//     or, inside an object the application reads whole, stops it at start. The
+//     map inside "personal.Shortcuts" is the one place new entries may be added.
 //   * Comments ( // ... ) and trailing commas are allowed.
 //
 //  TOP-LEVEL SECTIONS:
@@ -3505,7 +3505,7 @@
         }
       }
     },
-    "LogLevel": "info", // spdlog verbosity for the run: trace, debug, info, warn, error, critical, off
+    "LogLevel": "info", // spdlog verbosity for the run: trace, debug, info, warn, err, critical, off
     "DepthPeelPassesForWholeScene": 5, // depth-peeling passes for every translucent object, all session; the doctor viewer overrides it; per platform see https://meshinspector.atlassian.net/wiki/external/YzIwYzgxMmM5YWI2NDgwZGE4NzU2OTgxMWQ1ZDk5NzE
     "UI": { // Global UI layout tuning
       "CollapsingBlock": { // Look of SI::UI::CollapsingBlock expandable sections
@@ -3627,10 +3627,6 @@
       "panelToggleTabs": true, // true: the quick-access toolbar and the button panels beside the scene (analysis, the viewer's views) get a tab that hides and shows them, hidden in Lite and shown in Classic at first; false or absent: no tabs, all of them always shown
       "perCaseType": [ // Per-case-type [caseType,[itemsJson,uiJson]] overrides of the ribbon files; a diff replaces the whole array
         [
-          "Veneer",
-          [ "OraCADItems.json", "OraCADAppUI.json" ]
-        ],
-        [
           "Retainer",
           [ "SmileInspectorItems.json", "RetainerUI.json" ]
         ],
@@ -3660,10 +3656,6 @@
         [
           "Retainer",
           [ "Simple.zip", "RealRoots.zip" ]
-        ],
-        [
-          "Veneer",
-          [ "ANITA.zip", "ANITA2.zip", "ANITA_Smooth.zip", "Pogarskiy_Design_2.0.zip", "Pogarskiy_Design_2.0_Smooth.zip", "priti_q.zip", "priti_q_Smooth.zip", "zirkonzahn.zip", "zirkonzahn_Smooth.zip", "zirkonzahnDEMI.zip", "zirkonzahnDEMI_Smooth.zip", "zirkonzahnHERMES.zip", "zirkonzahnHERMES_Smooth.zip" ]
         ]
       ],
       "LibrariesLookUpFolders": [ "C:/ExtraFolders", "C:/Program Files/TeethLibraries" ], //where app can look up for external libraries
@@ -3687,27 +3679,6 @@
           [ "Nightguards", 100000 ],
           [ "Veneer", 100000 ]
         ]
-      },
-      "VeneerGeneratorColorMap": { // Colour ramp for veneer generator feedback (Points=value stops, Colors=RGBA)
-        "Points": [ // all values less than minimal will be 0.0
-          [ -0.0, 0.0 ],
-          [ 0.75, 1.0 ]
-        ],
-        "Colors": [ // RGBA 0-255 colours matching the Points stops; a diff replaces the whole array
-          [ 136, 207, 110, 255 ],
-          [ 226, 67, 68, 255 ]
-        ]
-      },
-      "VeneerColormapThickness": { // Colour map for veneer thickness visualization
-        "ColourMap": { // colour ramp for the veneer thickness map
-          "Colors": [ // 3 RGBA 0-255 colours: too thin (target-negativeOffset), on target, too thick (target+positiveOffset); a diff replaces the whole array
-            [ 226, 67, 68, 255 ],
-            [ 136, 207, 110, 255 ],
-            [ 253, 233, 16, 255 ]
-          ]
-        },
-        "negativeOffset": 0.1, // thickness (mm) below target mapped to the low (red) end of the ramp
-        "positiveOffset": 0.3 // thickness (mm) above target mapped to the high end of the ramp
       },
       "NightguardGenerator": { // Nightguard generation algorithm tuning (internal, mm/voxel-proportion); change only with source knowledge, see https://meshinspector.atlassian.net/wiki/external/YzIwYzgxMmM5YWI2NDgwZGE4NzU2OTgxMWQ1ZDk5NzE
         "trimLinePointsNumber": 40, // number of points the trimline is resampled to before generation
@@ -3742,100 +3713,6 @@
         "antagonistImprintsDepth": 0.2, // depth (mm) the imprint regions are moved in against the normals, the default of its slider in the developer mode
         "antagonistImprintsBoundaryExpand": 2, // vertex-hop count the boundary of the imprint regions is expanded by before it is relaxed
         "antagonistImprintsBoundaryRelaxIterations": 5 // relax passes over the expanded boundary of the imprint regions
-      },
-      "VeneerGenerator": { // Veneer generation algorithm tuning (internal, mm/voxel-proportion); change only with source knowledge, see https://meshinspector.atlassian.net/wiki/external/YzIwYzgxMmM5YWI2NDgwZGE4NzU2OTgxMWQ1ZDk5NzE
-        "minimumThickness": 0.4, // minimum veneer wall thickness (mm)
-        "minimumThicknessAtMargin": 0.2, // minimum veneer thickness at the margin (mm)
-        "gap": 0.15, // cement gap between veneer and tooth (mm)
-        "gapAtMargin": 0.025, // cement gap at the margin (mm)
-        "gapOffsetFromBorder": 1.0, // band width (mm) from the border over which the gap is eroded/dilated
-        "sharpOnInnerRemovalRadius": 0.2, // smoothing offset radius (mm) for removing sharp features on the inner surface
-        "gapToCoverMinimumThicknessSurface": 0.075, // extra offset (mm) added to guarantee the minimum-thickness surface is covered
-        "planeScalingCoefficientX": 1.05, // library scaling factor along the X (mesial-distal) axis
-        "planeScalingCoefficientY": 1.05, // library scaling factor along the Y (facial) axis
-        "occlusalScalingCoefficient": 1.05, // library scaling factor along the occlusal axis
-        "ApplyLibraryScalingByBoundingBox": 0, // 0 No, 1 - by ByBoundingBox width, 2 - by ByBoundingBox height (facial), 3 - by ByBoundingBox X and Y non-uniform
-        "ApplyUniformLibraryScaling": false, // ply one uniform scale factor to the whole library (see UniformWholeLibraryScalingByCoefficient)
-        "UniformWholeLibraryScalingByCoefficient": 1.25, // iform scale factor applied to the whole library when ApplyUniformLibraryScaling is on
-        "toothMarkupSettings": { // own / lingual-part detection on the prepared teeth used by veneer generation
-          "CrownPartDetectionTolerance": 0.001, // lerance for detecting the crown part on a tooth
-          "ExpandShrinkCrownPartLevel": 2, // iangle-hop count for expand/shrink of the detected crown part
-          "CutAngleDegree": 105.0, // t angle (degrees) used to separate the crown from the lingual part
-          "ExpandShrinkLingualPartLevel": 3, // iangle-hop count for expand/shrink of the lingual part
-          "TerminalPointsDetectionShiftCoefficien": 10.0, // ift coefficient for detecting the terminal points of the crown
-          "clipsPartForAnteriorTeethProportion": 0.2, // action of tooth height from the top treated as the clip part on anterior teeth
-          "crownHeight": 1.5 // own height (mm) used by the veneer generator
-        },
-        "TeethPositionerScanOffsetVoxelProportion": 0.7, // voxel size as a fraction of offset when offsetting the scan in the teeth positioner
-        "TeethPositionerErodeToothProportion": 1.5, // tooth erosion proportion used by the teeth positioner
-        "ToothCrownPartShrinkOutFromCutLine": 2, // triangle-hop expansion of the crown part out from the cut line
-        "ToothOffsetVoxelProportion": 0.6, // voxel size as a fraction of offset when offsetting a tooth
-        "CoefficientToGuaranteeMinimumThicknessCovering": 1.6, // multiplier ensuring the minimum-thickness surface is fully covered
-        "LibToothOffsetRelaxBandWidth": 5, // width (triangle hops) of the relax band on the offset library tooth
-        "LibToothOffsetRelaxBandForce": 0.5, // relax force on the offset library tooth band (0..1)
-        "LibToothOffsetRelaxBandIterations": 10, // relax passes on the offset library tooth band [perf]
-        "PrepareDraftSphericalSmoothOffsetProportion": 1.0, // offset proportion for the draft-preparation spherical smooth
-        "PrepareDraftSphericalSmoothOffsetVoxelProportion": 0.6, // voxel size as a fraction of offset for the draft-preparation spherical smooth
-
-        "OuterLineOnInnerSurfaceProjectionSampling": 3, // keep every Nth point when projecting the outer line onto the inner surface
-        "FilterOutPointsOnEdentulousPart": true, // drop trimline points that fall on an edentulous (toothless) region
-        "FinalSphericalSmoothOffset": 0.15, // offset (mm) for the final spherical smoothing
-        "FinalSphericalSmoothOffsetInsideVoxelProportion": 0.3, // voxel size as a fraction of offset for the inner final smoothing
-        "FinalSphericalSmoothOffsetOutsideVoxelProportion": 0.6, // voxel size as a fraction of offset for the outer final smoothing
-        "FinalSphericalSmoothRelaxForce": 0.3, // relax force applied during the final spherical smoothing (0..1)
-        "FinalSphericalSmoothRelaxIterations": 3, // relax passes during the final spherical smoothing [perf]
-        "MaximumTargetVeneerTrianglesNumber": 150000, // triangle-count budget the final veneer is decimated to [perf]
-        "ICPparams": { // ICP registration parameters for fitting the veneer library to the tooth
-          "method": "PointToPoint", // ICP registration method; allowed: "Combined", "PointToPoint", "PointToPlane"
-          "cosThreshold": 0.7, // ICP cosine-of-normal-angle threshold for pairing points (0..1)
-          "transform": true, // ICP applies the found transform to the object
-          "exitVal": 1e-6, // ICP convergence threshold on the error metric
-          "maxIteration": 300, // How many times will be called IPC  for each of the objects [perf]
-          "farDistFactor": 33.0, // ICP factor rejecting point pairs farther than this multiple of the average distance
-          "enableRotationInFit": true, // allowed rotation on teeth geometry registration. "rotation" checkbox,
-          "mutualPoints": false, // ICP uses mutually-closest point pairs only
-          "ICP_matchTwoObjectsMaxDistance": 55 // [mm] max ditance for project point during ICP in
-        },
-        "doBestICPAffineSearch": false, // search for the best affine ICP fit (slower, more robust)
-        "useOnlyPresentTeethForICP": true, // restrict ICP registration to teeth that are actually present
-        "useNormalsICP": false, // use surface normals in ICP point matching
-        "useNonRigidTransformation": 4, // non-rigid transform mode: 0 rigid, 1 uniform, 2 non-uniform, 3 limited, 4 X&Y scale with Z averaged
-        "doWarping": false, // apply non-rigid warping of the library teeth to the scan
-        "useOnlyPresentTeethForWarping": true, // restrict warping to teeth that are actually present
-        "GridResolutionX": 2, // warping grid resolution along X [perf]
-        "GridResolutionY": 2, // warping grid resolution along Y [perf]
-        "GridResolutionZ": 2, // warping grid resolution along Z [perf]
-        "finalBBAlignment": true, // align the result to the bounding box in the final step
-        "finalOcclusalAlignment": true, // align the result to the occlusal direction in the final step
-        "advancedVeneerRounding": true, // use the advanced edge-rounding algorithm on the veneer
-        "removeSharpOnInner": false, // remove sharp features on the inner surface
-        "useOldConstruct": false, // Use old construction method, similar to v1.0.2.44 from 05.08.2025
-        "gapFromGumAtIP": true, // keep a gap from the gum at interproximal regions
-        "addIPmaterial": true, // add material at interproximal regions
-        "fixUndercuts": true, // fix undercuts on the veneer
-        "relaxFixedUndercuts": false, // relax the surface after fixing undercuts
-        "expandFixedUndercuts": true, // expand the region when fixing undercuts
-        "addAnteriorIPSpikes": true, // add interproximal spikes on anterior teeth
-        "FixedUndercutsRelaxForce": 0.3, // relax force applied to fixed undercuts (0..1)
-        "FixedUndercutsRelaxIterations": 3, // relax passes applied to fixed undercuts [perf]
-        "fixThickSpacing": true, // fix overly thick spacing between adjacent veneers
-        "mergeMTintoVeneer": true, // merge the minimum-thickness surface into the veneer
-        "mergeFillerIntoVeneer": true, // merge filler geometry into the veneer
-        "useAnatomicalFillersForVeneer": true, // use anatomical (library-shaped) fillers instead of flat ones
-        "mainCutterGapInsideIntoScan": 2.5, // main-cutter dilation band into the scan as a multiple of the offset value
-        "cantileverPonticCutOff": 0.2, // fraction (0..1) of buccal width at which the cantilever pontic lingual part is cut off
-        "printerXYresolution": 0.062, // printer XY resolution (mm) used as voxel size for final voxelization [perf]
-        "useVShapeCutter": true, // use the V-shaped cutter for the margin
-        "respectMTinVShapeCutter": true, // respect the minimum-thickness surface when building the V-shaped cutter
-        "FixHandlesInTheFinalConstruction": true, // close through-holes (handles) in the final mesh
-        "maxTunnelLength": 1.0, // maximum tunnel length (mm) still removed
-        "expandTunnelArea": 1, // triangle-hop expansion of a detected tunnel area before fixing
-        "FinalSphericalSmooth": true, // run the final spherical smoothing step
-        "ExpandFillerFacesOnScan": 2, // triangle-hop expansion of filler faces on the scan
-        "PushFillerBottomApicaly": 3.0, // apical push (mm) of the filler bottom along the occlusal direction
-        "GumApproximationForFillersTeethAreaExpand": 7, // triangle-hop expansion of the teeth area in the gum approximation for fillers
-        "GumApproximationForFillersTeethAreaShrink": 5, // triangle-hop shrink of the teeth area in the gum approximation for fillers
-        "EdgeLengthLimitForStitchingWhileReplaceBorder": 10.0 // max edge length (mm) allowed when stitching while replacing the border
       }
     },
     "DoTransformCrownsAccordingToStages": false, // re-transform crown meshes to follow each staging position instead of keeping the planned pose
@@ -4581,11 +4458,6 @@
       "DentalMeshObjectProperties": { // default render properties of dental mesh objects
         "PointSize": 5.0 // point-cloud render point size (pixels)
       },
-      "VeneerPluginProperties": { // veneer plugin colors [r,g,b,a] - ScanColor, ProposedToothColor, OffsetColor
-        "ScanColor": [ 208, 208, 208, 255 ], // RGBA 0-255 color of the jaw scans in the veneer workflow
-        "ProposedToothColor": [ 151, 214, 235, 255 ], // RGBA 0-255 color of proposed veneers / veneer teeth
-        "OffsetColor": [ 255, 183, 77, 255 ] // RGBA 0-255 color of the veneer minimum-thickness (offset) shell
-      },
       "ObjectsColors": { // default 3D-scene [r,g,b,a] color per object type (gingiva, attachments, crown, bone, skull voxels, nightguard, pontic, etc.)
         "GingivaScan": [ 200, 110, 120, 255 ], // RGBA 0-255 default color of a gingiva scan object
         "Gingiva": [ 200, 110, 120, 255 ], // RGBA 0-255 gingiva color used when gum recoloring is off
@@ -4606,6 +4478,8 @@
         "SkullVoxels": [ 245, 188, 173, 255 ], // RGBA 0-255 color of the CT volume (voxel) object
         "SkullVoxelsOneColorVolumetricRendering": [ 101, 101, 101, 255 ], // RGBA 0-255 color of the CT volume in single-color volumetric rendering mode
         "Nightguard": [ 70, 50, 255, 225 ], // RGBA 0-255 color of nightguard objects
+        "Veneer": [ 151, 214, 235, 255 ], // RGBA 0-255 default color of veneers and of the teeth they are proposed from (veneer units)
+        "VeneerMinimumThickness": [ 255, 183, 77, 255 ], // RGBA 0-255 default color of the shell of the minimum thickness of a veneer
         "Pontic": [ 38, 180, 180 ] // distinct 3D scene color for pontics
       }
     },
@@ -4889,10 +4763,10 @@
     },
     "ArticulationPlugin": { // Articulation (bite-movement) plugin config
       "runAiArticulationByNext": false, // Next in open Articulation runs AI Articulation (true, AI right required) vs moves on to next step (false); Fast Forward runs it either way
-      "DialogStyle": { // articulation tool settings: fine nudge steps and the veneer-case transform option
+      "writeTransformIntoMeshForVeneerCase": true, // closing Articulation writes its transform into the mesh of the scan in a veneer case that is segmented too; other cases only until they are segmented
+      "DialogStyle": { // articulation tool settings: fine nudge steps
         "downshiftedMovement": 0.02, // fine (down-shifted) translation step (mm) per articulation nudge
-        "downshiftedRotation": 0.1, // degree
-        "writeTransformIntoMeshForVeneerCase": true // bake the articulation transform into the mesh for veneer cases
+        "downshiftedRotation": 0.1 // degree
       }
     },
     "AntagonistTeethSectionPlugin": { // Antagonist-teeth cross-section plugin config
@@ -5070,20 +4944,6 @@
       "padding": [ 0.0, 0.0 ], // [x,y] padding (px) between the widget border and its buttons
       "spacing": [ 0.0, 0.0 ] // [x,y] gap (px) between neighbouring buttons
     },
-    "OraCADAnalysisPanelWidgetType": "spaced", // "spaced" or "segmented"
-    "OraCADAnalysisPanelPluginsNames": [], // ordered ribbon-item names shown in OraCAD's analysis panel (empty = none); a diff replaces the whole array
-    "OraCADAnalysisPanelSpacedWidgetParams": { // OraCAD analysis panel layout in "spaced" mode; zeros are placeholders that application overrides
-      "positionOffset": [ 0.0, 0.0 ], // [x,y] offset (px) from the anchor (view corner or parent panel); negative = from right/bottom edge
-      "buttonSize": [ 0.0, 0.0 ], // [w,h] (px) of each button
-      "padding": [ 0.0, 0.0 ], // [x,y] padding (px) between the widget border and its buttons
-      "spacing": [ 0.0, 0.0 ] // [x,y] gap (px) between neighbouring buttons
-    },
-    "OraCADAnalysisPanelSegmentedWidgetParams": { // OraCAD analysis panel layout in "segmented" mode; zeros are placeholders that application overrides
-      "positionOffset": [ 0.0, 0.0 ], // [x,y] offset (px) from the anchor (view corner or parent panel); negative = from right/bottom edge
-      "buttonSize": [ 0.0, 0.0 ], // [w,h] (px) of each button
-      "padding": [ 0.0, 0.0 ], // [x,y] padding (px) between the widget border and its buttons
-      "spacing": [ 0.0, 0.0 ] // [x,y] gap (px) between neighbouring buttons
-    },
     "ViewsWidgetParams": { // layout of the standard Views toolbar widget (offset, button size, padding, spacing)
       "positionOffset": [ 12.0, 100.0 ], // [x,y] offset (px) from the anchor (view corner or parent panel); negative = from right/bottom edge
       "buttonSize": [ 40.0, 40.0 ], // [w,h] (px) of each button
@@ -5245,7 +5105,8 @@
           "FolderName": "Preview", // subfolder (relative to the case root) where screenshots are written; used both locally and on the CMS / S3. Empty string writes screenshots into the case root.
           "Projections": [ "Facial", "Left", "Right", "Top", "Bottom" ], // list of projections to capture per setup. Available: "Facial", "Back", "Left", "Right", "Top", "Bottom", "ChinUp", "Upper", "Lower". "Top"/"Bottom" show only the jaw closer to the camera; "Upper"/"Lower" are jaw-specific occlusal views (only that jaw visible). Unknown names are skipped with a warning.
           "Stages": [ "Final", "Initial" ], // list of stages to capture per setup. Available: "Initial", "Final". Unknown names are skipped with a warning; an empty/all-typo list falls back to ["Final"].
-          "Format": "Png" // output image format. "Png" (default) or "Jpeg". JPEG is unavailable in WASM builds and silently falls back to PNG there.
+          "Format": "Png", // output image format. "Png" (default) or "Jpeg". JPEG is unavailable in WASM builds and silently falls back to PNG there.
+          "Size": [ 1920, 1080 ] // [width, height] of a screenshot in pixels, the camera is fitted to it; 0 takes that side from the window; a side above 8192 or an area above that of 3840 x 2160 is refused, no screenshots are taken then, unless it is the size of the window itself
         },
         "PreviewScreenshotsOnSave": { // Preview screenshots of the other saves of the case: Save, the save before an export, New Case, the merge of revisions, the close by inactivity, Export to DONE - never Save As, the batch import or the completion of a console run (a run that opens a case with revisions to merge does take them); keys as in PreviewScreenshots
           "Enabled": false,
@@ -5254,7 +5115,8 @@
           "FolderName": "Preview",
           "Projections": [ "Facial" ],
           "Stages": [ "Final" ],
-          "Format": "Png"
+          "Format": "Png",
+          "Size": [ 1920, 1080 ]
         }
       },
       "OpenCasePlugin": { // Opening a case by a portal link
@@ -5275,40 +5137,6 @@
         "saveEvery": 60, // timer, run autosave every sec
         "deleteAfterDays": 30, // at start, delete copies left behind and not written for this many days, unless a running instance holds them - copies of a newer build and of a case locked by another user too; also with autosave off, never in viewers; 0 keeps all
         "active": true // master switch for autosave
-      },
-      "VeneerPlugin": { // Veneer design tool: display defaults, positioning library, gizmo controls, dialog layout
-        "ConfigParams": { // Veneer tool defaults
-          "lineWidth": 1.0, // width (px) of the debug dental-arch reference line (shown only with debug objects on)
-          "lineColor": [ 0.0, 0.0, 0.0 ], // RGB (0..1) of the debug arch line; currently has no effect, the line is always drawn black
-          "showOffset": false, // default state of the veneer offset-display toggle
-          "showUnits": true, // default state of the veneer units-display toggle
-          "showVeneerDrafts": true, // default state of the veneer-drafts display toggle
-          "ShowDebugObjectsAndUI": true, //Turn it off for (pre- || pilot- || demo- || )release
-          "DefaultVeneerPositioningLibrary": "priti_q_Smooth.zip", // library .zip selected by default if present among the case's available veneer libraries
-          "DefaultAvailableEMRSControls": [ "RotMask", "MoveMask", "ScaleMask" ] // gizmo control bits enabled on veneer objects; allowed RotMask/MoveMask/ScaleMask; a diff replaces the whole array
-        },
-        "DialogStyle": { // Veneer dialog layout
-          "dialogWidth": 450 // dialog width (px, multiplied by UI scale)
-        }
-      },
-      "VeneerExportPlugin": {
-        "ExportVeneerOnModel": true,
-        "ExportModel": true,
-        "ModelExportColor": [ 255, 226, 174 ],
-        "VeneerExportColor": [ 251, 246, 237 ]
-      },
-      "VeneerExtensionPlugin": { // Veneer extension tool: gizmo controls and dialog layout
-        "ConfigParams": { // Veneer extension tool defaults
-          "DefaultAvailableEMRSControls": [ "RotMask", "MoveMask", "ScaleMask" ] // gizmo control bits enabled on veneer-extension objects; allowed RotMask/MoveMask/ScaleMask; a diff replaces the whole array
-        },
-        "DialogStyle": { // Veneer extension dialog layout
-          "dialogWidth": 450 // dialog width (px, multiplied by UI scale)
-        }
-      },
-      "DefineTrimLinePlugin": { // Define Trim Line tool: dialog layout
-        "DialogStyle": { // Define Trim Line dialog layout
-          "dialogWidth": 300 // dialog width (px, multiplied by UI scale)
-        }
       },
       "SculptingPlugin": { // Sculpting tool settings
         "SculptingPluginParameters": { // Sculpt brush defaults: mode, radius/force steps and per-mode brush presets
@@ -5476,11 +5304,6 @@
         "MidPlaneBorderColor": [ 226, 67, 67, 255 ], // RGBA (0-255) outline colour of the mid plane disk
         "HighlightBorders": true, // draw highlighted (opaque) plane borders
         "planesRadius": 50.0 // radius (mm) of the reference plane disks
-      },
-      "MassProcessingPlugin": { // Mass processing tool: dialog layout
-        "DialogStyle": { // Mass processing dialog layout
-          "dialogWidth": 350 // dialog width (px, multiplied by UI scale)
-        }
       },
       "OcclusalFacialSetup": { // Occlusal/facial orientation setup: plane, axis and guide-line look
         "OcclusalPlaneColor": [ 166, 206, 231, 64 ], // RGBA (0-255) fill colour of the occlusal plane disk

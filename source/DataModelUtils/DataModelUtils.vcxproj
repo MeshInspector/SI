@@ -131,7 +131,6 @@
     <ClInclude Include="L10nDictionary.h" />
     <ClInclude Include="LoadDLL.h" />
     <ClInclude Include="LocalStorage.h" />
-    <ClInclude Include="MetadataExtractor.h" />
     <ClInclude Include="MainThread.h" />
     <ClInclude Include="PermissionsUtils.h" />
     <ClInclude Include="ProgressStages.h" />
@@ -161,7 +160,9 @@
     <ClInclude Include="WebServices\SharedMemory.h" />
     <ClInclude Include="WebServices\WebAuthorization.h" />
     <ClInclude Include="WebServices\WebLogService.h" />
-    <ClInclude Include="WebServices\WebRequestFuture.h" />
+    <ClInclude Include="WebServices\Request.h" />
+    <ClInclude Include="WebServices\Response.h" />
+    <ClInclude Include="WebServices\RequestSending.h" />
     <ClInclude Include="WebServices\WebSettings.h" />
     <ClInclude Include="WebServices\WindowsRootCertificates.h" />
     <ClInclude Include="WebServices\WorkflowJobs.h" />
@@ -228,7 +229,6 @@
     <ClCompile Include="L10nDictionary.cpp" />
     <ClCompile Include="LoadDLL.cpp" />
     <ClCompile Include="LocalStorage.cpp" />
-    <ClCompile Include="MetadataExtractor.cpp" />
     <ClCompile Include="MainThread.cpp" />
     <ClCompile Include="PermissionsUtils.cpp" />
     <ClCompile Include="RecognizeFiles.cpp" />
@@ -257,7 +257,10 @@
     <ClCompile Include="WebServices\SharedMemory.cpp" />
     <ClCompile Include="WebServices\WebAuthorization.cpp" />
     <ClCompile Include="WebServices\WebLogService.cpp" />
-    <ClCompile Include="WebServices\WebRequestFuture.cpp" />
+    <ClCompile Include="WebServices\Request.cpp" />
+    <ClCompile Include="WebServices\RequestDesktop.cpp" />
+    <ClCompile Include="WebServices\RequestWasm.cpp" />
+    <ClCompile Include="WebServices\Response.cpp" />
     <ClCompile Include="WebServices\WebSettings.cpp" />
     <ClCompile Include="WebServices\WindowsRootCertificates.cpp" />
     <ClCompile Include="WebServices\WorkflowJobs.cpp" />
@@ -317,9 +320,6 @@
     </ProjectReference>
     <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRMesh\MRMesh.vcxproj">
       <Project>{c7780500-ca0e-4f5f-8423-d7ab06078b14}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\..\thirdparty\MeshLib\source\MRViewer\MRViewer.vcxproj">
-      <Project>{cecb9185-ff38-461f-ba20-654399edc67e}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

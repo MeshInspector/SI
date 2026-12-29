@@ -1,7 +1,7 @@
 #pragma once
 #include "../exports.h"
 
-#include "../MainThread.h"
+#include "Response.h"
 
 #include "Utils/PlatformDepended.h"
 
@@ -37,7 +37,7 @@ struct SignInTokens
     std::string refreshToken;
 };
 
-DATAMODELUTILS_API MR::Expected<SignInTokens> parseSignInResponse( const Json::Value& response );
+DATAMODELUTILS_API MR::Expected<SignInTokens> parseSignInResponse( const Response& response );
 
 DATAMODELUTILS_API bool isSessionExpiredError( const std::string& error );
 
@@ -83,10 +83,6 @@ public:
     ~WebAuthorization();
 
     DATAMODELUTILS_API static WebAuthorization& instance();
-
-    // Where Authorized and AuthorizationNetworkError are told: the viewer's loop by default. Set before authorization
-    // starts, as the other services take theirs; a console waits for neither event and leaves the default
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
 
     DATAMODELUTILS_API bool isAuthorized() const;
     DATAMODELUTILS_API MR::Expected<void> authorize( const bool spawnBrowser = false, const bool force = false );
@@ -235,7 +231,7 @@ private:
     MR::Expected<std::string> acceptSignInTokens_(
         const std::string& email, const std::string& refreshToken, const SignInTokens& tokens );
     // the permissions asked for after it, if the session still holds @p refreshToken: taken, or the session's previous
-    // ones kept - without any the sign-in fails; Authorized posted to mainThread_
+    // ones kept - without any the sign-in fails; Authorized posted to the main thread
     MR::Expected<void> takeSignInPermissions_(
         const std::string& refreshToken, const MR::Expected<void>& requested, Permissions permissions );
     // the permissions an update asked for with @p refreshToken, taken under mutex_ if the session still holds it;
@@ -307,33 +303,27 @@ private:
     std::string savedLogin_;
     // mutex_
     std::string startupSessionError_;
-    // the viewer's loop till an application says otherwise: what every application had before setMainThread
-    Threading::MainThread mainThread_ = Threading::MainThread::viewer();
     mutable std::shared_mutex mutex_;
 
     Utils::Platform::TaskLoop asyncAuthorizationTask_;
 };
 
 DATAMODELUTILS_API void signInEmail(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& password, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void signUp(
-    const std::string& email, const std::string& password, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& password, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void confirmSignUp(
-    const std::string& email, const std::string& code, std::function<void( const Json::Value& response )> cb,
-    const bool async );
+    const std::string& email, const std::string& code, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void resendConfirmationCode(
-    const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async );
+    const std::string& email, const ResponseCallback& cb, const bool async );
 
-DATAMODELUTILS_API void forget(
-    const std::string& email, std::function<void( const Json::Value& response )> cb, const bool async );
+DATAMODELUTILS_API void forget( const std::string& email, const ResponseCallback& cb, const bool async );
 
 DATAMODELUTILS_API void confirmForget(
-    const std::string& email, const std::string& password, const std::string& code,
-    std::function<void( const Json::Value& response )> cb, const bool async );
+    const std::string& email, const std::string& password, const std::string& code, const ResponseCallback& cb,
+    const bool async );
 
 } // namespace WebServices

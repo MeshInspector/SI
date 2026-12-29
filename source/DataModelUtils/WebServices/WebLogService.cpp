@@ -1,11 +1,11 @@
 #include "WebLogService.h"
 
 #include "../Application.h"
+#include "../MainThread.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
-
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -24,8 +24,10 @@ constexpr std::chrono::seconds cMaxRetryPause{ 300 };
 // At exit no part starts this long after the first: the window is gone, the process waits. A part under way ends as
 // its requests do, each within its timeout
 constexpr std::chrono::seconds cMaxSendAtExit{ 10 };
-// Wasm: a batch whose answer has not come this long after its timeout is taken as lost, and ticks go on
+#ifdef __EMSCRIPTEN__
+// Batch whose answer has not come this long after its timeout is taken as lost, and ticks go on
 constexpr std::chrono::seconds cLostAnswerMargin{ 30 };
+#endif
 
 std::chrono::steady_clock::rep sSteadyNow()
 {
@@ -40,7 +42,7 @@ WebServices::RequestWaitSettings sLogRequestSettings()
 
 // Desktop: worker of background waits for each batch, one at a time. Wasm, both builds: tick comes on main thread,
 // where batch is not waited for - browser sends it, and frame of its response is not counted as activity
-void sSendBatch( MR::WebRequest req, const std::function<void( const Json::Value& )>& onResponse )
+void sSendBatch( WebServices::Request req, const WebServices::ResponseCallback& onResponse )
 {
 #ifdef __EMSCRIPTEN__
     WebServices::sendRequestAsync( std::move( req ), sLogRequestSettings().timeoutMs, onResponse );
@@ -64,7 +66,7 @@ WebLogService::WebLogService()
                 // may come from another thread, the worker of this service among them when it renews the token; a
                 // token that comes before the window appears starts sending then, what is collected meanwhile waits
                 // a token is renewed every few minutes with nobody at the case: its frame is no activity
-                mainThread_.postOwn( [this] { applyConfigAndStart_(); } );
+                Threading::MainThread::postOwn( [this] { applyConfigAndStart_(); } );
             }
             else if ( event.type() == Event::Type::ConfigParamsChanged )
             {
@@ -94,11 +96,6 @@ WebLogService& WebLogService::instance()
 {
     static WebLogService sInstance;
     return sInstance;
-}
-
-void WebLogService::setMainThread( const Threading::MainThread& mainThread )
-{
-    mainThread_ = mainThread;
 }
 
 void WebLogService::start_()
@@ -151,7 +148,6 @@ void WebLogService::start_()
         std::shared_ptr<void> clearSending( nullptr, [this]( void* ) { sending_ = false; } );
         // worker waits for token and responses: nothing goes back to main thread, no frame
         Threading::runInBackground(
-            mainThread_,
             [this, clearSending]()
             {
                 const auto accessToken = WebAuthorization::instance().getAccessTokenRefreshIfNeeded();
@@ -249,17 +245,15 @@ void WebLogService::sendBatches_( const std::string& accessToken )
 }
 
 WebLogService::Answer WebLogService::answer_(
-    const Json::Value& response, const size_t count, const char* what, Backoff& backoff )
+    const WebServices::Response& response, const size_t count, const char* const what, Backoff& backoff )
 {
-    const int code = response.isObject() ? response["code"].asInt() : 0;
+    const int code = response.code;
     if ( code >= 200 && code < 300 )
     {
         noteAttempt_( backoff, true, {} );
         return Answer::Taken;
     }
-    const auto failure = fmt::format(
-        "{} of {} entries, code {}, {}", what, count, code,
-        response.isObject() ? response["error"].asString() : std::string() );
+    const auto failure = fmt::format( "{} of {} entries, code {}, {}", what, count, code, response.error );
     // refused for what it is: sent again it is refused again, and holds back all that came after it. The server
     // answers, so tries go back to every tick - but nothing was sent
     if ( code == 400 || code == 413 || code == 422 )
@@ -325,8 +319,9 @@ bool WebLogService::sendBatch_( std::vector<Logs::Log>&& batch, const std::strin
     auto sent = std::make_shared<std::vector<Logs::Log>>( std::move( batch ) );
     auto taken = std::make_shared<bool>( false );
 
-    MR::WebRequest req( sSettings().url );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( sSettings().url );
+    req.setOfWebLog( true );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( json );
 
@@ -337,12 +332,12 @@ bool WebLogService::sendBatch_( std::vector<Logs::Log>&& batch, const std::strin
     ++inFlight_;
     sSendBatch(
         std::move( req ),
-        [this, sent, taken]( const Json::Value& resp )
+        [this, sent, taken]( const WebServices::Response& resp )
         {
             if ( inFlight_ > 0 )
                 --inFlight_;
             if ( Logs::isLevelEnabled( spdlog::level::trace ) )
-                Logs::trace( "Logs response: {}", resp.toStyledString() );
+                Logs::trace( "Logs response: {}", resp.toString() );
             const auto answer = answer_( resp, sent->size(), "batch of logs", logsBackoff_ );
             if ( answer == Answer::Failed )
                 Logs::WebLogger::instance().returnBatch( std::move( *sent ) );
@@ -365,8 +360,9 @@ bool WebLogService::sendBatchMetric_( std::vector<Logs::Metric>&& batch, const s
     auto sent = std::make_shared<std::vector<Logs::Metric>>( std::move( batch ) );
     auto taken = std::make_shared<bool>( false );
 
-    MR::WebRequest req( sSettings().urlMetric );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( sSettings().urlMetric );
+    req.setOfWebLog( true );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + accessToken } } );
     req.setBody( json );
 
@@ -377,12 +373,12 @@ bool WebLogService::sendBatchMetric_( std::vector<Logs::Metric>&& batch, const s
     ++inFlight_;
     sSendBatch(
         std::move( req ),
-        [this, sent, taken]( const Json::Value& resp )
+        [this, sent, taken]( const WebServices::Response& resp )
         {
             if ( inFlight_ > 0 )
                 --inFlight_;
             if ( Logs::isLevelEnabled( spdlog::level::debug ) )
-                Logs::debug( "Metrics response: {}", resp.toStyledString() );
+                Logs::debug( "Metrics response: {}", resp.toString() );
             const auto answer = answer_( resp, sent->size(), "batch of metrics", metricsBackoff_ );
             if ( answer == Answer::Failed )
                 Logs::WebLogger::instance().returnBatchMetric( std::move( *sent ) );

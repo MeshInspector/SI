@@ -265,9 +265,8 @@ void CommentsService::pollComments_()
     }
     if ( page )
     {
-        // whoever shows comments redraws them: service has no screen. The viewer's loop, not a MainThread handed
-        // over: the service has none yet, and only the application runs it (architecture.md, the table of violations)
-        Threading::MainThread::viewer().post(
+        // whoever shows comments redraws them: service has no screen.
+        Threading::MainThread::post(
             [this]()
             {
                 // comments are here: why earlier request failed is of no interest any more

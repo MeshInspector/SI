@@ -367,8 +367,12 @@ struct Source
     std::filesystem::path path;
     bool detectUnusedFields = true;
 
-    Source( std::filesystem::path path, bool detectUnusedFields = true )
-      : path( std::move( path ) ), detectUnusedFields( detectUnusedFields )
+    // If true, this file may bring fields the files before it lack. Otherwise it only overrides what they have,
+    // and a field the code reads and they lack makes the loading throw.
+    bool mayAddFields = false;
+
+    Source( std::filesystem::path path, bool detectUnusedFields = true, bool mayAddFields = false )
+      : path( std::move( path ) ), detectUnusedFields( detectUnusedFields ), mayAddFields( mayAddFields )
     {}
 };
 
@@ -394,7 +398,8 @@ struct JsonLoadResults
 // The prefix is a dot-separated list of names, without a trailing dot.
 // To guarantee that all fields are loaded, this function must be called
 //     at least once with empty prefix and a non-empty list of paths.
-// Note that the specified files must always contain all fields with the specified prefix.
+// Note that the specified files must always contain all fields with the specified prefix, and that a field is added
+//     only by the first of them and by those with `Source::mayAddFields`.
 // Throws on failure, and doesn't change any fields in that case.
 SETTINGS_API void loadFromJson(
     const std::vector<Source>& filePaths, std::string prefix = "", const JsonLoadResults& results = {} );

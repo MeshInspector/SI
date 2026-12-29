@@ -3,6 +3,7 @@
 #include "Application.h"
 #include "ConfigServiceManager.h"
 #include "LibrariesManager.h"
+#include "MainThread.h"
 #include "TaskDownload.h"
 #include "WebServices/ConfigurationService.h"
 #include "WebServices/WebAuthorization.h"
@@ -109,12 +110,6 @@ void ConfigServiceSync::setOnRequiredFailed( std::function<void( const std::stri
     onRequiredFailed_ = std::move( onFailed );
 }
 
-void ConfigServiceSync::setMainThread( const Threading::MainThread& mainThread )
-{
-    std::scoped_lock lock( mutex_ );
-    mainThread_ = mainThread;
-}
-
 void ConfigServiceSync::start()
 {
     {
@@ -180,7 +175,7 @@ void ConfigServiceSync::onEvent_( const Event& event )
         if ( launch )
             launch_();
         // the folders are a part of the initialization, and may well be its last piece
-        currentMainThread_().post( [this]() { initializeIfReady_(); } );
+        Threading::MainThread::post( [this]() { initializeIfReady_(); } );
     }
 }
 
@@ -202,7 +197,7 @@ void ConfigServiceSync::launch_()
     if ( !serviceOn )
     {
         // nothing to fetch: the folders may already be all the start waits for
-        currentMainThread_().post( [this]() { initializeIfReady_(); } );
+        Threading::MainThread::post( [this]() { initializeIfReady_(); } );
         return;
     }
 
@@ -256,7 +251,7 @@ void ConfigServiceSync::queueFiles_(
                      Application::name(), files[i].name, ( *answers )[i], path, Application::folderConfiguration() ) )
             {
                 const bool taken = *outcome == WebServices::ConfigService::DownloadOutcome::TakenFromCache;
-                currentMainThread_().post(
+                Threading::MainThread::post(
                     [this, file = files[i], folder, path = taken ? path : std::filesystem::path()]()
                     { applyAndSettle_( file, folder, path ); } );
                 continue;
@@ -299,7 +294,7 @@ std::shared_ptr<TaskManager::ITask> ConfigServiceSync::fileTask_(
         const auto downloaded = std::dynamic_pointer_cast<TaskDownload::DownloadResult>( result );
         if ( !downloaded )
             Logs::error( "Configuration '{}' download brought no result", file.name );
-        currentMainThread_().post(
+        Threading::MainThread::post(
             [this, file, folder, path = downloaded ? downloaded->filePath : std::filesystem::path()]()
             { applyAndSettle_( file, folder, path ); } );
     };
@@ -323,7 +318,7 @@ std::shared_ptr<TaskManager::ITask> ConfigServiceSync::fileTask_(
             return;
         }
         Logs::warn( "{}", message );
-        currentMainThread_().post( [this, file]() { settle_( file ); } );
+        Threading::MainThread::post( [this, file]() { settle_( file ); } );
     };
     return task;
 }
@@ -366,10 +361,4 @@ void ConfigServiceSync::initializeIfReady_()
     }
     // already on the main thread: every caller is posted there
     Application::markInitialized();
-}
-
-Threading::MainThread ConfigServiceSync::currentMainThread_()
-{
-    std::scoped_lock lock( mutex_ );
-    return mainThread_;
 }

@@ -1,5 +1,6 @@
 #include "DataModelUtils/ml/FinalPosAiModels.h"
 #include "DataModelUtils/ml/FinalPosPredictionUtils.h"
+#include "DataModelUtils/WebServices/Response.h"
 
 #include "MRMesh/MRSerializer.h"
 
@@ -19,13 +20,9 @@ Json::Value sJson( const std::string& text )
     return parsed ? *parsed : Json::Value{};
 }
 
-// Response as MR::WebRequest gives it
-Json::Value sResponse( const int code, const std::string& text )
+WebServices::Response sResponse( const int code, const std::string& text )
 {
-    Json::Value response( Json::objectValue );
-    response["code"] = code;
-    response["text"] = text;
-    return response;
+    return { .code = code, .text = text };
 }
 
 constexpr const char* JOB_OUTPUT = R"({

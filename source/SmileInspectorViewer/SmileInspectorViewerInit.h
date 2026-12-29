@@ -8,13 +8,13 @@
 #include "SmileInspectorCommonPlugins/ShortcutsUtils.h"
 
 #include "SmileInspectorBasicUtils/PlatformUI.h"
+#include "SmileInspectorBasicUtils/ViewerSetupBase.h"
 
 #include "DataModelUtils/CaseManagementOpenRequest.h"
 
 #include "MRViewer/ImGuiMenu.h"
 #include "MRViewer/MRRibbonFontManager.h"
 #include "MRViewer/MRRibbonMenu.h"
-#include "MRViewer/MRSetupViewer.h"
 #include "MRViewer/MRViewerSettingsManager.h"
 
 class BottomPanelController;
@@ -59,7 +59,7 @@ protected:
     std::shared_ptr<Shortcuts::ShortcutManager> shortcutManager_; // overloaded original MR data
 };
 
-class ViewerSetup : virtual public MR::ViewerSetup
+class ViewerSetup : public AppUtils::ViewerSetupBase
 {
 public:
     ViewerSetup(

@@ -1,7 +1,7 @@
 {
   "scenario": "fast-forward",
-  "scan_upper": "../scans/Jaw_Upper.ply",
-  "scan_lower": "../scans/Jaw_Lower.ply",
+  "scan_upper": "../scans/P7235_upper.ctm",
+  "scan_lower": "../scans/P7235_lower.ctm",
   "output_directory": "output/fast_forward_segmentation",
   "output_status": "output/fast_forward_segmentation/report.json",
   "caseName": "console run example, segmentation",

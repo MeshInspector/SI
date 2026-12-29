@@ -1,7 +1,7 @@
 {
   "scenario": "fast-forward",
-  "scan_upper": "../scans/Jaw_Upper.ply",
-  "scan_lower": "../scans/Jaw_Lower.ply",
+  "scan_upper": "../scans/P7235_upper.ctm",
+  "scan_lower": "../scans/P7235_lower.ctm",
   "output_directory": "output/neg_stop_after_export",
   "output_status": "output/neg_stop_after_export/report.json",
   "stop_after": "Export",

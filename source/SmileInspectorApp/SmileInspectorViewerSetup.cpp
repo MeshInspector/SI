@@ -46,7 +46,6 @@
 #include "DataModelUtils/ExternalStorage.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/L10nDictionary.h"
-#include "DataModelUtils/WebServices/ConfigurationService.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkMac.h"
 #include "DataModelUtils/WebServices/ProcessDeepLinkWin.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
@@ -67,6 +66,7 @@
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRItemEnabledPerViewport.h"
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRRibbonConstants.h"
 #include "MRViewer/MRSaveOnClose.h"
@@ -1131,7 +1131,7 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     Logs::info( "Application name: {}, version: {}", appName, appVersion_ );
     Logs::info( "Based on code: {}", codeBase_ );
 
-    AppConfig::load( true );
+    AppConfig::load( true, true );
 
 #ifdef NDEBUG // only in release
     const auto logLevel = MLHelpers::getConfig<spdlog::level::level_enum, "technical.LogLevel">();
@@ -1225,7 +1225,6 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     claimExportCache();
 
     Application::startServices(
-        Threading::MainThread::viewer(),
         { .beforeSync =
               [drawsStart = drawsStart_]()
           {
@@ -1318,10 +1317,8 @@ void ViewerSettingsManager::loadSettings( MR::Viewer& viewer )
 {
     MR::ViewerSettingsManager::loadSettings( viewer );
 
-    // With the Config Service off nothing brands ours: it is set here, before the window appears and the splash goes,
-    // not in a command after them. With the service on, ConfigServiceSync applies it with the account's over it
-    if ( !WebServices::isWebConfigurationServiceEnabled() )
-        setupTheme_();
+    // Ours stands from start, before window appears: account's is laid over it once it comes, and may never come
+    setupTheme_();
 
     AppStatePlugin::setupLocaleAndRecalcItemSizes();
 

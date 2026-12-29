@@ -1,4 +1,5 @@
-#include "DataModelUtils/MainThread.h"
+#include "TestMainLoop.h"
+
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowStepAttachments.h"
 
@@ -78,14 +79,13 @@ void sPutAttachment( const std::shared_ptr<DataModel::JawPair>& jawPair, const i
         DataModel::makeAttachment( { .mesh = std::make_shared<MR::Mesh>(), .shapeName = "Button" } ) );
 }
 
-// what step hands to onDone of its run, which in place is called before runHeadless returns
+// what step hands to onDone of its run, called on main thread later
 std::optional<MR::Expected<void>> sRun(
     Workflow::Attachments::Step& step, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     std::optional<MR::Expected<void>> result;
-    step.runHeadless(
-        jawPair, { .mainThread = Threading::MainThread::inPlace() },
-        [&result]( MR::Expected<void> done ) { result = std::move( done ); } );
+    step.runHeadless( jawPair, {}, [&result]( MR::Expected<void> done ) { result = std::move( done ); } );
+    drainTestMainLoop();
     return result;
 }
 

@@ -11,16 +11,22 @@ Disabled by default:
 - RUN_CONSOLE_RUN_ONLINE=1 also turns on the runs: they need the session the application saved (sign in once in the
   window) and create cases in the CMS of that account - run them on dev.
 """
+import http.server
 import json
 import os
+import re
+import shutil
+import signal
 import subprocess
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
 
 import pytest
 import pytest_check as check
+from PIL import Image
 
 pytestmark = pytest.mark.skipif(
     not os.getenv("RUN_CONSOLE_RUN_TESTS"),
@@ -33,7 +39,7 @@ online = pytest.mark.skipif(
 
 TASKS_DIR = Path(__file__).parent / "console_tasks"
 # keys whose relative path a task takes from its own folder
-PATH_KEYS = ("scan_upper", "scan_lower", "case", "cases_root")
+PATH_KEYS = ("scan_upper", "scan_lower", "upper_scan", "lower_scan", "case", "cases_root")
 
 # exit codes of --run
 SUCCESS = 0
@@ -181,7 +187,10 @@ def cms_screenshots_task(**overrides) -> dict:
     (cms_screenshots_task(case_ids=["1"], no_sign_in=True), "signs in nowhere"),
     (cms_screenshots_task(case_ids=["1", ""]), "empty case id"),
     (dict(cms_screenshots_task(lock_case=True), cases_root="screenshots_case"), "lock_case is for a case of the CMS"),
-], ids=["no-output", "id-and-ids", "no-sign-in", "empty-id", "lock-without-case"])
+    (dict(cms_screenshots_task(upload_result=True), cases_root="screenshots_case"), "give case_id or case_ids"),
+    (cms_screenshots_task(case_ids=["1"], upload_result=True, lock_case=False), "lock_case cannot be false"),
+], ids=["no-output", "id-and-ids", "no-sign-in", "empty-id", "lock-without-case", "upload-of-file",
+        "upload-without-lock"])
 def test_screenshots_of_cms_cases_refused(si_exe_path, tmp_path, task, error):
     task = {key: value for key, value in task.items() if value is not None}
     if "cases_root" in task:
@@ -192,23 +201,389 @@ def test_screenshots_of_cms_cases_refused(si_exe_path, tmp_path, task, error):
     check.is_in(error, report.get("error", ""))
 
 
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("case_name, named", [(None, "console_run"), ("P1", "P1"), ("P/1", "P_1")],
+                         ids=["default", "given", "not-for-file"])
+def test_screenshots_of_scans_named_by_run(si_exe_path, tmp_path, case_name, named):
+    # a case of local scans has no id: its shots go by the name of the run, made fit for a file
+    scans_dir = Path(__file__).parent / "scans"
+    task = cms_screenshots_task(no_sign_in=True, scan_upper=str(scans_dir / "P7235_upper.ctm"),
+                                scan_lower=str(scans_dir / "P7235_lower.ctm"))
+    if case_name:
+        task["caseName"] = case_name
+    process, report = run_task(si_exe_path, tmp_path, task)
+    assert process.returncode == SUCCESS, output_text(process)
+    shots = [path.name for path in (tmp_path / "output").rglob("*.*")]
+    assert shots, f"no shots: {report}"
+    for shot in shots:
+        check.is_in(f"_{named}_", shot)
+
+
+@pytest.mark.timeout(180)
+def test_screenshots_without_any_shot_fail(si_exe_path, tmp_path):
+    # the only case does not open: nothing is shot, and the report says why
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(
+        no_sign_in=True, scan_upper=str(tmp_path / "missing.stl")))
+    assert process.returncode == FAILURE, output_text(process)
+    assert report is not None
+    check.equal(report.get("status"), "error")
+    check.is_in("case creation failed", report.get("error", ""))
+    check.is_in("case creation failed", report.get("warning", ""))
+
+
+@pytest.mark.timeout(300)
+def test_screenshots_fail_with_any_of_cases(si_exe_path, tmp_path):
+    # a case that does not open fails the run as in every other scenario; the others are shot all the same
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    shutil.copy(next((TASKS_DIR / "screenshots_case").glob("*.zip")), cases / "good.zip")
+    (cases / "bad.zip").write_bytes(b"not a case")
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(no_sign_in=True, cases_root=str(cases)))
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("1 of 2 cases failed: bad:", report.get("error", ""))
+    check.equal(report.get("cases"), {"ok": 1, "skipped": 0, "failed": 1})
+    check.greater(len(list((tmp_path / "output").glob("*.png"))), 0, "the good case was not shot")
+
+
+def colors_of(image, box) -> list:
+    return [color for _, color in image.crop(box).getcolors(maxcolors=1 << 24)]
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("size", [None, (500, 900)], ids=["default", "tall"])
+def test_screenshots_look(si_exe_path, tmp_path, size):
+    # the size is of the config, not of the window, and the jaw fits it; the ground is of our theme, whatever theme the
+    # user has saved; no view cube in the lower right corner, where nothing of the jaw reaches from above and below
+    task = cms_screenshots_task(no_sign_in=True, cases_root=str(TASKS_DIR / "screenshots_case"))
+    if size:
+        settings = {"PreviewScreenshots": {"Size": list(size)}}
+        task["config"] = {"technical": {"Plugins": {"Save": settings}}}
+    process, report = run_task(si_exe_path, tmp_path, task)
+    assert process.returncode == SUCCESS, output_text(process)
+    shots = [path for name in ("Top", "Bottom") for path in (tmp_path / "output").glob(f"{name}_*.png")]
+    assert shots, f"no shots from above or below: {report}"
+    ground = [(238, 240, 245)]
+    for shot in shots:
+        with Image.open(shot) as file:
+            image = file.convert("RGB")
+        width, height = image.size
+        check.equal(image.size, size or (1920, 1080), shot.name)
+        check.equal(colors_of(image, (3, 3, 4, height - 3)), ground, f"left edge of {shot.name}")
+        check.equal(colors_of(image, (width - 4, 3, width - 3, height - 3)), ground, f"right edge of {shot.name}")
+        check.equal(colors_of(image, (width - 60, height - 145, width - 10, height - 60)), ground,
+                    f"corner of {shot.name}")
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("size", [[40000, 200], [8192, 8192]], ids=["side", "area"])
+def test_screenshots_of_too_large_size_fail(si_exe_path, tmp_path, size):
+    # more than the GPU takes gave empty pictures and a successful run
+    settings = {"PreviewScreenshots": {"Size": size}}
+    process, report = run_task(si_exe_path, tmp_path, cms_screenshots_task(
+        no_sign_in=True, cases_root=str(TASKS_DIR / "screenshots_case"),
+        config={"technical": {"Plugins": {"Save": settings}}}))
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no screenshot written", report.get("error", ""))
+    check.equal(list((tmp_path / "output").glob("*.png")), [])
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.parametrize("scenario", ["save", "alveolar-stats"])
+def test_folder_without_cases_fails(run_exe, tmp_path, scenario):
+    empty = tmp_path / "no-cases"
+    empty.mkdir()
+    task = {"scenario": scenario, "no_sign_in": True, "cases_root": str(empty), "output_status": "output/report.json"}
+    if scenario == "save":
+        task["export_folder"] = "output/ml"
+    process, report = run_task(run_exe, tmp_path, task)
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no case to work on", report.get("error", ""))
+
+
+@pytest.mark.timeout(300)
+def test_new_case_keeps_name_with_dot_and_has_no_teeth(run_exe, tmp_path):
+    # what follows the last dot is part of the name, not an extension; scans have no teeth to collide
+    scans_dir = Path(__file__).parent / "scans"
+    made = tmp_path / "made"
+    made.mkdir()
+    process, report = run_task(run_exe, made, {
+        "scenario": "new", "no_sign_in": True, "scan_upper": str(scans_dir / "P7235_upper.ctm"),
+        "scan_lower": str(scans_dir / "P7235_lower.ctm"), "out_dir": "output", "caseName": "case 1.1",
+        "patient_first": "a", "patient_last": "b", "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("caseName"), "case 1.1")
+    case = made / "output" / "case 1.1.zip"
+    assert case.is_file(), f"saved: {[p.name for p in (made / 'output').iterdir()]}"
+
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "collisions", "no_sign_in": True, "case": str(case), "export_folder": "export",
+        "output_status": "report.json"})
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("no teeth", report.get("error", ""))
+
+
+class EmptyFileHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("file_name, error", [
+    ("upper", "cannot determine format of the upper scan URL"),
+    ("upper.stl", "downloaded upper scan is empty"),
+], ids=["no-format", "empty"])
+def test_failed_scan_url_is_named_without_query(run_exe, tmp_path, file_name, error):
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), EmptyFileHandler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        address = f"http://127.0.0.1:{server.server_port}/{file_name}"
+        process, report = run_task(run_exe, tmp_path, {
+            "scenario": "new", "no_sign_in": True, "scan_upper": f"{address}?key=only-for-caller",
+            "out_dir": str(tmp_path / "output"), "case_name": "x", "patient_first": "a", "patient_last": "b",
+            "output_status": "report.json"})
+        server.shutdown()
+    assert process.returncode == FAILURE, output_text(process)
+    assert report is not None
+    check.is_in(error, report.get("error", ""))
+    check.is_in(address, report.get("error", ""))
+    check.is_not_in("only-for-caller", json.dumps(report))
+
+
+OLD_REPORT = {"status": "ok", "task": "of an earlier run"}
+
+
+def stats_task(**overrides) -> dict:
+    """A run of a few seconds that needs no account and writes a file of its own."""
+    case = Path(__file__).parent / "cases" / "4_Matched.zip"
+    task = {"scenario": "alveolar-stats", "no_sign_in": True, "case": str(case), "out_file": "stats.json",
+            "output_status": "report.json"}
+    task.update(overrides)
+    return task
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("key, flag, logs_steps", [
+    (None, None, False), ("info", None, True), (None, "info", True), ("info", "error", False), ("error", "info", True),
+])
+def test_log_level_flag_wins_over_task(si_cli_exe_path, tmp_path, key, flag, logs_steps):
+    task = stats_task(**({"log_level": key} if key else {}))
+    process, report = run_task(si_cli_exe_path, tmp_path, task, ["--log-level", flag] if flag else [])
+    assert process.returncode == SUCCESS, output_text(process)
+    # MeshLib logs a few lines before the level is set
+    check.equal("Console run: scenario" in output_text(process), logs_steps)
+    check.is_not_in("unknown_fields", report)
+
+
+@pytest.mark.timeout(180)
+def test_no_sign_in_flag_wins_over_task(run_exe, tmp_path):
+    # a case of the CMS is refused before anything signs in
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "reset", "no_sign_in": False, "case_id": "1", "output_directory": "output",
+        "output_status": "report.json"}, ["--no-sign-in"])
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    check.is_in("signs in nowhere", report["error"])
+
+
+@pytest.mark.timeout(180)
+def test_folder_of_configs_is_not_taken(si_cli_exe_path, tmp_path):
+    # configs are those beside the executable, wherever it is started from
+    process, report = run_task(si_cli_exe_path, tmp_path, stats_task(config_dir="missing"))
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("unknown_fields"), {"task": ["config_dir"]})
+    process = run_args(si_cli_exe_path, ["--task", tmp_path / "task.json", "--config-dir", tmp_path])
+    check.equal(process.returncode, WRONG_ARGUMENTS)
+    check.is_in("Unknown argument: --config-dir", output_text(process))
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("output_status", ["in_the_way/report.json", "folder", "task.json"],
+                         ids=["file-for-folder", "folder-for-file", "task-itself"])
+def test_report_that_cannot_be_written_is_refused(run_exe, tmp_path, output_status):
+    (tmp_path / "in_the_way").write_text("a file", encoding="utf-8")
+    (tmp_path / "folder").mkdir()
+    task = stats_task(output_status=output_status)
+    process, _ = run_task(run_exe, tmp_path, task)
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    check.is_false((tmp_path / "stats.json").exists(), "the scenario was run")
+    check.is_true((tmp_path / "folder").is_dir())
+    check.equal(json.loads((tmp_path / "task.json").read_text(encoding="utf-8")), task)
+
+
+@pytest.mark.timeout(180)
+def test_read_only_report_of_earlier_run_does_not_stay(run_exe, tmp_path):
+    # removed or refused, as the system lets; never a success beside the old report
+    old = tmp_path / "report.json"
+    old.write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    old.chmod(0o444)
+    process, report = run_task(run_exe, tmp_path, stats_task())
+    assert process.returncode in (SUCCESS, WRONG_ARGUMENTS), output_text(process)
+    if process.returncode == SUCCESS:
+        check.equal((report or {}).get("task"), "alveolar-stats")
+
+
+@pytest.mark.timeout(180)
+def test_report_that_cannot_be_removed_is_written_over(run_exe, tmp_path):
+    # held open, a file is not removed on Windows, as one mounted into a container; it can still be written
+    old = tmp_path / "report.json"
+    old.write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    with old.open(encoding="utf-8"):
+        process, report = run_task(run_exe, tmp_path, stats_task())
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal((report or {}).get("task"), "alveolar-stats")
+
+
+@pytest.mark.timeout(180)
+def test_crashed_run_leaves_no_report_of_earlier_one(run_exe, tmp_path):
+    # a value of a wrong type ends the process while the configuration is loaded
+    (tmp_path / "report.json").write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    process, report = run_task(run_exe, tmp_path, stats_task(
+        config={"technical.Workflow.FastForward.Enabled.Orthodontical": 5}))
+    assert process.returncode != SUCCESS, output_text(process)
+    assert report != OLD_REPORT
+
+
+@pytest.mark.timeout(180)
+def test_output_directory_that_cannot_be_made_is_refused(run_exe, tmp_path):
+    (tmp_path / "in_the_way").write_text("a file", encoding="utf-8")
+    case = Path(__file__).parent / "cases" / "4_Matched.zip"
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "reset", "no_sign_in": True, "case": str(case), "output_directory": "in_the_way/out",
+        "output_status": "report.json"})
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    assert report is not None, "a refused task still writes its report"
+    check.is_in("cannot create output directory", report.get("error", ""))
+    check.is_in("in_the_way/out", report.get("error", ""))
+
+
+@pytest.mark.timeout(300)
+def test_report_lists_only_files_of_its_run(run_exe, tmp_path):
+    # the output is not cleaned: what an earlier run left stays there and is not named, what is written over is
+    output = tmp_path / "output"
+    output.mkdir()
+    hour_ago = time.time() - 3600
+    for name in ("earlier.zip", "source.zip"):
+        (output / name).write_bytes(b"of an earlier run")
+        os.utime(output / name, (hour_ago, hour_ago))
+    source = tmp_path / "source.zip"
+    shutil.copy(Path(__file__).parent / "cases" / "4_Matched.zip", source)
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "case": str(source), "output_directory": "output",
+        "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.is_in("source.zip", report.get("files", []))
+    check.is_not_in("earlier.zip", report.get("files", []))
+    check.equal((output / "earlier.zip").read_bytes(), b"of an earlier run")
+
+
+def start_console(exe, folder: Path, task: dict) -> subprocess.Popen:
+    """A run Ctrl+Break may be sent to; no keyboard, so it asks nothing."""
+    task_file = folder / "task.json"
+    task_file.write_text(json.dumps(task), encoding="utf-8")
+    return subprocess.Popen(
+        [str(exe), "--task", str(task_file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the console event of Windows")
+@pytest.mark.timeout(120)
+def test_second_ctrl_break_ends_console_at_once(si_cli_exe_path, tmp_path):
+    # the download never ends: the first event waits for the case, the second must not wait for the busy worker
+    asked, release = threading.Event(), threading.Event()
+
+    class SilentHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.set()
+            release.wait(100)
+
+        def log_message(self, *args):
+            pass
+
+    (tmp_path / "report.json").write_text(json.dumps(OLD_REPORT), encoding="utf-8")
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), SilentHandler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        process = start_console(si_cli_exe_path, tmp_path, {
+            "scenario": "new", "no_sign_in": True, "output_directory": "output", "output_status": "report.json",
+            "scan_upper": f"http://127.0.0.1:{server.server_port}/upper.stl", **NEW_CASE_NAMES})
+        try:
+            assert asked.wait(60), "the scan was not asked for"
+            # held down: it repeats itself, and that is not the second one
+            for _ in range(8):
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+                time.sleep(0.25)
+            time.sleep(1.5)
+            check.is_none(process.poll(), "the case in work is not waited for")
+            process.send_signal(signal.CTRL_BREAK_EVENT)
+            check.not_equal(process.wait(10), SUCCESS)
+        finally:
+            process.kill()
+            release.set()
+            server.shutdown()
+    check.is_false((tmp_path / "report.json").exists(), "the report of an earlier run is left")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the console event of Windows")
+@pytest.mark.timeout(300)
+def test_ctrl_break_stops_batch_after_case(si_cli_exe_path, tmp_path):
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    names = [f"case{number:02}" for number in range(20)]
+    for name in names:
+        shutil.copy(Path(__file__).parent / "cases" / "4_Matched.zip", cases / f"{name}.zip")
+    report_file = tmp_path / "report.json"
+    process = start_console(si_cli_exe_path, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "cases_root": str(cases), "output_directory": "output",
+        "output_status": "report.json"})
+    try:
+        # written after each case
+        deadline = time.time() + 100
+        while not report_file.exists() and time.time() < deadline:
+            time.sleep(0.02)
+        assert report_file.exists(), "no case was done"
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+        assert process.wait(60) == FAILURE
+    finally:
+        process.kill()
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    results = report.get("case_results", [])
+    check.is_in(f"stopped on request: {len(results)} of {len(names)} cases done", report.get("error", ""))
+    check.less(len(results), len(names))
+    # every case begun is whole, none is begun after
+    check.equal([(result["case"], result["status"]) for result in results],
+                [(name, "ok") for name in names[:len(results)]])
+    check.equal(sorted(path.stem for path in (tmp_path / "output").glob("*.zip")), names[:len(results)])
+
+
+NEW_CASE_NAMES = {"caseName": "x", "patientFirstName": "a", "patientLastName": "b"}
+
+
 @pytest.mark.timeout(180)
 @pytest.mark.parametrize("name, overrides, dropped, error", [
-    ("console_save_ml.json", {"scenario": "new"}, (), "new takes no case"),
+    ("console_save_ml.json", {"scenario": "new", "output_directory": "output", **NEW_CASE_NAMES}, (),
+     "new takes NEW cases"),
+    ("console_save_ml.json", {"scenario": "new", "output_directory": "output", **NEW_CASE_NAMES}, ("case",),
+     "new requires a case: give case_id, case_ids or scan_upper / scan_lower"),
+    ("console_save_ml.json", {"scenario": "new", "scan_upper": "upper.stl", **NEW_CASE_NAMES}, ("case",),
+     "result goes nowhere"),
+    ("console_save_ml.json", {"scenario": "new", "scan_upper": "upper.stl", "create_cms_case": True, **NEW_CASE_NAMES},
+     ("case",), "result cannot go to the CMS"),
+    ("fast_forward_segmentation.json", {"upper_scan": "other.stl"}, (), "differ: give one of them"),
     ("console_save_ml.json", {"scenario": "reset", "case_id": "1", "no_sign_in": False}, ("case",),
-     "reset works on case files"),
-    ("console_save_ml.json", {"scenario": "collisions", "cases_root": "screenshots_case"}, (),
-     "collisions works on one case"),
-    ("fast_forward_segmentation.json", {"case_ids": ["1", "2"]}, ("scan_upper", "scan_lower"),
-     "fast-forward works on one case"),
-    ("fast_forward_segmentation.json", {"case_id": "1", "lock_case": False}, ("scan_upper", "scan_lower"),
-     "its case is always locked"),
+     "result goes nowhere"),
+    ("console_save_ml.json", {"scenario": "reset", "upload_result": True, "no_sign_in": False}, (),
+     "needs a case there"),
+    ("fast_forward_segmentation.json", {"case_id": "1", "lock_case": False, "upload_result": True},
+     ("scan_upper", "scan_lower"), "its case is always locked"),
     ("fast_forward_segmentation.json", {"case": "../cases/4_Matched.zip"}, (),
      "scans are only for case made of them"),
-], ids=["no-case-scenario", "file-scenario-by-id", "one-case-scenario-root", "workflow-two-ids", "workflow-unlocked",
-        "workflow-file-and-scans"])
-def test_run_case_keys_refused(run_exe, tmp_path, name, overrides, dropped, error):
-    # keys of the case are the same for every run; a run refuses what the scenario does not take, before signing in
+    ("console_save_ml.json", {"scenario": "export-cases"}, (), "requires --out-dir"),
+], ids=["new-of-file", "new-of-nothing", "new-to-nowhere", "new-to-cms-without-sign-in", "two-pairs-of-scans",
+        "cms-case-to-nowhere", "file-to-cms-without-record", "to-cms-unlocked", "file-and-scans", "export-to-nowhere"])
+def test_run_keys_refused(run_exe, tmp_path, name, overrides, dropped, error):
+    # a run takes any case in any scenario: only keys that contradict each other are refused, before signing in
     task = example_task(name, **overrides)
     for key in dropped:
         task.pop(key, None)
@@ -216,6 +591,81 @@ def test_run_case_keys_refused(run_exe, tmp_path, name, overrides, dropped, erro
     assert process.returncode == WRONG_ARGUMENTS, output_text(process)
     assert report is not None, "a refused task still writes its report"
     check.is_in(error, report.get("error", ""))
+
+
+@pytest.mark.timeout(300)
+def test_reset_of_folder_of_cases(run_exe, tmp_path):
+    # any scenario goes over several cases: each saved into the output folder, the one that does not open told in the
+    # report, the sources left as they were
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    source = Path(__file__).parent / "cases" / "4_Matched.zip"
+    for name in ("a.zip", "c.zip"):
+        shutil.copy(source, cases / name)
+    (cases / "b.zip").write_bytes(b"not a case")
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "reset", "no_sign_in": True, "cases_root": str(cases), "output_directory": "output",
+        "output_status": "report.json"})
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("1 of 3 cases failed: b:", report.get("error", ""))
+    check.equal(report.get("cases"), {"ok": 2, "skipped": 0, "failed": 1})
+    check.equal([(r["case"], r["status"]) for r in report.get("case_results", [])],
+                [("a", "ok"), ("b", "error"), ("c", "ok")])
+    for name in ("a.zip", "c.zip"):
+        check.is_true((tmp_path / "output" / name).is_file(), f"{name} is not saved")
+        check.equal((cases / name).read_bytes(), source.read_bytes(), f"{name} is changed")
+
+
+@pytest.mark.timeout(300)
+def test_export_cases_from_file(run_exe, tmp_path):
+    # the case goes into the folder with its preview, the source is left as it was
+    source = tmp_path / "source.zip"
+    shutil.copy(Path(__file__).parent / "cases" / "4_Matched.zip", source)
+    before = source.read_bytes()
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "case": str(source), "output_directory": "output",
+        "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("task"), "export-cases")
+    assert_case_saved(tmp_path, report)
+    check.is_true((tmp_path / "output" / "source.zip").is_file(), f"files: {report.get('files')}")
+    check.equal(source.read_bytes(), before)
+
+
+@pytest.mark.timeout(300)
+def test_cases_of_one_name_are_not_mixed(run_exe, tmp_path):
+    # two files of one name go to one folder: the second is an error, the first is not replaced by it
+    source = Path(__file__).parent / "cases" / "4_Matched.zip"
+    for folder in ("one", "two"):
+        (tmp_path / folder).mkdir()
+        shutil.copy(source, tmp_path / folder / "same.zip")
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "export-cases", "no_sign_in": True, "case": str(tmp_path / "one" / "same.zip"),
+        "cases_root": str(tmp_path / "two"), "output_directory": "output", "output_status": "report.json"})
+    assert process.returncode == FAILURE, output_text(process)
+    check.equal([r["status"] for r in report.get("case_results", [])], ["ok", "error"])
+    check.is_in("output directory already has same.zip", report.get("error", ""))
+
+
+@pytest.mark.timeout(300)
+def test_fast_forward_in_place_keeps_comment(run_exe, tmp_path):
+    # no output key: the case file is saved in place, its comment not replaced by the name of its folder
+    source = Path(__file__).parent / "cases" / "4_Matched.zip"
+    folder = tmp_path / "patient" / "case"
+    folder.mkdir(parents=True)
+    case_file = folder / "case.zip"
+    shutil.copy(source, case_file)
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "fast-forward", "no_sign_in": True, "case": str(case_file), "stop_after": "MatchTeeth",
+        "output_status": "report.json",
+        "config": {"technical.Workflow.FastForward.Enabled.Orthodontical": ["Segmentation", "MatchTeeth"]}})
+    assert process.returncode == SUCCESS, output_text(process)
+    check.not_equal(case_file.read_bytes(), source.read_bytes(), "the case is not saved")
+    comments = []
+    for path in (source, case_file):
+        with zipfile.ZipFile(path) as case_zip:
+            comments.append(re.findall(r'"comment"\s*:\s*"[^"]*"', case_zip.read("Root.json").decode("utf-8")))
+    check.equal(comments[1], comments[0])
 
 
 # --------------------------------------------------------------------------------------
@@ -407,11 +857,67 @@ def test_screenshots_of_folder_without_cases_fails(si_exe_path, tmp_path):
     check.is_in("no .zip case files", report.get("error", ""))
 
 
+# the account held the lock before the run, e.g. the cache service still sends files of the case: the run leaves it
+HELD_BEFORE = "is already locked by current user"
+
+
 def app_log_since(start: float) -> str:
     """Logs of the application written after `start`: a window application has no output to read them from."""
     logs = Path(tempfile.gettempdir()) / "MeshLib" / "Logs"
     files = sorted(p for p in logs.glob("MRLog_*.txt") if p.stat().st_mtime >= start)
     return "".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
+
+
+@online
+@pytest.mark.timeout(4 * RUN_TIMEOUT)
+def test_new_of_scans_and_of_cms_cases(run_exe, tmp_path):
+    # scans become a NEW case of the CMS; its case file is made into a folder, the case left NEW, then into the case
+    # itself, which goes IN_PROGRESS, is exported by its id and is no longer taken
+    def run(folder: str, **keys):
+        (tmp_path / folder).mkdir()
+        return run_task(run_exe, tmp_path / folder, {"scenario": "new", "output_status": "report.json", **keys})
+
+    scans_dir = Path(__file__).parent / "scans"
+    process, report = run(
+        "record", scan_upper=str(scans_dir / "P7235_upper.ctm"), scan_lower=str(scans_dir / "P7235_lower.ctm"),
+        create_cms_case=True, caseName="console new", patientFirstName="CONSOLE", patientLastName="NEW")
+    assert process.returncode == SUCCESS, output_text(process)
+    case_id = report.get("case_id")
+    assert case_id, f"no CMS case: {report}"
+
+    # the local cache service hands uploaded scans over to the CMS after it has answered: wait until they are there
+    for attempt in range(10):
+        process, report = run(f"wait-{attempt}", case_id=case_id, output_directory="output")
+        if "No jaw scans are found" not in report.get("error", ""):
+            break
+        time.sleep(3)
+
+    for folder in ("local", "local-again"):
+        process, report = run(folder, case_id=case_id, output_directory="output")
+        assert process.returncode == SUCCESS, output_text(process)
+        check.equal(report.get("files"), [f"case_si_{case_id}.zip"])
+        assert_case_saved(tmp_path / folder, report)
+
+    process, report = run("upload", case_ids=[case_id], upload_result=True)
+    assert process.returncode == SUCCESS, output_text(process)
+    check.equal(report.get("case_id"), case_id)
+    # output_url is not checked: with the local cache service the file may not be in the CMS yet; the export opens it
+
+    process, report = run("export", scenario="export-cases", case_id=case_id, output_directory="output")
+    assert process.returncode == SUCCESS, output_text(process)
+    check.is_in(f"case_si_{case_id}.zip", report.get("files", []))
+    assert_case_saved(tmp_path / "export", report)
+
+    process, report = run("taken", case_id=case_id, output_directory="output")
+    assert process.returncode == FAILURE, output_text(process)
+    check.is_in("status IN_PROGRESS, NEW is taken", report.get("error", ""))
+
+    process, report = run(
+        "both", scan_upper=str(scans_dir / "P7235_upper.ctm"), create_cms_case=True, upload_result=True,
+        output_directory="output", caseName="console new", patientFirstName="CONSOLE", patientLastName="NEW")
+    assert process.returncode == SUCCESS, output_text(process)
+    check.not_equal(report.get("case_id"), case_id)
+    assert_case_saved(tmp_path / "both", report)
 
 
 @online
@@ -442,7 +948,46 @@ def test_screenshots_of_cms_case(si_exe_path, tmp_path):
         log = app_log_since(start)
         if log:
             check.equal("CMS Lock Case" in log, lock, f"lock_case {lock}")
-            check.equal("CMS Unlock Case" in log, lock, f"lock_case {lock}")
+            check.equal("CMS Unlock Case" in log, lock and HELD_BEFORE not in log, f"lock_case {lock}")
+
+
+@online
+@pytest.mark.timeout(4 * RUN_TIMEOUT)
+def test_screenshots_go_to_cms_case(si_exe_path, tmp_path):
+    # upload_result puts the shots into the Preview folder of the case, named as the window names them, and leaves the
+    # status alone; output_directory is not needed, with it the same shots are in the folder too
+    first_dir = tmp_path / "case"
+    first_dir.mkdir()
+    process, report = run_task(
+        si_exe_path, first_dir,
+        example_task(
+            "fast_forward_segmentation.json", upload_result=True, case_status="IN_PROGRESS", charge_export=False))
+    assert process.returncode == SUCCESS, output_text(process)
+    case_id = report.get("case_id")
+    assert case_id, f"the first run names no CMS case: {report}"
+
+    for folder in (None, "output"):
+        shots_dir = tmp_path / f"upload-{folder}"
+        shots_dir.mkdir()
+        task = cms_screenshots_task(case_id=case_id, upload_result=True, output_directory=folder)
+        start = time.time()
+        process, report = run_task(
+            si_exe_path, shots_dir, {key: value for key, value in task.items() if value is not None})
+        assert process.returncode == SUCCESS, output_text(process)
+        check.equal(report.get("status"), "ok", report.get("error"))
+        check.is_not_in("warning", report)
+        check.is_not_in("unknown_fields", report)
+        log = app_log_since(start)
+        assert log, "no log of the run"
+        uploaded = set(re.findall(rf"Preview/(\w+_{case_id}_[^\"\\?\n]+\.png)", log))
+        check.greater(len(uploaded), 0, "no shot went to the Preview folder of the case")
+        # locked while it is shot; given back when it closes, unless the account held the lock before the run
+        check.is_in("CMS Lock Case", log)
+        check.equal("CMS Unlock Case" in log, HELD_BEFORE not in log)
+        check.is_not_in("CMS Case Set Status", log)
+        check.is_not_in(f"case_si_{case_id}.zip", log.split("PreviewScreenshots: capturing")[-1])
+        shots = {Path(f).name for f in report.get("files", [])}
+        check.equal(shots, uploaded if folder else set())
 
 
 @online

@@ -60,7 +60,7 @@ IWorkflowState::Work Step::hasWork( const std::shared_ptr<DataModel::JawPair>& j
 }
 
 void Step::runHeadless(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& run,
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& /*run*/,
     std::function<void( MR::Expected<void> )> onDone )
 {
     // held until scene is changed, so walk and fast forward see step busy till then; let go before onDone
@@ -68,7 +68,6 @@ void Step::runHeadless(
     const BuildParams params = loadBuildParams();
     const std::vector<JawType> jawTypes = RealGingiva::jawsNeedingZeroStage( jawPair );
     Threading::runInBackground(
-        run.mainThread,
         [jawPair, jawTypes, savedTrimlines = RealGingiva::collectSavedTrimlines( jawPair, jawTypes ), params,
          progressCb = Threading::stoppable( {} )]()
         {

@@ -1,12 +1,13 @@
 #pragma once
 
 #include "DataModelUtils/Console/ConsoleRun.h"
+#include "DataModelUtils/Console/ConsoleTask.h"
 
 namespace SmileInspectorConsole
 {
 
-// Checked request of scenario, on own loop: one that needs account signs in and takes its configuration first. Run
+// Checked request of scenario, on @p loop: one that needs account signs in and takes its configuration first. Run
 // writes report itself
-ConsoleTask::ExitCode runScenario( ConsoleTask::RunRequest request );
+ConsoleTask::ExitCode runScenario( ConsoleTask::RunRequest request, ConsoleTask::Loop& loop );
 
 } // namespace SmileInspectorConsole

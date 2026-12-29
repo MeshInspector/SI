@@ -105,7 +105,7 @@ TEST( SensitiveLogger, MasksSearchTextOfUrl )
     EXPECT_NE( text.find( "size=15" ), std::string::npos ) << text;
 }
 
-// What MR::WebRequest writes of a presigned url of S3
+// What sending of request writes of a presigned url of S3
 TEST( SensitiveLogger, MasksCredentialsOfPresignedUrl )
 {
     const auto text = Logs::Sensitive::maskUrlSecrets(
@@ -117,6 +117,25 @@ TEST( SensitiveLogger, MasksCredentialsOfPresignedUrl )
         text.find( "upper.ply?X-Amz-Security-Token=_MASKED_&X-Amz-Algorithm=AWS4-HMAC-SHA256" ), std::string::npos )
         << text;
     EXPECT_NE( text.find( "X-Amz-Expires=900" ), std::string::npos ) << text;
+}
+
+// Line sending of request writes, its url whole
+TEST( SensitiveLogger, KeepsUrlOfRequestReadable )
+{
+    const std::string line = "WebRequest  CMS Lock Case: https://api.dev.meshlib.io/v1/cases/3059170535/lock";
+    EXPECT_EQ( Logs::Sensitive::sanitize( line ), line );
+}
+
+TEST( Logs, MessageForFileOnlyIsNotInWebLog )
+{
+    auto& webLog = Logs::WebLogger::instance();
+    webLog.extractBatch( 1 );
+    Logs::warn( Logs::Target::FileOnly, "for {} only", "file" );
+    EXPECT_TRUE( webLog.extractBatch( 1 ).empty() );
+    Logs::warn( "for {}", "both" );
+    const auto batch = webLog.extractBatch( 1 );
+    ASSERT_EQ( batch.size(), 1 );
+    EXPECT_EQ( batch.front().message, "for both" );
 }
 
 // Formats each line as the color sink does: the formatter tells where the level stands in the message it is given

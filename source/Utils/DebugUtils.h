@@ -30,7 +30,7 @@ UTILS_API std::shared_ptr<MR::Object> makeDebugLine(
     const MR::Color& color = MR::Color::green() );
 
 // Main thread only. The scene is not thread safe and nothing here marshals onto the GUI thread, so a
-// call from a worker corrupts it - go through the runAndWait of the caller's Threading::MainThread yourself.
+// call from a worker corrupts it - go through Threading::MainThread::runAndWait (DataModelUtils) yourself.
 UTILS_API void addToScene( const std::shared_ptr<MR::Object>& obj, const std::string& name = {} );
 UTILS_API std::shared_ptr<MR::ObjectMesh> addToScene(
     const MR::Mesh& mesh, const std::string& name = {}, const MR::Vector3f& pos = {} );

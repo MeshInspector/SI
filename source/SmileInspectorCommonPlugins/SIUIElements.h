@@ -123,6 +123,11 @@ inline constexpr char cDialogInstructionStyle[] = "DialogInstruction";
 inline constexpr char cDialogTableStyle[] = "DialogTable";
 // The selected row of such a table and the one under the mouse
 inline constexpr char cDialogTableRowStyle[] = "DialogTableRow";
+// The checks button of a row of the placed attachments, its icon coloured by how many checks the attachment takes:
+// all of them, some switched off, none
+inline constexpr char cAttachmentChecksButtonStyle[] = "AttachmentChecksButton";
+inline constexpr char cAttachmentChecksButtonSomeOffStyle[] = "AttachmentChecksButtonSomeOff";
+inline constexpr char cAttachmentChecksButtonNoChecksStyle[] = "AttachmentChecksButtonNoChecks";
 // A table of stages, a row a stage and its number left of it: the staging table and the export table
 inline constexpr char cStageTableStyle[] = "StageTable";
 // The captions of the columns of such a table, bold
@@ -135,6 +140,9 @@ inline constexpr char cAiStarsIcon[] = "ai_stars.svg";
 // a setup approved; its pair is cRejectedIcon
 inline constexpr char cApprovedIcon[] = "setup_approve.svg";
 inline constexpr char cAttachIcon[] = "attach.svg";
+// the checks of an attachment; its pair, with a slash over it, is cAttachmentChecksOffIcon
+inline constexpr char cAttachmentChecksIcon[] = "attachment_checks.svg";
+inline constexpr char cAttachmentChecksOffIcon[] = "attachment_checks_off.svg";
 inline constexpr char cCameraIcon[] = "camera.svg";
 inline constexpr char cChevronDownIcon[] = "chevron_down.svg";
 inline constexpr char cChevronLeftIcon[] = "chevron_left.svg";

@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClInclude Include="TestMainLoop.h" />
     <ClInclude Include="XfTestAssertions.h" />
   </ItemGroup>
   <ItemGroup>
@@ -13,10 +14,14 @@
     <ClCompile Include="AutoIPRTest.cpp" />
     <ClCompile Include="ExtendPlanByStageTest.cpp" />
     <ClCompile Include="ExportFilesNamingTest.cpp" />
+    <ClCompile Include="RequestTest.cpp" />
+    <ClCompile Include="TranslatorTest.cpp" />
+    <ClCompile Include="ResponseTest.cpp" />
     <ClCompile Include="SensitiveLoggerTest.cpp" />
     <ClCompile Include="WorkflowStepArticulationTest.cpp" />
     <ClCompile Include="WorkflowStepOcclusalFacialTest.cpp" />
     <ClCompile Include="ConsoleTaskTest.cpp" />
+    <ClCompile Include="GlobalConfigTest.cpp" />
     <ClCompile Include="WorkflowStepSegmentationTest.cpp" />
     <ClCompile Include="WorkflowRunOrderTest.cpp" />
     <ClCompile Include="WorkflowStepAttachmentsTest.cpp" />

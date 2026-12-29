@@ -4,8 +4,9 @@
 
 #include "../MainThread.h"
 #include "CMSCommunication.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "DataModel/DataModelUtils.h"
@@ -14,7 +15,6 @@
 #include "Utils/TaskLoopTimer.h"
 
 #include "MRMesh/MRConfig.h"
-#include "MRViewer/MRWebRequest.h"
 
 namespace
 {
@@ -372,7 +372,7 @@ void LocalCacheService::connect_( const unsigned choice )
         return;
     ++connecting_;
     Threading::runInBackground(
-        Threading::MainThread::viewer(), [this]() { return handOverTokens_(); },
+        [this]() { return handOverTokens_(); },
         [this, choice]( const MR::Expected<void>& res )
         {
             --connecting_;
@@ -450,7 +450,8 @@ std::unordered_map<std::string, std::string> sJsonHeaders()
 }
 
 // State of case in list of cases LCS keeps; @p status gets status as LCS wrote it
-CaseSyncState sParseCaseSyncState( const Json::Value& resp, const std::string& codeCMSId, std::string& status )
+CaseSyncState sParseCaseSyncState(
+    const WebServices::Response& resp, const std::string& codeCMSId, std::string& status )
 {
     status.clear();
     const auto cases = WebServices::parseResponsePayloadWithRequiredCode( resp, 200 );
@@ -468,9 +469,9 @@ CaseSyncState sParseCaseSyncState( const Json::Value& resp, const std::string& c
 }
 
 // Folder in answer of LCS. Errors that reach user are msgids; what LCS answered goes to log
-MR::Expected<std::filesystem::path> sParseCaseFolder( const Json::Value& resp, const std::string& url )
+MR::Expected<std::filesystem::path> sParseCaseFolder( const WebServices::Response& resp, const std::string& url )
 {
-    if ( resp["code"].isInt() && resp["code"].asInt() == 404 )
+    if ( resp.code == 404 )
     {
         Logs::warn( "LCS answered 404 to {}", url );
         return MR::unexpected( LCS_CASE_FOLDER_NOT_FOUND );
@@ -597,9 +598,9 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
     body["refreshToken"] = resCredentials->refreshToken;
     body["expiresInMs"] = resCredentials->authTokenExpiredInMs;
 
-    MR::WebRequest req( lcsUrl + "/auth/token" );
+    WebServices::Request req( lcsUrl + "/auth/token" );
     req.setHeaders( { { "Content-Type", "application/json" } } );
-    req.setMethod( MR::WebRequest::Method::Post );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setBody( body.toStyledString() );
     req.setLogName( "LCS Bootstrap Token" );
 
@@ -607,7 +608,7 @@ MR::Expected<void> LocalCacheService::handOverTokens_()
 
     // the local service answers at once or is not there: half a second
     const auto resp = WebServices::sendRequestAndWait( std::move( req ), { .timeoutMs = 500 } );
-    Logs::Sensitive::debug( "LCS Bootstrap Token resp:{}", resp.toStyledString() );
+    Logs::Sensitive::debug( "LCS Bootstrap Token resp:{}", resp.toString() );
 
     return WebServices::parseResponseWithRequiredCode( resp, 200 );
 }
@@ -622,8 +623,8 @@ MR::Expected<CaseFolderAnswer> LocalCacheService::askCaseFolder_( const std::str
         return MR::unexpected( LCS_NOT_RUNNING );
 
     // state first: LCS answers for folder only once case is in sync, which may take minutes
-    MR::WebRequest stateReq( lcsUrl + "/system/cases" );
-    stateReq.setMethod( MR::WebRequest::Method::Get );
+    WebServices::Request stateReq( lcsUrl + "/system/cases" );
+    stateReq.setMethod( WebServices::Request::Method::Get );
     stateReq.setHeaders( sJsonHeaders() );
     stateReq.setLogName( "LCS Cases" );
     const auto stateResp = WebServices::sendRequestAndWait(
@@ -647,14 +648,14 @@ MR::Expected<CaseFolderAnswer> LocalCacheService::askCaseFolder_( const std::str
                 Logs::warn( "LCS gave no state of case {}: {}", codeCMSId, parsed.error() );
                 return MR::unexpected( parsed.error() );
             }
-            Logs::Sensitive::warn( "LCS answered list of cases with no list: {}", stateResp.toStyledString() );
+            Logs::Sensitive::warn( "LCS answered list of cases with no list: {}", stateResp.toString() );
             return MR::unexpected( LCS_UNEXPECTED_ANSWER );
         }
     }
 
     const std::string folderUrl = lcsUrl + "/system/cases/" + codeCMSId + "/folder";
-    MR::WebRequest req( folderUrl );
-    req.setMethod( MR::WebRequest::Method::Post );
+    WebServices::Request req( folderUrl );
+    req.setMethod( WebServices::Request::Method::Post );
     req.setHeaders( sJsonHeaders() );
     req.setBody( "{}" );
     req.setLogName( "LCS Case Folder" );
@@ -677,16 +678,16 @@ void LocalCacheService::askCaseSyncState_()
     caseSync_.stale = false;
     // nobody waits to draw answer: its frame is not user's activity
     WebServices::sendRequestWithoutWaiting(
-        [this]() -> MR::Expected<MR::WebRequest>
+        [this]() -> MR::Expected<WebServices::Request>
         {
-            MR::WebRequest req( url() + "/system/cases" );
-            req.setMethod( MR::WebRequest::Method::Get );
+            WebServices::Request req( url() + "/system/cases" );
+            req.setMethod( WebServices::Request::Method::Get );
             req.setHeaders( sJsonHeaders() );
             req.setLogName( "LCS Cases" );
             return req;
         },
         { .timeoutMs = cSyncStateTimeoutMs, .wakeViewer = false },
-        [this, codeCMSId = caseSync_.codeCMSId, request]( const Json::Value& resp )
+        [this, codeCMSId = caseSync_.codeCMSId, request]( const WebServices::Response& resp )
         {
             // later request is under way - for another case, or for this one opened again - and answers for itself
             if ( request != lastCaseSyncRequest_ )
@@ -721,9 +722,9 @@ void LocalCacheService::requestCaseSyncRefresh_()
     if ( Threading::stopRequested() )
         return;
     // nobody waits to draw it: frame of this command is not user's activity. Posted once till it runs, so loop that
-    // is not launched yet, or never is - console - holds one command at most
+    // is not launched yet holds one command at most
     if ( !caseSyncRefreshPosted_.exchange( true ) )
-        Threading::MainThread::viewer().postOwn( [this] { refreshCaseSync_(); } );
+        Threading::MainThread::postOwn( [this] { refreshCaseSync_(); } );
 }
 
 void LocalCacheService::refreshCaseSync_()

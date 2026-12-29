@@ -1,8 +1,9 @@
 #include "WebApi.h"
 
 #include "CMSCommunication.h"
+#include "Request.h"
+#include "RequestSending.h"
 #include "WebAuthorization.h"
-#include "WebRequestFuture.h"
 #include "WebSettings.h"
 
 #include "DataModel/Case.h"
@@ -101,15 +102,15 @@ RequestSync::RequestSync( std::string url, int timeoutMs ) : request( std::move(
     request.setTimeout( timeoutMs_ );
 }
 
-Json::Value RequestSync::post()
+Response RequestSync::post()
 {
-    request.setMethod( MR::WebRequest::Method::Post );
+    request.setMethod( Request::Method::Post );
     return sendRequestAndWait( request, { .timeoutMs = timeoutMs_ } );
 }
 
-Json::Value RequestSync::get()
+Response RequestSync::get()
 {
-    request.setMethod( MR::WebRequest::Method::Get );
+    request.setMethod( Request::Method::Get );
     return sendRequestAndWait( request, { .timeoutMs = timeoutMs_ } );
 }
 
@@ -165,9 +166,9 @@ MR::Expected<std::vector<CloudSegmentationApi::FileUploadInfo>> CloudSegmentatio
     req->request.setBody( serializeJson( reqBody ) );
     Logs::Sensitive::info( "Request: {}", reqBody.toStyledString() );
 
-    Json::Value resp = req->post();
+    WebServices::Response resp = req->post();
 
-    Logs::Sensitive::info( "Response: initiateSession(): {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: initiateSession(): {}", resp.toString() );
 
     const auto respRes = WebServices::parseResponse( resp );
     if ( !respRes )
@@ -276,7 +277,7 @@ MR::Expected<CloudSegmentationApi::Id> CloudSegmentationApi::initiateSegmentatio
 
     auto resp = req->post();
 
-    Logs::Sensitive::info( "Response: initiateSegmentationTask(): {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: initiateSegmentationTask(): {}", resp.toString() );
 
     const auto respRes = WebServices::parseResponse( resp );
     if ( !respRes )
@@ -299,7 +300,7 @@ MR::Expected<CloudSegmentationApi::SegmentationTaskInfo> CloudSegmentationApi::f
 
     auto resp = req->get();
 
-    Logs::Sensitive::info( "Response: fetchSegmentationStatus(): {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: fetchSegmentationStatus(): {}", resp.toString() );
 
     const auto respRes = WebServices::parseResponse( resp );
     if ( !respRes )
@@ -327,7 +328,7 @@ MR::Expected<CloudSegmentationApi::TaskId> CloudSegmentationApi::initiateArticul
     req->request.setBody( serializeJson( jsonBody ) );
     auto resp = req->post();
 
-    Logs::Sensitive::info( "Response: initiateArticulationTask(): {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: initiateArticulationTask(): {}", resp.toString() );
 
     const auto respRes = WebServices::parseResponse( resp );
     if ( !respRes )
@@ -353,7 +354,7 @@ MR::Expected<CloudSegmentationApi::ArticulationTaskInfo> CloudSegmentationApi::f
 
     auto resp = req->get();
 
-    Logs::Sensitive::info( "Response: fetchArticulationStatus(): {}", resp.toStyledString() );
+    Logs::Sensitive::info( "Response: fetchArticulationStatus(): {}", resp.toString() );
 
     const auto respRes = WebServices::parseResponse( resp );
     if ( !respRes )

@@ -325,6 +325,7 @@ std::vector<ToothPlan> planByPreset(
         geometry.shapeName = shape->getShapeName();
         geometry.libraryName = activator->second.library;
         geometry.autoActivator = *activatorId;
+        geometry.checkExceptions = shape->getCheckExceptions();
         geometry.volumeModificationType =
             sRestrictModType( shape->getVolumeModificationParams().defaultVolumeModificationType );
         // as manual path does it: snapping decides how deep shape sits, frame built on crown how it is turned

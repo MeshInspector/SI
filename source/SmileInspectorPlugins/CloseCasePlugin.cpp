@@ -479,11 +479,10 @@ void CloseCasePlugin::postInactivityUpdate_( const std::optional<bool> caseOpen 
         updateInactivityLoop_();
     };
     // config comes in background: frame drawn for its command is no activity. Case is opened and closed by user
-    const auto mainThread = Threading::MainThread::viewer();
     if ( caseOpen )
-        mainThread.post( std::move( command ) );
+        Threading::MainThread::post( std::move( command ) );
     else
-        mainThread.postOwn( std::move( command ) );
+        Threading::MainThread::postOwn( std::move( command ) );
 }
 
 void CloseCasePlugin::updateInactivityLoop_()

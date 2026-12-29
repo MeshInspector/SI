@@ -4,7 +4,6 @@
 #include "SmileInspectorBasicUtils/ColorGingiva.h"
 
 #include "DataModelUtils/Gingiva.h"
-#include "DataModelUtils/MainThread.h"
 
 #include "DataModel/Gingiva.h"
 
@@ -420,7 +419,7 @@ void InitialFinal::calculateInitGingiva_()
                 gingivaData->gingiva = clonedGingiva;
                 std::vector<GingivaData> gingivaDatas;
                 gingivaDatas.push_back( std::move( *gingivaData ) );
-                Gingiva::applyOnMainThread( std::move( gingivaDatas ), Threading::MainThread::viewer() );
+                Gingiva::applyOnMainThread( std::move( gingivaDatas ) );
                 jaw->addChild( clonedGingiva );
                 clonedGingiva->setVisible( false );
 

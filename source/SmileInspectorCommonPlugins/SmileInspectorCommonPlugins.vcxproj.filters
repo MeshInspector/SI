@@ -167,11 +167,18 @@
     <ClCompile Include="DevToolsPanelPlugin.cpp">
       <Filter>Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\CaseMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="Mcp\McpToolGate.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp">
       <Filter>VirtualBite</Filter>
     </ClCompile>
     <ClCompile Include="ShortcutsCommands.cpp" />
     <ClCompile Include="AttachmentCollisionsPlugin.cpp" />
+    <ClCompile Include="AttachmentChecksUI.cpp" />
     <ClCompile Include="AttachmentProblemsHighlight.cpp" />
     <ClCompile Include="StageRangeWidget.cpp" />
     <ClCompile Include="BiteJumpSetupPlugin.cpp">
@@ -385,6 +392,7 @@
     </ClInclude>
     <ClInclude Include="ShortcutsCommands.h" />
     <ClInclude Include="AttachmentCollisionsPlugin.h" />
+    <ClInclude Include="AttachmentChecksUI.h" />
     <ClInclude Include="AttachmentProblemsHighlight.h" />
     <ClInclude Include="StageRangeWidget.h" />
     <ClInclude Include="BiteJumpSetupPlugin.h">
@@ -452,6 +460,9 @@
     </Filter>
     <Filter Include="Widgets">
       <UniqueIdentifier>{8d62fc78-761c-4630-905a-7395a1191ed9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MCP">
+      <UniqueIdentifier>{e4d094cf-465a-4022-9364-3b8796d86e84}</UniqueIdentifier>
     </Filter>
     <Filter Include="VirtualBite">
       <UniqueIdentifier>{5fc7545a-0d8b-49ea-8290-e3d014199c9c}</UniqueIdentifier>

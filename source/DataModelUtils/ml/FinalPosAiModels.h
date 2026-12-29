@@ -28,7 +28,7 @@ struct ModelInfo
 using Models = MR::Expected<std::vector<ModelInfo>>;
 
 // Models in answer @p rawResp of /models of @p api; error in English, for log and as detail user is shown
-DATAMODELUTILS_API Models parseModels( const Json::Value& rawResp, const WebServices::FinalPosApiType api );
+DATAMODELUTILS_API Models parseModels( const WebServices::Response& rawResp, const WebServices::FinalPosApiType api );
 
 // Fetches list of models; @p onDone gets it on main thread. Error is in English and already logged
 DATAMODELUTILS_API void fetchModels( std::function<void( const Models& models )> onDone );

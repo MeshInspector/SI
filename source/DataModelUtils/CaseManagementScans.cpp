@@ -113,9 +113,9 @@ bool createCaseFromScans(
 
     DataModel::Case::instance().init();
     DataModel::Case::instance().setCaseMetadata( std::move( caseMetadata ) );
+    // appended, not replaced: name may have dot of its own
     DataModel::Case::instance().setCaseFileName(
-        MR::pathFromUtf8( fileName )
-            .replace_extension( DataModel::getCaseFileExtension( DataModel::CaseFileType::Default ) ) );
+        PathUtils::stringToPath( fileName ) += DataModel::getCaseFileExtension( DataModel::CaseFileType::Default ) );
 
     std::shared_ptr<MR::Mesh> upper;
     std::shared_ptr<MR::Mesh> lower;

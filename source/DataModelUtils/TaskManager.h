@@ -1,8 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
-
 #include "Utils/PlatformDepended.h"
 
 #include "MRMesh/MRExpected.h"
@@ -85,9 +83,6 @@ public:
     };
 
     DATAMODELUTILS_API static TaskManager& instance();
-    // Where the end of a task wakes the loop and a failed one is queued again: set once at start, before the first
-    // task. Left unset, both happen on the worker that ran it
-    DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
     DATAMODELUTILS_API void stop();
 
     // return task id
@@ -126,6 +121,5 @@ private:
     std::vector<Task> runningTasks_;
     std::vector<Task> finishedTasks_;
     std::set<int> blockedForRun_;
-    Threading::MainThread mainThread_;
     Utils::Platform::TaskLoop worker_; // async task
 };

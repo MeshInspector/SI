@@ -33,14 +33,13 @@ bool sBoolField( const Json::Value& node, const char* key )
 }
 
 // Payload of answer with one of @p codes
-MR::Expected<Json::Value> sPayload( const Json::Value& response, const std::vector<int>& codes )
+MR::Expected<Json::Value> sPayload( const WebServices::Response& response, const std::vector<int>& codes )
 {
     if ( auto res = WebServices::parseResponseWithRequiredCodes( response, codes ); !res )
         return MR::unexpected( res.error() );
-    const std::string text = response["text"].isString() ? response["text"].asString() : std::string{};
-    auto payload = MR::deserializeJsonValue( text );
+    auto payload = MR::deserializeJsonValue( response.text );
     if ( !payload )
-        return MR::unexpected( fmt::format( "Could not parse response: {}\n{}", text, payload.error() ) );
+        return MR::unexpected( fmt::format( "Could not parse response: {}\n{}", response.text, payload.error() ) );
     return payload;
 }
 
@@ -142,7 +141,7 @@ MR::Expected<CreatedJob> createJob( const Service& service, const Json::Value& b
     Logs::Sensitive::info( "{}: create job: {}", service.name, body.toStyledString() );
 
     const auto response = req->post();
-    Logs::Sensitive::info( "{}: create job answer: {}", service.name, response.toStyledString() );
+    Logs::Sensitive::info( "{}: create job answer: {}", service.name, response.toString() );
     auto created = sPayload( response, cCreatedCodes ).and_then( parseCreatedJob );
     if ( !created )
         return MR::unexpected( fmt::format( "{}: can't create job: {}", service.name, created.error() ) );
@@ -161,7 +160,7 @@ MR::Expected<void> startJob( const Service& service, const std::string& jobId, c
     Logs::Sensitive::info( "{}: start job {}: {}", service.name, jobId, body.toStyledString() );
 
     const auto response = req->post();
-    Logs::Sensitive::info( "{}: start job answer: {}", service.name, response.toStyledString() );
+    Logs::Sensitive::info( "{}: start job answer: {}", service.name, response.toString() );
     if ( auto res = parseResponseWithRequiredCode( response ); !res )
         return MR::unexpected( fmt::format( "{}: can't start job {}: {}", service.name, jobId, res.error() ) );
     Logs::info( "{}: job {} started", service.name, jobId );
@@ -175,7 +174,7 @@ MR::Expected<Job> getJob( const Service& service, const std::string& jobId )
         return MR::unexpected( fmt::format( "{}: can't read job {}: {}", service.name, jobId, req.error() ) );
     req->request.setLogName( service.name + " job read" );
     const auto response = req->get();
-    Logs::Sensitive::info( "{}: job {} answer: {}", service.name, jobId, response.toStyledString() );
+    Logs::Sensitive::info( "{}: job {} answer: {}", service.name, jobId, response.toString() );
 
     auto job = parseResponsePayloadWithRequiredCode( response ).and_then( parseJob );
     if ( !job )

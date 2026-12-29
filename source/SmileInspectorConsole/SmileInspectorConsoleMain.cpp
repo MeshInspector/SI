@@ -5,33 +5,73 @@
 #include "DataModelUtils/Console/ConsoleRun.h"
 #include "DataModelUtils/Console/ConsoleScenario.h"
 #include "DataModelUtils/Console/ConsoleTask.h"
-#include "DataModelUtils/Threading.h"
 
 #include "Settings/AppConfig.h"
+#include "Utils/TaskLoopTimer.h"
 
+#include "MRMesh/MRLog.h"
 #include "MRMesh/MRSystem.h"
 
 #include <spdlog/common.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
 #endif
 
-#include <filesystem>
+#include <chrono>
+#include <fstream>
 #include <iostream>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace
 {
 
+#ifdef _WIN32
+// Ctrl+C held down repeats itself: only one after such pause is second
+constexpr auto cCtrlRepeat = std::chrono::seconds( 1 );
+constexpr int cKeysPollPeriodMs = 100;
+// Nobody answers for so long: question is withdrawn
+constexpr auto cAnswerTimeout = std::chrono::seconds( 30 );
+
+enum class CtrlState
+{
+    None,
+    Asked,
+    Stopping
+};
+
+// Ctrl+C of user: each comes on thread of its own, answer on thread of timer
+struct CtrlC
+{
+    std::mutex mutex;
+    CtrlState state = CtrlState::None;
+    // last event, repeats of held key included
+    std::chrono::steady_clock::time_point pressedAt;
+    std::chrono::steady_clock::time_point askedAt;
+    // of log on screen, silent while question is there
+    spdlog::level::level_enum screenLevel = spdlog::level::level_enum::warn;
+    Utils::Platform::TaskLoopTimer keys;
+};
+#endif
+
 constexpr const char* cUsage = R"(SmileInspectorConsole - headless case tooling (no GUI).
 
-Mode 1 - new local case (same pipeline as NewCasePlugin: prepareScans + createCaseFromScans):
+Any mode takes any case: --case <case.zip>, --cases-root <dir>, --case-id <cms id>, --case-ids <id,id,...>, or
+  --upper-scan / --lower-scan. A mode that stores the case (-new, -open, -reset, -export-cases) saves it into --out-dir <dir>, to the
+  CMS with --upload-result (--create-cms-case for a case that is not there), or both; a case file given neither is
+  saved in place. Several cases go one by one, one that fails does not stop the others.
+
+Mode 1 - case file of a NEW case, made of jaw scans (same pipeline as NewCasePlugin: prepareScans + createCaseFromScans):
   SmileInspectorConsole -new --no-sign-in --out-dir <dir> --case-name <name> \
     --patient-first <str> --patient-last <str> \
     [--doctor-first <str>] [--doctor-last <str>] \
-    (--upper-scan <mesh> | --lower-scan <mesh> | both)
+    (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both) [--scan-format <ext>]
+  SmileInspectorConsole -new (--case-id <cms id> | --case-ids <id,id,...>) [--out-dir <dir>] [--upload-result]
+    A case of the CMS that is not NEW is skipped.
 
 Mode 2 - open local case, optional gingiva / teeth folder, optional single-file landmarks & revisions JSON, save:
   SmileInspectorConsole -open --no-sign-in --case <path/to/case.zip> \
@@ -60,7 +100,7 @@ Mode 3 - reset local case to "new" minimal state (one setup, jaw scans + metadat
   Drops extra jaw pairs, removes teeth/gingiva/trimline/staging/CBCT/skull links on setup 0 (same cleanup as OcclusalFacialSetup reset).
   If the case stores OriginalScan per jaw (technical.NewCase.keepOriginalScansInCase), JawScan meshes are restored from those,
   global facial/occlusal axes cleared, then the same default OF alignment as console `-open` (`setupOcclusalFacial`) runs.
-  Otherwise a warning is logged and axes/meshes stay as after cleanup only. Writes the zip in place.
+  Otherwise a warning is logged and axes/meshes stay as after cleanup only. Writes the zip in place, or as above.
 
 Mode 4 - export ML pack from an existing case (open only, no modifications, no save):
   SmileInspectorConsole -save --no-sign-in (--case <path/to/case.zip> | --cases-root <dir>) --export-folder </path/to/folder> \
@@ -120,7 +160,12 @@ Mode 7 - import cases into the CMS of the account (signs in, as the application 
   locked case is skipped, a case that fails does not stop the others, the run fails if any did; a refused sign-in
   ends the run with code 3. Tokens are flags only, never keys of a task.
 
-Mode 8 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
+Mode 8 - export cases into a folder, the reverse of -import-cases:
+  SmileInspectorConsole -export-cases (--case-id <cms id> | --case-ids <id,id,...> | --case <case.zip> | ...) --out-dir <dir>
+  Each case is opened and saved into <dir> as case file and viewer preview; nothing is written to the CMS. Scans, CBCT
+  and other files the CMS keeps beside the case are not downloaded.
+
+Mode 9 - scenario of workflow, as the application's --run (signs in, takes the configuration of the account):
   SmileInspectorConsole --run fast-forward|matching-service \
     (--upper-scan <mesh|url> | --lower-scan <mesh|url> | both | --case <path/to/case.zip> | --case-id <cms id>) \
     [--stop-after <step>] \
@@ -132,8 +177,7 @@ Mode 8 - scenario of workflow, as the application's --run (signs in, takes the c
   case_id, stop_after, output_directory, output_status, ...). fast-forward walks the steps of
   technical.Workflow.FastForward.Enabled that run on their own up to stop_after; matching-service stops after
   MatchTeeth and keeps the result in the CMS. --case-id opens the case as Open Case does: a NEW one is made of its
-  scans, any other is its saved case, continued from the first step with work - scans beside it are refused; so is
-  --case, kept in its folder, never in the CMS.
+  scans, any other is its saved case, continued from the first step with work - scans beside it are refused.
   A result saved to the CMS is set DONE, or what --case-status (case_status) names: IN_PROGRESS for a case a later
   run goes on with; charge_export decides the charge on its own. No window: every step runs below the plugins.
   Codes: 0 done, 1 failed, 2 wrong arguments, 3 authorization failed.
@@ -146,22 +190,18 @@ Optional: --no-sign-in - any mode or scenario on the local configuration, with n
 token is taken. Without it every run signs in first.
 
 Cases: --case <path/to/case.zip>, --cases-root <dir> (its *.zip), --case-id <cms id> and --case-ids <id,id,...>
-(case_id, case_ids: of the CMS, signed in) are the same for every mode and scenario, each taking as many as it works
-on: -save, -alveolar-stats and -import-cases any number, -open, -reset and -collisions one, -new none. A saved case of
-the CMS opens as Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a
-run that writes to the CMS always locks its case, and a lock the run took is given back when it ends. -open and
--reset save the case back into its file and -import-cases puts files into the CMS, so they take case files only.
-
-Optional: --config-dir <dir>  - directory containing GeneralConfig.json and SmileInspectorConsoleConfig.json
-(default: current working directory). Run from the build output folder (bin) where configs are copied.
+(case_id, case_ids: of the CMS, signed in) are the same for every mode and scenario. A saved case of the CMS opens as
+Open Case opens it, not locked and nothing written to the CMS unless --lock-case (lock_case) asks; a run whose result
+goes to the CMS always locks its case, and a lock the run took is given back when it ends.
 
 Every mode is a scenario: -<mode> is --run <mode>, and a mode takes only its own options.
 Any mode from a task instead of flags, as the application's --run takes one:
-  SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>] [--config-dir <dir>]
-  "scenario": new | open | reset | save | collisions | alveolar-stats | import-cases names the mode; every option
-  is a key of the same name in snake_case ("export_folder", "no_meshes", "case_name", "log_level", ...), a switch is
-  true or false. Relative paths are taken from the folder of the task. "config" is applied under the
-  -config.<path> values of the command line, and "output_status" names the report.json written when the run ends.
+  SmileInspectorConsole --task <task.json> [-config.<path> <value> ...] [--log-level <level>]
+  "scenario": new | open | reset | save | collisions | alveolar-stats | export-cases | import-cases names the mode; every option
+  is a key of the same name in snake_case ("export_folder", "no_meshes", "log_level", ...), but --case-name, which is
+  "caseName" as in the CMS; a switch is true or false. Relative paths are taken from the folder of the task. "config"
+  is applied under the -config.<path> values of the command line, and "output_status" names the report.json written
+  when the run ends.
   Options of the mode given beside --task are an error.
 
 )";
@@ -184,19 +224,150 @@ std::vector<std::string> sUtf8Arguments()
 }
 #endif
 
-void sSetupConsoleEnvironment(
-    int argc, char** argv, const std::filesystem::path& configDir, spdlog::level::level_enum logLevel,
-    const Json::Value& taskConfig )
+#ifdef _WIN32
+CtrlC& sCtrlC()
 {
-    // no viewer and no loop of it: this thread is the main one, and a command left for that loop is refused
-    Threading::setMainThreadWithoutLoop();
+    static CtrlC ctrlC;
+    return ctrlC;
+}
 
-    std::vector<std::string> configFiles = { "GeneralConfig.json", "SmileInspectorConsoleConfig.json" };
-    if ( !configDir.empty() )
+// As crash does. Default handler ends threads and then waits in destructors of DLLs for their tasks: process hangs
+void sEndProcess()
+{
+    TerminateProcess( GetCurrentProcess(), static_cast<UINT>( STATUS_CONTROL_C_EXIT ) );
+}
+
+void sStopAfterCase( CtrlC& ctrlC )
+{
+    ctrlC.state = CtrlState::Stopping;
+    ConsoleTask::stopAfterCase();
+    Logs::warn( "Console run: it stops after the case in work. Ctrl+C again ends it at once." );
+}
+
+// Window of console, wherever output of process goes
+bool sTellUser( const std::string& text )
+{
+    std::ofstream window( "CONOUT$" );
+    window << text << std::endl;
+    return window.good();
+}
+
+// Level of log on screen alone, file goes on; returns previous one
+spdlog::level::level_enum sSetScreenLogLevel( const spdlog::level::level_enum level )
+{
+    auto before = level;
+    for ( const auto& sink : MR::Logger::instance().getSpdLogger()->sinks() )
+        if ( const auto screen = std::dynamic_pointer_cast<spdlog::sinks::stdout_color_sink_mt>( sink ) )
+        {
+            before = screen->level();
+            screen->set_level( level );
+        }
+    return before;
+}
+
+// Virtual code of key pressed since last call, whatever keyboard layout is; 0 - none
+WORD sPressedKey()
+{
+    const HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
+    DWORD count = 0;
+    while ( GetNumberOfConsoleInputEvents( input, &count ) && count > 0 )
     {
-        for ( auto& f : configFiles )
-            f = ( configDir / f ).string();
+        INPUT_RECORD record{};
+        if ( !ReadConsoleInputW( input, &record, 1, &count ) || count == 0 )
+            return 0;
+        const auto& key = record.Event.KeyEvent;
+        // Ctrl alone has no character
+        if ( record.EventType == KEY_EVENT && key.bKeyDown && key.uChar.UnicodeChar != 0 )
+            return key.wVirtualKeyCode;
     }
+    return 0;
+}
+
+// Run goes on while user thinks. Called till end of run: loop ended with its question could miss one asked meanwhile
+bool sTakeAnswer()
+{
+    auto& ctrlC = sCtrlC();
+    const std::lock_guard lock( ctrlC.mutex );
+    if ( ctrlC.state != CtrlState::Asked )
+        return true;
+    const WORD key = sPressedKey();
+    if ( key == 0 && std::chrono::steady_clock::now() - ctrlC.askedAt < cAnswerTimeout )
+        return true;
+    if ( key == 'K' )
+        sEndProcess();
+    sSetScreenLogLevel( ctrlC.screenLevel );
+    if ( key == 'F' )
+    {
+        sStopAfterCase( ctrlC );
+        return true;
+    }
+    ctrlC.state = CtrlState::None;
+    sTellUser( key == 0 ? "No answer, the run goes on." : "The run goes on." );
+    return true;
+}
+
+// False - no keyboard or window to ask in: run of service, script or CI
+bool sAskUser( const ConsoleTask::CaseInWork& at )
+{
+    const HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
+    DWORD mode = 0;
+    if ( !GetConsoleMode( input, &mode ) )
+        return false;
+    FlushConsoleInputBuffer( input );
+    return sTellUser(
+        fmt::format(
+            "\nCtrl+C: {} of {} cases done, working on case {}.\n"
+            "  [F] finish this case, save it and stop\n"
+            "  [K] kill the run now: a case of the CMS stays locked, no report\n"
+            "  any other key: go on",
+            at.done, at.total, at.name ) );
+}
+
+BOOL WINAPI sOnCtrlEvent( const DWORD event )
+{
+    // logoff of any user is told to services too, and run under one goes on
+    if ( event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT && event != CTRL_CLOSE_EVENT )
+        return FALSE;
+    auto& ctrlC = sCtrlC();
+    const std::lock_guard lock( ctrlC.mutex );
+    const auto now = std::chrono::steady_clock::now();
+    const bool again = ctrlC.state != CtrlState::None;
+    const bool repeated = again && now - ctrlC.pressedAt < cCtrlRepeat;
+    ctrlC.pressedAt = now;
+    if ( repeated && event != CTRL_CLOSE_EVENT )
+        return TRUE;
+    const auto at = ConsoleTask::caseInWork();
+    // system waits few seconds for window being closed; without case in work there is nothing to finish
+    if ( again || !at || event == CTRL_CLOSE_EVENT )
+        sEndProcess();
+    ctrlC.askedAt = now;
+    ctrlC.screenLevel = sSetScreenLogLevel( spdlog::level::level_enum::off );
+    if ( at && sAskUser( *at ) )
+    {
+        ctrlC.state = CtrlState::Asked;
+        ctrlC.keys.start( sTakeAnswer, cKeysPollPeriodMs );
+        return TRUE;
+    }
+    sSetScreenLogLevel( ctrlC.screenLevel );
+    sStopAfterCase( ctrlC );
+    return TRUE;
+}
+
+// Run that ended under question said how into file of log alone
+void sTellEndUnderQuestion( const ConsoleTask::ExitCode code )
+{
+    auto& ctrlC = sCtrlC();
+    ctrlC.keys.stop();
+    const std::lock_guard lock( ctrlC.mutex );
+    if ( ctrlC.state == CtrlState::Asked )
+        sTellUser( fmt::format( "The run has ended, exit code {}.", static_cast<int>( code ) ) );
+}
+#endif
+
+void sSetupConsoleEnvironment(
+    const int argc, char** const argv, const spdlog::level::level_enum logLevel, const Json::Value& taskConfig )
+{
+    std::vector<std::string> configFiles = { "GeneralConfig.json", "SmileInspectorConsoleConfig.json" };
     AppConfig::Files::setConfig( std::move( configFiles ) );
     // the same -config.<path> <json> overrides the applications take, applied on top of the files just named
     AppConfig::Files::setConfigFromCommandLine( argc, argv, taskConfig );
@@ -211,15 +382,13 @@ void sSetupConsoleEnvironment(
     MR::setupLoggerByDefault();
     Logs::setupConsoleLogLevel( logLevel );
 
-    AppConfig::load( true );
+    AppConfig::load( true, true );
 }
 
 // Flags of console itself, beside any scenario; keys of the same name in task
 struct HostArgs
 {
-    std::filesystem::path configDir;
-    // quiet by default: a batch over eighty cases should not spew, and a hard case is debugged with --log-level
-    spdlog::level::level_enum logLevel = spdlog::level::level_enum::warn;
+    std::optional<spdlog::level::level_enum> logLevel;
 };
 
 std::string sSetLogLevel( HostArgs& args, const std::string& level )
@@ -243,9 +412,6 @@ const std::vector<ConsoleTask::Option<HostArgs>>& sHostOptions()
 {
     static const std::vector<ConsoleTask::Option<HostArgs>> options = {
         { .flag = "--log-level", .key = "log_level", .text = sSetLogLevel },
-        { .flag = "--config-dir",
-          .key = "config_dir",
-          .path = []( HostArgs& a, const std::filesystem::path& v ) { a.configDir = v; } },
     };
     return options;
 }
@@ -264,6 +430,7 @@ void sRegisterScenarios()
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeSaveScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeCollisionsScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeAlveolarStatsScenario() );
+    ConsoleTask::registerConsoleScenario( ConsoleTask::makeExportCasesScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeImportCasesScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeFastForwardScenario() );
     ConsoleTask::registerConsoleScenario( ConsoleTask::makeMatchingServiceScenario() );
@@ -275,6 +442,7 @@ int main( int argc, char** argv )
 {
     Utils::System::setupInitialLocale();
 #ifdef _WIN32
+    SetConsoleCtrlHandler( sOnCtrlEvent, TRUE );
     // paths are taken as UTF-8 (PathUtils::stringToPath), as the application takes them
     auto utf8Arguments = sUtf8Arguments();
     std::vector<char*> utf8Argv;
@@ -291,7 +459,6 @@ int main( int argc, char** argv )
     ConsoleTask::RunArgs runArgs;
     ConsoleTask::findRunScenario( argc, argv, runArgs );
     HostArgs host;
-    bool hostFlagGiven = false;
     for ( int i = 1; i < argc; ++i )
     {
         const std::string a = argv[i];
@@ -316,21 +483,28 @@ int main( int argc, char** argv )
             return sUsageError( option.error() );
         if ( !*option )
             return sUsageError( "Unknown argument: " + a );
-        hostFlagGiven = true;
     }
     if ( !ConsoleTask::isRunAsked( runArgs ) )
         return sUsageError( "no mode given" );
     // flag of console beside task wins over its key
-    const auto readHostTask = [&host, hostFlagGiven]( ConsoleTask::Reader& task, std::vector<std::string>& known )
+    const auto readHostTask = [&host]( ConsoleTask::Reader& task, std::vector<std::string>& known )
     {
-        HostArgs fromTask = host;
+        HostArgs fromTask;
         ConsoleTask::readOptions( task, sHostOptions(), fromTask, known );
-        if ( !hostFlagGiven )
-            host = fromTask;
+        if ( !host.logLevel )
+            host.logLevel = fromTask.logLevel;
     };
     if ( const auto finished = ConsoleTask::finishRunArgs( runArgs, readHostTask ); !finished )
         return sUsageError( finished.error() );
 
-    sSetupConsoleEnvironment( argc, argv, host.configDir, host.logLevel, ConsoleTask::runConfig() );
-    return static_cast<int>( SmileInspectorConsole::runScenario( std::move( runArgs.request ) ) );
+    // loop of main thread before anything is posted to it: setup starts services that do
+    ConsoleTask::Loop loop;
+    // quiet by default: a batch over eighty cases should not spew
+    sSetupConsoleEnvironment(
+        argc, argv, host.logLevel.value_or( spdlog::level::level_enum::warn ), ConsoleTask::runConfig() );
+    const auto code = SmileInspectorConsole::runScenario( std::move( runArgs.request ), loop );
+#ifdef _WIN32
+    sTellEndUnderQuestion( code );
+#endif
+    return static_cast<int>( code );
 }

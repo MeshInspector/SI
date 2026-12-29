@@ -23,6 +23,7 @@
 #include "Utils/GeneralMacros.h"
 
 #include "MRMesh/MRSystem.h"
+#include "MRViewer/MRI18n.h"
 #include "MRViewer/MRLocale.h"
 #include "MRViewer/MRRibbonConstants.h"
 #include "MRViewer/MRRibbonSchema.h"

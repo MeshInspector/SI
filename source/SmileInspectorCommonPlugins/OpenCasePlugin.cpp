@@ -290,14 +290,7 @@ bool sIsLockedByAnotherForUs( const WebServices::CaseDataResult& caseInfo )
 
 bool sIsCaseLockedByCurrentUser( const WebServices::CaseDataResult& caseInfo )
 {
-    if ( sIsCaseLockedByAnotherUser( caseInfo ) )
-        return false;
-
-    const auto& currentUsertUid = WebServices::WebAuthorization::instance().getCredentials().permissions.userUid;
-    if ( caseInfo.isLocked && currentUsertUid == caseInfo.lockedByUid )
-        return true;
-
-    return false;
+    return !sIsCaseLockedByAnotherUser( caseInfo ) && CaseManagement::isLockedByThisAccount( caseInfo );
 }
 
 // An answer that came between frames - in wasm from a promise - is drawn at once. An empty event alone wakes the loop
@@ -321,7 +314,7 @@ auto sAnswerOutsideCall( Done done, std::shared_ptr<bool> insideCall )
     return [done = std::move( done ), insideCall = std::move( insideCall )]( const MR::Expected<Answer>& answer )
     {
         if ( *insideCall )
-            Threading::MainThread::viewer().post( [done, answer]() { done( answer ); } );
+            Threading::MainThread::post( [done, answer]() { done( answer ); } );
         else
             done( answer );
     };

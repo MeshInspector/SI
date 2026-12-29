@@ -7,6 +7,7 @@
 #include "ConsoleScenario.h"
 #include "MlExportMode.h"
 
+#include "DataModel/Case.h"
 #include "DataModel/JawType.h"
 
 #include "Utils/FatalErrors.h"
@@ -21,9 +22,6 @@ namespace
 {
 
 using Done = std::function<void( MR::Expected<void> )>;
-
-// open and reset save case back into its file: case of CMS would need saving to CMS
-constexpr ConsoleTask::CaseInput cWritesCaseFile{ .count = ConsoleTask::CaseCount::One, .cms = false };
 
 // Every option of modes; a mode picks its own by key
 const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
@@ -70,49 +68,6 @@ const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
               a.stagingForCollisions = v;
               return std::string{};
           } },
-        { .flag = "--case-name",
-          .key = "case_name",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.caseName = v;
-              return std::string{};
-          } },
-        { .flag = "--patient-first",
-          .key = "patient_first",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.patientFirst = v;
-              return std::string{};
-          } },
-        { .flag = "--patient-last",
-          .key = "patient_last",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.patientLast = v;
-              return std::string{};
-          } },
-        { .flag = "--doctor-first",
-          .key = "doctor_first",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.doctorFirst = v;
-              return std::string{};
-          } },
-        { .flag = "--doctor-last",
-          .key = "doctor_last",
-          .text =
-              []( ConsoleTask::ModeArgs& a, const std::string& v )
-          {
-              a.doctorLast = v;
-              return std::string{};
-          } },
-        { .flag = "--out-dir",
-          .key = "out_dir",
-          .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.outDir = v; } },
         { .flag = "--upper-gingiva",
           .key = "upper_gingiva",
           .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.upperGingiva = v; } },
@@ -128,12 +83,6 @@ const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& sAllOptions()
         { .flag = "--revisions",
           .key = "revisions",
           .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.revisionsJsonPath = v; } },
-        { .flag = "--upper-scan",
-          .key = "upper_scan",
-          .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.upperScan = v; } },
-        { .flag = "--lower-scan",
-          .key = "lower_scan",
-          .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.lowerScan = v; } },
         { .flag = "--out-file",
           .key = "out_file",
           .path = []( ConsoleTask::ModeArgs& a, const std::filesystem::path& v ) { a.outFile = v; } },
@@ -175,48 +124,61 @@ MR::Expected<void> sUsage( const char* message )
     return MR::unexpected( std::string( message ) );
 }
 
-// Case of run opened by context, @p work done on it; closed when run ends
-void sOnOpenedCase( ConsoleTask::ConsoleScenarioContext& ctx, Done done, std::function<MR::Expected<void>()> work )
+// Each case of run opened by context, @p work done on it, stored as settings of run say
+void sOnCases(
+    ConsoleTask::ConsoleScenarioContext& ctx, Done done,
+    std::function<MR::Expected<void>( const ConsoleTask::CaseSource& source )> work )
 {
-    ctx.openCase(
-        ctx.params().cases.front(),
-        [done = std::move( done ), work = std::move( work )]( const MR::Expected<void>& opened )
+    ConsoleTask::workOnCases(
+        ctx, {},
+        [work = std::move( work )](
+            const ConsoleTask::CaseSource& source, const std::function<void( MR::Expected<void> )>& caseDone )
+        { caseDone( work( source ) ); },
+        std::move( done ) );
+}
+
+MR::Expected<void> sCheckNew( const ConsoleTask::ModeArgs&, const ConsoleTask::ConsoleScenarioParams& params )
+{
+    const auto& cases = params.cases;
+    // case of CMS has names in its card
+    if ( std::none_of(
+             cases.begin(), cases.end(),
+             []( const auto& source ) { return source.cmsId.empty() && !source.scans.empty(); } ) )
+        return {};
+    if ( params.caseName.empty() )
+        return sUsage( "Mode -new requires --case-name for a case made of scans." );
+    if ( params.patientFirstName.empty() || params.patientLastName.empty() )
+        return sUsage( "Mode -new requires --patient-first and --patient-last for a case made of scans." );
+    return ConsoleTask::checkCaseName( params.caseName );
+}
+
+// opening makes case: what is left is to store it
+void sRunNew( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
+{
+    sOnCases(
+        ctx, std::move( done ),
+        [&ctx]( const ConsoleTask::CaseSource& source ) -> MR::Expected<void>
         {
-            if ( !opened )
-                return done( opened );
-            done( work() );
+            // case of CMS has comment of its card
+            if ( source.cmsId.empty() )
+                ConsoleTask::setCaseCommentToParentOf( ctx.params().outputDirectory );
+            return {};
         } );
 }
 
-MR::Expected<void> sCheckNew( const ConsoleTask::ModeArgs& args, const ConsoleTask::ConsoleScenarioParams& )
+MR::Expected<void> sCheckOpen( const ConsoleTask::ModeArgs& args, const ConsoleTask::ConsoleScenarioParams& params )
 {
-    if ( args.outDir.empty() || args.caseName.empty() )
-        return sUsage( "Mode -new requires --out-dir and --case-name." );
-    if ( args.patientFirst.empty() || args.patientLast.empty() )
-        return sUsage( "Mode -new requires --patient-first and --patient-last." );
-    const bool hasUpper = args.upperScan && !args.upperScan->empty();
-    const bool hasLower = args.lowerScan && !args.lowerScan->empty();
-    if ( !hasUpper && !hasLower )
-        return sUsage( "Mode -new requires at least one of --upper-scan or --lower-scan (path to a mesh file)." );
+    const bool filled =
+        args.upperGingiva || args.lowerGingiva || args.teethDir || args.landmarksPath || args.revisionsJsonPath;
+    if ( filled && params.manyCases() )
+        return sUsage( "Mode -open: gingiva, teeth, landmarks and revisions belong to one case, not to several." );
     return {};
-}
-
-void sRunNew( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScenarioContext&, Done done )
-{
-    done(
-        ConsoleTask::createNewCaseLocal(
-            args.outDir, args.caseName, args.upperScan, args.lowerScan, args.patientFirst, args.patientLast,
-            args.doctorFirst, args.doctorLast ) );
 }
 
 MR::Expected<void> sFillOpenedCase( const ConsoleTask::ModeArgs& args )
 {
     if ( args.updateMainOnly )
-    {
-        if ( auto r = ConsoleTask::updateMainRevision(); !r )
-            return r;
-        return ConsoleTask::saveOpenedCaseLocally();
-    }
+        return ConsoleTask::updateMainRevision();
     if ( auto r = ConsoleTask::addGingivaScans( args.upperGingiva, args.lowerGingiva ); !r )
         return r;
     ConsoleTask::setupOcclusalFacial();
@@ -228,17 +190,52 @@ MR::Expected<void> sFillOpenedCase( const ConsoleTask::ModeArgs& args )
     if ( args.revisionsJsonPath )
         if ( auto r = ConsoleTask::addStagingFromRevisionsBundle( *args.revisionsJsonPath ); !r )
             return r;
-    return ConsoleTask::saveOpenedCaseLocally();
+    return {};
+}
+
+// Case file filled or reset by @p done gets folder it lies in as comment; other cases keep theirs
+MR::Expected<void> sCommentCaseFile( const ConsoleTask::CaseSource& source, const MR::Expected<void>& done )
+{
+    if ( done && !source.file.empty() )
+        ConsoleTask::setCaseCommentToParentOf( DataModel::Case::instance().getCasePath() );
+    return done;
 }
 
 void sRunOpen( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
 {
-    sOnOpenedCase( ctx, std::move( done ), [&args]() { return sFillOpenedCase( args ); } );
+    sOnCases(
+        ctx, std::move( done ), [&args]( const ConsoleTask::CaseSource& source )
+        { return sCommentCaseFile( source, sFillOpenedCase( args ) ); } );
 }
 
 void sRunReset( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
 {
-    sOnOpenedCase( ctx, std::move( done ), []() { return ConsoleTask::resetCaseToNewLocalState(); } );
+    sOnCases(
+        ctx, std::move( done ), []( const ConsoleTask::CaseSource& source )
+        { return sCommentCaseFile( source, ConsoleTask::resetCaseToNewLocalState() ); } );
+}
+
+MR::Expected<void> sCheckExportCases( const ConsoleTask::ModeArgs&, const ConsoleTask::ConsoleScenarioParams& params )
+{
+    if ( params.outputDirectory.empty() )
+        return sUsage( "Mode -export-cases requires --out-dir (output_directory) to put the cases into." );
+    // case file would be saved over itself
+    std::error_code ec;
+    bool overSource = std::filesystem::equivalent( params.outputDirectory, params.casesRoot, ec );
+    for ( const auto& source : params.cases )
+        overSource = overSource ||
+            ( !source.file.empty() &&
+              std::filesystem::equivalent(
+                  params.outputDirectory, std::filesystem::absolute( source.file, ec ).parent_path(), ec ) );
+    if ( overSource )
+        return sUsage( "Mode -export-cases: --out-dir (output_directory) is the folder the case files lie in." );
+    return {};
+}
+
+// opened case is stored as it is
+void sRunExportCases( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
+{
+    sOnCases( ctx, std::move( done ), []( const ConsoleTask::CaseSource& ) { return MR::Expected<void>{}; } );
 }
 
 MR::Expected<void> sCheckSave( const ConsoleTask::ModeArgs& args, const ConsoleTask::ConsoleScenarioParams& params )
@@ -248,7 +245,7 @@ MR::Expected<void> sCheckSave( const ConsoleTask::ModeArgs& args, const ConsoleT
     if ( args.stagingOnly && args.noExportStaging )
         return sUsage( "Mode -save: --staging-only and --no-staging cannot be combined." );
     // statuses of one case would be written into metadata of each
-    if ( args.revisionsJsonPath && ( !params.casesRoot.empty() || params.cases.size() > 1 ) )
+    if ( args.revisionsJsonPath && params.manyCases() )
         return sUsage( "Mode -save: --revisions belongs to one case, not to several." );
     return {};
 }
@@ -268,9 +265,9 @@ MR::Expected<void> sCheckCollisions( const ConsoleTask::ModeArgs& args, const Co
 
 void sRunCollisions( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScenarioContext& ctx, Done done )
 {
-    sOnOpenedCase(
+    sOnCases(
         ctx, std::move( done ),
-        [&args, name = ctx.params().cases.front().name()]()
+        [&args]( const ConsoleTask::CaseSource& source )
         {
             std::optional<ConsoleTask::CollisionResolveOptions> resolve;
             if ( args.resolveCollisions )
@@ -283,7 +280,7 @@ void sRunCollisions( const ConsoleTask::ModeArgs& args, ConsoleTask::ConsoleScen
                     .again = args.resolveTwice,
                     .jawType = *sResolveJaw( args.resolveJaw ) };
             return ConsoleTask::writeStagingCollisionReport(
-                name, args.exportFolder, *sStagingForCollisions( args.stagingForCollisions ), resolve );
+                source.name(), args.exportFolder, *sStagingForCollisions( args.stagingForCollisions ), resolve );
         } );
 }
 
@@ -294,33 +291,31 @@ MR::Expected<void> sCheckAlveolarStats(
         std::any_of(
             params.cases.begin(), params.cases.end(), []( const auto& source ) { return !source.file.empty(); } );
     if ( args.outFile.empty() && !anyFile )
-        return sUsage( "Mode -alveolar-stats: cases of the CMS have no folder for the json: give --out-file." );
+        return sUsage( "Mode -alveolar-stats: without a case file there is no folder for the json: give --out-file." );
     return {};
 }
 
-// What mode is: its options, cases it takes, check of them before any work, its work on main thread
+// What mode is: its options, settings of run, check of them before any work, its work on main thread
 struct ModeSpec
 {
     const char* name;
     std::initializer_list<const char*> keys;
-    ConsoleTask::CaseInput cases;
+    ConsoleTask::RunSettings settings;
     MR::Expected<void> ( *check )( const ConsoleTask::ModeArgs&, const ConsoleTask::ConsoleScenarioParams& ) = nullptr;
     void ( *run )( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContext&, Done );
-    // folder report lists files of when run went well; none - folder of export
-    std::filesystem::path ConsoleTask::ModeArgs::* outputDirectory = &ConsoleTask::ModeArgs::exportFolder;
 };
 
 class ModeScenario : public ConsoleTask::ConsoleScenarioWithOptions<ConsoleTask::ModeArgs>
 {
 public:
     explicit ModeScenario( const ModeSpec& spec )
-      : name_( spec.name ), options_( ConsoleTask::modeOptions( spec.keys ) ), cases_( spec.cases ),
-        check_( spec.check ), run_( spec.run ), outputDirectory_( spec.outputDirectory )
+      : name_( spec.name ), options_( ConsoleTask::modeOptions( spec.keys ) ), settings_( spec.settings ),
+        check_( spec.check ), run_( spec.run )
     {}
 
     std::string name() const override { return name_; }
 
-    ConsoleTask::CaseInput caseInput() const override { return cases_; }
+    ConsoleTask::RunSettings settings() const override { return settings_; }
 
     const std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>>& options() const override { return options_; }
 
@@ -331,6 +326,8 @@ public:
 
     void run( ConsoleTask::ConsoleScenarioContext& ctx ) override
     {
+        if ( !args_.exportFolder.empty() )
+            ctx.report().markStart( args_.exportFolder );
         run_(
             args_, ctx,
             [this, &ctx]( const MR::Expected<void>& result )
@@ -338,11 +335,9 @@ public:
                 auto& report = ctx.report();
                 const auto& cases = ctx.params().cases;
                 if ( report.caseName.empty() )
-                    report.caseName = !args_.caseName.empty()                 ? args_.caseName
-                        : cases.size() == 1 && ctx.params().casesRoot.empty() ? cases.front().name()
-                                                                              : std::string{};
+                    report.caseName = ctx.params().manyCases() ? std::string{} : cases.front().name();
                 if ( report.outputDirectory.empty() )
-                    report.outputDirectory = args_.*outputDirectory_;
+                    report.outputDirectory = args_.exportFolder;
                 if ( result )
                     ctx.succeed( {} );
                 else
@@ -352,10 +347,9 @@ public:
 private:
     std::string name_;
     std::vector<ConsoleTask::Option<ConsoleTask::ModeArgs>> options_;
-    ConsoleTask::CaseInput cases_;
+    ConsoleTask::RunSettings settings_;
     MR::Expected<void> ( *check_ )( const ConsoleTask::ModeArgs&, const ConsoleTask::ConsoleScenarioParams& );
     void ( *run_ )( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContext&, Done );
-    std::filesystem::path ConsoleTask::ModeArgs::* outputDirectory_;
 };
 
 std::unique_ptr<ConsoleTask::IConsoleScenario> sMake( const ModeSpec& spec )
@@ -388,12 +382,10 @@ std::unique_ptr<IConsoleScenario> makeNewScenario()
 {
     return sMake(
         { .name = "new",
-          .keys =
-              { "out_dir", "case_name", "patient_first", "patient_last", "doctor_first", "doctor_last", "upper_scan",
-                "lower_scan" },
+          .keys = {},
+          .settings = { .open = OpenStatus::New, .storesCase = true },
           .check = sCheckNew,
-          .run = sRunNew,
-          .outputDirectory = &ModeArgs::outDir } );
+          .run = sRunNew } );
 }
 
 std::unique_ptr<IConsoleScenario> makeOpenScenario()
@@ -401,13 +393,24 @@ std::unique_ptr<IConsoleScenario> makeOpenScenario()
     return sMake(
         { .name = "open",
           .keys = { "upper_gingiva", "lower_gingiva", "teeth", "landmarks", "revisions", "update_main_only" },
-          .cases = cWritesCaseFile,
+          .settings = { .storesCase = true },
+          .check = sCheckOpen,
           .run = sRunOpen } );
 }
 
 std::unique_ptr<IConsoleScenario> makeResetScenario()
 {
-    return sMake( { .name = "reset", .keys = {}, .cases = cWritesCaseFile, .run = sRunReset } );
+    return sMake( { .name = "reset", .keys = {}, .settings = { .storesCase = true }, .run = sRunReset } );
+}
+
+std::unique_ptr<IConsoleScenario> makeExportCasesScenario()
+{
+    return sMake(
+        { .name = "export-cases",
+          .keys = {},
+          .settings = { .storesCase = true },
+          .check = sCheckExportCases,
+          .run = sRunExportCases } );
 }
 
 std::unique_ptr<IConsoleScenario> makeSaveScenario()
@@ -417,7 +420,6 @@ std::unique_ptr<IConsoleScenario> makeSaveScenario()
           .keys =
               { "export_folder", "revisions", "main_revision", "ml_basis", "no_meshes", "no_clouds", "no_bases",
                 "no_xfs", "export_in_final", "no_staging", "staging_only" },
-          .cases = { .count = CaseCount::Many },
           .check = sCheckSave,
           .run = exportForMl } );
 }
@@ -429,7 +431,6 @@ std::unique_ptr<IConsoleScenario> makeCollisionsScenario()
           .keys =
               { "export_folder", "staging", "resolve", "best_of_both", "constructive", "pipeline", "cancel_after",
                 "ipr_relief", "resolve_twice", "jaw" },
-          .cases = { .count = CaseCount::One },
           .check = sCheckCollisions,
           .run = sRunCollisions } );
 }
@@ -439,7 +440,6 @@ std::unique_ptr<IConsoleScenario> makeAlveolarStatsScenario()
     return sMake(
         { .name = "alveolar-stats",
           .keys = { "out_file", "all_jaw_pairs" },
-          .cases = { .count = CaseCount::Many },
           .check = sCheckAlveolarStats,
           .run = alveolarStats } );
 }

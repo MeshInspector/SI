@@ -1,7 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
 #include "ProgressStages.h"
 
 #include "DataModel/Case.h"
@@ -62,8 +61,7 @@ DATAMODELUTILS_API void exportRevisionAsync(
     const OnProgressStage& onStage = {}, const MR::ProgressCallback& progressCb = {} );
 // Downloads the revision file into a temporary folder and merges it into the open case on the main thread
 DATAMODELUTILS_API MR::Expected<void> importRevisionSync(
-    const WebServices::CMSFileInfo& desc, const Threading::MainThread& mainThread,
-    const MR::ProgressCallback& progressCb = {} );
+    const WebServices::CMSFileInfo& desc, const MR::ProgressCallback& progressCb = {} );
 // A worker: merges into the open case the revisions from the server it does not hold yet - taken from @p
 // downloadedAhead where they came ahead, downloaded otherwise - and, with saveCaseAfterMerge, saves what that or the
 // copy cloneAfterOpen asks for changed, then deletes the merged files from the server. A download or a save that fails
@@ -73,7 +71,7 @@ DATAMODELUTILS_API void mergeRevisionsSync(
     const std::vector<WebServices::CMSFileInfo>& revisionsFiles, const bool lockRevision,
     const RevisionSummaryInfo& revisionsSummaryJson,
     const std::vector<WebServices::CMSFileDownloadResult>& downloadedAhead, const bool saveCaseAfterMerge,
-    const CloneAfterOpen& cloneAfterOpen, const Threading::MainThread& mainThread, const OnProgressStage& onStage = {},
+    const CloneAfterOpen& cloneAfterOpen, const OnProgressStage& onStage = {},
     const MR::ProgressCallback& progressCb = {} );
 // The same on the main thread without waiting, for the single threaded build, which opens a preview only: the case is
 // never saved and no merged file is deleted. The revisions come by callbacks, merge on the main thread, and the copy

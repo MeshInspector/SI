@@ -2,7 +2,7 @@
 
 """
 Usage:
-python3 SI_icons_update.py ~/Downloads/UGS.zip /mnt/z/Geminga/SmileInspector/source/SmileInspectorApp/resource "Upper Gingiva Scan"
+python3 SI_icons_update.py ~/Downloads/UGS.zip /mnt/z/Geminga/SmileInspector/source/SmileInspectorBasicUtils/resource "Upper Gingiva Scan"
 
 Original Request:
 Write a Python script SI_icons_update.py that:

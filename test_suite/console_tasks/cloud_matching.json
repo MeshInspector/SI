@@ -1,0 +1,16 @@
+{
+  "scenario": "fast-forward",
+  "stop_after": "MatchTeeth",
+  "create_cms_case": true,
+  "scan_upper": "../scans/P7235_upper.ctm",
+  "scan_lower": "../scans/P7235_lower.ctm",
+  "upload_result": true,
+  "charge_export": false,
+  "output_status": "output/cloud_matching/report.json",
+  "config": {
+    "technical.WebServices.Environment": "dev",
+    "technical.Plugins.Save.SaveExportQualityGingiva": true,
+    "technical.Plugins.Save.SerializeMeshFormat": ".ply"
+  },
+  "metadata": { "caseName": "console run example, as cloud" }
+}

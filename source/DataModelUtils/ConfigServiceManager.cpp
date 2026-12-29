@@ -5,6 +5,7 @@
 #include "LibrariesFixtureBaseManager.h"
 #include "LibrariesManager.h"
 #include "LibrariesTeethManager.h"
+#include "MainThread.h"
 #include "TaskDownload.h"
 #include "TaskManager.h"
 #include "WebServices/ConfigurationService.h"
@@ -100,7 +101,7 @@ void loadDataFromServer()
             sManifestUnread = false;
             return;
         }
-        Libraries::mainThread().post(
+        Threading::MainThread::post(
             [manifestJson = resParse.value()]
             {
                 for ( auto* manager : sLibrariesManagers() )

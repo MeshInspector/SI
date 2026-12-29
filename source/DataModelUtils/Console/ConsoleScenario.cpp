@@ -3,19 +3,24 @@
 
 #include "ConsoleScenario.h"
 
-#include "DataModelUtils/Workflow/WorkflowAvailability.h"
+#include "DataModelUtils/MainThread.h"
 
-#include "DataModel/JawPair.h"
-
-#include <magic_enum/magic_enum.hpp>
-
-#include <algorithm>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <utility>
 
 namespace
 {
+
+// What other threads ask of loop over cases and tell it
+struct LoopState
+{
+    std::mutex mutex;
+    std::optional<ConsoleTask::CaseInWork> inWork;
+    bool stopAsked = false;
+};
 
 std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>>& sRegistry()
 {
@@ -23,82 +28,10 @@ std::map<std::string, std::unique_ptr<ConsoleTask::IConsoleScenario>>& sRegistry
     return instance;
 }
 
-// Target checked before any work, else AI is paid for a run that fails: on path, listed and permitted
-MR::Expected<WorkflowType> sResolveTarget(
-    const std::optional<WorkflowType> requestedStop, const std::shared_ptr<DataModel::JawPair>& jawPair )
+LoopState& sLoopState()
 {
-    const Utils::CaseType caseType = jawPair->getCaseType();
-    if ( !requestedStop )
-    {
-        const WorkflowType last = Workflow::getFastForwardLastAutomaticStep( caseType, jawPair );
-        if ( last == WorkflowType::None )
-            return MR::unexpected(
-                fmt::format(
-                    "no step of technical.Workflow.FastForward.Enabled.{} on the path of the case runs on its own",
-                    magic_enum::enum_name( caseType ) ) );
-        return last;
-    }
-    const auto path = Workflow::getWorkflowPath( caseType, jawPair );
-    if ( !Workflow::canBeInRun( path, *requestedStop ) )
-        return MR::unexpected(
-            fmt::format( "stop_after {} is not on the path of the case", magic_enum::enum_name( *requestedStop ) ) );
-    const auto& listed = Workflow::getFastForwardSteps( caseType );
-    if ( std::find( listed.begin(), listed.end(), *requestedStop ) == listed.end() )
-        return MR::unexpected(
-            fmt::format(
-                "stop_after {} is not in technical.Workflow.FastForward.Enabled.{}: a run never does it",
-                magic_enum::enum_name( *requestedStop ), magic_enum::enum_name( caseType ) ) );
-    if ( !Workflow::checkStepPermission( *requestedStop ) )
-        return MR::unexpected(
-            fmt::format( "stop_after {}: the user has no right to run it", magic_enum::enum_name( *requestedStop ) ) );
-    return *requestedStop;
-}
-
-// Needs no case, so goes before case_id case is opened
-MR::Expected<void> sCheckTargetIsAutomatic( const std::optional<WorkflowType> requestedStop )
-{
-    if ( requestedStop && !Workflow::isAutomaticStep( *requestedStop ) )
-        return MR::unexpected(
-            fmt::format(
-                "stop_after {} has no automatic part: a run cannot do it", magic_enum::enum_name( *requestedStop ) ) );
-    return {};
-}
-
-void sStoreResult(
-    ConsoleTask::ConsoleScenarioContext& ctx, const ConsoleTask::ConsoleCaseStorage& storage,
-    const WorkflowType stopAfter )
-{
-    ctx.storeResult(
-        storage,
-        [&ctx, storage, stopAfter]( MR::Expected<void> stored )
-        {
-            if ( !stored )
-                return ctx.fail( stored.error() );
-            const std::string inCms = !storage.uploadResult
-                ? std::string{}
-                : fmt::format(
-                      ", saved to CMS, set {}{}", CaseManagement::getCaseStatusAsString( ctx.params().caseStatus ),
-                      ctx.params().chargeExport ? ", billed" : "" );
-            ctx.succeed(
-                fmt::format(
-                    "FastForward completed (workflow advanced up to {}{})", magic_enum::enum_name( stopAfter ),
-                    inCms ) );
-        } );
-}
-
-void sRunToTarget(
-    ConsoleTask::ConsoleScenarioContext& ctx, const ConsoleTask::ConsoleCaseStorage& storage,
-    const WorkflowType stopAfter )
-{
-    Logs::info( "Console run: target step {}.", magic_enum::enum_name( stopAfter ) );
-    ctx.runFastForwardUntil(
-        stopAfter,
-        [&ctx, storage, stopAfter]( MR::Expected<void> workflowResult )
-        {
-            if ( !workflowResult )
-                return ctx.fail( workflowResult.error() );
-            sStoreResult( ctx, storage, stopAfter );
-        } );
+    static LoopState state;
+    return state;
 }
 
 // Cases of run one by one; holds itself through callbacks of context till last case is done
@@ -114,114 +47,249 @@ public:
     void next()
     {
         const auto& cases = ctx_.params().cases;
-        if ( next_ >= cases.size() )
+        if ( !take_() )
+        {
+            tally_.notStarted = cases.size() - next_;
             return onEnd_( tally_ );
-        const ConsoleTask::CaseSource source = cases[next_++];
-        Logs::info( "Console run: ({}/{}) {}", next_, cases.size(), source.name() );
+        }
+        source_ = cases[next_++];
+        Logs::info( "Console run: ({}/{}) {}", next_, cases.size(), source_.name() );
         ctx_.openCase(
-            source,
-            [self = shared_from_this(), source]( const MR::Expected<void>& opened )
-            {
-                self->work_(
-                    source, opened, [self]( const ConsoleTask::CaseOutcome outcome ) { self->done_( outcome ); } );
-            } );
+            source_, [self = shared_from_this()]( const MR::Expected<ConsoleTask::CaseOpening>& opened )
+            { self->onOpened_( opened ); } );
     }
 private:
-    // posted, not called: case after case would otherwise go deeper into stack
-    void done_( const ConsoleTask::CaseOutcome outcome )
+    // Whether there is next case to work on
+    bool take_()
     {
-        ++( outcome == ConsoleTask::CaseOutcome::Ok            ? tally_.ok
-                : outcome == ConsoleTask::CaseOutcome::Skipped ? tally_.skipped
-                                                               : tally_.failed );
-        ctx_.closeCase( [self = shared_from_this()]() { self->ctx_.mainThread().post( [self]() { self->next(); } ); } );
+        const auto& cases = ctx_.params().cases;
+        auto& state = sLoopState();
+        const std::lock_guard lock( state.mutex );
+        state.inWork.reset();
+        if ( next_ >= cases.size() || state.stopAsked )
+            return false;
+        state.inWork = { .name = cases[next_].name(), .done = next_, .total = cases.size() };
+        return true;
+    }
+
+    void onOpened_( const MR::Expected<ConsoleTask::CaseOpening>& opened )
+    {
+        if ( opened && !opened->skipped.empty() )
+        {
+            Logs::warn( "Console run: {} is skipped: {}", source_.name(), opened->skipped );
+            return done_( { ConsoleTask::CaseOutcome::Skipped, opened->skipped } );
+        }
+        work_(
+            source_, opened ? MR::Expected<void>{} : MR::unexpected( opened.error() ),
+            [self = shared_from_this()]( const ConsoleTask::CaseResult& result ) { self->done_( result ); } );
+    }
+
+    // posted, not called: case after case would otherwise go deeper into stack
+    void done_( const ConsoleTask::CaseResult& result )
+    {
+        count_( result );
+        if ( ctx_.params().manyCases() )
+            report_( result );
+        ctx_.closeCase( [self = shared_from_this()]() { Threading::MainThread::post( [self]() { self->next(); } ); } );
+    }
+
+    void count_( const ConsoleTask::CaseResult& result )
+    {
+        const std::string named = source_.name() + ": " + result.reason;
+        switch ( result.outcome )
+        {
+        case ConsoleTask::CaseOutcome::Ok:
+            ++tally_.ok;
+            break;
+        case ConsoleTask::CaseOutcome::Skipped:
+            if ( tally_.skipped++ == 0 )
+                tally_.firstSkipped = named;
+            break;
+        case ConsoleTask::CaseOutcome::Failed:
+            if ( tally_.failed++ == 0 )
+            {
+                tally_.firstFailed = named;
+                tally_.failedReason = result.reason;
+            }
+            break;
+        }
+    }
+
+    // what context told of this case goes from report of run to entry of case
+    void report_( const ConsoleTask::CaseResult& result )
+    {
+        auto& report = ctx_.report();
+        Json::Value entry( Json::objectValue );
+        entry["case"] = source_.name();
+        entry["status"] = result.outcome == ConsoleTask::CaseOutcome::Ok ? "ok"
+            : result.outcome == ConsoleTask::CaseOutcome::Skipped        ? "skipped"
+                                                                         : "error";
+        if ( !result.reason.empty() )
+            entry[result.outcome == ConsoleTask::CaseOutcome::Skipped ? "reason" : "error"] = result.reason;
+        for ( const char* const key : { "case_id", "output_url" } )
+            report.fields.removeMember( key, &entry[key] );
+        report.fieldsOnSuccess.removeMember( "stopped_after", &entry["stopped_after"] );
+        for ( const auto& key : entry.getMemberNames() )
+            if ( entry[key].isNull() )
+                entry.removeMember( key );
+        report.fields["case_results"].append( std::move( entry ) );
+        report.fields["cases"]["ok"] = Json::UInt64( tally_.ok );
+        report.fields["cases"]["skipped"] = Json::UInt64( tally_.skipped );
+        report.fields["cases"]["failed"] = Json::UInt64( tally_.failed );
+        // after each case: run that hangs or dies still tells which cases it has done
+        report.write( false, "interrupted after " + source_.name() );
     }
 
     ConsoleTask::ConsoleScenarioContext& ctx_;
     ConsoleTask::CaseWork work_;
     std::function<void( const ConsoleTask::CaseTally& )> onEnd_;
     ConsoleTask::CaseTally tally_;
+    ConsoleTask::CaseSource source_;
     size_t next_ = 0;
 };
+
+// Steps of workOnCases on one case
+struct CaseSteps
+{
+    ConsoleTask::CaseCheck check;
+    ConsoleTask::CaseAction action;
+};
+
+ConsoleTask::CaseResult sResultOf( const MR::Expected<void>& done )
+{
+    return done ? ConsoleTask::CaseResult() : ConsoleTask::CaseResult( ConsoleTask::CaseOutcome::Failed, done.error() );
+}
+
+void sWorkOnCase(
+    ConsoleTask::ConsoleScenarioContext& ctx, const std::shared_ptr<const CaseSteps>& steps,
+    const ConsoleTask::CaseSource& source, const std::function<void( ConsoleTask::CaseResult )>& done )
+{
+    if ( const auto checked = steps->check ? steps->check() : MR::Expected<void>{}; !checked )
+        return done( sResultOf( checked ) );
+    const auto store = [&ctx, done]( const MR::Expected<void>& worked )
+    {
+        if ( !worked )
+            return done( sResultOf( worked ) );
+        ctx.storeResult( [done]( const MR::Expected<void>& stored ) { done( sResultOf( stored ) ); } );
+    };
+    ctx.prepareCase(
+        [steps, source, done, store]( const MR::Expected<void>& prepared )
+        {
+            if ( !prepared )
+                return done( sResultOf( prepared ) );
+            steps->action( source, store );
+        } );
+}
 
 } // namespace
 
 namespace ConsoleTask
 {
 
-ConsoleCaseStorage caseStorage( const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault )
+std::string skipReason( const OpenStatus open, const std::optional<std::string>& cardStatus )
 {
-    return {
-        .createCmsCase = params.createCmsCase.value_or( byDefault.createCmsCase ),
-        .uploadResult = params.uploadResult.value_or( byDefault.uploadResult ),
-        .copyUploadedToFolder = byDefault.copyUploadedToFolder };
+    const auto status = CaseManagement::isNewCase( cardStatus ) ? CaseManagement::CaseStatus::NEW
+                                                                : CaseManagement::getCaseStatusByString( *cardStatus );
+    CaseManagement::CaseStatus wanted = status;
+    switch ( open )
+    {
+    case OpenStatus::Any:
+        break;
+    case OpenStatus::New:
+        wanted = CaseManagement::CaseStatus::NEW;
+        break;
+    case OpenStatus::InProgress:
+        wanted = CaseManagement::CaseStatus::IN_PROGRESS;
+        break;
+    case OpenStatus::Done:
+        wanted = CaseManagement::CaseStatus::DONE;
+        break;
+    }
+    if ( status == wanted )
+        return {};
+    return fmt::format(
+        "status {}, {} is taken", cardStatus.value_or( CaseManagement::getCaseStatusAsString( status ) ),
+        CaseManagement::getCaseStatusAsString( wanted ) );
+}
+
+CaseManagement::CaseStatus resultStatus(
+    const std::optional<CaseManagement::CaseStatus> given, const std::optional<std::string>& cardStatus )
+{
+    if ( given )
+        return *given;
+    const auto status = CaseManagement::getCaseStatusByString( cardStatus.value_or( "" ) );
+    return status == CaseManagement::CaseStatus::DONE ? status : CaseManagement::CaseStatus::IN_PROGRESS;
 }
 
 std::string CaseSource::name() const
 {
-    return cmsId.empty() ? PathUtils::pathToString( file.stem() ) : cmsId;
+    if ( !cmsId.empty() )
+        return cmsId;
+    if ( !file.empty() )
+        return PathUtils::pathToString( file.stem() );
+    // not by path: URL may carry signature
+    return names.caseName.empty() ? "console_run" : names.caseName;
 }
 
-MR::Expected<void> validateCaseParams(
-    const std::string& scenario, const ConsoleScenarioParams& params, const ConsoleCaseStorage& byDefault )
+MR::Expected<void> resultOfCases( const CaseTally& tally, const AllSkipped allSkipped )
 {
-    const ConsoleCaseStorage storage = caseStorage( params, byDefault );
-    const bool scans = !params.upperScan.empty() || !params.lowerScan.empty();
-    if ( params.cases.empty() )
-    {
-        if ( !scans )
-            return MR::unexpected(
-                scenario + " requires case or case_id, or at least one of --upper-scan / --lower-scan." );
-        if ( storage.uploadResult && !storage.createCmsCase )
-            return MR::unexpected(
-                scenario + ": result goes to CMS, which needs a case there: give case_id or create_cms_case." );
-        return {};
-    }
-    // scans beside case of CMS are checked once its status is known
-    if ( !params.cases.front().cmsId.empty() )
-        return {};
-    if ( scans )
-        return MR::unexpected( scenario + ": case file is continued as it is, scans are only for case made of them." );
-    if ( storage.createCmsCase )
-        return MR::unexpected( scenario + ": case file is not created in CMS: give create_cms_case false." );
-    if ( storage.uploadResult )
+    const size_t total = tally.ok + tally.skipped + tally.failed;
+    if ( tally.notStarted > 0 )
         return MR::unexpected(
-            scenario + ": result goes to CMS, which needs a case there: give case_id, or upload_result false." );
+            fmt::format(
+                "stopped on request: {} of {} cases done, {} not started", total, total + tally.notStarted,
+                tally.notStarted ) +
+            ( tally.failed > 0 ? fmt::format( "; {} failed: {}", tally.failed, tally.firstFailed ) : "" ) );
+    if ( total == 0 )
+        return MR::unexpected( std::string( "no case to work on" ) );
+    if ( tally.failed > 0 )
+        return MR::unexpected(
+            total == 1 ? tally.failedReason
+                       : fmt::format( "{} of {} cases failed: {}", tally.failed, total, tally.firstFailed ) );
+    if ( tally.ok == 0 && allSkipped == AllSkipped::Fails )
+        return MR::unexpected( "no case to work on: " + tally.firstSkipped );
     return {};
 }
 
 void runOverCases( ConsoleScenarioContext& ctx, CaseWork work, std::function<void( const CaseTally& )> onEnd )
 {
+    {
+        auto& state = sLoopState();
+        const std::lock_guard lock( state.mutex );
+        state.stopAsked = false;
+    }
     std::make_shared<CaseLoop>( ctx, std::move( work ), std::move( onEnd ) )->next();
 }
 
-void runFastForwardScenario(
-    ConsoleScenarioContext& ctx, const std::optional<WorkflowType> requestedStop, const ConsoleCaseStorage& byDefault )
+std::optional<CaseInWork> caseInWork()
 {
-    if ( const auto automatic = sCheckTargetIsAutomatic( requestedStop ); !automatic )
-        return ctx.fail( automatic.error() );
+    auto& state = sLoopState();
+    const std::lock_guard lock( state.mutex );
+    return state.inWork;
+}
 
-    const ConsoleCaseStorage storage = caseStorage( ctx.params(), byDefault );
-    // rest of target needs case type and jaws
-    auto target = std::make_shared<WorkflowType>( WorkflowType::None );
-    auto checkTarget = [requestedStop, target]() -> MR::Expected<void>
-    {
-        const auto& jawPair = DataModel::getActiveJawPair();
-        if ( !jawPair )
-            return MR::unexpected( std::string( "no jaw pair in the prepared case" ) );
-        const auto resolved = sResolveTarget( requestedStop, jawPair );
-        if ( !resolved )
-            return MR::unexpected( resolved.error() );
-        *target = *resolved;
-        return {};
-    };
-    ctx.prepareCase(
-        storage.createCmsCase, std::move( checkTarget ),
-        [&ctx, target, storage]( MR::Expected<void> prepared )
+void stopAfterCase()
+{
+    auto& state = sLoopState();
+    const std::lock_guard lock( state.mutex );
+    state.stopAsked = true;
+}
+
+void workOnCases(
+    ConsoleScenarioContext& ctx, CaseCheck check, CaseAction action,
+    std::function<void( const MR::Expected<void>& )> onEnd )
+{
+    const auto steps = std::make_shared<const CaseSteps>( CaseSteps{ std::move( check ), std::move( action ) } );
+    runOverCases(
+        ctx,
+        [&ctx, steps](
+            const CaseSource& source, const MR::Expected<void>& opened, const std::function<void( CaseResult )>& done )
         {
-            if ( !prepared )
-                return ctx.fail( prepared.error() );
-            sRunToTarget( ctx, storage, *target );
-        } );
+            if ( !opened )
+                return done( sResultOf( opened ) );
+            sWorkOnCase( ctx, steps, source, done );
+        },
+        [onEnd = std::move( onEnd )]( const CaseTally& tally ) { onEnd( resultOfCases( tally ) ); } );
 }
 
 void registerConsoleScenario( std::unique_ptr<IConsoleScenario> scenario )

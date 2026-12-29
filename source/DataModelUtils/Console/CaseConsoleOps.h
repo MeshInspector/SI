@@ -27,19 +27,21 @@ MR::Expected<void> addLandmarksFromDirectory( const std::optional<std::filesyste
 /// Call after `addTeethFromDirectory` on the active (main) jaw pair.
 MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::path>& path );
 
-/// Local new case aligned with NewCasePlugin / `createCaseFromScans` (no CMS).
-MR::Expected<void> createNewCaseLocal(
-    const std::filesystem::path& outDir, const std::string& caseName,
-    const std::optional<std::filesystem::path>& upperScan, const std::optional<std::filesystem::path>& lowerScan,
-    const std::string& patientFirstName, const std::string& patientLastName, const std::string& doctorFirstName,
-    const std::string& doctorLastName );
+/// Error for @p caseName file cannot have
+MR::Expected<void> checkCaseName( const std::string& caseName );
+
+/// Comment of case being saved into @p folder: name of folder above
+void setCaseCommentToParentOf( const std::filesystem::path& folder );
+
+/// Drops what console keeps of open case: next one starts without it
+void dropCaseCache();
 
 // Checks the path is a file, then CaseManagement::openCaseSync, then drops what the console caches per case.
 MR::Expected<void> openCaseSync( const std::filesystem::path& casePath );
 
 /// Reset opened local case to its post-`createCaseFromScans`/`-new` state: single jaw pair, metadata unchanged,
 /// no teeth/trimline/staging/extra setups. Restores jaw meshes from embedded `OriginalScan`, reapplies default
-/// occlusal/facial, and saves back to the opened zip path.
+/// occlusal/facial. Case is not saved.
 MR::Expected<void> resetCaseToNewLocalState();
 
 /// Apply default facial/occlusal axis (as OcclusalFacialSetupPlugin), assuming initial mesh axes occlusal=+Y,
@@ -51,6 +53,7 @@ MR::Expected<void> addGingivaScans(
     const std::optional<std::filesystem::path>& pathToUpperGingiva,
     const std::optional<std::filesystem::path>& pathToLowerGingiva );
 
+/// Open case saved into its own file
 MR::Expected<void> saveOpenedCaseLocally();
 
 /// Clone jaw pair **index 0** (default / main setup), append as a new jaw pair, switch active to the new pair.

@@ -1,8 +1,6 @@
 #pragma once
 #include "exports.h"
 
-#include "MainThread.h"
-
 #include "Utils/CaseType.h"
 
 #include <json/value.h>
@@ -26,11 +24,6 @@ namespace Libraries
 
 // Which libraries a case type may use, as the configuration lists them
 using AvailableLibraries = std::map<Utils::CaseType, std::vector<std::string>>;
-
-// Where a fetched manifest is read and a fetched library listed, for every kind: set once at start, before anything
-// is fetched. Left unset, both happen on the worker that fetched the file
-DATAMODELUTILS_API void setMainThread( const Threading::MainThread& mainThread );
-DATAMODELUTILS_API const Threading::MainThread& mainThread();
 
 // One library the application can offer: built in, fetched from the service, found in a look-up folder
 // or picked from disk by hand

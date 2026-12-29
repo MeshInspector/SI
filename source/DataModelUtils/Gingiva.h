@@ -14,11 +14,6 @@ namespace DataModel
 class DentalMeshObject;
 } // namespace DataModel
 
-namespace Threading
-{
-class MainThread;
-} // namespace Threading
-
 namespace Gingiva
 {
 
@@ -39,8 +34,7 @@ DATAMODELUTILS_API MR::Expected<GingivaData> generate(
 // Puts what was built on its object, with the look; main thread only
 DATAMODELUTILS_API void apply( GingivaData& gingivaData );
 DATAMODELUTILS_API void apply( std::vector<GingivaData>& gingivaDatas );
-// At once on the main thread, from a worker through @p mainThread
-DATAMODELUTILS_API void applyOnMainThread(
-    std::vector<GingivaData> gingivaDatas, const Threading::MainThread& mainThread );
+// At once on the main thread, from a worker posted to it
+DATAMODELUTILS_API void applyOnMainThread( std::vector<GingivaData> gingivaDatas );
 
 } // namespace Gingiva

@@ -12,7 +12,7 @@ An icon is a .png or an .svg in a size folder of an icon folder, e.g. "icons/X1/
 format in all its sizes: one directory holding an icon as both is an error, since RibbonIcons would draw the one or
 the other depending on the UI scale. The resource directories are taken in order, and an icon of a later one replaces
 the icon of the same name of an earlier one in all its sizes, whatever the format of either: the viewer draws its own
-icons over the application's.
+icons over the shared ones.
 """
 
 import pathlib
@@ -46,12 +46,7 @@ def main():
     zip_path = pathlib.Path(sys.argv[1])
     icons = {}
     mixed = []
-    seen = set()
     for resource_dir in map(pathlib.Path, sys.argv[2:]):
-        # an application whose own resources are SmileInspectorApp's is given them twice
-        if resource_dir.resolve() in seen:
-            continue
-        seen.add(resource_dir.resolve())
         own, own_mixed = collect(resource_dir)
         icons.update(own)
         mixed += own_mixed

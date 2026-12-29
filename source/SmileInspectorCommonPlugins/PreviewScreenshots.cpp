@@ -13,12 +13,18 @@
 #include "MRIOExtras/MRPng.h"
 #include "MRMesh/MRImage.h"
 #include "MRViewer/MRCommandLoop.h"
+#include "MRViewer/MRViewportCornerController.h"
 
 namespace PreviewScreenshots
 {
 
 namespace
 {
+
+// Pixels; larger side than GPU takes gives empty image, and MeshLib does not tell
+constexpr int cMaxShotSide = 8192;
+// 4K; transparent objects take 192 bytes of GPU memory per pixel, without it they are lost silently
+constexpr int cMaxShotPixels = 3840 * 2160;
 
 struct PreviewScreenshotsParams
 {
@@ -29,6 +35,7 @@ struct PreviewScreenshotsParams
     std::vector<CameraUtils::Projection> projections{ CameraUtils::Projection::Facial };
     std::vector<Stage> stages{ Stage::Final };
     ImageFormat format = ImageFormat::Png;
+    MR::Vector2i size{ 1920, 1080 };
 
     MLHELPERS_REFLECTED(
         ( "Enabled", enabled )
@@ -37,7 +44,8 @@ struct PreviewScreenshotsParams
         ( "FolderName", folderName )
         ( "Projections", projections )
         ( "Stages", stages )
-        ( "Format", format ) )
+        ( "Format", format )
+        ( "Size", size ) )
 };
 
 const PreviewScreenshotsParams& params()
@@ -59,6 +67,18 @@ const PreviewScreenshotsParams* paramsForThisSave( const bool beforeClose )
     if ( onSaveParams().enabled )
         return &onSaveParams();
     return nullptr;
+}
+
+// Asked for by caller, not by save: disabled settings do not turn shots off
+const PreviewScreenshotsParams& paramsForCapture()
+{
+    const auto* const prm = paramsForThisSave( true );
+    return prm ? *prm : params();
+}
+
+std::filesystem::path folderInCase( const PreviewScreenshotsParams& prm )
+{
+    return PathUtils::stringToPath( prm.folderName );
 }
 
 DataModel::StageID stageIdFor( Stage s )
@@ -141,6 +161,7 @@ CaptureOptions optionsFrom( const PreviewScreenshotsParams& prm )
     opts.allSetups = prm.allSetups;
     opts.useSetupName = prm.useSetupName;
     opts.format = effectiveFormat( prm.format );
+    opts.size = prm.size;
     // applyVisibility intentionally left null: inherit the current scene visibility.
     return opts;
 }
@@ -162,7 +183,7 @@ std::optional<std::filesystem::path> prepareScreenshotsFolder(
     const std::filesystem::path& outputFolder, const PreviewScreenshotsParams& prm )
 {
     // FolderName may be empty -> write directly into the case root (no subfolder).
-    const auto subFolderName = std::filesystem::path( prm.folderName );
+    const auto subFolderName = folderInCase( prm );
     if ( subFolderName.empty() )
         return outputFolder;
 
@@ -203,14 +224,45 @@ MR::Expected<void> saveImage( const MR::Image& img, const std::filesystem::path&
 #endif
 }
 
+MR::Vector2i sShotResolution( const MR::Vector2i& size, const MR::Viewer& viewer )
+{
+    return {
+        size.x > 0 ? size.x : viewer.framebufferSize.x,
+        size.y > 0 ? size.y : viewer.framebufferSize.y,
+    };
+}
+
+// Camera is fitted to viewport: scaled to shot beforehand, it does not crop jaw where proportions of window differ
+void sScaleViewports( const MR::Vector2i& resolution, MR::Viewer& viewer )
+{
+    const auto bounds = viewer.getViewportsBounds();
+    const MR::Vector2f scale{
+        float( resolution.x ) / MR::width( bounds ), float( resolution.y ) / MR::height( bounds ) };
+    for ( auto& vp : viewer.viewport_list )
+    {
+        const auto& rect = vp.getViewportRect();
+        vp.setViewportRect( { MR::mult( rect.min - bounds.min, scale ), MR::mult( rect.max - bounds.min, scale ) } );
+    }
+}
+
 std::filesystem::path captureOneShot(
     const std::filesystem::path& folder, const std::string& caseId, const std::string& setupId,
-    std::string_view stageName, CameraUtils::Projection projection, ImageFormat fmt, MR::Viewer& viewer )
+    std::string_view stageName, const CameraUtils::Projection projection, const ImageFormat fmt,
+    const MR::Vector2i& resolution, MR::Viewer& viewer )
 {
+    std::vector<MR::ViewportRectangle> windowRects;
+    windowRects.reserve( viewer.viewport_list.size() );
+    for ( const auto& vp : viewer.viewport_list )
+        windowRects.push_back( vp.getViewportRect() );
+
+    sScaleViewports( resolution, viewer );
     applyProjectionToAllViewports( projection );
 
     const auto path = makeFilename( folder, magic_enum::enum_name( projection ), caseId, setupId, stageName, fmt );
-    const MR::Image img = viewer.captureSceneScreenShot();
+    const MR::Image img = viewer.captureSceneScreenShot( resolution );
+    for ( size_t i = 0; i < windowRects.size(); ++i )
+        viewer.viewport_list[i].setViewportRect( windowRects[i] );
+
     if ( const auto saveRes = saveImage( img, path, fmt ); !saveRes )
     {
         Logs::warn( "PreviewScreenshots: failed to save {}: {}", PathUtils::pathToString( path ), saveRes.error() );
@@ -230,8 +282,8 @@ std::filesystem::path captureOneShot(
 // would carry the previous stage's gingiva.
 void captureForSetup(
     const std::shared_ptr<DataModel::JawPair>& jp, const std::filesystem::path& folder, const std::string& caseId,
-    const std::vector<Stage>& stages, const std::vector<CameraUtils::Projection>& projections, ImageFormat fmt,
-    bool useSetupName, MR::Viewer& viewer, std::vector<std::filesystem::path>& result )
+    const std::vector<Stage>& stages, const std::vector<CameraUtils::Projection>& projections, const ImageFormat fmt,
+    const MR::Vector2i& resolution, const bool useSetupName, MR::Viewer& viewer, CaptureResult& result )
 {
     const auto setupId = setupIdForFilename( *jp, useSetupName );
     for ( const auto stage : stages )
@@ -242,9 +294,11 @@ void captureForSetup(
         const auto stageName = magic_enum::enum_name( stage );
         for ( const auto projection : projections )
         {
-            const auto path = captureOneShot( folder, caseId, setupId, stageName, projection, fmt, viewer );
-            if ( !path.empty() )
-                result.push_back( path );
+            const auto path = captureOneShot( folder, caseId, setupId, stageName, projection, fmt, resolution, viewer );
+            if ( path.empty() )
+                ++result.failed;
+            else
+                result.files.push_back( path );
         }
     }
 }
@@ -274,7 +328,7 @@ std::vector<std::filesystem::path> sCapture(
 
     std::vector<std::filesystem::path> result;
     MR::CommandLoop::runCommandFromGUIThread( [&result, &screenshotsFolder, &opts]()
-                                              { result = captureOnGuiThread( *screenshotsFolder, opts ); } );
+                                              { result = captureOnGuiThread( *screenshotsFolder, opts ).files; } );
 
     Logs::info( "PreviewScreenshots: wrote {} file(s).", result.size() );
     return result;
@@ -284,13 +338,17 @@ std::vector<std::filesystem::path> sCapture(
 
 CaptureOptions optionsFromConfig()
 {
-    return optionsFrom( params() );
+    return optionsFrom( paramsForCapture() );
 }
 
-std::vector<std::filesystem::path> captureOnGuiThread(
-    const std::filesystem::path& outputFolder, const CaptureOptions& opts )
+std::filesystem::path folderInCaseFromConfig()
 {
-    std::vector<std::filesystem::path> result;
+    return folderInCase( paramsForCapture() );
+}
+
+CaptureResult captureOnGuiThread( const std::filesystem::path& outputFolder, const CaptureOptions& opts )
+{
+    CaptureResult result;
 
     if ( !DataModel::isCaseOpened() )
         return result;
@@ -299,6 +357,19 @@ std::vector<std::filesystem::path> captureOnGuiThread(
     const auto& jawPairs = caseInst.getJawPairs();
     if ( jawPairs.empty() )
         return result;
+
+    auto& viewer = MR::getViewerInstance();
+    const auto resolution = sShotResolution( opts.size, viewer );
+    // window is drawn at its own size already: shot of that size takes no more memory
+    const bool asWindow = resolution == viewer.framebufferSize;
+    if ( !asWindow &&
+         ( std::max( resolution.x, resolution.y ) > cMaxShotSide || resolution.x * resolution.y > cMaxShotPixels ) )
+    {
+        Logs::error(
+            "PreviewScreenshots: Size {} x {} is not shot, a side is at most {}, the area {} pixels.", resolution.x,
+            resolution.y, cMaxShotSide, cMaxShotPixels );
+        return result;
+    }
 
     std::error_code ec;
     std::filesystem::create_directories( outputFolder, ec );
@@ -314,11 +385,15 @@ std::vector<std::filesystem::path> captureOnGuiThread(
     const auto originalStage = DataModel::StageController::instance().getActive();
 
     // Snapshot cameras so the caller's view survives the capture loop.
-    auto& viewer = MR::getViewerInstance();
     std::vector<MR::Viewport::Parameters> savedViewportParams;
     savedViewportParams.reserve( viewer.viewport_list.size() );
     for ( const auto& vp : viewer.viewport_list )
         savedViewportParams.push_back( vp.getParameters() );
+
+    auto* const viewCube = opts.hideViewCube ? viewer.basisViewController.get() : nullptr;
+    const auto savedViewCubeMask = viewCube ? viewCube->getEnabledMask() : MR::ViewportMask{};
+    if ( viewCube )
+        viewCube->enable( {} );
 
     const auto indices = indicesToCapture( opts.allSetups, originalActiveIdx, jawPairs.size() );
     const auto& caseId = caseIdForFilename( caseInst );
@@ -339,7 +414,8 @@ std::vector<std::filesystem::path> captureOnGuiThread(
         if ( opts.applyVisibility )
             opts.applyVisibility( jp );
         captureForSetup(
-            jp, outputFolder, caseId, opts.stages, opts.projections, opts.format, opts.useSetupName, viewer, result );
+            jp, outputFolder, caseId, opts.stages, opts.projections, opts.format, resolution, opts.useSetupName, viewer,
+            result );
     }
 
     // Best-effort restore of the original active setup, its stage and the viewport cameras.
@@ -352,6 +428,8 @@ std::vector<std::filesystem::path> captureOnGuiThread(
     }
     for ( size_t i = 0; i < viewer.viewport_list.size() && i < savedViewportParams.size(); ++i )
         viewer.viewport_list[i].setParameters( savedViewportParams[i] );
+    if ( viewCube )
+        viewCube->enable( savedViewCubeMask );
 
     return result;
 }

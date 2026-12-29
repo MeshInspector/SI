@@ -18,10 +18,19 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     imgui
     lunasvg
 )
+
+# brings SmileInspectorBasicUtils and MRViewer too; wasm links them into application itself
+if("${LIBRARY_LINKAGE_MODE}" STREQUAL "SHARED")
+  target_link_libraries(${PROJECT_NAME} PUBLIC SmileInspectorCommonPlugins)
+endif()
+
 if(NOT MR_EMSCRIPTEN)
   target_link_libraries(${PROJECT_NAME} PUBLIC
     MRPython
   )
+  if(NOT APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE tinyxml2)
+  endif()
 endif()
 
 IF(APPLE)

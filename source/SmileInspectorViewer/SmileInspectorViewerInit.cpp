@@ -29,7 +29,6 @@
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/L10nDictionary.h"
-#include "DataModelUtils/WebServices/ConfigurationService.h"
 
 #include "Settings/AppConfig.h"
 #include "Utils/StringUtils.h"
@@ -471,7 +470,7 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
     Logs::info( "Application name: {}, version: {}", appName, appVersion_ );
     Logs::info( "Based on code: {}", codeBase_ );
 
-    AppConfig::load( true );
+    AppConfig::load( true, true );
 
 #ifdef NDEBUG // only in release
     const auto logLevel = MLHelpers::getConfig<spdlog::level::level_enum, "technical.LogLevel">();
@@ -575,7 +574,6 @@ void ViewerSetup::setupSettingsManager( MR::Viewer* viewer, const std::string& a
 
     // the files of the look are registered before the sync starts
     Application::startServices(
-        Threading::MainThread::viewer(),
         { .beforeSync = []()
           {
               if ( auto* preloadPlugin = PreloadPlugin::instance() )
@@ -634,10 +632,8 @@ void ViewerSettingsManager::loadSettings( MR::Viewer& viewer )
 {
     MR::ViewerSettingsManager::loadSettings( viewer );
 
-    // With the Config Service off nothing brands ours: it is set here, before the window appears and the splash goes,
-    // not in a command after them. With the service on, ConfigServiceSync applies it with the account's over it
-    if ( !WebServices::isWebConfigurationServiceEnabled() )
-        setupTheme_();
+    // Ours stands from start, before window appears: account's is laid over it once it comes, and may never come
+    setupTheme_();
 
     AppStatePlugin::setupLocaleAndRecalcItemSizes();
 

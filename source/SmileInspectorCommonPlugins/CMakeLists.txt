@@ -21,6 +21,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 )
 if(NOT MR_EMSCRIPTEN)
   target_link_libraries(${PROJECT_NAME} PUBLIC
+    MRCommonPlugins
     MRPython
   )
 endif()

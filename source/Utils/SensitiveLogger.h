@@ -18,28 +18,41 @@ UTILS_API std::string sanitize( std::string_view text );
 UTILS_API std::string maskUrlSecrets( std::string_view text );
 
 // The formatter of the sinks of the log: the default pattern of MeshLib, with maskUrlSecrets on every line. MeshLib
-// writes to spdlog directly - MR::WebRequest the whole urls of its requests - so the sinks are where to catch them
+// writes to spdlog directly - MR::WebRequest, in wasm, the whole urls of its requests - so the sinks are where to catch
+// them
 UTILS_API std::unique_ptr<spdlog::formatter> makeUrlSecretsFormatter();
 
 // The same levels as Logs has, with message passed through sanitize. Nothing is formatted or masked for a level
 // that is off: a dump of response is megabytes, and masking it is a dozen passes over them
 
 template <typename... Args>
-void info( fmt::format_string<Args...> fmtStr, Args&&... args )
+void info( const Target target, fmt::format_string<Args...> fmtStr, Args&&... args )
 {
     if ( !Logs::isLevelEnabled( spdlog::level::level_enum::info ) )
         return;
     auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
-    Logs::info( "{}", sanitize( raw ) );
+    Logs::info( target, "{}", sanitize( raw ) );
+}
+
+template <typename... Args>
+void info( fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    Sensitive::info( Target::FileAndWeb, fmtStr, std::forward<Args>( args )... );
+}
+
+template <typename... Args>
+void warn( const Target target, fmt::format_string<Args...> fmtStr, Args&&... args )
+{
+    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::warn ) )
+        return;
+    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
+    Logs::warn( target, "{}", sanitize( raw ) );
 }
 
 template <typename... Args>
 void warn( fmt::format_string<Args...> fmtStr, Args&&... args )
 {
-    if ( !Logs::isLevelEnabled( spdlog::level::level_enum::warn ) )
-        return;
-    auto raw = fmt::format( fmtStr, std::forward<Args>( args )... );
-    Logs::warn( "{}", sanitize( raw ) );
+    Sensitive::warn( Target::FileAndWeb, fmtStr, std::forward<Args>( args )... );
 }
 
 template <typename... Args>

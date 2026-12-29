@@ -156,7 +156,7 @@ IWorkflowState::Work Step::hasWork( const std::shared_ptr<DataModel::JawPair>& j
 }
 
 void Step::runHeadless(
-    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& run,
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const HeadlessRun& /*run*/,
     std::function<void( MR::Expected<void> )> onDone )
 {
     // matched already, the arches alone are left: matching again would lose what was edited since
@@ -211,7 +211,6 @@ void Step::runHeadless(
     const auto steps = MLHelpers::getConfig<Matching::Steps, "technical.Plugins.Matching.MatchToothSteps">();
 
     Threading::runInBackground(
-        run.mainThread,
         [matcher, fitByBox, boxJaw, steps]()
         {
             // stopped by the application ending, as by the user
@@ -224,7 +223,7 @@ void Step::runHeadless(
                 return false;
             return !matcher->fixNeighbourIntersections( progress ).canceled;
         },
-        [this, jawPair, mainThread = run.mainThread, finish]( const bool done ) mutable
+        [this, jawPair, finish]( const bool done ) mutable
         {
             if ( !done )
             {
@@ -252,12 +251,13 @@ void Step::runHeadless(
             // read here: a worker reads no setting
             const auto cutParams =
                 MLHelpers::getConfig<CaseExport::CutRootsByGingivaParams, "technical.Export.CutTeethRootsByGingiva">();
+            auto fakeGingivaParams = CaseExport::collectFakeGingivaParamsToCutRootsBy( jawPair );
             Threading::runInBackground(
-                mainThread,
-                [jawPair, cutParams]()
+                [jawPair, cutParams, fakeGingivaParams = std::move( fakeGingivaParams )]()
                 {
                     // stopped by the application ending
-                    return CaseExport::computeTeethRootsCutByGingiva( jawPair, cutParams, Threading::stoppable( {} ) );
+                    return CaseExport::computeTeethRootsCutByGingiva(
+                        jawPair, cutParams, fakeGingivaParams, Threading::stoppable( {} ) );
                 },
                 [jawPair, finishMatching]( MR::Expected<CaseExport::CutRootsByGingivaResult> cut ) mutable
                 {

@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <fstream>
 
 namespace
 {
@@ -243,6 +245,61 @@ void Report::addWarning( const std::string& text )
     warning += ( warning.empty() ? "" : "; " ) + text;
 }
 
+MR::Expected<void> Report::prepare()
+{
+    if ( statusPath.empty() )
+        return {};
+    const auto refuse = [this]( const std::string& reason )
+    {
+        return MR::unexpected( "cannot write the report " + PathUtils::pathToString( statusPath ) + ": " + reason );
+    };
+    std::error_code ec;
+    if ( std::filesystem::is_directory( statusPath, ec ) )
+        return refuse( "it is a folder" );
+    if ( statusPath.has_parent_path() )
+    {
+        std::filesystem::create_directories( statusPath.parent_path(), ec );
+        if ( ec )
+            return refuse( MR::systemToUtf8( ec.message() ) );
+    }
+    // device or pipe has no old report, and opening it would be seen by its reader
+    if ( std::filesystem::exists( statusPath, ec ) && !std::filesystem::is_regular_file( statusPath, ec ) )
+        return {};
+    // file mounted into container cannot be removed and link is not ours to remove: opening empties them
+    const auto removeFile = [this, &ec]()
+    {
+        if ( !std::filesystem::is_symlink( statusPath, ec ) )
+            std::filesystem::remove( statusPath, ec );
+    };
+    removeFile();
+    if ( !std::ofstream( statusPath ) )
+        return refuse( "the file cannot be written" );
+    if ( const auto created = std::filesystem::last_write_time( statusPath, ec ); !ec )
+        startedAt = created;
+    removeFile();
+    return {};
+}
+
+void Report::markStart( const std::filesystem::path& dir )
+{
+    if ( statusPath.empty() )
+        return;
+    std::error_code ec;
+    if ( !std::filesystem::is_directory( dir, ec ) )
+    {
+        // folder is still to be made: all its files will be of this run
+        startedAt = std::filesystem::file_time_type::min();
+        return;
+    }
+    const auto probe =
+        dir / fmt::format( ".run_start_{}", std::chrono::system_clock::now().time_since_epoch().count() );
+    if ( !std::ofstream( probe ) )
+        return;
+    if ( const auto created = std::filesystem::last_write_time( probe, ec ); !ec )
+        startedAt = created;
+    std::filesystem::remove( probe, ec );
+}
+
 void Report::write( const bool ok, const std::string& message ) const
 {
     if ( statusPath.empty() )
@@ -266,7 +323,7 @@ void Report::write( const bool ok, const std::string& message ) const
     std::error_code ec;
     if ( ok && !outputDirectory.empty() )
         for ( const auto& entry : std::filesystem::directory_iterator( outputDirectory, ec ) )
-            if ( entry.is_regular_file( ec ) )
+            if ( entry.is_regular_file( ec ) && entry.last_write_time( ec ) >= startedAt )
                 files.append( PathUtils::pathToString( entry.path().filename() ) );
     report["files"] = files;
     // run that failed before it saved anything has made no folder yet, and report of failure is one caller waits for
@@ -293,8 +350,10 @@ std::string signInRefusedReason()
     return {};
 }
 
-Loop::Loop() : mainThread_( Threading::MainThread::ownQueue() )
-{}
+Loop::Loop() : queue_( std::make_shared<Threading::QueueMainLoop>() )
+{
+    Threading::installMainLoop( queue_ );
+}
 
 MR::Expected<void> Loop::runUntil(
     const std::function<bool()>& done, const std::optional<std::chrono::milliseconds> timeout )
@@ -306,28 +365,26 @@ MR::Expected<void> Loop::runUntil(
             return MR::unexpected(
                 fmt::format(
                     "did not end in {} s", std::chrono::duration_cast<std::chrono::seconds>( *timeout ).count() ) );
-        mainThread_.drain( std::chrono::milliseconds( 100 ) );
+        queue_->drain( std::chrono::milliseconds( 100 ) );
     }
     return {};
 }
 
 void startSignInWithConfiguration(
-    const WebServices::StartupSession& session, Loop& loop,
-    std::function<void( const std::string& error )> onRequiredFailed )
+    const WebServices::StartupSession& session, std::function<void( const std::string& error )> onRequiredFailed )
 {
-    const auto& mainThread = loop.mainThread();
     if ( !session.refreshToken.empty() || !session.accessToken.empty() || !session.serviceToken.empty() )
         WebServices::setStartupSession( session );
     // told on a worker of TaskManager: handed to the loop, where the run reads what it writes
     ConfigServiceSync::instance().setOnRequiredFailed(
-        [mainThread, onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
-        { mainThread.post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
+        [onRequiredFailed = std::move( onRequiredFailed )]( const std::string& error )
+        { Threading::MainThread::post( [onRequiredFailed, error]() { onRequiredFailed( error ); } ); } );
     // the data folder: nothing to mount on the desktop, the event is the folders' part of the start
     Utils::Platform::mountFolder(
         Application::dataFolder(),
-        [mainThread]()
+        []()
         {
-            mainThread.post(
+            Threading::MainThread::post(
                 []()
                 {
                     EventDataAppFolderSynchronized eventData{ Application::dataFolder() };
@@ -336,15 +393,15 @@ void startSignInWithConfiguration(
         } );
     // what the start of the application does with its viewer, on this loop; no look is fetched
     // the task of the start signs in at once, on a worker: a sign-in of this thread beside it would send a second one
-    Application::startServices( mainThread );
+    Application::startServices();
 }
 
 void whenAccountReady(
-    const Threading::MainThread& mainThread, std::function<void()> onReady,
-    std::function<void( ExitCode code, const std::string& message )> onFailed, std::function<bool()> keepWaiting )
+    std::function<void()> onReady, std::function<void( ExitCode code, const std::string& message )> onFailed,
+    std::function<bool()> keepWaiting )
 {
     Application::whenInitialized(
-        mainThread, std::move( onReady ),
+        std::move( onReady ),
         [onFailed = std::move( onFailed ), keepWaiting = std::move( keepWaiting ),
          waitStart = std::chrono::steady_clock::now()]()
         {

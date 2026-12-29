@@ -38,6 +38,21 @@ namespace MLHelpers
     return {};
 }
 
+// Whether `json` has the field at `path`, dot-separated, with or without a trailing dot
+[[nodiscard]] static bool hasJsonField( const Json::Value& json, std::string_view path )
+{
+    const Json::Value* current = &json;
+    while ( !path.empty() )
+    {
+        const std::string key( path.substr( 0, path.find( '.' ) ) );
+        if ( !current->isObject() || !current->isMember( key ) )
+            return false;
+        current = &( *current )[key];
+        path.remove_prefix( std::min( path.size(), key.size() + 1 ) );
+    }
+    return true;
+}
+
 namespace impl::Config
 {
 const Json::Value& findJsonField( const Json::Value& json, std::string name )
@@ -306,7 +321,7 @@ void GlobalConfig::loadFromJson(
         Json::Value finalJson = jsonChain.front(); // Here `jsonChain` will never be empty.
         for ( std::size_t i = 1 /*sic*/; i < jsonChain.size(); i++ )
         {
-            auto combineJson = [&state, &i](
+            auto combineJson = [&state, &i, mayAddFields = filePaths[i].mayAddFields](
                                    auto& combineJson, Json::Value& curTarget, Json::Value& curOverride,
                                    const std::string& path /*has a trailing dot*/ ) -> void
             {
@@ -319,8 +334,8 @@ void GlobalConfig::loadFromJson(
                 {
                     std::string keyPath = path + key + ".";
 
-                    if ( auto it = state.items.lower_bound( keyPath );
-                         it != state.items.end() && it->first.starts_with( keyPath ) && !targetMembers.contains( key ) )
+                    if ( auto it = state.items.lower_bound( keyPath ); !mayAddFields && it != state.items.end() &&
+                         it->first.starts_with( keyPath ) && !targetMembers.contains( key ) )
                         throw std::runtime_error( MLHELPERS_FMT(
                             "File ({}) attempts to override `{}`, which is missing from the previous files.", i + 1,
                             removeTrailingDot( keyPath ) ) );
@@ -331,7 +346,7 @@ void GlobalConfig::loadFromJson(
                     if ( targetElem.isObject() && overrideElem.isObject() )
                         combineJson( combineJson, targetElem, overrideElem, std::move( keyPath ) );
                     else
-                        targetElem = std::move( overrideElem );
+                        targetElem = overrideElem; // not moved: the check for unused fields reads the file after this
                 }
             };
 
@@ -369,7 +384,8 @@ void GlobalConfig::loadFromJson(
             }
         }
 
-        { // Check for unused fields.
+        { // Check for unused fields. One an earlier file has is that file's to answer for: it is spelled right, and may
+          // be read by another application or by another build of this one.
             std::string unusedFields;
 
             for ( std::size_t i = 0; i < filePaths.size(); i++ )
@@ -390,7 +406,11 @@ void GlobalConfig::loadFromJson(
                         usedExactly = it != newItems.end() && it->first == path;
                         bool usedChild = !usedExactly && it != newItems.end() && it->first.starts_with( path );
 
-                        if ( !usedExactly && !usedChild )
+                        const bool inEarlierFile = std::any_of(
+                            jsonChain.begin(), jsonChain.begin() + i,
+                            [&path]( const Json::Value& earlier ) { return hasJsonField( earlier, path ); } );
+
+                        if ( !usedExactly && !usedChild && !inEarlierFile )
                         {
                             if ( !unusedFields.empty() )
                                 unusedFields += '\n';
@@ -420,7 +440,11 @@ void GlobalConfig::loadFromJson(
             }
 
             if ( !unusedFields.empty() )
-                throw std::runtime_error( "Following config fields are unused:\n" + unusedFields );
+            {
+                const auto message = "Following config fields are unused:\n" + unusedFields;
+                Logs::error( "{}", message ); // wasm catches nothing, so there it is the only word about the names
+                throw std::runtime_error( message );
+            }
         }
 
         // Insert the parsed fields into the global map (skipped in dry-run: validate only).

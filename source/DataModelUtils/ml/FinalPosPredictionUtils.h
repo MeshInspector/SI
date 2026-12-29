@@ -2,6 +2,8 @@
 
 #include "../exports.h"
 
+#include "DataModelUtils/WebServices/Response.h"
+
 #include "DataModel/DentalContainer.h"
 #include "DataModel/MlBasis.h"
 #include "DataModel/Tooth.h"
@@ -106,13 +108,8 @@ DATAMODELUTILS_API std::vector<ToothWork> prepareToothWorks(
     bool predictFromCurrent, const DentalContainer<MR::AffineXf3f>& currentToothXfSnapshot,
     const size_t fpsSampleCount );
 
-// Extract the response body from `MR::WebRequest`'s wrapper { code, text }. If `text` is present,
-// parse it as JSON; if the wrapper already is the JSON response, use it directly.
-//
-// We deliberately do NOT use `WebServices::parseResponse` here: it treats any response with a
-// top-level `message` string as an error and returns `unexpected`. The 202 PROCESSING bodies the
-// /predict service returns may legitimately carry a `message` field alongside `status`, which we
-// need to inspect to decide whether to retry. So we do a minimal local extraction instead.
-DATAMODELUTILS_API Json::Value extractWebRequestBody( const Json::Value& rawResp );
+// Body parsed as json; null if it is not json. Unlike in WebServices::parseResponse, "message" is no error here:
+// body of 202 may carry it beside "status"
+DATAMODELUTILS_API Json::Value extractWebRequestBody( const WebServices::Response& rawResp );
 
 } // namespace FinalPosPredictionUtils

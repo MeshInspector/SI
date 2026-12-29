@@ -80,10 +80,12 @@ std::string sAlveolarStatsOfCase(
     Json::Value& casesJson )
 {
     Json::Value caseJson( Json::objectValue );
-    if ( source.cmsId.empty() )
+    if ( !source.cmsId.empty() )
+        caseJson["case_id"] = source.cmsId;
+    else if ( !source.file.empty() )
         caseJson["caseFile"] = PathUtils::pathToString( source.file.filename() );
     else
-        caseJson["case_id"] = source.cmsId;
+        caseJson["caseName"] = source.name();
     std::string status;
     if ( !opened )
     {
@@ -123,11 +125,12 @@ std::string sAlveolarStatsOfCase(
     return status;
 }
 
-ConsoleTask::CaseOutcome sMeasureCase(
+ConsoleTask::CaseResult sMeasureCase(
     AlveolarStats& stats, const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened,
     const bool allJawPairs )
 {
-    const auto status = sAlveolarStatsOfCase( source, opened, allJawPairs, stats.root["cases"] );
+    Json::Value& casesJson = stats.root["cases"];
+    const auto status = sAlveolarStatsOfCase( source, opened, allJawPairs, casesJson );
     const ConsoleTask::CaseOutcome outcome = status == "ok" ? ConsoleTask::CaseOutcome::Ok
         : status == "skipped"                               ? ConsoleTask::CaseOutcome::Skipped
                                                             : ConsoleTask::CaseOutcome::Failed;
@@ -135,7 +138,7 @@ ConsoleTask::CaseOutcome sMeasureCase(
             : outcome == ConsoleTask::CaseOutcome::Skipped ? stats.skipped
                                                            : stats.failed );
     stats.write();
-    return outcome;
+    return { outcome, casesJson[casesJson.size() - 1].get( "error", "" ).asString() };
 }
 
 MR::Expected<void> sEndAlveolarStats(
@@ -151,9 +154,7 @@ MR::Expected<void> sEndAlveolarStats(
     report.fields["cases"]["skipped"] = Json::UInt64( tally.skipped );
     report.fields["cases"]["failed"] = Json::UInt64( tally.failed );
     report.fields["out_file"] = PathUtils::pathToString( stats.outFile );
-    if ( tally.failed > 0 )
-        return MR::unexpected( fmt::format( "{} of {} cases failed", tally.failed, stats.total ) );
-    return {};
+    return ConsoleTask::resultOfCases( tally, ConsoleTask::AllSkipped::Succeeds );
 }
 
 } // namespace
@@ -189,7 +190,7 @@ void alveolarStats( const ModeArgs& args, ConsoleScenarioContext& ctx, std::func
         ctx,
         [stats, allJawPairs = args.allJawPairs](
             const CaseSource& source, const MR::Expected<void>& opened,
-            const std::function<void( CaseOutcome )> caseDone )
+            const std::function<void( CaseResult )> caseDone )
         { caseDone( sMeasureCase( *stats, source, opened, allJawPairs ) ); },
         [&ctx, stats, done = std::move( done )]( const CaseTally& tally )
         { done( sEndAlveolarStats( *stats, tally, ctx.report() ) ); } );

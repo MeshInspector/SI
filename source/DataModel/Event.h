@@ -76,7 +76,7 @@ public:
         // the case let go of its objects (reset, reload, jaw pair deleted): whoever caches them must drop them,
         // or they stay alive on the cache's references alone
         SceneObjectsReleased,
-        AttachmentChecksChanged, // the session settings of the attachment checks changed (AttachmentsCorrectness)
+        AttachmentChecksChanged, // the session settings of the attachment checks, or the checks of an attachment
         Count // Last event. Must not be induced ever. Can be used only to iterate by events
     };
 
