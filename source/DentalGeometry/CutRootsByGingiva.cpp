@@ -322,27 +322,28 @@ size_t countMovedVerts( const MR::VertCoords& before, const MR::VertCoords& afte
 struct JawWork
 {
     JawType jawType = JawType::Unknown;
-    std::shared_ptr<DataModel::Gingiva> gingiva;
+    // of every tooth, a pontic included, anew: the margins a fake gingiva object keeps may be stale or absent
+    DentalContainer<MR::Contour3f> fakeGingivaMargins;
+    FakeGingivaGeneratorParams fakeGingivaParams;
     int lastStageIndex = 0;
     DentalContainer<std::shared_ptr<DataModel::Tooth>> teeth;
 };
 
-std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& jawPair )
+std::vector<JawWork> collectJawWork(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const FakeGingivaParamsByJaw& fakeGingivaParams )
 {
     std::vector<JawWork> out;
-    for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
+    for ( const auto& [jawType, jawFakeGingivaParams] : fakeGingivaParams )
     {
-        const auto gingiva = DataModel::getFakeGingiva( jawPair, jawType );
-        if ( !gingiva )
-            continue;
-
         auto teeth = DataModel::getTeeth( jawPair, jawType );
         if ( teeth.empty() )
             continue;
 
         JawWork work;
         work.jawType = jawType;
-        work.gingiva = gingiva;
+        work.fakeGingivaMargins =
+            SI::calculateMargins( DataModel::getTeeth( jawPair, jawType, DataModel::ExactToothType::Any ) );
+        work.fakeGingivaParams = jawFakeGingivaParams;
         work.lastStageIndex = DataModel::lastStageOf( jawType );
         work.teeth = std::move( teeth );
         out.push_back( std::move( work ) );
@@ -354,8 +355,9 @@ std::vector<JawWork> collectJawWork( const std::shared_ptr<DataModel::JawPair>& 
 class StageGingivaCache
 {
 public:
-    StageGingivaCache( const JawWork& jawWork, const float foldedZoneRadius )
-      : gingiva_( *jawWork.gingiva ), jawType_( jawWork.jawType ), foldedZoneRadius_( foldedZoneRadius ),
+    StageGingivaCache(
+        const std::shared_ptr<DataModel::JawPair>& jawPair, const JawWork& jawWork, const float foldedZoneRadius )
+      : jawPair_( jawPair ), jawWork_( jawWork ), foldedZoneRadius_( foldedZoneRadius ),
         stages_( jawWork.lastStageIndex + 1 )
     {}
 
@@ -364,12 +366,14 @@ public:
         auto& stage = stages_[stageIndex];
         if ( !stage )
         {
-            auto maybeGingiva = gingiva_.generatePerStageMesh( stageIndex );
+            auto maybeGingiva = buildFakeStageGingiva(
+                jawPair_, jawWork_.jawType, stageIndex, jawWork_.fakeGingivaMargins, jawWork_.fakeGingivaParams,
+                DataModel::ExactToothType::Any, false );
             if ( !maybeGingiva )
             {
                 return MR::unexpected(
                     fmt::format(
-                        "Failed to generate gingiva for stage {}, {} jaw: {}", stageIndex, toString( jawType_ ),
+                        "Failed to generate gingiva for stage {}, {} jaw: {}", stageIndex, toString( jawWork_.jawType ),
                         maybeGingiva.error() ) );
             }
 
@@ -380,8 +384,8 @@ public:
         return &*stage;
     }
 private:
-    const DataModel::Gingiva& gingiva_;
-    JawType jawType_ = JawType::Unknown;
+    const std::shared_ptr<DataModel::JawPair>& jawPair_;
+    const JawWork& jawWork_;
     float foldedZoneRadius_ = 0.f;
     // GingivaSurface keeps a reference to its mesh, so the meshes outlive it in a deque, not in a vector
     std::deque<MR::Mesh> meshes_;
@@ -434,27 +438,21 @@ DentalContainer<ToothWork> initTeethWork(
 
 } // namespace
 
-void prepareFakeGingivaToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair )
+bool hasGingivaToCutRootsUnder( const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
 {
-    bool builderMissing = false;
+    return DataModel::getFakeGingiva( jawPair, jawType ) || DataModel::getRealGingiva( jawPair, jawType );
+}
+
+FakeGingivaParamsByJaw collectFakeGingivaParamsToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    FakeGingivaParamsByJaw fakeGingivaParams;
     for ( const JawType jawType : { JawType::Upper, JawType::Lower } )
     {
-        const bool hadOne = DataModel::getFakeGingiva( jawPair, jawType ) != nullptr;
-        const auto fakeGingiva = ensureFakeGingiva( jawPair, jawType );
-        if ( !fakeGingiva )
-            continue;
-
-        // made for a jaw on the real gingiva, it only measures the roots: the real one stays the one shown
-        if ( !hadOne && DataModel::getRealGingiva( jawPair, jawType ) )
-            fakeGingiva->setVisible( false );
-        // a stage built on a worker would otherwise fill them in on the scene object there
-        if ( fakeGingiva->getMargins().empty() )
-            fakeGingiva->setMargins( SI::calculateMargins( DataModel::getTeeth( jawPair, jawType ) ) );
-        builderMissing = builderMissing || !fakeGingiva->hasThreadSafeGingivaDeformer();
+        if ( hasGingivaToCutRootsUnder( jawPair, jawType ) )
+            fakeGingivaParams[jawType] =
+                fakeGingivaParamsFromConfig( SI::getFakeGingivaParamsOfJaw( jawPair, jawType ) );
     }
-    // the fake gingiva deform plugin, which installs it, does not run with every jaw on the real gingiva
-    if ( builderMissing )
-        installStageGingivaBuilder( jawPair, DataModel::GingivaType::FakeGingiva );
+    return fakeGingivaParams;
 }
 
 std::optional<MR::VertCoords> cutToothRootByGingiva(
@@ -508,12 +506,12 @@ std::optional<MR::VertCoords> cutToothRootByGingiva(
 
 MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const CutRootsByGingivaParams& params,
-    MR::ProgressCallback progressCallback )
+    const FakeGingivaParamsByJaw& fakeGingivaParams, MR::ProgressCallback progressCallback )
 {
     if ( !jawPair )
         return MR::unexpected( std::string( "No jaw pair to cut teeth roots for" ) );
 
-    const std::vector<JawWork> jaws = collectJawWork( jawPair );
+    const std::vector<JawWork> jaws = collectJawWork( jawPair, fakeGingivaParams );
 
     int totalSteps = 0;
     for ( const auto& jawWork : jaws )
@@ -537,7 +535,7 @@ MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
             continue;
         }
 
-        StageGingivaCache gingivaCache( jawWork, params.foldedZoneRadius );
+        StageGingivaCache gingivaCache( jawPair, jawWork, params.foldedZoneRadius );
         const auto sweepStages = [&]() -> MR::Expected<void>
         {
             for ( int stageIndex = 0; stageIndex <= jawWork.lastStageIndex; ++stageIndex )

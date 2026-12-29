@@ -3,6 +3,7 @@
 #include "exports.h"
 
 #include "DataModel/DentalContainer.h"
+#include "DataModel/FakeGingiva.h"
 #include "DataModel/JawPair.h"
 
 #include "Geometry/FixSelfIntersections.h"
@@ -14,6 +15,7 @@
 #include "MRMesh/MRMeshFwd.h"
 #include "MRMesh/MRProgressCallback.h"
 
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -43,15 +45,23 @@ struct ToothStageGingiva
 // New vertex positions per tooth, in the tooth local space; holds only the teeth to be changed.
 using CutRootsByGingivaResult = DentalContainer<MR::VertCoords>;
 
-// Main thread, before the cut: each jaw's fake gingiva, whatever its model, made if missing, with margins and builder.
-DENTALGEOMETRY_API void prepareFakeGingivaToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair );
+// The tuning of the fake gingiva each jaw's roots are cut by, whatever model the jaw shows.
+using FakeGingivaParamsByJaw = std::map<JawType, FakeGingivaGeneratorParams>;
 
-// Reshape teeth roots to stay under the gingiva on every stage they are presented on.
+// Whether the jaw has a gingiva, fake or real, its roots are to stay under.
+DENTALGEOMETRY_API bool hasGingivaToCutRootsUnder(
+    const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType );
+
+// The configured fake gingiva tuning of each such jaw; main thread: a worker reads no setting.
+DENTALGEOMETRY_API FakeGingivaParamsByJaw
+collectFakeGingivaParamsToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair );
+
+// Reshape teeth roots of the jaws of @p fakeGingivaParams to stay under their fake gingiva on every stage.
 // The crown and a protection zone past the marginline keep their shape, topology is never changed.
 // The data model is not modified: the caller applies the returned points.
 DENTALGEOMETRY_API MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const CutRootsByGingivaParams& params,
-    MR::ProgressCallback progressCallback = {} );
+    const FakeGingivaParamsByJaw& fakeGingivaParams, MR::ProgressCallback progressCallback = {} );
 
 // The same for a single tooth against the given stages, empty result means that nothing protruded.
 DENTALGEOMETRY_API std::optional<MR::VertCoords> cutToothRootByGingiva(
