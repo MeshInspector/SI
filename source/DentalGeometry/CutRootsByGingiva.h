@@ -52,7 +52,7 @@ using FakeGingivaParamsByJaw = std::map<JawType, FakeGingivaGeneratorParams>;
 DENTALGEOMETRY_API bool hasGingivaToCutRootsUnder(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType );
 
-// The configured fake gingiva tuning of each such jaw; main thread: a worker reads no setting.
+// The configured fake gingiva tuning of each such jaw, read on the main thread.
 DENTALGEOMETRY_API FakeGingivaParamsByJaw
 collectFakeGingivaParamsToCutRootsBy( const std::shared_ptr<DataModel::JawPair>& jawPair );
 

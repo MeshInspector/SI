@@ -407,7 +407,7 @@ private:
     std::vector<bool> skippedStages_;
 };
 
-void accumulateJawStageCorrection(
+void sAccumulateJawStageCorrection(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawWork& jawWork, const int stageIndex,
     const GingivaSurface& gingiva, const float sinkDepth, DentalContainer<ToothWork>& teethWork )
 {
@@ -577,7 +577,8 @@ MR::Expected<CutRootsByGingivaResult> computeTeethRootsCutByGingiva(
                     return MR::unexpected( maybeGingiva.error() );
 
                 if ( const GingivaSurface* gingiva = *maybeGingiva )
-                    accumulateJawStageCorrection( jawPair, jawWork, stageIndex, *gingiva, params.sinkDepth, teethWork );
+                    sAccumulateJawStageCorrection(
+                        jawPair, jawWork, stageIndex, *gingiva, params.sinkDepth, teethWork );
 
                 if ( !MR::reportProgress( progressCallback, float( ++doneSteps ) / totalSteps ) )
                     return MR::unexpectedOperationCanceled();
