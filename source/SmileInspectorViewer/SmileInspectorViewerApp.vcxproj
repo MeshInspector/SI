@@ -133,12 +133,6 @@
     <CopyFileToFolders Include="SmileInspectorViewerAppLayout.json">
       <FileType>Document</FileType>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorStyles.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorTheme.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
     <Content Include="..\SmileInspectorApp\resource\**\*" Exclude="..\SmileInspectorApp\resource\png\SmileInspectorLogo.png;..\SmileInspectorApp\resource\icons\**" Link="resource\%(RecursiveDir)\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -159,9 +153,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\Settings\GeneralConfig.json" />
-    <CopyFileToFolders Include="..\SmileInspectorApp\dictionary.json">
-      <FileType>Document</FileType>
-    </CopyFileToFolders>
     <None Include="SmileInspectorViewerWasmConfig.json" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

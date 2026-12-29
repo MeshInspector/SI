@@ -17,11 +17,8 @@
   <ItemGroup>
     <CopyFileToFolders Include="SmileInspectorViewerAppUI.json" />
     <CopyFileToFolders Include="SmileInspectorViewerAppItems.json" />
-    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorTheme.json" />
     <CopyFileToFolders Include="SmileInspectorViewerAppConfig.json" />
     <CopyFileToFolders Include="SmileInspectorViewerAppLayout.json" />
-    <CopyFileToFolders Include="..\SmileInspectorApp\SmileInspectorStyles.json" />
-    <CopyFileToFolders Include="..\SmileInspectorApp\dictionary.json" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="SmileInspectorViewerApp.rc">

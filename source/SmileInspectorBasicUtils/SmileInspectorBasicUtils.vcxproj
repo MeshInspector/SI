@@ -176,6 +176,14 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClCompile Include="ViewerSetupBase.cpp" />
     <ClCompile Include="VisibilityUtils.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="SmileInspectorStyles.json">
+      <FileType>Text</FileType>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="SmileInspectorTheme.json">
+      <FileType>Text</FileType>
+    </CopyFileToFolders>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

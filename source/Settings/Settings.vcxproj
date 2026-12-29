@@ -30,6 +30,9 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <CopyFileToFolders Include="dictionary.json">
+      <FileType>Text</FileType>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="GeneralConfig.json">
       <FileType>Text</FileType>
     </CopyFileToFolders>
