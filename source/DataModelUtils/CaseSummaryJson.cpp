@@ -23,7 +23,7 @@ std::pair<int, int> sGetStagesCount( const std::shared_ptr<DataModel::JawPair>& 
 namespace CaseSummaryJson
 {
 
-void jsonHeader( Json::Value& jsonValue )
+void jsonHeader( Json::Value& jsonValue, const PersonalFields personalFields )
 {
     const auto& caseInst = DataModel::Case::instance();
     const std::string& caseName = caseInst.getCaseName();
@@ -33,10 +33,13 @@ void jsonHeader( Json::Value& jsonValue )
     header["Order"] = caseName;
     header["CaseCloudCMSId"] = caseInst.getCloudCMSId();
 
-    header["Patient First Name"] = metadata.patientFirstName;
-    header["Patient Last Name"] = metadata.patientLastName;
-    header["Doctor First Name"] = metadata.doctorFirstName;
-    header["Doctor Last Name"] = metadata.doctorLastName;
+    if ( personalFields == PersonalFields::Included )
+    {
+        header["Patient First Name"] = metadata.patientFirstName;
+        header["Patient Last Name"] = metadata.patientLastName;
+        header["Doctor First Name"] = metadata.doctorFirstName;
+        header["Doctor Last Name"] = metadata.doctorLastName;
+    }
 
     header["Setups count"] = caseInst.getJawPairCount();
     header["Main Setup"] = caseInst.getJawPairs()[caseInst.getMainJawPairIndex()]->getRevisionName();
@@ -258,15 +261,13 @@ void jsonAlignersSpecification( const std::shared_ptr<DataModel::JawPair>& jawPa
     }
 }
 
-bool saveJson( std::filesystem::path filename )
+Json::Value buildSummaryJson( const PersonalFields personalFields )
 {
-    if ( !DataModel::isCaseOpened() )
-        return false;
-
-    filename.replace_extension( ".json" );
-
     Json::Value jsonValue;
-    jsonHeader( jsonValue );
+    if ( !DataModel::isCaseOpened() )
+        return jsonValue;
+
+    jsonHeader( jsonValue, personalFields );
 
     for ( int index = 0; index < DataModel::getJawPairCount(); ++index )
     {
@@ -293,9 +294,18 @@ bool saveJson( std::filesystem::path filename )
         jsonAlignersSpecification( jawPair, jsonValueRevision );
     }
 
-    const DataModel::CaseMetadata& metadata = DataModel::Case::instance().getCaseMetadata();
-    jsonValue["DoctorsComments"] = metadata.comment;
+    if ( personalFields == PersonalFields::Included )
+        jsonValue["DoctorsComments"] = DataModel::Case::instance().getCaseMetadata().comment;
+    return jsonValue;
+}
 
+bool saveJson( std::filesystem::path filename )
+{
+    if ( !DataModel::isCaseOpened() )
+        return false;
+
+    filename.replace_extension( ".json" );
+    const Json::Value jsonValue = buildSummaryJson( PersonalFields::Included );
     if ( !Utils::FileIO::saveUTF8JsonToFile( jsonValue, filename ) )
     {
         Logs::error( "Failed to save {}", PathUtils::pathToString( filename ) );

@@ -148,6 +148,7 @@
     <ClCompile Include="MeasureFeatureDistancePlugin.cpp" />
     <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp" />
     <ClCompile Include="Mcp\CaseMcp.cpp" />
+    <ClCompile Include="Mcp\McpHelpers.cpp" />
     <ClCompile Include="Mcp\McpToolGate.cpp" />
     <ClCompile Include="OcclusogramUtils.cpp" />
     <ClCompile Include="TeethContactsTacker.cpp" />
@@ -257,6 +258,7 @@
     <ClCompile Include="VisibilityWidget.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Mcp\McpHelpers.h" />
     <ClInclude Include="AnimationPlugin.h" />
     <ClInclude Include="AttachmentCollisionsPlugin.h" />
     <ClInclude Include="AttachmentChecksUI.h" />
