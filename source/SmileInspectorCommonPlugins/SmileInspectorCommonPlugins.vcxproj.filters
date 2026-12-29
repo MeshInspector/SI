@@ -182,6 +182,9 @@
     <ClCompile Include="Mcp\TeethMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\WorkflowMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="MechanicalArticulator\VirtualBiteController.cpp">
       <Filter>VirtualBite</Filter>
     </ClCompile>

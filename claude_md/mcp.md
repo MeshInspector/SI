@@ -60,6 +60,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `case_getSummary` | `Mcp/CaseMcp.cpp` | the Case Summary json, built in memory without the personal fields: `CaseSummaryJson::buildSummaryJson` |
 | `teeth_list` | `Mcp/TeethMcp.cpp` | the tooth positions of a setup by FDI: status, crown, library match, movement from the initial to the final position |
 | `staging_getInfo` | `Mcp/StagingMcp.cpp` | aligners and passive aligners per jaw, IPR by stage, attachments with their stages; the shown stage for the active setup only, as `StageController` holds that one |
+| `workflow_getState` | `Mcp/WorkflowMcp.cpp` | the workflow path of the active setup as the Next button walks it - the plugin's `disableReason()` and `hasWork`, the step's own where there is no plugin: each step done, current, to do, in progress or unavailable with the reason, the ribbon key of its plugin, and whether Fast Forward runs it |
 
 ## Adding a tool
 
@@ -88,7 +89,8 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 - A tool that changes nothing passes `readOnly = true` to `addTool`. The MeshLib we pin takes a `bool`; its
   master has `ToolEffect` instead (`ReadOnly` / `NonDestructive` / `Destructive`), so the calls change when
   MeshLib is bumped past #7870.
-- Errors and descriptions are English and untranslated: they are for the agent.
+- Errors and descriptions are English and untranslated: they are for the agent. A reason the application gives
+  the user - a disabled plugin, a failed check - is passed on as it is, and the description says it may be translated.
 
 ## nlohmann json is the one MRMcp is built with
 

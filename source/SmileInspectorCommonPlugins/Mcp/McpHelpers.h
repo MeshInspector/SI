@@ -32,8 +32,7 @@ struct SetupJaws
     std::vector<JawType> jawTypes;
 };
 
-// Setup of argument `revision` (its index in case_getInfo; the active one without it) and jaws of argument `jaw`
-// ("upper" or "lower"; both without it); the error of no case open or of a wrong argument
+// Setup of argument `revision` (active without it) and jaws of argument `jaw` (both without it), or why not
 MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args );
 
 // Value at @p toothId, empty where @p container holds none: its const operator[] reads past an empty one

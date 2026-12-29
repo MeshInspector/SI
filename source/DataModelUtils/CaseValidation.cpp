@@ -236,19 +236,19 @@ CaseValidationResult validateCase( const Utils::CaseType caseType, const std::sh
 std::vector<CaseValidationResult> runEveryChecker(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    std::vector<CaseValidationResult> results;
+    std::vector<CaseValidationResult> checkerOutcomes;
     for ( const auto workflowType : Workflow::getWorkflowPath( caseType, jawPair ) )
     {
         for ( const auto& checker : getDataModelCheckers( caseType, workflowType ) )
         {
             if ( !checker.check )
                 continue;
-            auto& result = results.emplace_back( CaseValidationResult{ workflowType, checker, {} } );
+            auto& checkerOutcome = checkerOutcomes.emplace_back( CaseValidationResult{ workflowType, checker, {} } );
             if ( const auto check = checker.check( jawPair ); !check )
-                result.error = check.error();
+                checkerOutcome.error = check.error();
         }
     }
-    return results;
+    return checkerOutcomes;
 }
 
 } // namespace CaseValidation

@@ -64,13 +64,13 @@ std::string sSeverityName( const CaseValidation::Checker::Severity severity )
 nlohmann::json sRevisionChecks( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     auto checks = nlohmann::json::array();
-    for ( const auto& result : CaseValidation::runEveryChecker( caseType, jawPair ) )
+    for ( const auto& checkerOutcome : CaseValidation::runEveryChecker( caseType, jawPair ) )
         checks.push_back(
             nlohmann::json::object( {
-                { "check", result.checker.name },
-                { "step", std::string( magic_enum::enum_name( result.workflowType ) ) },
-                { "severity", sSeverityName( result.checker.severity ) },
-                { "status", result.error.empty() ? std::string( "ok" ) : "failed: " + result.error },
+                { "check", checkerOutcome.checker.name },
+                { "step", std::string( magic_enum::enum_name( checkerOutcome.workflowType ) ) },
+                { "severity", sSeverityName( checkerOutcome.checker.severity ) },
+                { "status", checkerOutcome.error.empty() ? std::string( "ok" ) : "failed: " + checkerOutcome.error },
             } ) );
     return checks;
 }
