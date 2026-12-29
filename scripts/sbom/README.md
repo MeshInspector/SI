@@ -94,8 +94,9 @@ folder, and the installer takes `*.dll`. The ones only the test programs need, g
 `scripts/not_shipped.py`: the packing and this script both leave them out, so gtest is not in the document either.
 
 Some ports appear twice by design: inja is installed by vcpkg and also compiled from our submodule, which wins on
-the include path. The port and the in-tree package are both listed. nlohmann-json is only the port on Windows - the
-copy MeshLib's `MRMcp` is built with - and the submodule of MeshLib in the CMake builds.
+the include path. The port and the in-tree package are both listed. nlohmann-json is the port on Windows - the
+copy MeshLib's `MRMcp` is built with. The CMake builds compile ours against the submodule of MeshLib; on macOS the
+Homebrew formula, which the build installs too, is listed beside it.
 
 The step runs after every Release build - in a pull request too, so a port or a submodule the script does not know
 fails the change that adds it.
