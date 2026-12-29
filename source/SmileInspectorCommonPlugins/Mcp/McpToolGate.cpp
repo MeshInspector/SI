@@ -19,14 +19,14 @@ struct RefusedTool
     std::string_view reason;
 };
 
-constexpr std::string_view cChangesSceneReason =
+constexpr std::string_view CHANGES_SCENE_REASON =
     "it changes objects of the scene past the case they belong to, which leaves the case broken. Work through what "
     "SmileInspector shows instead: `ui_listEntries` lists it";
 
 constexpr std::array<RefusedTool, 5> cRefusedTools{ {
-    { "scene_addObject", cChangesSceneReason },
-    { "scene_removeObject", cChangesSceneReason },
-    { "scene_setObjectState", cChangesSceneReason },
+    { "scene_addObject", CHANGES_SCENE_REASON },
+    { "scene_removeObject", CHANGES_SCENE_REASON },
+    { "scene_setObjectState", CHANGES_SCENE_REASON },
     { "tools_action",
       "it runs any item MeshLib registers, among them items SmileInspector does not show, such as Open files, which "
       "loads a mesh past the case. Press the button of the item with `ui_pressButton` instead: `ui_listEntries` "
@@ -36,17 +36,17 @@ constexpr std::array<RefusedTool, 5> cRefusedTools{ {
       "the tools reads freed memory. Close the tool with `ui_pressButton` instead" },
 } };
 
-const RefusedTool* findRefusedTool( const std::string& toolId )
+const RefusedTool* sFindRefusedTool( const std::string& toolId )
 {
     const auto found = std::ranges::find( cRefusedTools, toolId, &RefusedTool::toolId );
     return found != cRefusedTools.end() ? &*found : nullptr;
 }
 
-MR::Expected<void> checkShutdownAllowed()
+MR::Expected<void> sCheckShutdownAllowed()
 {
     MR::Expected<void> allowed;
     bool caseOpen = false;
-    // MRMcp calls the validator outside its own try, so a busy main thread must not escape it as an exception
+    // MRMcp calls validator outside its own try: busy main thread must not escape as exception
     try
     {
         MR::Mcp::runOnMainThread( [&caseOpen] { caseOpen = DataModel::isCaseOpened(); } );
@@ -63,20 +63,20 @@ MR::Expected<void> checkShutdownAllowed()
     return allowed;
 }
 
-MR::Expected<void> checkToolAllowed( const std::string& toolId )
+MR::Expected<void> sCheckToolAllowed( const std::string& toolId )
 {
     MR::Expected<void> allowed;
-    if ( const auto refusedTool = findRefusedTool( toolId ) )
+    if ( const auto refusedTool = sFindRefusedTool( toolId ) )
         allowed =
             MR::unexpected( fmt::format( "{} is not available in SmileInspector: {}.", toolId, refusedTool->reason ) );
     else if ( toolId == "viewer_shutdown" )
-        allowed = checkShutdownAllowed();
+        allowed = sCheckShutdownAllowed();
     return allowed;
 }
 
 MR_ON_INIT
 {
-    MR::Mcp::getDefaultServer().setToolValidator( checkToolAllowed );
+    MR::Mcp::getDefaultServer().setToolValidator( sCheckToolAllowed );
 };
 
 } // namespace

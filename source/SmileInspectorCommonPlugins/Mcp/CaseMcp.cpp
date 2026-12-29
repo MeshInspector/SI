@@ -12,9 +12,7 @@
 namespace
 {
 
-using namespace MR::Mcp;
-
-nlohmann::json revisionInfo( const DataModel::JawPair& jawPair )
+nlohmann::json sRevisionInfo( const DataModel::JawPair& jawPair )
 {
     return nlohmann::json::object( {
         { "name", jawPair.getRevisionName() },
@@ -24,12 +22,12 @@ nlohmann::json revisionInfo( const DataModel::JawPair& jawPair )
     } );
 }
 
-nlohmann::json openCaseInfo()
+nlohmann::json sOpenCaseInfo()
 {
     const auto& openCase = DataModel::Case::instance();
     auto revisions = nlohmann::json::array();
     for ( const auto& jawPair : openCase.getJawPairs() )
-        revisions.push_back( revisionInfo( *jawPair ) );
+        revisions.push_back( sRevisionInfo( *jawPair ) );
     return nlohmann::json::object( {
         { "open", true },
         { "name", openCase.getCaseName() },
@@ -43,52 +41,52 @@ nlohmann::json openCaseInfo()
     } );
 }
 
-nlohmann::json caseGetInfo( const nlohmann::json& )
+nlohmann::json sCaseGetInfo( const nlohmann::json& )
 {
     auto info = nlohmann::json::object( { { "open", false } } );
-    runOnMainThread(
+    MR::Mcp::runOnMainThread(
         [&info]
         {
             if ( DataModel::isCaseOpened() )
-                info = openCaseInfo();
+                info = sOpenCaseInfo();
         } );
     return info;
 }
 
-Schema::String revisionStatusSchema()
+MR::Mcp::Schema::String sRevisionStatusSchema()
 {
     std::vector<std::string> statuses;
     for ( const auto status : magic_enum::enum_names<DataModel::RevisionStatus>() )
         statuses.emplace_back( status );
-    return Schema::String( std::move( statuses ) );
+    return MR::Mcp::Schema::String( std::move( statuses ) );
 }
 
-Schema::Object revisionSchema()
+MR::Mcp::Schema::Object sRevisionSchema()
 {
-    return Schema::Object{}
-        .addMember( "name", Schema::String{} )
-        .addMember( "uid", Schema::String{} )
-        .addMember( "status", revisionStatusSchema() )
-        .addMember( "locked", Schema::Bool{} );
+    return MR::Mcp::Schema::Object{}
+        .addMember( "name", MR::Mcp::Schema::String{} )
+        .addMember( "uid", MR::Mcp::Schema::String{} )
+        .addMember( "status", sRevisionStatusSchema() )
+        .addMember( "locked", MR::Mcp::Schema::Bool{} );
 }
 
-Schema::Object caseInfoSchema()
+MR::Mcp::Schema::Object sCaseInfoSchema()
 {
-    return Schema::Object{}
-        .addMember( "open", Schema::Bool{} )
-        .addMemberOpt( "name", Schema::String{} )
-        .addMemberOpt( "type", Schema::String{} )
-        .addMemberOpt( "cloudId", Schema::String{} )
-        .addMemberOpt( "status", Schema::String{} )
-        .addMemberOpt( "fileName", Schema::String{} )
-        .addMemberOpt( "activeRevision", Schema::Number{} )
-        .addMemberOpt( "mainRevision", Schema::Number{} )
-        .addMemberOpt( "revisions", Schema::Array( revisionSchema() ) );
+    return MR::Mcp::Schema::Object{}
+        .addMember( "open", MR::Mcp::Schema::Bool{} )
+        .addMemberOpt( "name", MR::Mcp::Schema::String{} )
+        .addMemberOpt( "type", MR::Mcp::Schema::String{} )
+        .addMemberOpt( "cloudId", MR::Mcp::Schema::String{} )
+        .addMemberOpt( "status", MR::Mcp::Schema::String{} )
+        .addMemberOpt( "fileName", MR::Mcp::Schema::String{} )
+        .addMemberOpt( "activeRevision", MR::Mcp::Schema::Number{} )
+        .addMemberOpt( "mainRevision", MR::Mcp::Schema::Number{} )
+        .addMemberOpt( "revisions", MR::Mcp::Schema::Array( sRevisionSchema() ) );
 }
 
 MR_ON_INIT
 {
-    getDefaultServer().addTool(
+    MR::Mcp::getDefaultServer().addTool(
         "case_getInfo", "Get the open case",
         "The case open in SmileInspector. `open` is false when there is none, and then nothing else is given. "
         "`name` is the name the user gave the case, `type` its kind (Orthodontical, Retainer, ...), `cloudId` its id "
@@ -99,7 +97,7 @@ MR_ON_INIT
         "`status` is the approval of the setup, `locked` says whether it may be edited. `activeRevision` is the index "
         "of the setup shown, `mainRevision` of the one the case is exported with. The fields of the patient and of "
         "the doctor are not given, though the name of a case and the name of its file may hold the name of its patient.",
-        Schema::Object{}, caseInfoSchema(), caseGetInfo, /*readOnly*/ true );
+        MR::Mcp::Schema::Object{}, sCaseInfoSchema(), sCaseGetInfo, /*readOnly*/ true );
 };
 
 } // namespace

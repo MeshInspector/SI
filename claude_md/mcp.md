@@ -49,7 +49,7 @@ checks and stops in one command closes that.
 
 The validator is called outside MRMcp's own `try`, so it may not throw: it catches the busy error of
 `MR::Mcp::runOnMainThread` and returns it. The server keeps one validator, and `setToolValidator` replaces it
-without a word: a new rule goes into `checkToolAllowed`, never into a second validator.
+without a word: a new rule goes into `sCheckToolAllowed`, never into a second validator.
 
 ## Our tools
 
