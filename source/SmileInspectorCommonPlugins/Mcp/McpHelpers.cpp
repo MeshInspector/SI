@@ -7,29 +7,18 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace McpHelpers
+namespace
 {
 
-MR::Expected<void> checkCaseOpen()
-{
-    MR::Expected<void> caseOpen;
-    if ( !DataModel::isCaseOpened() )
-        caseOpen = MR::unexpected(
-            std::string(
-                "No case is open in SmileInspector. Open one first: `case_getInfo` tells whether one is open." ) );
-    return caseOpen;
-}
-
-MR::Expected<std::shared_ptr<DataModel::JawPair>> revisionFromArguments( const nlohmann::json& args )
+MR::Expected<std::shared_ptr<DataModel::JawPair>> sRevisionFromArguments( const nlohmann::json& args )
 {
     const auto& jawPairs = DataModel::Case::instance().getJawPairs();
     MR::Expected<std::shared_ptr<DataModel::JawPair>> revision = DataModel::getActiveJawPair();
     if ( args.contains( "revision" ) )
     {
         const auto& requested = args["revision"];
-        const double index = requested.is_number() ? requested.get<double>() : -1.0;
-        if ( index >= 0.0 && index < double( jawPairs.size() ) && index == std::floor( index ) )
-            revision = jawPairs[size_t( index )];
+        if ( const auto index = McpHelpers::wholeNumberInRange( requested, 0, int( jawPairs.size() ) - 1 ) )
+            revision = jawPairs[size_t( *index )];
         else
             revision = MR::unexpected(
                 fmt::format(
@@ -39,7 +28,7 @@ MR::Expected<std::shared_ptr<DataModel::JawPair>> revisionFromArguments( const n
     return revision;
 }
 
-MR::Expected<std::vector<JawType>> jawsFromArguments( const nlohmann::json& args )
+MR::Expected<std::vector<JawType>> sJawsFromArguments( const nlohmann::json& args )
 {
     MR::Expected<std::vector<JawType>> jaws = std::vector<JawType>{ JawType::Upper, JawType::Lower };
     if ( args.contains( "jaw" ) )
@@ -53,6 +42,45 @@ MR::Expected<std::vector<JawType>> jawsFromArguments( const nlohmann::json& args
             jaws = MR::unexpected( fmt::format( "`jaw` is \"upper\" or \"lower\"; got {}", requested.dump() ) );
     }
     return jaws;
+}
+
+} // namespace
+
+namespace McpHelpers
+{
+
+MR::Expected<void> checkCaseOpen()
+{
+    MR::Expected<void> caseOpen;
+    if ( !DataModel::isCaseOpened() )
+        caseOpen = MR::unexpected(
+            std::string(
+                "No case is open in SmileInspector. Open one first: `case_getInfo` tells whether one is open." ) );
+    return caseOpen;
+}
+
+MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args )
+{
+    MR::Expected<SetupJaws> setupJaws;
+    const auto caseOpen = checkCaseOpen();
+    if ( !caseOpen )
+        setupJaws = MR::unexpected( caseOpen.error() );
+    else if ( const auto jawPair = sRevisionFromArguments( args ); !jawPair )
+        setupJaws = MR::unexpected( jawPair.error() );
+    else if ( const auto jawTypes = sJawsFromArguments( args ); !jawTypes )
+        setupJaws = MR::unexpected( jawTypes.error() );
+    else
+        setupJaws = SetupJaws{ *jawPair, *jawTypes };
+    return setupJaws;
+}
+
+std::optional<int> wholeNumberInRange( const nlohmann::json& requested, const int minValue, const int maxValue )
+{
+    std::optional<int> wholeNumber;
+    const double number = requested.is_number() ? requested.get<double>() : std::nan( "" );
+    if ( number >= minValue && number <= maxValue && number == std::floor( number ) )
+        wholeNumber = int( number );
+    return wholeNumber;
 }
 
 std::string jawName( const JawType jawType )
