@@ -72,3 +72,20 @@ jobs:
                             --repo $env:GITHUB_REPOSITORY `
                             "SmileInspectorInstaller_${{inputs.app_version}}.exe" `
                             --clobber
+
+      # Says that this very file is signed: the name and the release say nothing of it, and the signed installer replaces
+      # the unsigned one under the same name. The hash ties the marker to the file, so one left by an earlier run of the
+      # same tag does not vouch for a new, unsigned build. Read by scripts/devops/publish_installers.py.
+      - name: Upload signed marker
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $file = "SmileInspectorInstaller_${{inputs.app_version}}.exe"
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          $json = @{ file = $file; sha256 = $hash } | ConvertTo-Json -Compress
+          # not Out-File: Windows PowerShell puts a BOM in front of utf8
+          [IO.File]::WriteAllText("$PWD\$file.signed.json", $json)
+          gh release upload ${{inputs.tag}} `
+                            --repo $env:GITHUB_REPOSITORY `
+                            "$file.signed.json" `
+                            --clobber

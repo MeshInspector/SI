@@ -295,3 +295,21 @@ jobs:
       tag: ${{ needs.versioning-and-release-url.outputs.tag }}
       app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
     secrets: inherit
+
+  # The signed installers of a build of main go to the bucket of dev. Not those of a pull request or of another branch:
+  # the version would then be offered to everyone on dev. Such a build can be published by hand, by the workflow itself.
+  publish-installers:
+    if: ${{ github.ref == 'refs/heads/main' && needs.setenv.outputs.upload_artifacts == 'true' && needs.setenv.outputs.environment == 'dev' }}
+    needs:
+      - setenv
+      - versioning-and-release-url
+      - windows-sign-installers
+      - macos-notarize-deployment
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/publish-installers.yml
+    with:
+      tag: ${{ needs.versioning-and-release-url.outputs.tag }}
+      app_version: ${{ needs.versioning-and-release-url.outputs.app_version }}
+      environment: ${{ needs.setenv.outputs.environment }}

@@ -6,7 +6,8 @@ Where the Linux images of SmileInspector are pushed: the ECR repositories `smile
 
 ```
 terraform/
-  modules/ecr_images/   the whole stack
+  modules/ecr_images/   the images: repositories, lifecycle, push role
+  modules/installers/   the installers: bucket and publish role, dev only so far
   envs/{dev,qa,prod}/   backend + tags of one account
 ```
 
@@ -35,3 +36,18 @@ it neither makes repositories nor changes their lifecycle.
   and may push to these two repositories only. The services deploy with `GitHubAction-AssumeRoleWithAction`,
   which may do anything in ECR; a build of the application does not need that.
 - **Tags are mutable**: a rerun of a build pushes its tag again.
+
+## The installers
+
+`modules/installers` is the bucket *Publish installers to S3* (`publish-installers.yml`) copies the signed Windows and
+macOS installers to, and the role it does that with. Every build of `main` is published to dev; the layout of the bucket
+is described in `scripts/devops/publish_installers.py`. It is in the same state as the images.
+
+After `terraform apply` in `envs/dev`, set two variables of the GitHub environment `dev`: `INSTALLERS_BUCKET` from the
+output `installers_bucket` and `AWS_INSTALLERS_PUBLISH_ARN` from `installers_publish_role_arn`. Until both are set the
+workflow publishes nothing and says so in a warning.
+
+- **The publish role only adds.** It may put an object under `releases/` and only with `If-None-Match`, so a published
+  file is never overwritten; it can neither read nor delete.
+- **dev keeps a version for 90 days.** The rule does not know which version is the active one: with no build of `main`
+  for that long, the active one goes too.
