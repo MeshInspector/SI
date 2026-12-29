@@ -621,7 +621,7 @@ else()
 
     if (BUILD_SMILEINSPECTOR)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPlugins/CaseSummary/html_template" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorItems.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorLayout.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorAppConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -636,7 +636,7 @@ else()
           "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/svg/splash.svg")
         file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/SmileInspectorWasmConfig.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       endif()
-      si_pack_icons(SmileInspectorApp "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource")
+      si_pack_icons(SmileInspectorApp "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource")
     endif()
 
     # the application of another repository copies its own assets, see SI_EXTERNAL_APPLICATION
@@ -666,8 +666,8 @@ else()
         endforeach()
       endif()
 
-      # Copy SmileInspectorApp assets
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
+      # Copy the shared assets
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
         # Copy SmileInspectorViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}" PATTERN "icons" EXCLUDE)
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/SmileInspectorViewerAppUI.json" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
@@ -684,7 +684,7 @@ else()
       # logo of case summary pdf, which viewer has not; logos, which viewer draws none of
       file(REMOVE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/png/SmileInspectorLogo.png")
       file(REMOVE_RECURSE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/logos")
-      si_pack_icons(SmileInspectorViewerApp "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource" "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource")
+      si_pack_icons(SmileInspectorViewerApp "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource" "${PROJECT_SOURCE_DIR}/SmileInspectorViewer/resource")
     endif()
 
     if (BUILD_SMILEINSPECTOR_PATIENT_VIEWER)
@@ -693,10 +693,10 @@ else()
         file(COPY "${MESHLIB_PREBUILT_DIR}/bin/assets/NotoSans-Regular.ttf" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
       endif()
 
-      # Copy SmileInspectorApp assets
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/shaders" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_f2.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
-      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorApp/resource/textures/recolor_gum_texture_v5.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
+      # Copy the shared assets
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/shaders" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource")
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/textures/recolor_gum_texture_f2.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
+      file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorBasicUtils/resource/textures/recolor_gum_texture_v5.png" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}/resource/textures")
 
       # Copy SmileInspectorPatientViewer assets
       file(COPY "${PROJECT_SOURCE_DIR}/SmileInspectorPatientViewer/resource" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SMILEINSPECTOR_ASSETS_SUFFIX}")
