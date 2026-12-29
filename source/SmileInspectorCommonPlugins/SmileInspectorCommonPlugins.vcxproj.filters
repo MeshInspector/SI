@@ -167,6 +167,9 @@
     <ClCompile Include="DevToolsPanelPlugin.cpp">
       <Filter>Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\CollisionsMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\CaseMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>

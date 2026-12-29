@@ -35,6 +35,9 @@ struct SetupJaws
 // Setup of argument `revision` (active without it) and jaws of argument `jaw` (both without it), or why not
 MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args );
 
+// Jaws of argument `jaw`, "upper" or "lower"; both without it
+MR::Expected<std::vector<JawType>> jawsFromArguments( const nlohmann::json& args );
+
 // Value at @p toothId, empty where @p container holds none: its const operator[] reads past an empty one
 template <typename T>
 T valueOrEmpty( const DentalContainer<T>& container, const ToothID toothId )

@@ -61,6 +61,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `teeth_list` | `Mcp/TeethMcp.cpp` | the tooth positions of a setup by FDI: status, crown, library match, movement from the initial to the final position |
 | `staging_getInfo` | `Mcp/StagingMcp.cpp` | aligners and passive aligners per jaw, IPR by stage, attachments with their stages; the shown stage for the active setup only, as `StageController` holds that one |
 | `workflow_getState` | `Mcp/WorkflowMcp.cpp` | the workflow path of the active setup as the Next button walks it - the plugin's `disableReason()` and `hasWork`, the step's own where there is no plugin: each step done, current, to do, in progress or unavailable with the reason, the ribbon key of its plugin, and whether Fast Forward runs it |
+| `collisions_measure` | `Mcp/CollisionsMcp.cpp` | collisions between neighbouring teeth over the stages of the active setup and in its final position, with the problem teeth per jaw: `StagingCollisions::detectStageCollisions`, as the console report, and `StagingPlanState::summarize`, as the resolver |
 
 ## Adding a tool
 
