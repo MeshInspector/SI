@@ -41,7 +41,7 @@ BLOCKS = [
     ('Geometry', {'Geometry'}),
     ('core', {'JiraAPI', 'Settings', 'Utils'}),
     ('MRCommonPlugins', {'MRCommonPlugins'}),
-    ('meshlib', {'MRIOExtras', 'MRMesh', 'MRPch', 'MRSymbolMesh', 'MRViewer', 'MRVoxels'}),
+    ('meshlib', {'MRIOExtras', 'MRMcp', 'MRMesh', 'MRPch', 'MRSymbolMesh', 'MRViewer', 'MRVoxels'}),
     ('thirdparty', None),
     ('boost', None),
     ('std', None),
