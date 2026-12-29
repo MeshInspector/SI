@@ -182,15 +182,6 @@ ArticulationPlugin* ArticulationPlugin::instance()
     return sInstance;
 }
 
-std::string ArticulationPlugin::disableReason_() const
-{
-    if ( const auto checkScansFacialOcclusalAdjusted = DataModel::checkScansFacialOcclusalAdjusted();
-         !checkScansFacialOcclusalAdjusted && !isFastForwardInProgress() )
-        return checkScansFacialOcclusalAdjusted.error();
-
-    return "";
-}
-
 void ArticulationPlugin::connectListenersOnEnable_()
 {
     connect( viewer );

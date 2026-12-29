@@ -40,7 +40,7 @@ MR::Expected<WorkflowType> sResolveTarget(
     if ( !Workflow::canBeInRun( path, *requestedStop ) )
         return MR::unexpected(
             fmt::format( "stop_after {} is not on the path of the case", magic_enum::enum_name( *requestedStop ) ) );
-    const auto& listed = Workflow::getFastForwardSteps( caseType );
+    const auto listed = Workflow::getFastForwardSteps( caseType );
     if ( std::find( listed.begin(), listed.end(), *requestedStop ) == listed.end() )
         return MR::unexpected(
             fmt::format(

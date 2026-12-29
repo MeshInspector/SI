@@ -48,7 +48,6 @@ public:
 
     virtual bool blocking() const override { return true; }
 private:
-    virtual std::string disableReason_() const override;
     virtual bool onSmilePluginEnable_() override;
     virtual bool onSmilePluginDisable_() override;
     virtual void visibilityOnEnable_() override;

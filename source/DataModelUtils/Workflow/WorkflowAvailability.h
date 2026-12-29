@@ -3,6 +3,9 @@
 
 #include "WorkflowState.h"
 
+#include <map>
+#include <vector>
+
 namespace Workflow
 {
 
@@ -25,8 +28,22 @@ DATAMODELUTILS_API MR::Expected<void> checkFastForwardEnabled(
     const Utils::CaseType caseType, const WorkflowType workFlowType );
 
 // The steps a run drives itself, in the order it takes them - which is the product's to choose and is not
-// the order of getWorkflowPath: a run articulates after the segmentation that sets the axes it needs
-DATAMODELUTILS_API const std::vector<WorkflowType>& getFastForwardSteps( const Utils::CaseType caseType );
+// the order of getWorkflowPath: a run articulates after the segmentation that sets the axes it needs.
+// Choice of user is laid over it
+DATAMODELUTILS_API std::vector<WorkflowType> getFastForwardSteps( const Utils::CaseType caseType );
+
+// Steps user switched for runs of case type: true - run takes it, false - walks past; absent - product decides
+using FastForwardChoice = std::map<Utils::CaseType, std::map<WorkflowType, bool>>;
+// Set by window for its user; run of console has none and goes by configuration. From any thread
+DATAMODELUTILS_API void setFastForwardChoice( const FastForwardChoice& choice );
+DATAMODELUTILS_API FastForwardChoice getFastForwardChoice();
+// Switches one step; choice same as product's is dropped, not kept
+DATAMODELUTILS_API void chooseFastForwardStep(
+    const Utils::CaseType caseType, const WorkflowType workFlowType, const bool inRun );
+
+// Steps user may switch, in order of run: automatic ones of path, and attachments where path moves teeth
+DATAMODELUTILS_API std::vector<WorkflowType> getFastForwardOptions(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
 // Libraries run up to @p stopAfter takes and service still fetches: default teeth library for segmentation (its
 // auto-cleanup) and matching, every attachment library of case type for attachments. Steps take what is on disk when

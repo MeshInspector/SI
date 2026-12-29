@@ -251,7 +251,7 @@ void Step::runHeadless(
     auto progressHolder = startProgressHolding_();
 
     // Scene part, on main thread
-    auto finish = [this, jawPair, jawType, onDone = std::move( onDone )]( const AiSegmentationResult& result )
+    auto finish = [this, jawPair, jawType, run, onDone = std::move( onDone )]( const AiSegmentationResult& result )
     {
         if ( result.canceled )
         {
@@ -263,6 +263,9 @@ void Step::runHeadless(
             failProgress_( applied.error() );
             return onDone( std::move( applied ) );
         }
+        // step is whole: other jaw goes right after, before any other step
+        if ( hasWork( jawPair ).hasWork )
+            return runHeadless( jawPair, run, onDone );
         onDone( {} );
     };
 

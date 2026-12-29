@@ -73,7 +73,7 @@ public:
 
     // Whether step does its work with no dialog, through runHeadless; a plugin step does not
     virtual bool runsHeadless() const { return false; }
-    // Does one piece of work of step with no dialog: network off main thread, scene on it, later.
+    // Does whole work of step with no dialog: network off main thread, scene on it, later.
     // @p onDone runs once, on main thread, with error or cancel if any
     virtual void runHeadless(
         const std::shared_ptr<DataModel::JawPair>& /*jawPair*/, const HeadlessRun& /*run*/,

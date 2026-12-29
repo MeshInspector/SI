@@ -287,7 +287,7 @@ void runSteps(
         {
             if ( !done )
                 return onDone( std::move( done ) );
-            // Step may have work left - segmentation takes one jaw at a time - so path is asked anew
+            // What step did may give work to any other, so path is asked anew
             runSteps( jawPair, stopAfter, run, std::move( onPluginStep ), std::move( onDone ) );
         } );
 }
@@ -297,7 +297,7 @@ bool isStepPast(
 {
     if ( !jawPair )
         return false;
-    const auto& listed = getFastForwardSteps( jawPair->getCaseType() );
+    const auto listed = getFastForwardSteps( jawPair->getCaseType() );
     const auto path = getWorkflowPath( jawPair->getCaseType(), jawPair );
     const auto step = sRunPosition( listed, path, workflowType );
     const auto stop = sRunPosition( listed, path, stopAfter );
@@ -307,7 +307,7 @@ bool isStepPast(
 WorkflowType getFastForwardLanding( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     const auto& path = getWorkflowPath( caseType, jawPair );
-    const auto& steps = getFastForwardSteps( caseType );
+    const auto steps = getFastForwardSteps( caseType );
     for ( auto it = steps.rbegin(); it != steps.rend(); ++it )
     {
         if ( canBeInRun( path, *it ) )
@@ -326,7 +326,7 @@ WorkflowType getFastForwardLastAutomaticStep(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     const auto& path = getWorkflowPath( caseType, jawPair );
-    const auto& steps = getFastForwardSteps( caseType );
+    const auto steps = getFastForwardSteps( caseType );
     for ( auto it = steps.rbegin(); it != steps.rend(); ++it )
     {
         if ( sIsRunStep( caseType, path, *it ) )

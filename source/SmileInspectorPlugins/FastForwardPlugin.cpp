@@ -248,7 +248,10 @@ bool FastForwardPlugin::action()
                 // Get next plugin
 
                 lastBasePlugin = basePlugin;
-                basePlugin = sGetNextFastForwardReadyPlugin( jawPair );
+                // step works in pieces, jaw by jaw: it is finished before next one is looked for
+                const auto step = Workflow::getStep( basePlugin->getWorkflowType() );
+                if ( !step || !step->hasWork( jawPair ).hasWork )
+                    basePlugin = sGetNextFastForwardReadyPlugin( jawPair );
                 workNumber = ( lastBasePlugin == basePlugin ) ? workNumber + 1 : 0;
             }
             // Stopped from outside - a new run or the plugin going away - is not a run gone to its end
