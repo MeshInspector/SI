@@ -7,6 +7,8 @@
 #include "i18n.h"
 #include "WebServices/PatientServiceCommunication.h"
 
+#include "DentalGeometry/GingivaData.h"
+
 #include "MRMesh/MRUniqueTemporaryFolder.h"
 
 namespace
@@ -132,6 +134,7 @@ MR::Expected<void> saveCaseSync(
                 fileCasePreviewPath /= DataModel::composeCaseFileNameWithExtension(
                     caseInst.getCaseFileName(), DataModel::CaseFileType::PreviewDoctor );
 
+            const StageGingivaBuildersForPrintOtp stageGingivaBuilders( *revisions );
             if ( const auto resSavePreview = caseInst.savePreview(
                      fileCasePreviewPath, *revisions, MR::subprogress( progress, progressStart, progressEnd ) );
                  !resSavePreview )

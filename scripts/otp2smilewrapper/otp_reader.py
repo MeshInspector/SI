@@ -272,6 +272,15 @@ class ToothStages:
     final: Affine
     keypoints: dict[int, Affine]  # stage index -> absolute placement
 
+    @property
+    def count(self) -> int:
+        """Stages the tooth is staged for, initial included (``ToothStages::count``)."""
+        return max(self.keypoints) + 1 if self.keypoints else 0
+
+    @property
+    def moves(self) -> bool:
+        return not (np.array_equal(self.initial.A, self.final.A) and np.array_equal(self.initial.b, self.final.b))
+
     def transform(self, stage: int, origin: np.ndarray) -> Affine:
         """Placement at ``stage`` via keypoint slerp (see interpolate math)."""
         if not self.keypoints:
@@ -444,6 +453,49 @@ class JawPair:
     @property
     def case_type(self) -> Optional[str]:
         return self.node.get("CaseType")
+
+    @property
+    def revision_name(self) -> str:
+        """Setup name as the app shows it (``Setup 1``, ...); empty in cases older than revisions."""
+        return self.node.get("RevisionName") or ""
+
+    @property
+    def revision_status(self) -> str:
+        """``None`` / ``Approved`` / ``Rejected`` (``DataModel::RevisionStatus``)."""
+        return self.node.get("RevisionStatus") or "None"
+
+    @property
+    def is_approved(self) -> bool:
+        return self.revision_status == "Approved"
+
+    def jaw_aligner_count(self, upper: bool) -> int:
+        """Aligners of one jaw: the last stage its teeth are staged for, as the Case Summary counts them.
+
+        Mirrors ``getTeethStagesCount - 1``: every tooth carries initial and final key points, so a jaw
+        whose present teeth do not move counts no aligners.
+        """
+        tooth_statuses = self.tooth_statuses()
+        stage_count = 0
+        moves = False
+        for jaw in self.jaws():
+            if jaw.is_upper != upper:
+                continue
+            for tooth in jaw.teeth():
+                stages = tooth.stages
+                stage_count = max(stage_count, stages.count)
+                if tooth_statuses.get(tooth.fdi) not in ABSENT_TOOTH_STATUSES and stages.moves:
+                    moves = True
+        if not moves:
+            stage_count = min(stage_count, 1)
+        return max(0, stage_count - 1)
+
+    def staged_stage_count(self) -> int:
+        """Stages the app gives the setup: up to the last aligner of either jaw; with no jaw treated, the
+        editable initial/final pair, except for a retainer, which is never staged."""
+        last_stage = max(self.jaw_aligner_count(upper=True), self.jaw_aligner_count(upper=False))
+        if last_stage == 0 and self.case_type != "Retainer":
+            last_stage = 1
+        return last_stage + 1
 
     def tooth_statuses(self) -> dict[int, str]:
         """FDI -> ToothChart status (``Exist`` / ``Locked`` / ``Extracted`` / ``NotExist``)."""

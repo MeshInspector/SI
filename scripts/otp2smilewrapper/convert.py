@@ -1,11 +1,12 @@
 """Convert a SmileInspector OTP (`.otps`) case into a SmileWrapper `*_wrap.zip`.
 
 Usage:
-    python convert.py <case.otps | otp_dir> [-o out_wrap.zip] [--case-number N]
+    python convert.py <case.otps | otp_dir> [-o out_wrap.zip] [--case-number N] [--setup all|approved|N]
 
-Meshes are copied verbatim; per-stage tooth placement comes from the OTP staging
-data. Output is reoriented to the SmileWrapper canonical frame (occlusal +Y,
-facial +Z) by default; pass --no-reorient to keep the OTP frame.
+Every setup of the case goes to an archive of its own, named after the setup, its approval status and
+the aligners of each jaw (``_Setup-2_Approved_u23l15``). Meshes are copied verbatim; per-stage tooth
+placement comes from the OTP staging data. Output is reoriented to the SmileWrapper canonical frame
+(occlusal +Y, facial +Z) by default; pass --no-reorient to keep the OTP frame.
 """
 
 from __future__ import annotations
@@ -21,13 +22,14 @@ from typing import Optional
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from otp_reader import ABSENT_TOOTH_STATUSES, Affine, OtpScene, rotation_between_frames  # noqa: E402
+from otp_reader import ABSENT_TOOTH_STATUSES, Affine, JawPair, OtpScene, rotation_between_frames  # noqa: E402
 from smilewrapper_writer import SmileWrapperWriter, merge_tooth_with_attachments  # noqa: E402
 
 
 def derive_case_number(otp_path: str) -> str:
     base = os.path.basename(otp_path.rstrip("/\\"))
     base = re.sub(r"\.(otps|zip)$", "", base, flags=re.I)
+    base = re.sub(r"\s*\(\d+\)$", "", base)  # a browser's "(1)" of a repeated download
     base = re.sub(r"_preview$", "", base)
     base = re.sub(r"^case_si_", "", base)
     return base or "case"
@@ -79,13 +81,89 @@ def split_by_attachments(jaw_pair, tooth_statuses: dict, stage_start: int, stage
     return runs
 
 
-def stage_run_zip_path(out_zip: str, run_start: int, run_end: int, digits: int) -> str:
-    """``x_wrap.zip`` -> ``x_stages_AA_BB_wrap.zip`` (``x_stages_AA_BB.zip`` without the ``_wrap`` suffix)."""
-    suffix = f"_stages_{run_start:0{digits}d}_{run_end:0{digits}d}"
+SETUP_SELECTION_HELP = "all (default), approved, or the number of one setup (3 for 'Setup 3')"
+
+# file-name token of DataModel::RevisionStatus
+REVISION_STATUS_TOKENS = {"Approved": "Approved", "Rejected": "Rejected", "None": "NotApproved"}
+
+
+def insert_before_wrap_suffix(out_zip: str, suffix: str) -> str:
+    """``x_wrap.zip`` -> ``x<suffix>_wrap.zip`` (``x<suffix>.zip`` without the ``_wrap`` suffix)."""
     root, ext = os.path.splitext(out_zip)
     if root.endswith("_wrap"):
         return root[:-len("_wrap")] + suffix + "_wrap" + ext
     return root + suffix + ext
+
+
+def stage_run_zip_path(out_zip: str, run_start: int, run_end: int, digits: int) -> str:
+    """``x_wrap.zip`` -> ``x_stages_AA_BB_wrap.zip``."""
+    return insert_before_wrap_suffix(out_zip, f"_stages_{run_start:0{digits}d}_{run_end:0{digits}d}")
+
+
+def setup_display_name(jaw_pair: JawPair, setup_index: int) -> str:
+    """The app names a setup of a case older than revisions ``Setup <position>`` on load (``Case.cpp``)."""
+    return jaw_pair.revision_name or f"Setup {setup_index + 1}"
+
+
+def setup_number(setup_name: str) -> Optional[int]:
+    match = re.search(r"(\d+)\s*$", setup_name)
+    return int(match.group(1)) if match else None
+
+
+def setup_file_name_suffix(jaw_pair: JawPair, setup_name: str, setup_position: Optional[object] = None) -> str:
+    """``_Setup-2_Approved_u23l15``: setup name, approval status and the aligners of each jaw;
+    ``setup_position`` (``_Setup-2-p3_...``) tells apart setups whose names give the same token."""
+    name_token = re.sub(r"[^\w.-]|_", "-", setup_name, flags=re.UNICODE)
+    name_token = re.sub(r"-{2,}", "-", name_token).strip("-") or "Setup"
+    if setup_position is not None:
+        name_token += f"-p{setup_position}"
+    status_token = REVISION_STATUS_TOKENS.get(jaw_pair.revision_status, jaw_pair.revision_status)
+    return (f"_{name_token}_{status_token}"
+            f"_u{jaw_pair.jaw_aligner_count(upper=True)}l{jaw_pair.jaw_aligner_count(upper=False)}")
+
+
+def no_stages_reason(jaw_pair: JawPair) -> str:
+    staged_aligners = max(jaw_pair.jaw_aligner_count(upper=True), jaw_pair.jaw_aligner_count(upper=False))
+    if staged_aligners == 0:
+        return "it has no stages"
+    return f"its teeth are staged for {staged_aligners + 1} stages, but the OTP holds none of them"
+
+
+def describe_setups(named_setups: list[tuple[str, JawPair]]) -> str:
+    return ", ".join(f"'{name}' ({jaw_pair.revision_status}, {jaw_pair.num_stages()} stages)"
+                     for name, jaw_pair in named_setups)
+
+
+def select_setups(named_setups: list[tuple[str, JawPair]], setup_selection: str) -> list[tuple[str, JawPair]]:
+    """Setups to export for ``--setup``: an explicitly chosen setup must have stages, ``all`` skips those without."""
+    selection = setup_selection.strip().lower()
+    if selection == "all":
+        selected = []
+        for name, jaw_pair in named_setups:
+            if jaw_pair.num_stages() == 0:
+                print(f"skip setup '{name}': {no_stages_reason(jaw_pair)}", file=sys.stderr)
+            else:
+                selected.append((name, jaw_pair))
+        if not selected:
+            raise SystemExit(f"no setup with stages in the case: {describe_setups(named_setups)}")
+        return selected
+    if selection == "approved":
+        selected = [(name, jaw_pair) for name, jaw_pair in named_setups if jaw_pair.is_approved]
+        if not selected:
+            raise SystemExit(f"no approved setup in the case: {describe_setups(named_setups)}")
+    elif selection.isdigit():
+        selected = [(name, jaw_pair) for name, jaw_pair in named_setups if setup_number(name) == int(selection)]
+        if not selected:
+            raise SystemExit(f"no setup number {selection} in the case: {describe_setups(named_setups)}")
+        if len(selected) > 1:
+            raise SystemExit(f"setup number {selection} is ambiguous: "
+                             + ", ".join(f"'{name}'" for name, _ in selected))
+    else:
+        raise SystemExit(f"--setup {setup_selection!r}: expected {SETUP_SELECTION_HELP}")
+    for name, jaw_pair in selected:
+        if jaw_pair.num_stages() == 0:
+            raise SystemExit(f"setup '{name}': {no_stages_reason(jaw_pair)}")
+    return selected
 
 
 def merge_attachments(tooth, mesh_tmp: str, stage_start: int, stage_end: int) -> tuple[str, bool]:
@@ -166,36 +244,102 @@ def write_stage_run(jp, out_zip: str, case_number: str, created_date: str, forma
     return out_zip
 
 
+def setup_stage_range(jp: JawPair, stage_start: int, stage_end: Optional[int]) -> Optional[tuple[int, int]]:
+    """The inclusive OTP stage range to export of the setup, ``None`` when the asked one does not fit it."""
+    last_stage = jp.num_stages() - 1
+    range_end = last_stage if stage_end is None else stage_end
+    return (stage_start, range_end) if 0 <= stage_start <= range_end <= last_stage else None
+
+
+def select_stage_ranges(named_setups: list[tuple[str, JawPair]], setup_selection: str, stage_start: int,
+                        stage_end: Optional[int]) -> list[tuple[str, JawPair, tuple[int, int]]]:
+    """The stage range of each selected setup, checked before anything is written: ``all`` skips a setup
+    the range does not fit, an explicitly chosen one is an error."""
+    selected = []
+    for name, jaw_pair in named_setups:
+        stage_range = setup_stage_range(jaw_pair, stage_start, stage_end)
+        if stage_range:
+            selected.append((name, jaw_pair, stage_range))
+            continue
+        last_stage = jaw_pair.num_stages() - 1
+        range_end = last_stage if stage_end is None else stage_end
+        message = f"setup '{name}': stage range [{stage_start}, {range_end}] out of bounds (0..{last_stage})"
+        if setup_selection.strip().lower() != "all":
+            raise SystemExit(message)
+        print(f"skip {message}", file=sys.stderr)
+    if not selected:
+        raise SystemExit("no selected setup holds the stage range asked for")
+    return selected
+
+
+def convert_setup(jp: JawPair, setup_name: str, out_zip: str, case_number: str, created_date: str,
+                  format_version: int, reorient: bool, stage_start: int, stage_end: int) -> list[str]:
+    """Write OTP stages ``[stage_start, stage_end]`` of one setup into ``out_zip``, or into one
+    ``*_stages_AA_BB_wrap.zip`` per run of stages with the same attachments when they change within it."""
+    total_stages = jp.num_stages()
+    staged_stages = jp.staged_stage_count()
+    if total_stages != staged_stages:
+        print(f"warning: setup '{setup_name}': the OTP holds {total_stages} stages, its teeth are staged for "
+              f"{staged_stages}; the export follows the OTP", file=sys.stderr)
+
+    runs = split_by_attachments(jp, jp.tooth_statuses(), stage_start, stage_end)
+    if len(runs) == 1:
+        return [write_stage_run(jp, out_zip, case_number, created_date, format_version, reorient,
+                                stage_start, stage_end)]
+    print(f"setup '{setup_name}': attachments change between stages: {len(runs)} archives, OTP stages "
+          + ", ".join(f"{run_start}..{run_end}" for run_start, run_end in runs), file=sys.stderr)
+    digits = max(2, len(str(stage_end)))
+    return [write_stage_run(jp, stage_run_zip_path(out_zip, run_start, run_end, digits), case_number,
+                            created_date, format_version, reorient, run_start, run_end)
+            for run_start, run_end in runs]
+
+
+def unique_setup_zip_path(out_zip: str, out_zip_suffix: str, jaw_pair: JawPair, setup_name: str,
+                          setup_position: int, used_path_keys: set[str]) -> str:
+    """The archive path of the setup, told apart from the paths in ``used_path_keys`` by the setup's position,
+    then by a counter after it; compared as the file system does, case ignored on Windows and macOS."""
+    def path_key(path: str) -> str:
+        return os.path.normcase(path).lower()
+
+    setup_zip = insert_before_wrap_suffix(out_zip, setup_file_name_suffix(jaw_pair, setup_name) + out_zip_suffix)
+    if path_key(setup_zip) in used_path_keys:
+        print(f"warning: setup '{setup_name}' gives the archive name of another setup; "
+              f"its position {setup_position} is added to it", file=sys.stderr)
+        position_tag = str(setup_position)
+        attempt = 1
+        while True:
+            setup_zip = insert_before_wrap_suffix(
+                out_zip, setup_file_name_suffix(jaw_pair, setup_name, position_tag) + out_zip_suffix)
+            if path_key(setup_zip) not in used_path_keys:
+                break
+            attempt += 1
+            position_tag = f"{setup_position}-{attempt}"
+    used_path_keys.add(path_key(setup_zip))
+    return setup_zip
+
+
 def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, format_version: int,
-            reorient: bool = True, stage_start: int = 0, stage_end: Optional[int] = None) -> list[str]:
-    """Write the case into ``out_zip``, or into one ``*_stages_AA_BB_wrap.zip`` per run of stages
-    with the same attachments when the attachments change within the exported range."""
+            reorient: bool = True, stage_start: int = 0, stage_end: Optional[int] = None,
+            setup_selection: str = "all", out_zip_suffix: str = "") -> list[str]:
+    """Write every selected setup into an archive of its own: ``out_zip`` with the setup's
+    :func:`setup_file_name_suffix` and then ``out_zip_suffix`` inserted before ``_wrap``."""
     scene = OtpScene.open(otp_path)
     try:
         pairs = scene.jaw_pairs()
         if not pairs:
             raise SystemExit("no JawPair in OTP scene")
-        if len(pairs) > 1:
-            print(f"warning: {len(pairs)} jaw pairs; using the first", file=sys.stderr)
-        jp = pairs[0]
-        total_stages = jp.num_stages()
-
-        # stage range is inclusive; output stages are re-indexed to 0..(count-1)
-        if stage_end is None:
-            stage_end = total_stages - 1
-        if not (0 <= stage_start <= stage_end <= total_stages - 1):
-            raise SystemExit(f"stage range [{stage_start}, {stage_end}] out of bounds (0..{total_stages - 1})")
-
-        runs = split_by_attachments(jp, jp.tooth_statuses(), stage_start, stage_end)
-        if len(runs) == 1:
-            return [write_stage_run(jp, out_zip, case_number, created_date, format_version, reorient,
-                                    stage_start, stage_end)]
-        print(f"attachments change between stages: {len(runs)} archives, OTP stages "
-              + ", ".join(f"{run_start}..{run_end}" for run_start, run_end in runs), file=sys.stderr)
-        digits = max(2, len(str(stage_end)))
-        return [write_stage_run(jp, stage_run_zip_path(out_zip, run_start, run_end, digits), case_number,
-                                created_date, format_version, reorient, run_start, run_end)
-                for run_start, run_end in runs]
+        named_setups = [(setup_display_name(jaw_pair, index), jaw_pair) for index, jaw_pair in enumerate(pairs)]
+        selected = select_stage_ranges(select_setups(named_setups, setup_selection), setup_selection,
+                                       stage_start, stage_end)
+        written_zips = []
+        used_path_keys = set()
+        for setup_name, jaw_pair, (range_start, range_end) in selected:
+            setup_zip = unique_setup_zip_path(out_zip, out_zip_suffix, jaw_pair, setup_name,
+                                              pairs.index(jaw_pair) + 1, used_path_keys)
+            print(f"setup '{setup_name}' ({jaw_pair.revision_status})", file=sys.stderr)
+            written_zips += convert_setup(jaw_pair, setup_name, setup_zip, case_number, created_date,
+                                          format_version, reorient, range_start, range_end)
+        return written_zips
     finally:
         scene.close()
 
@@ -203,7 +347,9 @@ def convert(otp_path: str, out_zip: str, case_number: str, created_date: str, fo
 def main(argv=None):
     ap = argparse.ArgumentParser(description="OTP (.otps) -> SmileWrapper (_wrap.zip)")
     ap.add_argument("otp", help="input .otps file or extracted OTP directory")
-    ap.add_argument("-o", "--out", help="output _wrap.zip path")
+    ap.add_argument("-o", "--out", help="output _wrap.zip path; the setup's name, status and aligners "
+                                       "are inserted before _wrap (default: <case>_..._<time>_wrap.zip beside the input)")
+    ap.add_argument("--setup", default="all", help=f"setups to export: {SETUP_SELECTION_HELP}")
     ap.add_argument("--case-number", help="case number (default: derived from filename)")
     ap.add_argument("--format-version", type=int, default=2)
     ap.add_argument("--no-reorient", action="store_true",
@@ -213,17 +359,22 @@ def main(argv=None):
                     help="last OTP stage to export (inclusive, default last). Output stages are re-indexed from 0; "
                          "an attachment is applied if available on any stage in the range")
     args = ap.parse_args(argv)
+    # a setup may be named in any script, and a redirected stream on Windows is cp1252
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="backslashreplace")
 
     case_number = args.case_number or derive_case_number(args.otp)
     now = datetime.datetime.now().astimezone()
     created_date = now.strftime("%d-%m-%YT%H:%M:%S.%z") + "Z"
+    out_zip_suffix = ""
     if not args.out:
-        stamp = now.strftime("%d-%m-%YT%H-%M-%S.%z") + "Z"
+        out_zip_suffix = "_" + now.strftime("%d-%m-%YT%H-%M-%S.%z") + "Z"
         out_dir = os.path.dirname(os.path.abspath(args.otp)) if os.path.isfile(args.otp) else os.getcwd()
-        args.out = os.path.join(out_dir, f"{case_number}_{stamp}_wrap.zip")
+        args.out = os.path.join(out_dir, f"{case_number}_wrap.zip")
 
     convert(args.otp, args.out, case_number, created_date, args.format_version, reorient=not args.no_reorient,
-            stage_start=args.stage_start, stage_end=args.stage_end)
+            stage_start=args.stage_start, stage_end=args.stage_end, setup_selection=args.setup,
+            out_zip_suffix=out_zip_suffix)
 
 
 if __name__ == "__main__":
