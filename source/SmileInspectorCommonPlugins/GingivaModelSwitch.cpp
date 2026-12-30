@@ -6,8 +6,6 @@
 
 #include "DentalGeometry/RealGingiva/ZeroStageBuilder.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "DataModel/CaseObjects.h"
 #include "DataModel/Jaw.h"
 #include "DataModel/RealGingiva.h"
@@ -71,13 +69,24 @@ void sSetGingivaModel( const std::shared_ptr<DataModel::JawPair>& jawPair, const
     }
 }
 
+// Why jaw has no real gingiva at all; empty where one may be built
+std::string sNoRealGingivaReason( const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType )
+{
+    if ( DataModel::getJaw( jawPair, jawType )->getGingivaType() == DataModel::GingivaType::FixedTrimLineGingiva )
+        return s_tr( "The gingiva of this case type is cut along a fixed trim line: it has no real gingiva." );
+    if ( !RealGingiva::canBuildZeroStage( jawPair, jawType ) )
+        return s_tr( "This jaw has no gingiva scan to build the real gingiva from." );
+    return {};
+}
+
 void sDrawJawModelCombo(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const JawType jawType, const std::string& idSuffix )
 {
-    const bool isRealGingiva =
-        DataModel::getJaw( jawPair, jawType )->getGingivaType() == DataModel::GingivaType::RealGingiva;
+    const auto gingivaType = DataModel::getJaw( jawPair, jawType )->getGingivaType();
+    const bool isRealGingiva = gingivaType == DataModel::GingivaType::RealGingiva;
     const bool realGingivaBuilt = DataModel::hasZeroStageGingiva( jawPair, jawType );
     const bool notBuiltYet = !isRealGingiva && !realGingivaBuilt;
+    const std::string noRealGingivaReason = sNoRealGingivaReason( jawPair, jawType );
     std::vector<std::string> modelNames = sGingivaModelNames();
     std::vector<std::string> modelTooltips = sGingivaModelTooltips();
     if ( !realGingivaBuilt )
@@ -88,12 +97,19 @@ void sDrawJawModelCombo(
     const std::string label = ( jawType == JawType::Upper ? s_tr( "Upper jaw" ) : s_tr( "Lower jaw" ) ) + idSuffix;
     // a jaw set to the real gingiva before one is built shows none at all, and may only go back to the fake one
     int modelIndex = realGingivaBuilt || !isRealGingiva ? sGingivaModelIndex( jawPair, jawType ) : -1;
-    ImGui::BeginDisabled( notBuiltYet );
+    // fixed trim line is neither of models combo offers
+    const bool fixedTrimLine = gingivaType == DataModel::GingivaType::FixedTrimLineGingiva;
+    if ( fixedTrimLine )
+        modelIndex = -1;
+    ImGui::BeginDisabled( notBuiltYet || !noRealGingivaReason.empty() );
     if ( SI::UI::combo(
-             label.c_str(), &modelIndex, modelNames, true, modelTooltips, s_tr( "Real gingiva, not built" ) ) )
+             label.c_str(), &modelIndex, modelNames, true, modelTooltips,
+             fixedTrimLine ? s_tr( "Gingiva along a fixed trim line" ) : s_tr( "Real gingiva, not built" ) ) )
         sSetGingivaModel( jawPair, jawType, modelIndex );
     ImGui::EndDisabled();
-    if ( notBuiltYet )
+    if ( !noRealGingivaReason.empty() )
+        ImGuiHelpers::setDisabledTooltipIfHovered( noRealGingivaReason.c_str() );
+    else if ( notBuiltYet )
         ImGuiHelpers::setDisabledTooltipIfHovered(
             _tr( "The real gingiva of this jaw is not built yet: build it in Real Gingiva." ) );
     else
@@ -110,7 +126,7 @@ void draw( const std::shared_ptr<DataModel::JawPair>& jawPair, const std::string
 {
     SI::UI::sectionHeaderInline( _tr( "Gingiva model" ) );
     for ( const JawType jawType : DataModel::getActiveJawTypes() )
-        if ( RealGingiva::canBuildZeroStage( jawPair, jawType ) )
+        if ( DataModel::getJaw( jawPair, jawType ) )
             sDrawJawModelCombo( jawPair, jawType, idSuffix );
 }
 
