@@ -64,6 +64,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `collisions_measure` | `Mcp/CollisionsMcp.cpp` | collisions between neighbouring teeth over the stages of the active setup and in its final position, with the problem teeth per jaw: `StagingCollisions::detectStageCollisions`, as the console report, and `StagingPlanState::summarize`, as the resolver |
 | `video_startRecording`, `video_stopRecording` | `Mcp/VideoMcp.cpp` | an H.264 mp4 of the whole window into the user's Videos folder, by `ScreenRecorder`: a frame is read by a callback an ImGui `RenderPre` hook puts last into the foreground draw list, so the frame is complete, UI included, and not yet swapped; at stop a frame not read yet comes from the front buffer; the deadline of a still window is a `SetTimer` message; an existing file is refused, never overwritten; the window title says a recording is going, and the title is not in the video; Windows only, Media Foundation (`Mp4Encoder`) on a `SerialWorker` |
 | `case_open`, `case_save`, `case_close` | `Mcp/CaseSessionMcp.cpp` | a case from a file, a CMS id or scans, stored locally or to the CMS, closed as Don't save of Close Case: the steps of `ConsoleTask::CaseSession`, the one a console run goes through; see below |
+| `workflow_fastForward` | `Mcp/FastForwardMcp.cpp` | the steps of the active setup without dialogs up to a target, by `ConsoleTask::FastForwardRun`, the run of the console's `fast-forward`; not the Fast Forward button, which opens the dialogs; see below |
 
 ## Adding a tool
 
@@ -97,7 +98,7 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 
 ## Long operations on the case
 
-`case_open`, `case_save` and `case_close` go through `McpCaseOperation::run`: the operation is started on the main
+`case_open`, `case_save`, `case_close` and `workflow_fastForward` go through `McpCaseOperation::run`: the operation is started on the main
 thread, the tool waits 20 s for it and answers its result or `busy`; the last one, with its error, is
 `lastOperation` of `case_getInfo`. One runs at a time, and none while a progress dialog is up. The steps that wait
 run under `MR::ProgressBar` - the session's background runner - so `ui_progressStatus` sees them and the user sees
@@ -110,6 +111,15 @@ itself where `closeCaseSync` does not, as for a case of the CMS saved into a fol
 `isFromCMS`. `case_save` and the other tools that need the session refuse a case the user opened.
 `isCaseHasUnsavedChanges()` is true for any case that can be edited, so `case_close` asks for `discardChanges`
 unless `case_save` saved the case since it opened or a tool last changed it (`setSavedByAgent`).
+
+`workflow_fastForward` holds a modal `MR::ProgressBar` while the steps run on the main thread: the user can neither
+close the case nor open a step beside them, `ui_progressStatus` sees the run, and Cancel stops it before the next step
+(`HeadlessRun::stopRequested`). `runSteps` also ends a walk whose jaw pair is no longer the active one, so a step never
+reads, or bills, another case. The target is checked before any work as the console checks it
+(`resolveFastForwardTarget`). A step on the way that asks AI of the cloud (`asksCloudAi`) needs a sign-in before the
+run starts - without one it is not permitted, and the run would walk past it to fail short of the target - and, when
+permitted, a case opened from the CMS (`isCaseOpenedFromCMS`, the condition the steps bill under): the console run
+may let AI go unbilled, the agent may not. An open dialog of a step refuses the run.
 
 ## nlohmann json is the one MRMcp is built with
 

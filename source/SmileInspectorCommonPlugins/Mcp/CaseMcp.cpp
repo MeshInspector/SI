@@ -224,7 +224,8 @@ MR_ON_INIT
         "`status` is the approval of the setup, `locked` says whether it may be edited. `activeRevision` is the index "
         "of the setup shown, `mainRevision` of the one the case is exported with. The fields of the patient and of "
         "the doctor are not given, though the name of a case and the name of its file may hold the name of its patient. "
-        "`lastOperation` is the last of the long tools (`case_open`, `case_save`, `case_close`), with its `error` "
+        "`lastOperation` is the last of the long tools (`case_open`, `case_save`, `case_close`, "
+        "`workflow_fastForward`), with its `error` "
         "when it failed: the result of one that answered `busy`.",
         MR::Mcp::Schema::Object{}, sCaseInfoSchema(), sCaseGetInfo, /*readOnly*/ true );
     MR::Mcp::getDefaultServer().addTool(

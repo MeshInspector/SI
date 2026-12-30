@@ -1,11 +1,11 @@
 #ifndef MESHLIB_NO_MCP
 
 #include "McpCaseOperation.h"
+#include "McpHelpers.h"
 
 #include "SmileInspectorCommonPlugins/CaseManagementWithProgress.h"
 
 #include "DataModelUtils/Console/CaseSession.h"
-#include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "MRMcp/MRMcp.h"
 #include "MRMesh/MROnInit.h"
@@ -14,18 +14,6 @@
 
 namespace
 {
-
-MR::Expected<void> sCheckSignedIn( const std::string& what )
-{
-    MR::Expected<void> signedIn;
-    if ( !WebServices::isWebAuthorizationEnabled() || !WebServices::WebAuthorization::instance().isAuthorized() )
-        signedIn = MR::unexpected(
-            fmt::format(
-                "{} needs the case management service, and SmileInspector is not signed in to it. Ask the user to "
-                "sign in in SmileInspector.",
-                what ) );
-    return signedIn;
-}
 
 MR::Expected<std::string> sTextArgument( const nlohmann::json& args, const char* name, const bool numberToo = false )
 {
@@ -135,7 +123,7 @@ MR::Expected<void> sStartOpen( const nlohmann::json& args, const McpCaseOperatio
     if ( const auto noCase = sCheckNoCaseOpen(); !noCase )
         return noCase;
     if ( !source->cmsId.empty() )
-        if ( const auto signedIn = sCheckSignedIn( "Opening a case by `cmsId`" ); !signedIn )
+        if ( const auto signedIn = McpHelpers::checkSignedIn( "Opening a case by `cmsId`" ); !signedIn )
             return signedIn;
     McpCaseOperation::startSession( _tr( "Load case" ) ).open( *source, std::bind_front( sOnCaseOpened, finish ) );
     return {};
@@ -215,7 +203,7 @@ MR::Expected<std::filesystem::path> sSetSaveTarget( ConsoleTask::CaseSession& se
     const bool toCms = target == "cms";
     if ( toCms )
     {
-        if ( const auto signedIn = sCheckSignedIn( "Saving to the case management service" ); !signedIn )
+        if ( const auto signedIn = McpHelpers::checkSignedIn( "Saving to the case management service" ); !signedIn )
             return MR::unexpected( signedIn.error() );
         if ( const auto& cloudId = DataModel::Case::instance().getCloudCMSId();
              session.cmsCloudId().empty() && !cloudId.empty() )

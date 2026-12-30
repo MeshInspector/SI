@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace DataModel
@@ -25,6 +26,9 @@ namespace McpHelpers
 
 // The error a tool answers when no case is open
 MR::Expected<void> checkCaseOpen();
+
+// The error a tool answers when @p what needs the case management service and the application is not signed in
+MR::Expected<void> checkSignedIn( const std::string& what );
 
 struct SetupJaws
 {

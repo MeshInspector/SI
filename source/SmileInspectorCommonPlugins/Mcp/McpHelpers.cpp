@@ -2,6 +2,8 @@
 
 #include "McpHelpers.h"
 
+#include "DataModelUtils/WebServices/WebAuthorization.h"
+
 #include "MRViewer/MRMcpCommon.h"
 
 #include <cmath>
@@ -41,6 +43,18 @@ MR::Expected<void> checkCaseOpen()
             std::string(
                 "No case is open in SmileInspector. Open one first: `case_getInfo` tells whether one is open." ) );
     return caseOpen;
+}
+
+MR::Expected<void> checkSignedIn( const std::string& what )
+{
+    MR::Expected<void> signedIn;
+    if ( !WebServices::isWebAuthorizationEnabled() || !WebServices::WebAuthorization::instance().isAuthorized() )
+        signedIn = MR::unexpected(
+            fmt::format(
+                "{} needs the case management service, and SmileInspector is not signed in to it. Ask the user to "
+                "sign in in SmileInspector.",
+                what ) );
+    return signedIn;
 }
 
 MR::Expected<SetupJaws> setupJawsFromArguments( const nlohmann::json& args )

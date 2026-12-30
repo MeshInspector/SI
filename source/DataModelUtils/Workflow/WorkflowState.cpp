@@ -10,6 +10,8 @@
 #include "WorkflowStepSegmentation.h"
 #include "WorkflowStepStaging.h"
 
+#include "DataModel/DataModelUtils.h"
+
 #include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
@@ -261,6 +263,11 @@ void runSteps(
 {
     if ( !jawPair )
         return onDone( MR::unexpected( std::string( "no jaw pair to walk" ) ) );
+    // next step would read case that is now another one, and bill it
+    if ( jawPair != DataModel::getActiveJawPair() )
+        return onDone( MR::unexpected( std::string( "the case or its active setup changed during the run" ) ) );
+    if ( run.stopRequested && run.stopRequested() )
+        return onDone( MR::unexpectedOperationCanceled() );
 
     IWorkflowState* const step = findFirstStepForFastForward( jawPair->getCaseType(), jawPair );
     // Nothing a run may do is left, or what is left lies past target

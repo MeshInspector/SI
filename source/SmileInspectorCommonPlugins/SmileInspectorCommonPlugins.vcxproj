@@ -148,6 +148,7 @@
     <ClCompile Include="Mcp\CaseMcp.cpp" />
     <ClCompile Include="Mcp\CaseSessionMcp.cpp" />
     <ClCompile Include="Mcp\CollisionsMcp.cpp" />
+    <ClCompile Include="Mcp\FastForwardMcp.cpp" />
     <ClCompile Include="Mcp\McpCaseOperation.cpp" />
     <ClCompile Include="Mcp\McpHelpers.cpp" />
     <ClCompile Include="Mcp\McpToolGate.cpp" />

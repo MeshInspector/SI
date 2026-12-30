@@ -5,11 +5,11 @@
 
 #include "CaseConsoleOps.h"
 #include "CaseSession.h"
+#include "FastForwardRun.h"
 
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/MainThread.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
-#include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
 #include "DataModel/DataModelUtils.h"
@@ -18,13 +18,10 @@
 #include "Utils/FatalErrors.h"
 #include "Utils/Logs.h"
 #include "Utils/PathUtils.h"
-#include "Utils/TaskLoopTimer.h"
 
 #include <fmt/ranges.h>
 #include <magic_enum/magic_enum.hpp>
 
-#include <atomic>
-#include <chrono>
 #include <functional>
 #include <memory>
 #include <string_view>
@@ -32,8 +29,6 @@
 namespace
 {
 
-// Period of timer that asks again whether libraries have come
-constexpr int cLibrariesPollPeriodMs = 1000;
 // Name of file has 255 bytes: rest is for extension, "_preview", and view, setup and stage of screenshot
 constexpr size_t cCaseNameMaxBytes = 150;
 
@@ -335,69 +330,24 @@ public:
                                                            params_.settings,
                                                            { .caseName = params_.caseName,
                                                              .patientFirst = params_.patientFirstName,
-                                                             .patientLast = params_.patientLastName } )
+                                                             .patientLast = params_.patientLastName } ),
+        fastForward_( [this]( std::function<void()> next ) { afterHostSettles( std::move( next ) ); } )
     {}
 
     const ConsoleTask::ConsoleScenarioParams& params() const override { return params_; }
 
     void runFastForwardUntil( WorkflowType stopAfter, std::function<void( MR::Expected<void> )> onDone ) override
     {
-        ffStopAfter_ = stopAfter;
-        workflowAsked_ = false;
-        onFfDone_ = std::move( onDone );
-        librariesWaitStart_ = std::chrono::steady_clock::now();
-        waitForLibraries_();
-    }
-
-    // Matching and attachments take libraries on disk when they come: run waits till those it needs are fetched
-    void waitForLibraries_()
-    {
-        constexpr auto cLibrariesTimeout = std::chrono::minutes( 5 );
-        const auto jawPair = DataModel::getActiveJawPair();
-        const auto pending = jawPair ? Workflow::librariesDownloadingForRun( jawPair->getCaseType(), ffStopAfter_ )
-                                     : std::vector<std::string>{};
-        if ( pending.empty() )
-        {
-            librariesPoll_.stop();
-            beforeWorkflow_();
-            return;
-        }
-        if ( std::chrono::steady_clock::now() - librariesWaitStart_ > cLibrariesTimeout )
-        {
-            librariesPoll_.stop();
-            deliverFf_(
-                MR::unexpected(
-                    fmt::format(
-                        "libraries did not download in {} min: {}", cLibrariesTimeout.count(),
-                        fmt::join( pending, ", " ) ) ) );
-            return;
-        }
-        if ( librariesPoll_.isStarted() )
-            return;
-        Logs::info( "Console run: waiting for libraries {}.", fmt::join( pending, ", " ) );
-        librariesPoll_.start(
-            [this]()
+        fastForward_.start(
+            stopAfter,
+            [this, onDone = std::move( onDone )]( MR::Expected<void> result )
             {
-                if ( !librariesCheckPosted_.exchange( true ) )
-                    Threading::MainThread::post(
-                        [this]()
-                        {
-                            librariesCheckPosted_ = false;
-                            waitForLibraries_();
-                        } );
-                return true;
-            },
-            cLibrariesPollPeriodMs );
-    }
-
-    // Steps start once host lets them
-    void beforeWorkflow_()
-    {
-        // once: stale check of libraries queued before poll stopped must not start steps again
-        if ( workflowAsked_ )
-            return;
-        workflowAsked_ = true;
-        afterHostSettles( [this]() { startWorkflow_(); } );
+                // without stop_after target is config's and permissions': caller learns it from report
+                if ( result )
+                    sRun().report.fieldsOnSuccess["stopped_after"] =
+                        std::string( magic_enum::enum_name( fastForward_.stopAfter() ) );
+                onDone( std::move( result ) );
+            } );
     }
 
     void afterHostSettles( std::function<void()> next ) override
@@ -470,36 +420,6 @@ private:
             sRun().report.fields["case_id"] = session_.cmsCloudId();
     }
 
-    // Steps run here one after another, with no dialog. Step that has dialog only ends run: it is to be moved below
-    // plugins, not handed to its dialog
-    void startWorkflow_()
-    {
-        Logs::info( "Console run: running workflow steps (stop after {}).", magic_enum::enum_name( ffStopAfter_ ) );
-        Workflow::HeadlessRun run;
-        // billed as dialogs bill AI of case from CMS
-        run.chargeMeteredAction = true;
-        Workflow::runSteps(
-            DataModel::getActiveJawPair(), ffStopAfter_, run,
-            [this]( Workflow::IWorkflowState* const step )
-            {
-                deliverFf_(
-                    MR::unexpected( fmt::format( "step {} has dialog only: a run cannot do it", step->stepName() ) ) );
-            },
-            [this]( MR::Expected<void> result ) { deliverFf_( std::move( result ) ); } );
-    }
-
-    void deliverFf_( MR::Expected<void> result )
-    {
-        if ( !onFfDone_ )
-            return;
-        auto cb = std::move( onFfDone_ );
-        onFfDone_ = {};
-        // without stop_after target is config's and permissions': caller learns it from report
-        if ( result )
-            sRun().report.fieldsOnSuccess["stopped_after"] = std::string( magic_enum::enum_name( ffStopAfter_ ) );
-        cb( std::move( result ) );
-    }
-
     void finish_( const ConsoleTask::ExitCode code, const std::string& message )
     {
         if ( done_ )
@@ -520,14 +440,9 @@ private:
     // main thread every result of worker comes back to, pause before steps, exit
     const ConsoleTask::RunHost host_;
     ConsoleTask::CaseSession session_;
-    WorkflowType ffStopAfter_ = WorkflowType::MatchTeeth;
-    std::function<void( MR::Expected<void> )> onFfDone_;
     bool done_ = false;
-    bool workflowAsked_ = false;
-    std::chrono::steady_clock::time_point librariesWaitStart_;
-    std::atomic<bool> librariesCheckPosted_ = false;
-    // last: stopped before members its callback reaches go
-    Utils::Platform::TaskLoopTimer librariesPoll_;
+    // last: its timer stops before members its callback reaches go
+    ConsoleTask::FastForwardRun fastForward_;
 };
 
 RunState& sRun()

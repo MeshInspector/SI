@@ -151,8 +151,8 @@ nlohmann::json sBusy( const std::string& toolId )
         { "busy", true },
         { "message",
           fmt::format(
-              "{} goes on after {} s. Wait with `ui_progressStatus {{waitSeconds: 20}}` until no operation is active, "
-              "then read `lastOperation` of `case_getInfo` for its result.",
+              "{} goes on after {} s. Wait with `ui_progressStatus {{waitSeconds: 20}}`, then read `lastOperation` of "
+              "`case_getInfo`: while its state is running, wait again.",
               toolId, cAnswerWithin.count() ) },
     } );
 }
