@@ -10,10 +10,10 @@
 #include "UIUtils.h"
 
 #include "DataModelUtils/Application.h"
-#include "DataModelUtils/i18n.h"
 
 #include "MRViewer/ImGuiMenu.h"
 #include "MRViewer/MRRibbonMenu.h"
+#include "MRViewer/MRUITestEngine.h"
 
 namespace
 {
@@ -482,6 +482,31 @@ void BottomPanelController::preDraw_()
     {
         drawButton( *button, buttonPos );
     }
+
+    exposeButtonsToTestEngine_();
+}
+
+void BottomPanelController::togglePanel_( const UiState::PanelState panel )
+{
+    userChoiceState_.panelState = appBasedState_.panelState == panel ? UiState::None : panel;
+    updateState_();
+}
+
+void BottomPanelController::exposeButtonsToTestEngine_()
+{
+    // the tabs are drawn on the background and hit-tested by hand, so the test engine learns of them here
+    const MR::UI::TestEngine::TreeGuard panelGroup( "BottomPanel" );
+    // a click under any popup is not taken, while the test engine blocks only under a modal one
+    const bool underPopup = ImGui::IsPopupOpen( "", ImGuiPopupFlags_AnyPopup );
+    for ( const auto& button : buttons_ )
+    {
+        const std::string caption = s_tr( button->name.c_str() );
+        const std::string disabledReason = underPopup ? std::string( "a popup is open" ) : button->disableReason;
+        const bool pressed =
+            MR::UI::TestEngine::createButton( button->name, { .disabledReason = disabledReason, .caption = caption } );
+        if ( pressed && disabledReason.empty() )
+            togglePanel_( button->panel );
+    }
 }
 
 bool BottomPanelController::isActive() const
@@ -514,20 +539,12 @@ bool BottomPanelController::onMouseDown_( MR::MouseButton button, int modifier )
     bool handled = false;
     for ( auto& control : buttons_ )
     {
-        bool buttonHandled = control->shape.contains( { (float)mousePos.x, (float)mousePos.y } );
+        const bool buttonHandled = control->shape.contains( { (float)mousePos.x, (float)mousePos.y } );
         handled |= buttonHandled;
-        if ( !control->disabled && handled )
+        if ( buttonHandled && !control->disabled )
         {
             Logs::info( "Button clicked" );
-            if ( appBasedState_.panelState == control->panel )
-            {
-                userChoiceState_.panelState = UiState::None;
-            }
-            else
-            {
-                userChoiceState_.panelState = control->panel;
-            }
-            updateState_();
+            togglePanel_( control->panel );
             break;
         }
     }

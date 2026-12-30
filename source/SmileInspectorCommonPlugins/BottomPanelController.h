@@ -68,6 +68,8 @@ private:
     void updateState_( bool force = false );
     bool isPanelOn_( UiState::PanelState panel ) const;
     void followPanelSwitchedElsewhere_();
+    void togglePanel_( UiState::PanelState panel );
+    void exposeButtonsToTestEngine_();
     void updateButtonEnablements();
     bool isActive() const;
 };
