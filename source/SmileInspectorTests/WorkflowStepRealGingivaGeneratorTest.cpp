@@ -22,14 +22,13 @@
 namespace
 {
 
-// real gingiva on path and no right asked while object lives: tests run with no user signed in
+// no right asked while object lives: tests run with no user signed in
 class ScopedRealGingivaConfig
 {
 public:
     ScopedRealGingivaConfig()
     {
         const auto error = AppConfig::applyJson( R"({ "technical": {
-            "Gingiva": { "AllowRealGingiva": true },
             "Workflow": { "FastForward": { "Steps": { "RealGingiva": { "Permission": "" } } } } } })" );
         EXPECT_TRUE( error.empty() ) << error;
     }

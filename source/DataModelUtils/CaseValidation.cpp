@@ -211,42 +211,41 @@ const std::vector<Checker>& getDataModelCheckers( const Utils::CaseType caseType
     return caseCheckers[caseType][workflowType];
 }
 
+namespace
+{
+
+// Checker of every step of case type, whatever technical.Workflow.Path gives Next, each once: one of attachments stands
+// at both Staging and Attachments
+std::vector<std::pair<WorkflowType, Checker>> sCheckersOfCaseType( const Utils::CaseType caseType )
+{
+    std::vector<std::pair<WorkflowType, Checker>> checkers;
+    std::set<std::string> names;
+    for ( const auto workflowType : Workflow::getWorkflowSteps( caseType ) )
+        for ( const auto& checker : getDataModelCheckers( caseType, workflowType ) )
+            if ( checker.check && names.insert( checker.name ).second )
+                checkers.emplace_back( workflowType, checker );
+    return checkers;
+}
+
+} // namespace
+
 CaseValidationResult validateCase( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    CaseValidationResult result;
-    for ( const auto workflowType : Workflow::getWorkflowPath( caseType, jawPair ) )
-    {
-        for ( const auto& checker : getDataModelCheckers( caseType, workflowType ) )
-        {
-            if ( checker.check )
-            {
-                if ( const auto check = checker.check( jawPair ); !check )
-                {
-                    result.checker = checker;
-                    result.workflowType = workflowType;
-                    result.error = check.error();
-                    return result;
-                }
-            }
-        }
-    }
-    return result;
+    for ( const auto& [workflowType, checker] : sCheckersOfCaseType( caseType ) )
+        if ( const auto check = checker.check( jawPair ); !check )
+            return CaseValidationResult{ workflowType, checker, check.error() };
+    return {};
 }
 
 std::vector<CaseValidationResult> runEveryChecker(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
     std::vector<CaseValidationResult> checkerOutcomes;
-    for ( const auto workflowType : Workflow::getWorkflowPath( caseType, jawPair ) )
+    for ( const auto& [workflowType, checker] : sCheckersOfCaseType( caseType ) )
     {
-        for ( const auto& checker : getDataModelCheckers( caseType, workflowType ) )
-        {
-            if ( !checker.check )
-                continue;
-            auto& checkerOutcome = checkerOutcomes.emplace_back( CaseValidationResult{ workflowType, checker, {} } );
-            if ( const auto check = checker.check( jawPair ); !check )
-                checkerOutcome.error = check.error();
-        }
+        auto& checkerOutcome = checkerOutcomes.emplace_back( CaseValidationResult{ workflowType, checker, {} } );
+        if ( const auto check = checker.check( jawPair ); !check )
+            checkerOutcome.error = check.error();
     }
     return checkerOutcomes;
 }

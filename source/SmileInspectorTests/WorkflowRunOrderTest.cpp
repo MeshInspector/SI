@@ -1,3 +1,4 @@
+#include "DataModelUtils/CaseValidation.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 #include "DataModelUtils/Workflow/WorkflowStepArticulation.h"
@@ -21,7 +22,7 @@
 #include <string>
 #include <vector>
 
-// Where run stops: order product lists steps in, a step list lacks placed by path
+// Where run stops: order of its list alone
 
 namespace
 {
@@ -43,6 +44,21 @@ public:
     ~ScopedRunList() { AppConfig::applyJson( "{}" ); }
     ScopedRunList( const ScopedRunList& ) = delete;
     ScopedRunList& operator=( const ScopedRunList& ) = delete;
+};
+
+// path of Next for Orthodontical, laid over config as service layer, gone with object
+class ScopedNextPath
+{
+public:
+    explicit ScopedNextPath( const std::string& steps )
+    {
+        const auto error = AppConfig::applyJson(
+            R"({ "technical": { "Workflow": { "Path": { "Orthodontical": [ )" + steps + R"( ] } } } })" );
+        EXPECT_TRUE( error.empty() ) << error;
+    }
+    ~ScopedNextPath() { AppConfig::applyJson( "{}" ); }
+    ScopedNextPath( const ScopedNextPath& ) = delete;
+    ScopedNextPath& operator=( const ScopedNextPath& ) = delete;
 };
 
 // choice of user for Orthodontical, gone with its object
@@ -143,14 +159,17 @@ TEST( WorkflowRunOrder, ListedStepsGoInOrderOfList )
     EXPECT_FALSE( Workflow::isStepPast( jawPair, WorkflowType::Segmentation, WorkflowType::MatchTeeth ) );
 }
 
-// unlisted FinalPos stands after every listed step path puts before it, OcclusalFacialSetup listed last included
-TEST( WorkflowRunOrder, UnlistedTargetStandsAfterListedStepsBeforeItOnPath )
+// unlisted FinalPos has no place in run, before listed steps or after them; listed ones go by list
+TEST( WorkflowRunOrder, UnlistedStepHasNoPlaceInRun )
 {
     const ScopedRunList list( R"("Segmentation", "MatchTeeth", "OcclusalFacialSetup")" );
     const auto jawPair = sMakeTwoJaws();
     for ( const WorkflowType listed :
           { WorkflowType::Segmentation, WorkflowType::MatchTeeth, WorkflowType::OcclusalFacialSetup } )
+    {
         EXPECT_FALSE( Workflow::isStepPast( jawPair, listed, WorkflowType::FinalPos ) );
+        EXPECT_FALSE( Workflow::isStepPast( jawPair, WorkflowType::FinalPos, listed ) );
+    }
     EXPECT_TRUE( Workflow::isStepPast( jawPair, WorkflowType::OcclusalFacialSetup, WorkflowType::MatchTeeth ) );
 }
 
@@ -163,17 +182,8 @@ TEST( WorkflowRunOrder, OrderOfListedStepsDoesNotDependOnTarget )
     EXPECT_FALSE( Workflow::isStepPast( jawPair, WorkflowType::Segmentation, WorkflowType::OcclusalFacialSetup ) );
 }
 
-// unlisted Articulation comes before unlisted FinalPos, as path has them
-TEST( WorkflowRunOrder, UnlistedStepsKeepOrderOfPath )
-{
-    const ScopedRunList list( R"("Segmentation", "MatchTeeth")" );
-    const auto jawPair = sMakeTwoJaws();
-    EXPECT_FALSE( Workflow::isStepPast( jawPair, WorkflowType::Articulation, WorkflowType::FinalPos ) );
-    EXPECT_TRUE( Workflow::isStepPast( jawPair, WorkflowType::FinalPos, WorkflowType::Articulation ) );
-}
-
-// step neither listed nor on path has no place in run
-TEST( WorkflowRunOrder, StepOffPathAndListIsNeverPast )
+// step of another case type has no place in run
+TEST( WorkflowRunOrder, StepOfOtherCaseTypeIsNeverPast )
 {
     const ScopedRunList list( R"("Segmentation", "MatchTeeth")" );
     const auto jawPair = sMakeTwoJaws();
@@ -181,7 +191,7 @@ TEST( WorkflowRunOrder, StepOffPathAndListIsNeverPast )
     EXPECT_FALSE( Workflow::isStepPast( jawPair, WorkflowType::MatchTeeth, WorkflowType::VeneerGenerator ) );
 }
 
-// target of run without stop_after: last listed step on path with automatic part, Export left to user. Staging needs
+// target of run without stop_after: last listed step of case with automatic part, Export left to user. Staging needs
 // no sign-in to be permitted, so it is the one test asks for
 TEST( WorkflowRunOrder, LastAutomaticStepLeavesStepOfUserOut )
 {
@@ -191,14 +201,21 @@ TEST( WorkflowRunOrder, LastAutomaticStepLeavesStepOfUserOut )
         Workflow::getFastForwardLastAutomaticStep( Utils::CaseType::Orthodontical, jawPair ), WorkflowType::Staging );
 }
 
-// tool off path: run may take it, as it may a step of path; anything else off path it may not
-TEST( WorkflowRunOrder, AttachmentsCanBeInRunOffPath )
+// Attachments is step of case type as any other, off path of Next or not; step of another type is not, nor is
+// Articulation with one jaw
+TEST( WorkflowRunOrder, AttachmentsIsStepOfCaseType )
 {
-    const auto jawPair = sMakeTwoJaws();
-    const auto path = Workflow::getWorkflowPath( Utils::CaseType::Orthodontical, jawPair );
-    EXPECT_TRUE( Workflow::canBeInRun( path, WorkflowType::Attachments ) );
-    EXPECT_TRUE( Workflow::canBeInRun( path, WorkflowType::Staging ) );
-    EXPECT_FALSE( Workflow::canBeInRun( path, WorkflowType::VeneerGenerator ) );
+    const auto twoJaws = sMakeTwoJaws();
+    EXPECT_TRUE( Workflow::canBeInRun( Utils::CaseType::Orthodontical, twoJaws, WorkflowType::Attachments ) );
+    EXPECT_TRUE( Workflow::canBeInRun( Utils::CaseType::Orthodontical, twoJaws, WorkflowType::Staging ) );
+    EXPECT_FALSE( Workflow::canBeInRun( Utils::CaseType::Orthodontical, twoJaws, WorkflowType::VeneerGenerator ) );
+    EXPECT_FALSE( Workflow::canBeInRun( Utils::CaseType::Retainer, twoJaws, WorkflowType::Attachments ) );
+
+    auto oneJaw = std::make_shared<DataModel::JawPair>();
+    auto jaw = std::make_shared<DataModel::Jaw>();
+    jaw->setJawType( JawType::Upper );
+    oneJaw->addChild( jaw );
+    EXPECT_FALSE( Workflow::canBeInRun( Utils::CaseType::Orthodontical, oneJaw, WorkflowType::Articulation ) );
 }
 
 // listed after Staging, it comes after it, and is target of run with no stop_after
@@ -333,16 +350,18 @@ TEST( WorkflowRunOrder, ChoosingBackWhatProductDoesForgetsChoice )
     EXPECT_TRUE( Workflow::getFastForwardChoice().empty() );
 }
 
-// user is offered steps of path that work by themselves, and attachments where teeth are moved
-TEST( WorkflowRunOrder, OptionsAreAutomaticStepsOfPath )
+// user is offered steps of case type that work by themselves
+TEST( WorkflowRunOrder, OptionsAreAutomaticStepsOfCaseType )
 {
     EXPECT_TRUE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::Articulation ) );
     EXPECT_TRUE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::Staging ) );
     EXPECT_TRUE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::Attachments ) );
+    EXPECT_TRUE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::RealGingiva ) );
     EXPECT_FALSE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::OcclusalFacialSetup ) );
     EXPECT_FALSE( sOffered( Utils::CaseType::Orthodontical, WorkflowType::Export ) );
     EXPECT_TRUE( sOffered( Utils::CaseType::Retainer, WorkflowType::MatchTeeth ) );
     EXPECT_FALSE( sOffered( Utils::CaseType::Retainer, WorkflowType::Attachments ) );
+    EXPECT_FALSE( sOffered( Utils::CaseType::Retainer, WorkflowType::RealGingiva ) );
 }
 
 // articulation listed first waits for segmentation to give pair its axes
@@ -374,9 +393,9 @@ TEST( WorkflowRunOrder, ArticulationWaitsForAxesWithoutSegmentation )
 TEST( WorkflowRunOrder, OptionsGoInOrderOfList )
 {
     const ScopedRunList list( R"("Articulation", "Segmentation", "FinalPos", "Export")" );
-    const std::vector<WorkflowType> expected{ WorkflowType::Articulation, WorkflowType::Segmentation,
-                                              WorkflowType::MatchTeeth,   WorkflowType::FinalPos,
-                                              WorkflowType::Staging,      WorkflowType::Attachments };
+    const std::vector<WorkflowType> expected{
+        WorkflowType::Articulation, WorkflowType::Segmentation, WorkflowType::MatchTeeth, WorkflowType::RealGingiva,
+        WorkflowType::FinalPos,     WorkflowType::Staging,      WorkflowType::Attachments };
     EXPECT_EQ( Workflow::getFastForwardOptions( Utils::CaseType::Orthodontical, sMakeTwoJaws() ), expected );
 }
 
@@ -412,6 +431,106 @@ TEST( WorkflowRunOrder, OptionsWithoutCaseAreThoseOfTwoJaws )
         EXPECT_EQ(
             Workflow::getFastForwardOptions( caseType, nullptr ),
             Workflow::getFastForwardOptions( caseType, sMakeTwoJaws() ) );
+}
+
+// path of Next is configuration's, without Real Gingiva and Attachments by default; steps of case type have them
+TEST( WorkflowRunOrder, StepsOfCaseTypeHaveWhatPathOfNextLacks )
+{
+    const auto jawPair = sMakeTwoJaws();
+    const std::vector<WorkflowType> next{
+        WorkflowType::OcclusalFacialSetup,
+        WorkflowType::Articulation,
+        WorkflowType::Segmentation,
+        WorkflowType::MatchTeeth,
+        WorkflowType::FinalPos,
+        WorkflowType::Staging,
+        WorkflowType::Export };
+    EXPECT_EQ( Workflow::getWorkflowPath( Utils::CaseType::Orthodontical, jawPair ), next );
+
+    auto steps = next;
+    steps.insert( steps.begin() + 4, WorkflowType::RealGingiva );
+    steps.insert( steps.end() - 1, WorkflowType::Attachments );
+    EXPECT_EQ( Workflow::getWorkflowSteps( Utils::CaseType::Orthodontical ), steps );
+
+    const std::vector<WorkflowType> retainer{
+        WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation, WorkflowType::MatchTeeth, WorkflowType::Export };
+    EXPECT_EQ( Workflow::getWorkflowSteps( Utils::CaseType::Retainer ), retainer );
+    EXPECT_TRUE( Workflow::getWorkflowSteps( Utils::CaseType::ModelPreparation ).empty() );
+}
+
+// path given in configuration is what Next walks, Real Gingiva included; steps of case type stay code's
+TEST( WorkflowRunOrder, PathOfNextIsConfigured )
+{
+    const ScopedNextPath path(
+        R"("OcclusalFacialSetup", "Articulation", "Segmentation", "MatchTeeth", "RealGingiva", "FinalPos")" );
+    const auto jawPair = sMakeTwoJaws();
+    const std::vector<WorkflowType> next{ WorkflowType::OcclusalFacialSetup, WorkflowType::Articulation,
+                                          WorkflowType::Segmentation,        WorkflowType::MatchTeeth,
+                                          WorkflowType::RealGingiva,         WorkflowType::FinalPos };
+    EXPECT_EQ( Workflow::getWorkflowPath( Utils::CaseType::Orthodontical, jawPair ), next );
+    EXPECT_EQ(
+        Workflow::getNextStep( Utils::CaseType::Orthodontical, WorkflowType::MatchTeeth, jawPair ),
+        WorkflowType::RealGingiva );
+    EXPECT_EQ( Workflow::getWorkflowSteps( Utils::CaseType::Orthodontical ).back(), WorkflowType::Export );
+}
+
+// articulation puts one jaw against another: no step of Next with one jaw, configured or not
+TEST( WorkflowRunOrder, PathOfNextLacksArticulationWithOneJaw )
+{
+    auto jawPair = std::make_shared<DataModel::JawPair>();
+    jawPair->setCaseType( Utils::CaseType::Orthodontical );
+    auto jaw = std::make_shared<DataModel::Jaw>();
+    jaw->setJawType( JawType::Upper );
+    jawPair->addChild( jaw );
+
+    const auto next = Workflow::getWorkflowPath( Utils::CaseType::Orthodontical, jawPair );
+    EXPECT_EQ( std::ranges::find( next, WorkflowType::Articulation ), next.end() );
+    EXPECT_NE( std::ranges::find( next, WorkflowType::Segmentation ), next.end() );
+}
+
+// step of another case type and step listed twice are left out of path; Attachments stays, Staging or not
+TEST( WorkflowRunOrder, PathOfNextLeavesOutWhatCaseTypeHasNot )
+{
+    const ScopedNextPath path(
+        R"("OcclusalFacialSetup", "Segmentation", "VeneerGenerator", "MatchTeeth", "MatchTeeth", "Attachments")" );
+    const std::vector<WorkflowType> next{
+        WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation, WorkflowType::MatchTeeth,
+        WorkflowType::Attachments };
+    EXPECT_EQ( Workflow::getWorkflowPath( Utils::CaseType::Orthodontical, sMakeTwoJaws() ), next );
+}
+
+// checks of case go over steps of case type, whatever path of Next, one of attachments once though at two steps
+TEST( WorkflowRunOrder, CaseChecksAreOfStepsOfCaseTypeEachOnce )
+{
+    const ScopedNextPath path( R"("Segmentation", "MatchTeeth")" );
+    const auto outcomes = CaseValidation::runEveryChecker( Utils::CaseType::Orthodontical, sMakeTwoJaws() );
+    const auto attachments = std::ranges::count_if(
+        outcomes,
+        []( const CaseValidation::CaseValidationResult& outcome ) { return outcome.checker.name == "Attachments"; } );
+    EXPECT_EQ( attachments, 1 );
+}
+
+// listed, Real Gingiva is in run with path of Next lacking it: after MatchTeeth, and where run ends if listed last
+TEST( WorkflowRunOrder, ListedRealGingivaIsInRunOffPathOfNext )
+{
+    const ScopedRunList list( R"("Segmentation", "MatchTeeth", "RealGingiva")" );
+    const auto jawPair = sMakeTwoJaws();
+    EXPECT_TRUE( Workflow::isStepPast( jawPair, WorkflowType::RealGingiva, WorkflowType::MatchTeeth ) );
+    EXPECT_EQ( Workflow::getFastForwardLanding( Utils::CaseType::Orthodontical, jawPair ), WorkflowType::RealGingiva );
+    EXPECT_EQ(
+        Workflow::getFastForwardLastAutomaticStep( Utils::CaseType::Orthodontical, jawPair ),
+        WorkflowType::RealGingiva );
+}
+
+// unlisted, Real Gingiva is no step of run, in path of Next or not
+TEST( WorkflowRunOrder, UnlistedRealGingivaIsNotInRun )
+{
+    const ScopedRunList list( R"("Segmentation", "MatchTeeth")" );
+    const auto jawPair = sMakeTwoJaws();
+    EXPECT_EQ(
+        Workflow::getFastForwardLastAutomaticStep( Utils::CaseType::Orthodontical, jawPair ),
+        WorkflowType::MatchTeeth );
+    EXPECT_FALSE( Workflow::checkFastForwardEnabled( Utils::CaseType::Orthodontical, WorkflowType::RealGingiva ) );
 }
 
 // choice comes back from user config as it was put there; what it does not know there is skipped

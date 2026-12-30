@@ -3472,11 +3472,23 @@
     }
   },
   "technical": { // Root of engine/technical settings; everything below is read via MLHelpers::getConfig(..,"technical.*")
-    // How a case is driven through its steps. For now only Fast Forward, and it is two questions kept
-    // apart: what a step needs from the user, which is the same wherever it runs, and which steps a
-    // product lets a run take on its own. A step left out of Enabled still stands on the path and the
-    // Next button walks into it - what is off is the automatic pass, not the tool.
-    "Workflow": { // how a case is driven through its steps; currently holds only the Fast Forward settings
+    // How a case is driven through its steps: the path the Next button walks, and Fast Forward. The two are
+    // kept apart: Path is what Next goes through, Enabled what a run takes on its own, and neither is read
+    // from the other. A step left out of Enabled still stands on the path and the Next button walks into
+    // it - what is off is the automatic pass, not the tool.
+    "Workflow": { // how a case is driven through its steps: the path of Next and the Fast Forward settings
+      // Per product: the steps the Next button walks, in order. A step that does not apply to the case is
+      // passed by: Articulation is no step of a case with one jaw. A step the case type does not have, or one
+      // listed twice, is left out and named in the log. RealGingiva after MatchTeeth makes the
+      // real gingiva a step of Next, Attachments after Staging the placement of attachments; without them
+      // both are tools of the ribbon
+      "Path": { // per case type: steps of Next in order; each array is replaced whole by a diff
+        "Orthodontical": [ "OcclusalFacialSetup", "Articulation", "Segmentation", "MatchTeeth", "FinalPos", "Staging", "Export" ], // steps of Next for Orthodontical cases; add "RealGingiva" after "MatchTeeth" to make the real gingiva a step, "Attachments" after "Staging" to make the placement of attachments one
+        "Retainer": [ "OcclusalFacialSetup", "Segmentation", "MatchTeeth", "Export" ], // steps of Next for Retainer cases
+        "Veneer": [ "OcclusalFacialSetup", "Segmentation", "MatchTeeth", "VeneerTrimLine", "VeneerGenerator", "VeneerExport" ], // steps of Next for Veneer cases
+        "Nightguards": [ "OcclusalFacialSetup", "Segmentation", "NightguardsGenerator", "NightguardsExport" ], // steps of Next for Nightguards cases
+        "Braces": [ "OcclusalFacialSetup", "Articulation", "Segmentation", "MatchTeeth", "FinalPos", "Staging", "Export" ] // steps of Next for Braces cases
+      },
       "FastForward": { // Fast Forward: the rights each automatic step needs and which steps run unattended per product
         // The right the automatic part of a step needs; empty when it reaches no service and needs none.
         // Without it a run walks past the step and the button inside the dialog says why.
@@ -3488,20 +3500,21 @@
           "RealGingiva": { "Permission": "" }, // user right the automatic Real Gingiva step needs; empty = none required
           "FinalPos": { "Permission": "allow_ai_final_position" }, // user right the automatic Final Position step needs; empty = none required
           "Staging": { "Permission": "" }, // user right the automatic Staging step needs; empty = none required. The step applies the Simple strategy to a setup not staged yet; it is in no Enabled list by default
-          "Attachments": { "Permission": "" } // user right the automatic placement of attachments needs; empty = none required. A tool, not a step of the path: a run takes it only where Enabled lists it, by the preset of technical.Attachments.AutoPlacement, while the pair carries no attachment; it is in no Enabled list by default
+          "Attachments": { "Permission": "" } // user right the automatic placement of attachments needs; empty = none required. A run takes it only where Enabled lists it, by the preset of technical.Attachments.AutoPlacement, while the pair carries no attachment; it is in no Enabled list by default
         },
         // Per product: which steps a run may do without a user, and - this is the order it takes them in,
         // not the order of the path a user walks by hand. Articulation stands after Segmentation because
-        // the axes it needs are what the segmentation sets. A step the product's path does not hold is
-        // ignored here. OcclusalFacialSetup is in none of them: the three points are placed by hand.
+        // the axes it needs are what the segmentation sets. The run goes by this list alone, whatever
+        // technical.Workflow.Path says; a step the case type does not have is ignored here, Articulation
+        // too in a case with one jaw. OcclusalFacialSetup is in none of them: the three points are placed by hand.
         // The last step is where the run ends: it is opened when the run gets that far, whether it has
         // work or not, unless something left undone keeps it unavailable
         "Enabled": { // per case type: steps of Fast Forward in run order; the last one is where the run ends - run if it works by itself, opened for the user otherwise; each array is replaced whole by a diff
-          "Orthodontical": [ "Segmentation", "Articulation", "MatchTeeth", "RealGingiva", "FinalPos" ], // steps for Orthodontical cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, RealGingiva, FinalPos, Staging; any other step of the path only ends the run; RealGingiva is on the path only with technical.Gingiva.AllowRealGingiva
-          "Retainer": [ "Segmentation", "MatchTeeth", "Export" ], // steps for Retainer cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step of the path only ends the run
-          "Veneer": [ "Segmentation", "MatchTeeth", "VeneerTrimLine" ], // steps for Veneer cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step of the path only ends the run
-          "Nightguards": [ "Segmentation", "NightguardsGenerator" ], // steps for Nightguards cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step of the path only ends the run
-          "Braces": [ "Segmentation", "Articulation", "MatchTeeth", "FinalPos" ] // steps for Braces cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step of the path only ends the run
+          "Orthodontical": [ "Segmentation", "Articulation", "MatchTeeth", "FinalPos" ], // steps for Orthodontical cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, RealGingiva, FinalPos, Staging, Attachments; any other step only ends the run
+          "Retainer": [ "Segmentation", "MatchTeeth", "Export" ], // steps for Retainer cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step only ends the run
+          "Veneer": [ "Segmentation", "MatchTeeth", "VeneerTrimLine" ], // steps for Veneer cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step only ends the run
+          "Nightguards": [ "Segmentation", "NightguardsGenerator" ], // steps for Nightguards cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step only ends the run
+          "Braces": [ "Segmentation", "Articulation", "MatchTeeth", "FinalPos" ] // steps for Braces cases, in order; working by themselves: Segmentation, Articulation, MatchTeeth, FinalPos, Staging; any other step only ends the run
         }
       }
     },
@@ -6386,7 +6399,6 @@
         [ "Nightguards", "FixedTrimLineGingiva" ]
       ],
       "DefaultGingivaType": "FakeGingiva", // model a new jaw is set to where GingivaTypes gives its case type the fake gingiva: FakeGingiva | RealGingiva (fake until the real one is built)
-      "AllowRealGingiva": false, // true: Real Gingiva is a workflow step after Matching in orthodontic cases, which Next and Fast Forward go through; false: it is built by hand from the ribbon, and the viewer settings switch a jaw's model once it has one
       "FakeGingivaPreGenerationCheckParams": { // sanity checks on the arch before generating fake gingiva; failure aborts generation
         "limitEpsTooClose": 0.1, // min arch half-width (mm) anywhere and min arch depth (mm) at its ends; below it generation is rejected
         "aspectRatioMin": 0.25, // min allowed arch half-width/depth ratio anywhere (sides of the arch brought together)

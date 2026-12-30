@@ -137,9 +137,15 @@ DATAMODELUTILS_API IWorkflowState* getStep( const WorkflowType workflowType );
 // and an application without the plugins gets the same one. Called once at startup
 DATAMODELUTILS_API void registerDefaultSteps();
 
-// By value: RealGingiva belongs to the path only where technical.Gingiva.AllowRealGingiva is on
+// Every step case type has, code's, whatever configuration says: what technical.Workflow.Path and Enabled may name
+DATAMODELUTILS_API std::vector<WorkflowType> getWorkflowSteps( const Utils::CaseType caseType );
+// Path Next walks: technical.Workflow.Path of case type, less steps not applying to case - Articulation with one jaw
 DATAMODELUTILS_API std::vector<WorkflowType> getWorkflowPath(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
+// Whether case may have @p workflowType at all: step of case type, Articulation only with both jaws
+[[nodiscard]] DATAMODELUTILS_API bool canBeInRun(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair,
+    const WorkflowType workflowType );
 
 // The first step of the path with work to do, whoever is to do it, and the first one a run may take on
 // its own - which is not the same step: a run walks past what it may not run rather than stopping there
@@ -148,26 +154,21 @@ DATAMODELUTILS_API IWorkflowState* findFirstStepReadyToWork(
 DATAMODELUTILS_API IWorkflowState* findFirstStepForFastForward(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
-// Walks path of @p jawPair in order of fast forward, step after step through runHeadless, up to and including
+// Walks steps of run of @p jawPair in order of its list, step after step through runHeadless, up to and including
 // @p stopAfter. A step that runs no headless - a plugin - ends walk in @p onPluginStep, its owner going on from
 // there; otherwise @p onDone, with error of a step if any. Both on main thread
 DATAMODELUTILS_API void runSteps(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const WorkflowType stopAfter, const HeadlessRun& run,
     std::function<void( IWorkflowState* )> onPluginStep, std::function<void( MR::Expected<void> )> onDone );
-// Whether a run that stops after `stopAfter` comes to `workflowType` only later, in order of
-// technical.Workflow.FastForward.Enabled; a step of path the list lacks stands right after the listed steps path puts
-// before it. False if either is neither listed nor on path
+// Whether a run that stops after `stopAfter` comes to `workflowType` only later, in order of its list
+// (getFastForwardSteps). False if either is not listed
 DATAMODELUTILS_API bool isStepPast(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const WorkflowType workflowType, const WorkflowType stopAfter );
-// Whether a run may take @p workflowType: step of @p path, or Attachments - tool, not step of path, which run takes
-// only where product lists it
-[[nodiscard]] DATAMODELUTILS_API bool canBeInRun(
-    const std::vector<WorkflowType>& path, const WorkflowType workflowType );
-// Where a run ends: the last step the product lists for it that the path holds, or Attachments; None if none is
+// Where a run ends: last step of its list case has (canBeInRun); None if none is
 DATAMODELUTILS_API WorkflowType
 getFastForwardLanding( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
-// Where a run with no dialog ends: the last listed step of the path a run takes on its own - automatic and
-// permitted; None if none is. Landing may be past it, a step of the user's
+// Where a run with no dialog ends: last listed step of case a run takes on its own - automatic and permitted; None if
+// none is. Landing may be past it, a step of the user's
 DATAMODELUTILS_API WorkflowType
 getFastForwardLastAutomaticStep( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 DATAMODELUTILS_API WorkflowType getNextStep(

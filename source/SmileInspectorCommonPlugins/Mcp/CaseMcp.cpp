@@ -82,7 +82,7 @@ nlohmann::json sActiveRevisionReport()
     return nlohmann::json::object( {
         { "revision", openCase.getActiveJawPairIndex() },
         { "name", activeJawPair->getRevisionName() },
-        { "checks", sRevisionChecks( openCase.getCaseType(), activeJawPair ) },
+        { "checks", sRevisionChecks( activeJawPair->getCaseType(), activeJawPair ) },
     } );
 }
 

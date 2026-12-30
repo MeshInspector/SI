@@ -34,11 +34,15 @@ over it, which may add fields of their own (`Source::mayAddFields`). The merge i
   template loads unchanged.
 
 An array replaced whole drops whatever the base adds to it later. The Fast
-Forward lists `technical.Workflow.FastForward.Enabled.*` are such arrays: an
-account that turns `technical.Gingiva.AllowRealGingiva` on, and so puts Real
-Gingiva on its path after Matching, needs `RealGingiva` in its own
-`Enabled.Orthodontical` for a run to build the gingiva — without it the run
-passes the step by, and the jaws keep the artificial gingiva.
+Forward lists `technical.Workflow.FastForward.Enabled.*` are such arrays. A run
+builds Real Gingiva, after Matching, only where its account's
+`Enabled.Orthodontical` names `RealGingiva`, and the base list does not. The
+path of Next is another array, `technical.Workflow.Path.*`, read apart from it:
+`RealGingiva` after `MatchTeeth` in `Path.Orthodontical` makes the step one of
+Next and nothing else. An account that puts it in the path and leaves the run's
+list alone gets a run that passes the step by, the jaws keeping the artificial
+gingiva; one that lists it for the run gets the gingiva from a run whatever its
+path says.
 
 ## Editing the comments
 

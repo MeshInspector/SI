@@ -74,7 +74,8 @@ struct CaseValidationResult
 DATAMODELUTILS_API CaseValidationResult
 validateCase( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 
-// Every checker of the workflow path, failing or not, in the order of the path; empty error for a passing one
+// Every checker of steps of case type (Workflow::getWorkflowSteps) once, failing or not, in their order; empty error
+// for passing one
 DATAMODELUTILS_API std::vector<CaseValidationResult> runEveryChecker(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 

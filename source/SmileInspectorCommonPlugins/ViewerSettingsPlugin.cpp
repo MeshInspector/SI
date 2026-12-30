@@ -166,16 +166,6 @@ bool sHasLCSSettings()
 #endif
 }
 
-// a jaw with the real gingiva, or set to it, keeps its switch however the real gingiva came to be built
-bool sHasRealGingiva( const std::shared_ptr<DataModel::JawPair>& jawPair )
-{
-    for ( const JawType jawType : DataModel::getActiveJawTypes() )
-        if ( DataModel::hasZeroStageGingiva( jawPair, jawType ) ||
-             DataModel::getJaw( jawPair, jawType )->getGingivaType() == DataModel::GingivaType::RealGingiva )
-            return true;
-    return false;
-}
-
 void sKeepDefaultPreset(
     const std::map<std::string, std::vector<DataModel::TeethStageRestriction>>& presets, std::string& defaultPreset )
 {
@@ -1332,9 +1322,6 @@ void ViewerSettingsPlugin::drawGingivaModelControls_()
 {
     const auto& jawPair = DataModel::getActiveJawPair();
     if ( !jawPair )
-        return;
-    if ( !MLHelpers::getConfig<bool, "technical.Gingiva.AllowRealGingiva">() &&
-         !DeveloperModePlugin::isDeveloperModeEnabled() && !sHasRealGingiva( jawPair ) )
         return;
     GingivaModelSwitch::draw( jawPair, "##ViewerSettings" );
 }
