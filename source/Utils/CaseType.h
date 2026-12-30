@@ -20,6 +20,13 @@ enum class CaseType
     Invalid,
 };
 
+// Type product works by, one revision may have: ModelPreparation is type of CMS case only
+inline bool isProductCaseType( const CaseType type )
+{
+    return type == CaseType::Orthodontical || type == CaseType::Retainer || type == CaseType::Veneer ||
+        type == CaseType::Nightguards || type == CaseType::Braces;
+}
+
 inline std::optional<CaseType> getCaseTypeByString( const std::string& strType )
 {
     if ( strType.empty() )

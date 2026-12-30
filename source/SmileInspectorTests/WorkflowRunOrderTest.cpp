@@ -1,9 +1,11 @@
+#include "DataModelUtils/CaseManagementScans.h"
 #include "DataModelUtils/CaseValidation.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 #include "DataModelUtils/Workflow/WorkflowStepArticulation.h"
 #include "DataModelUtils/Workflow/WorkflowStepSegmentation.h"
 
+#include "DataModel/Case.h"
 #include "DataModel/CaseObjects.h"
 #include "DataModel/Crown.h"
 #include "DataModel/Jaw.h"
@@ -12,6 +14,9 @@
 #include "DataModel/JawType.h"
 
 #include "Settings/AppConfig.h"
+
+#include "MRMesh/MRCube.h"
+#include "MRMesh/MRMesh.h"
 
 #include <gtest/gtest.h>
 #include <json/value.h>
@@ -508,6 +513,23 @@ TEST( WorkflowRunOrder, CaseChecksAreOfStepsOfCaseTypeEachOnce )
         outcomes,
         []( const CaseValidation::CaseValidationResult& outcome ) { return outcome.checker.name == "Attachments"; } );
     EXPECT_EQ( attachments, 1 );
+}
+
+// CMS case of console run is ModelPreparation: revision made of its scans is of application, path of Next its
+TEST( WorkflowRunOrder, RevisionOfModelPreparationCaseIsOfApplication )
+{
+    DataModel::CaseMetadata metadata;
+    metadata.caseType = Utils::CaseType::ModelPreparation;
+    CaseManagement::PrepareScansResult scans;
+    scans.scans.push_back( { .mesh = std::make_shared<MR::Mesh>( MR::makeCube() ), .jawType = JawType::Upper } );
+    ASSERT_TRUE(
+        CaseManagement::createCaseFromScans(
+            "model_preparation", std::move( metadata ), scans, {}, false, {}, {}, {} ) );
+    const auto jawPair = DataModel::Case::instance().getJawPair( 0 );
+    EXPECT_EQ( DataModel::Case::instance().getCaseType(), Utils::CaseType::ModelPreparation );
+    EXPECT_EQ( jawPair->getCaseType(), Utils::CaseType::Orthodontical );
+    EXPECT_FALSE( Workflow::getWorkflowPath( jawPair->getCaseType(), jawPair ).empty() );
+    DataModel::Case::instance().reset();
 }
 
 // listed, Real Gingiva is in run with path of Next lacking it: after MatchTeeth, and where run ends if listed last

@@ -238,8 +238,10 @@ public:
     void setActiveJawPairIndex( const int activeJawPairIndex ) { activeJawPairIndex_ = activeJawPairIndex; }
     const std::vector<std::shared_ptr<JawPair>>& getJawPairs() const { return jawPairs_; }
     const std::shared_ptr<JawPair>& getJawPair( const int index ) const { return jawPairs_[index]; }
+    // New revision of @p caseType, which is one of a product (Utils::isProductCaseType)
     DATAMODEL_API std::shared_ptr<JawPair> addJawScans(
-        std::shared_ptr<MR::Mesh> upper, std::shared_ptr<MR::Mesh> lower, ToothChart&& chart, bool addOriginalScan );
+        std::shared_ptr<MR::Mesh> upper, std::shared_ptr<MR::Mesh> lower, ToothChart&& chart, bool addOriginalScan,
+        Utils::CaseType caseType );
     DATAMODEL_API std::shared_ptr<JawPair> cloneAndInsertJawPair(
         const std::shared_ptr<JawPair>& jawPairParent, const std::string& revisionName,
         const std::shared_ptr<JawPair>& insertAfterJawPair = nullptr );

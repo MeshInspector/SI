@@ -114,7 +114,8 @@ std::string Case::getPatientInitials() const
 }
 
 std::shared_ptr<JawPair> Case::addJawScans(
-    std::shared_ptr<MR::Mesh> upper, std::shared_ptr<MR::Mesh> lower, ToothChart&& chart, bool addOriginalScan )
+    std::shared_ptr<MR::Mesh> upper, std::shared_ptr<MR::Mesh> lower, ToothChart&& chart, bool addOriginalScan,
+    const Utils::CaseType caseType )
 {
     if ( !upper && !lower )
         return {};
@@ -122,7 +123,8 @@ std::shared_ptr<JawPair> Case::addJawScans(
     const auto jawPair = std::make_shared<JawPair>();
     jawPair->setRevisionName( getRevisionNamePrefix() + "1" );
     jawPair->initUid();
-    jawPair->setCaseType( getCaseType() );
+    assert( Utils::isProductCaseType( caseType ) );
+    jawPair->setCaseType( caseType );
     jawPair->setLocked( true );
     jawPair->setToothChart( std::move( chart ) );
     jawPair->setTimeCreated( sCreationTime() );
@@ -136,7 +138,7 @@ std::shared_ptr<JawPair> Case::addJawScans(
         {
             const auto jaw = std::make_shared<Jaw>();
             jaw->setJawType( jawType );
-            jaw->setGingivaType( getDefaultGingivaType( getCaseType() ) );
+            jaw->setGingivaType( getDefaultGingivaType( caseType ) );
             // add read-only original scan
             if ( addOriginalScan )
             {
