@@ -63,6 +63,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `workflow_getState` | `Mcp/WorkflowMcp.cpp` | the workflow path of the active setup as the Next button walks it - the plugin's `disableReason()` and `hasWork`, the step's own where there is no plugin: each step done, current, to do, in progress or unavailable with the reason, the ribbon key of its plugin, and whether Fast Forward runs it |
 | `collisions_measure` | `Mcp/CollisionsMcp.cpp` | collisions between neighbouring teeth over the stages of the active setup and in its final position, with the problem teeth per jaw: `StagingCollisions::detectStageCollisions`, as the console report, and `StagingPlanState::summarize`, as the resolver |
 | `video_startRecording`, `video_stopRecording` | `Mcp/VideoMcp.cpp` | an H.264 mp4 of the whole window into the user's Videos folder, by `ScreenRecorder`: a frame is read by a callback an ImGui `RenderPre` hook puts last into the foreground draw list, so the frame is complete, UI included, and not yet swapped; at stop a frame not read yet comes from the front buffer; the deadline of a still window is a `SetTimer` message; an existing file is refused, never overwritten; the window title says a recording is going, and the title is not in the video; Windows only, Media Foundation (`Mp4Encoder`) on a `SerialWorker` |
+| `case_open`, `case_save`, `case_close` | `Mcp/CaseSessionMcp.cpp` | a case from a file, a CMS id or scans, stored locally or to the CMS, closed as Don't save of Close Case: the steps of `ConsoleTask::CaseSession`, the one a console run goes through; see below |
 
 ## Adding a tool
 
@@ -93,6 +94,22 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
   MeshLib is bumped past #7870.
 - Errors and descriptions are English and untranslated: they are for the agent. A reason the application gives
   the user - a disabled plugin, a failed check - is passed on as it is, and the description says it may be translated.
+
+## Long operations on the case
+
+`case_open`, `case_save` and `case_close` go through `McpCaseOperation::run`: the operation is started on the main
+thread, the tool waits 20 s for it and answers its result or `busy`; the last one, with its error, is
+`lastOperation` of `case_getInfo`. One runs at a time, and none while a progress dialog is up. The steps that wait
+run under `MR::ProgressBar` - the session's background runner - so `ui_progressStatus` sees them and the user sees
+a dialog; a step that throws there fails the operation instead of leaving it running.
+
+`case_open` makes a `CaseSession` with `lockCases` (not in the doctor viewer, whose close never unlocks) and
+`setKeepsLockAfterStore`: a save to the CMS keeps the lock. The session lives as long as its case: whoever closes
+the case - `case_close`, the user, the autosave - ends it on `CasePostClosed`, and the session gives its lock back
+itself where `closeCaseSync` does not, as for a case of the CMS saved into a folder, which is then no longer
+`isFromCMS`. `case_save` and the other tools that need the session refuse a case the user opened.
+`isCaseHasUnsavedChanges()` is true for any case that can be edited, so `case_close` asks for `discardChanges`
+unless `case_save` saved the case since it opened or a tool last changed it (`setSavedByAgent`).
 
 ## nlohmann json is the one MRMcp is built with
 

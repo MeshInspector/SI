@@ -95,22 +95,6 @@ MR::Expected<std::string> sCreateLockedRecord( const DataModel::CaseMetadata& me
     return created->code;
 }
 
-void sSaveFilesToCms(
-    std::vector<CaseManagement::SaveFileData> files, const std::string& what,
-    std::function<void( MR::Expected<void> )> onDone )
-{
-    Threading::runInBackground(
-        [files = std::move( files )]() { return CaseManagement::saveFilesToCaseSync( files ); },
-        [what, onDone = std::move( onDone )]( const MR::Expected<void>& saved )
-        {
-            if ( !onDone )
-                return;
-            if ( !saved )
-                return onDone( MR::unexpected( what + " upload to CMS failed: " + saved.error() ) );
-            onDone( {} );
-        } );
-}
-
 // best-effort: caller fetches result by this link without authorized request of its own
 std::string sResultUrl( const std::string& cloudId )
 {
@@ -237,6 +221,18 @@ MR::Expected<void> makeOutputDirectory( const std::filesystem::path& dir )
     return {};
 }
 
+template <typename Work, typename OnDone>
+void CaseSession::inBackground_( Work work, OnDone onDone )
+{
+    if ( !backgroundRunner_ )
+        return Threading::runInBackground( std::move( work ), std::move( onDone ) );
+    using Result = std::invoke_result_t<Work&>;
+    auto result = std::make_shared<std::optional<Result>>();
+    backgroundRunner_(
+        [result, work = std::move( work )]() mutable { result->emplace( work() ); },
+        [result, onDone = std::move( onDone )]() mutable { onDone( std::move( **result ) ); } );
+}
+
 CaseSession::CaseSession( RunSettings settings, CaseNames namesOfWorkflow )
   : settings_( std::move( settings ) ), namesOfWorkflow_( std::move( namesOfWorkflow ) )
 {}
@@ -246,6 +242,7 @@ CaseSession::~CaseSession() = default;
 void CaseSession::open( const CaseSource& source, std::function<void( MR::Expected<CaseOpening> )> onDone )
 {
     isCaseFile_ = !source.file.empty();
+    savedFilesOfOpenCase_.clear();
     if ( source.cmsId.empty() && !source.scans.empty() )
         return createCaseFromScans_(
             source, [onDone = std::move( onDone )]( const MR::Expected<void>& made ) { onDone( sOpening( made ) ); } );
@@ -253,12 +250,10 @@ void CaseSession::open( const CaseSource& source, std::function<void( MR::Expect
     {
         if ( settings_.open == OpenStatus::New )
             return onDone( CaseOpening{ .skipped = "case file is a case already created" } );
-        const auto opened = openCaseSync( source.file );
-        continuedSavedCase_ = opened.has_value();
-        return onDone( sOpening( opened ) );
+        return openCaseFile_( source.file, std::move( onDone ) );
     }
     // every request to CMS - case card, lock, scans - is waited for off main thread
-    Threading::runInBackground(
+    inBackground_(
         [source, settings = settings_]() { return sOpenCmsCase( source, settings ); },
         [this, cloudId = source.cmsId, onDone = std::move( onDone )]( const OpenedCmsCase& opened )
         { onDone( onCmsCaseOpened_( cloudId, opened ) ); } );
@@ -292,7 +287,7 @@ void CaseSession::createInCms( std::function<void( MR::Expected<void> )> onDone 
     // worker reads its own copy of card, object of scene, which clone() makes
     const auto metadata =
         std::dynamic_pointer_cast<DataModel::CaseMetadata>( DataModel::Case::instance().getCaseMetadata().clone() );
-    Threading::runInBackground(
+    inBackground_(
         [metadata]() { return sCreateLockedRecord( *metadata ); },
         [this, onDone = std::move( onDone )]( const MR::Expected<std::string>& created )
         {
@@ -332,7 +327,7 @@ void CaseSession::uploadFiles(
             { .path = file,
               .pathOnServer = PathUtils::pathToString( folderInCase / file.filename() ),
               .allowDeleteSourceFile = false } );
-    sSaveFilesToCms( std::move( filesData ), "file", std::move( onDone ) );
+    saveFilesToCms_( std::move( filesData ), "file", std::move( onDone ) );
 }
 
 void CaseSession::close( std::function<void()> onDone )
@@ -342,12 +337,13 @@ void CaseSession::close( std::function<void()> onDone )
     dropCaseCache();
     cmsCloudId_.clear();
     cardStatus_.reset();
+    savedFilesOfOpenCase_.clear();
     continuedSavedCase_ = false;
     resolvedUpper_.clear();
     resolvedLower_.clear();
     if ( heldLock_.empty() )
         return onDone();
-    Threading::runInBackground(
+    inBackground_(
         [cloudId = heldLock_]()
         {
             if ( const auto unlocked = WebServices::unlockCase( cloudId ); !unlocked )
@@ -368,6 +364,35 @@ void CaseSession::releaseLockNow()
     if ( const auto unlocked = WebServices::unlockCase( heldLock_ ); !unlocked )
         Logs::warn( "Case session: unlockCase failed for {}: {}", heldLock_, unlocked.error() );
     heldLock_.clear();
+}
+
+void CaseSession::openCaseFile_(
+    const std::filesystem::path& file, std::function<void( MR::Expected<CaseOpening> )> onDone )
+{
+    const auto onOpened = [this, onDone = std::move( onDone )]( const MR::Expected<void>& opened )
+    {
+        continuedSavedCase_ = opened.has_value();
+        onDone( sOpening( opened ) );
+    };
+    if ( !backgroundRunner_ )
+        return onOpened( openCaseSync( file ) );
+    inBackground_( [file]() { return openCaseSync( file ); }, onOpened );
+}
+
+void CaseSession::saveFilesToCms_(
+    std::vector<CaseManagement::SaveFileData> files, const std::string& what,
+    std::function<void( MR::Expected<void> )> onDone )
+{
+    inBackground_(
+        [files = std::move( files )]() { return CaseManagement::saveFilesToCaseSync( files ); },
+        [what, onDone = std::move( onDone )]( const MR::Expected<void>& saved )
+        {
+            if ( !onDone )
+                return;
+            if ( !saved )
+                return onDone( MR::unexpected( what + " upload to CMS failed: " + saved.error() ) );
+            onDone( {} );
+        } );
 }
 
 bool CaseSession::needsRecord_() const
@@ -402,7 +427,7 @@ void CaseSession::onRecordCreated_( const std::string& cloudId )
 
 void CaseSession::setCmsCaseInProgress_( std::function<void( MR::Expected<void> )> onDone )
 {
-    Threading::runInBackground(
+    inBackground_(
         [cloudId = cmsCloudId_]()
         {
             if ( const auto statusSet = WebServices::setCaseStatus(
@@ -436,15 +461,17 @@ void CaseSession::uploadCaseScansToCms_( std::function<void( MR::Expected<void> 
         return;
     }
     // scans stay where session keeps them (resolvedUpper_ / resolvedLower_, its scanTmp_) until it ends
-    sSaveFilesToCms( std::move( filesData ), "scan", onDone );
+    saveFilesToCms_( std::move( filesData ), "scan", onDone );
 }
 
 void CaseSession::saveToCms_( std::function<void( MR::Expected<StoredCase> )> onDone )
 {
     // failed, case may stay locked with nobody to retry: close releases it then
-    Threading::runInBackground(
+    inBackground_(
         [chargeExport = settings_.chargeExport, caseStatus = resultStatus( settings_.caseStatus, cardStatus_ ),
-         cloudId = cmsCloudId_, unlock = !heldLock_.empty() && heldLock_ == cmsCloudId_]() -> MR::Expected<std::string>
+         cloudId = cmsCloudId_,
+         unlock =
+             !keepsLockAfterStore_ && !heldLock_.empty() && heldLock_ == cmsCloudId_]() -> MR::Expected<std::string>
         {
             // case is done with: nothing is left to need permissions charge changes
             if ( const auto completed = CaseManagement::completeCaseInCmsSync(
@@ -458,7 +485,7 @@ void CaseSession::saveToCms_( std::function<void( MR::Expected<StoredCase> )> on
         {
             if ( !saved )
                 return onDone( MR::unexpected( saved.error() ) );
-            if ( heldLock_ == cmsCloudId_ )
+            if ( !keepsLockAfterStore_ && heldLock_ == cmsCloudId_ )
                 heldLock_.clear();
             onDone( StoredCase{ .outputUrl = *saved } );
         } );
@@ -477,7 +504,7 @@ MR::Expected<void> CaseSession::saveCase_( const std::filesystem::path& dir, Sto
     // cases of several folders may share name; case of letters is not told apart on Windows
     std::string savedName = PathUtils::pathToString( zipPath.filename() );
     Utils::Strings::toLowerAsciiInPlace( savedName );
-    if ( savedFiles_.contains( savedName ) )
+    if ( savedFiles_.contains( savedName ) && !savedFilesOfOpenCase_.contains( savedName ) )
         return MR::unexpected(
             "output directory already has " + PathUtils::pathToString( zipPath.filename() ) +
             " of another case of this session" );
@@ -485,6 +512,7 @@ MR::Expected<void> CaseSession::saveCase_( const std::filesystem::path& dir, Sto
         return MR::unexpected( "saving case failed: " + saved.error() );
     Logs::info( "Case session: saved case to {}", PathUtils::pathToString( zipPath ) );
     savedFiles_.insert( savedName );
+    savedFilesOfOpenCase_.insert( savedName );
     stored.files.push_back( zipPath );
 
     // case only made has no setup to show
@@ -668,7 +696,7 @@ void CaseSession::resolveOneScanAsync_(
     WebServices::DownloadParams params;
     params.url = address;
     params.filePath = destination;
-    Threading::runInBackground(
+    inBackground_(
         [params]() { return WebServices::downloadFileSync( params ); },
         [address, label, destination, out, onDone = std::move( onDone )]( MR::Expected<void> downloaded )
         {

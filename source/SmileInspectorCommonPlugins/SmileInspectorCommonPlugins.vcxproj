@@ -146,7 +146,9 @@
     <ClCompile Include="IButtonsWidget.cpp" />
     <ClCompile Include="LastActivityTime.cpp" />
     <ClCompile Include="Mcp\CaseMcp.cpp" />
+    <ClCompile Include="Mcp\CaseSessionMcp.cpp" />
     <ClCompile Include="Mcp\CollisionsMcp.cpp" />
+    <ClCompile Include="Mcp\McpCaseOperation.cpp" />
     <ClCompile Include="Mcp\McpHelpers.cpp" />
     <ClCompile Include="Mcp\McpToolGate.cpp" />
     <ClCompile Include="Mcp\StagingMcp.cpp" />
@@ -274,6 +276,7 @@
     <ClInclude Include="IButtonsWidget.h" />
     <ClInclude Include="LastActivityTime.h" />
     <ClInclude Include="Mcp\McpHelpers.h" />
+    <ClInclude Include="Mcp\McpCaseOperation.h" />
     <ClInclude Include="MeasureFeatureDistancePlugin.h" />
     <ClInclude Include="MechanicalArticulator\VirtualBiteController.h" />
     <ClInclude Include="OcclusogramUtils.h" />

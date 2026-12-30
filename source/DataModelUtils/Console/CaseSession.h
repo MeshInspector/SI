@@ -18,6 +18,11 @@ namespace MR
 class UniqueTemporaryFolder;
 }
 
+namespace CaseManagement
+{
+struct SaveFileData;
+}
+
 namespace ConsoleTask
 {
 
@@ -37,10 +42,7 @@ struct StoredCase
 /// @p dir made with folders above it; error names it
 DATAMODELUTILS_API MR::Expected<void> makeOutputDirectory( const std::filesystem::path& dir );
 
-/// One case at a time opened, put into CMS, stored and closed without window: what a console run does to each case,
-/// for any caller. Lock it takes in CMS is its own until close, store to CMS or releaseLockNow. Main thread only;
-/// every request to CMS is waited for on a worker, `onDone` comes back on main thread; session outlives every pending
-/// one
+/// Case opened, stored and closed without window, as console run does; main thread, outlives its pending `onDone`
 class CaseSession
 {
 public:
@@ -51,11 +53,19 @@ public:
     CaseSession( const CaseSession& ) = delete;
     CaseSession& operator=( const CaseSession& ) = delete;
 
-    /// What session does with case: open status taken, lock, store targets
+    /// What session does with case: open status taken, lock, store targets; changed between steps, never during one
+    RunSettings& settings() { return settings_; }
     const RunSettings& settings() const { return settings_; }
 
-    /// Case file and saved case of CMS as Open Case does; NEW case of CMS made of its scans, scans alone - case made of
-    /// them in memory. Case settings do not take is skipped before lock and download
+    /// Runs @p work off main thread, then @p onMainThread on it
+    using BackgroundRunner = std::function<void( std::function<void()> work, std::function<void()> onMainThread )>;
+    /// What session waits for, case file opened included, goes through @p runner; default: worker, file on main thread
+    void setBackgroundRunner( BackgroundRunner runner ) { backgroundRunner_ = std::move( runner ); }
+
+    /// Lock is kept when case is stored to CMS, for work that goes on with it; close gives it back
+    void setKeepsLockAfterStore( const bool keeps ) { keepsLockAfterStore_ = keeps; }
+
+    /// Case of @p source opened as Open Case does, NEW case of CMS and scans made into case; locked with lockCases
     DATAMODELUTILS_API void open( const CaseSource& source, std::function<void( MR::Expected<CaseOpening> )> onDone );
 
     /// What open case needs in CMS before steps of workflow: record created, or status set
@@ -64,13 +74,11 @@ public:
     /// Open case created in CMS, locked, scans it is made of uploaded; one that is there already is left as it is
     DATAMODELUTILS_API void createInCms( std::function<void( MR::Expected<void> )> onDone );
 
-    /// Open case stored where settings say: to CMS - created there first if need be, set its status, charged - into
-    /// @p outputDirectory, or into its own file. Nothing without settings.storesCase
+    /// Open case stored where settings say: to CMS, into @p outputDirectory, or into its own file
     DATAMODELUTILS_API void store(
         const std::filesystem::path& outputDirectory, std::function<void( MR::Expected<StoredCase> )> onDone );
 
-    /// @p files made of open case put into @p folderInCase of its case of CMS; nothing without settings.uploadResult.
-    /// Files stay until `onDone`
+    /// @p files put into @p folderInCase of case of CMS with settings.uploadResult; files stay until `onDone`
     DATAMODELUTILS_API void uploadFiles(
         const std::vector<std::filesystem::path>& files, const std::filesystem::path& folderInCase,
         std::function<void( MR::Expected<void> )> onDone );
@@ -81,9 +89,21 @@ public:
     /// Lock session holds given back right here, waited for on this thread: for end of process, where no worker is left
     DATAMODELUTILS_API void releaseLockNow();
 
+    /// Whether open case came as case file: stored without folder, it is saved there
+    bool openedFromFile() const { return isCaseFile_; }
+
+    /// Case of CMS session holds lock on; empty - none
+    const std::string& heldLock() const { return heldLock_; }
+
     /// Case of CMS open case is; empty - none
     const std::string& cmsCloudId() const { return cmsCloudId_; }
 private:
+    template <typename Work, typename OnDone>
+    void inBackground_( Work work, OnDone onDone );
+    void saveFilesToCms_(
+        std::vector<CaseManagement::SaveFileData> files, const std::string& what,
+        std::function<void( MR::Expected<void> )> onDone );
+    void openCaseFile_( const std::filesystem::path& file, std::function<void( MR::Expected<CaseOpening> )> onDone );
     bool needsRecord_() const;
     void nameCaseOfWorkflow_();
     void onRecordCreated_( const std::string& cloudId );
@@ -106,8 +126,11 @@ private:
     CaseNames namesOfWorkflow_;
     // open case came as file: without folder to store it into it is saved there
     bool isCaseFile_ = false;
-    // names of case files this session saved into folders, in lower case
+    // names of case files this session saved into folders, in lower case; those of open case may be saved again
     std::set<std::string> savedFiles_;
+    std::set<std::string> savedFilesOfOpenCase_;
+    BackgroundRunner backgroundRunner_;
+    bool keepsLockAfterStore_ = false;
     // case was saved, not made of scans: its status and type are kept
     bool continuedSavedCase_ = false;
     // status open case of CMS had in its card

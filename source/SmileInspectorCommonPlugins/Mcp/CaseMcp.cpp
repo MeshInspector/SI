@@ -1,5 +1,6 @@
 #ifndef MESHLIB_NO_MCP
 
+#include "McpCaseOperation.h"
 #include "McpHelpers.h"
 
 #include "DataModelUtils/CaseSummaryJson.h"
@@ -48,7 +49,10 @@ nlohmann::json sOpenCaseInfo()
 
 MR::Expected<nlohmann::json> sCaseInfo()
 {
-    return DataModel::isCaseOpened() ? sOpenCaseInfo() : nlohmann::json::object( { { "open", false } } );
+    auto caseInfo = DataModel::isCaseOpened() ? sOpenCaseInfo() : nlohmann::json::object( { { "open", false } } );
+    if ( auto lastOperation = McpCaseOperation::lastOperation(); !lastOperation.is_null() )
+        caseInfo["lastOperation"] = std::move( lastOperation );
+    return caseInfo;
 }
 
 nlohmann::json sCaseGetInfo( const nlohmann::json& )
@@ -155,7 +159,13 @@ MR::Mcp::Schema::Object sCaseInfoSchema()
         .addMemberOpt( "fileName", MR::Mcp::Schema::String{} )
         .addMemberOpt( "activeRevision", MR::Mcp::Schema::Number{} )
         .addMemberOpt( "mainRevision", MR::Mcp::Schema::Number{} )
-        .addMemberOpt( "revisions", MR::Mcp::Schema::Array( sRevisionSchema() ) );
+        .addMemberOpt( "revisions", MR::Mcp::Schema::Array( sRevisionSchema() ) )
+        .addMemberOpt(
+            "lastOperation",
+            MR::Mcp::Schema::Object{}
+                .addMember( "tool", MR::Mcp::Schema::String{} )
+                .addMember( "state", MR::Mcp::Schema::String( { "running", "succeeded", "failed" } ) )
+                .addMemberOpt( "error", MR::Mcp::Schema::String{} ) );
 }
 
 MR::Mcp::Schema::Object sCheckSchema()
@@ -213,7 +223,9 @@ MR_ON_INIT
         "opened from the service. `revisions` are the setups of the case in the order the application lists them: "
         "`status` is the approval of the setup, `locked` says whether it may be edited. `activeRevision` is the index "
         "of the setup shown, `mainRevision` of the one the case is exported with. The fields of the patient and of "
-        "the doctor are not given, though the name of a case and the name of its file may hold the name of its patient.",
+        "the doctor are not given, though the name of a case and the name of its file may hold the name of its patient. "
+        "`lastOperation` is the last of the long tools (`case_open`, `case_save`, `case_close`), with its `error` "
+        "when it failed: the result of one that answered `busy`.",
         MR::Mcp::Schema::Object{}, sCaseInfoSchema(), sCaseGetInfo, /*readOnly*/ true );
     MR::Mcp::getDefaultServer().addTool(
         "case_validate", "Check the active setup",
