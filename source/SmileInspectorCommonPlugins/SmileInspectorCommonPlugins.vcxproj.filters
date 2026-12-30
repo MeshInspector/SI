@@ -197,6 +197,9 @@
     <ClCompile Include="Mcp\McpToolGate.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\ScreenshotsMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\StagingMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>

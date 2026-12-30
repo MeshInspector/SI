@@ -5,12 +5,9 @@
 
 #include "SmileInspectorCommonPlugins/PreviewScreenshots.h"
 
-#include "SmileInspectorBasicUtils/VisibilityUtils.h"
-
 #include "DataModelUtils/MainThread.h"
 
 #include "MRMesh/MRUniqueTemporaryFolder.h"
-#include "MRViewer/MRViewportGlobalBasis.h"
 
 #include <filesystem>
 #include <functional>
@@ -32,27 +29,6 @@ void sActivateMainJawPairIfPossible()
     const int mainIdx = DataModel::Case::instance().getMainJawPairIndex();
     if ( mainIdx >= 0 && mainIdx < DataModel::getJawPairCount() )
         DataModel::switchJawPair( mainIdx );
-}
-
-// Preview visibility preset for headless open: teeth crowns + generated gingiva, scans hidden; scans while case has
-// no teeth yet
-void sApplyPreviewVisibility( const std::shared_ptr<DataModel::JawPair>& jp )
-{
-    const auto mask = MR::ViewportMask::all();
-    Visibility::setJawScansVisible( !DataModel::hasTeeth( jp ), jp, mask );
-    Visibility::setGingivaScansVisible( false, jp, mask );
-    Visibility::setOriginalScansVisible( false, jp, mask );
-    Visibility::setTeethTreesVisible( true, jp, mask );
-    Visibility::setGingivasVisible( true, jp, mask );
-}
-
-void sHideGlobalBasisOnAllViewports()
-{
-    auto& viewer = MR::Viewer::instanceRef();
-    if ( !viewer.globalBasis )
-        return;
-    for ( auto& vp : viewer.viewport_list )
-        vp.showGlobalBasis( false );
 }
 
 // Cases of run opened by context one by one, shot as PreviewScreenshots config says. Case without all its shots fails,
@@ -160,10 +136,6 @@ private:
         if ( !MR::Viewer::instanceRef().isGLInitialized() )
             return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Failed, "OpenGL not ready" );
         sActivateMainJawPairIfPossible();
-        // clean preview look: no global-basis gizmo in shots
-        sHideGlobalBasisOnAllViewports();
-        auto opts = PreviewScreenshots::optionsFromConfig();
-        opts.applyVisibility = &sApplyPreviewVisibility;
         auto folder = outDir_;
         if ( folder.empty() )
         {
@@ -172,7 +144,7 @@ private:
                 return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Failed, "no temporary folder for screenshots" );
             folder = *tmpDir_;
         }
-        const auto shots = PreviewScreenshots::captureOnGuiThread( folder, opts );
+        const auto shots = PreviewScreenshots::capturePreviewLook( folder, PreviewScreenshots::optionsFromConfig() );
         if ( shots.files.empty() )
             return endCaseWithoutShots_( ConsoleTask::CaseOutcome::Failed, "no screenshot written" );
         if ( shots.failed > 0 )

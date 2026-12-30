@@ -67,6 +67,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `workflow_fastForward` | `Mcp/FastForwardMcp.cpp` | the steps of the active setup without dialogs up to a target, by `ConsoleTask::FastForwardRun`, the run of the console's `fast-forward`; not the Fast Forward button, which opens the dialogs; see below |
 | `export_case` | `Mcp/ExportMcp.cpp` | the Final Position ML pack of the open case, as the console's `save` writes it: `ConsoleTask::exportOpenCaseForMl`; written under `MR::ProgressBar`; the files are those written since the start, by the clock of the file system as the report of a run takes it (`fileSystemNow`), but listed through the folders (`filesWrittenSince`); the case file and its viewer preview are `case_save` |
 | `case_importData`, `case_addRevision`, `case_resetToNew` | `Mcp/CaseImportMcp.cpp` | gingiva, teeth and landmarks loaded as the console's `open` loads them (`ConsoleTask::importIntoOpenCase`), a setup copied from the first, the case put back to its scans as `reset` does; these functions change the case around `MR::HistoryStore`, so the tools clear the history and say so; they run in the main thread, without a progress dialog, and answer when done; the console's functions skip a missing file with a warning and take a case as fresh, so the tools check every path, load into the main setup made active, refuse `teeth` where the main setup has teeth, a locked setup, the doctor viewer and a tool that keeps the case from saving (`checkSaveAvailable`) |
+| `case_screenshots` | `Mcp/ScreenshotsMcp.cpp` | the preview views of the open case, as the console's `screenshots` takes them: `PreviewScreenshots::capturePreviewLook`, shared with it; written into `folder`, or without it the main setup only, its images in the answer as `image` content beside `structuredContent`; the setup, the stage, the camera and the visibility of every object - containers included, which `Visibility::` switches - are put back after; a setup opened for the shots clears the undo history, as `openSetup` does; without `folder` the answer holds at most four images, the final stage from Facial unless asked otherwise; one image alone comes over the REST `/api/` path of MeshLib as raw bytes, without `files` |
 
 ## Adding a tool
 
@@ -104,8 +105,8 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 thread, the tool waits 20 s for it and answers its result or `busy`; the last one, with its error, is
 `lastOperation` of `case_getInfo`. One runs at a time, and none while a progress dialog is up. The steps that wait
 run under `MR::ProgressBar` - the session's background runner - so `ui_progressStatus` sees them and the user sees
-a dialog; a step that throws there fails the operation instead of leaving it running. The changes of `CaseImportMcp.cpp` are the exception: they
-touch the scene, so they run in the main thread to the end and never answer `busy`.
+a dialog; a step that throws there fails the operation instead of leaving it running. The changes of `CaseImportMcp.cpp` and the shots of `case_screenshots`
+are the exception: they touch the scene, so they run in the main thread to the end and never answer `busy`.
 
 `case_open` makes a `CaseSession` with `lockCases` (not in the doctor viewer, whose close never unlocks) and
 `setKeepsLockAfterStore`: a save to the CMS keeps the lock. The session lives as long as its case: whoever closes

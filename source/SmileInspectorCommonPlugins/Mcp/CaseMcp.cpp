@@ -225,9 +225,8 @@ MR_ON_INIT
         "of the setup shown, `mainRevision` of the one the case is exported with. The fields of the patient and of "
         "the doctor are not given, though the name of a case and the name of its file may hold the name of its patient. "
         "`lastOperation` is the last of the long tools (`case_open`, `case_save`, `case_close`, "
-        "`workflow_fastForward`, `export_case`, `case_importData`, `case_addRevision`, `case_resetToNew`), with "
-        "its `error` "
-        "when it failed: the result of one that answered `busy`.",
+        "`workflow_fastForward`, `export_case`, `case_importData`, `case_addRevision`, `case_resetToNew`, "
+        "`case_screenshots`), with its `error` when it failed: the result of one that answered `busy`.",
         MR::Mcp::Schema::Object{}, sCaseInfoSchema(), sCaseGetInfo, /*readOnly*/ true );
     MR::Mcp::getDefaultServer().addTool(
         "case_validate", "Check the active setup",

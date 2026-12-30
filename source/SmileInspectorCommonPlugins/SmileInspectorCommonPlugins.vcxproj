@@ -154,6 +154,7 @@
     <ClCompile Include="Mcp\McpCaseOperation.cpp" />
     <ClCompile Include="Mcp\McpHelpers.cpp" />
     <ClCompile Include="Mcp\McpToolGate.cpp" />
+    <ClCompile Include="Mcp\ScreenshotsMcp.cpp" />
     <ClCompile Include="Mcp\StagingMcp.cpp" />
     <ClCompile Include="Mcp\TeethMcp.cpp" />
     <ClCompile Include="Mcp\VideoMcp.cpp" />
