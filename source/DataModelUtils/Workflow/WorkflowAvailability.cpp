@@ -200,8 +200,8 @@ const std::vector<WorkflowType>& sConfiguredSteps( const Utils::CaseType caseTyp
     case Utils::CaseType::Braces:
         return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Braces">();
     default:
-        // Product nobody described automates nothing, safe way round for one that exports. ModelPreparation
-        // lands here and never comes up: matching service types CMS case only, jaw pair stays Orthodontical
+        // Product nobody described automates nothing, safe way round for one that exports. Revision is never
+        // ModelPreparation, type of CMS case only: one made of scans takes type of application
         return none;
     }
 }

@@ -1,11 +1,12 @@
 #include "CaseManagementScans.h"
 
-#include "i18n.h"
+#include "Application.h"
 
 #include "Geometry/MeshFixingUtils.h"
 
 #include "MRMesh/MRMeshLoad.h"
 
+#include <magic_enum/magic_enum.hpp>
 #include <tbb/parallel_for_each.h>
 
 namespace
@@ -127,8 +128,15 @@ bool createCaseFromScans(
             lower = scan.mesh;
     }
 
-    const auto jawPair =
-        DataModel::Case::instance().addJawScans( upper, lower, std::move( toothChart ), keepOriginalScansInCase );
+    // case of CMS may be of type no product works by, ModelPreparation of console run: its revision is of application
+    const auto caseType = DataModel::Case::instance().getCaseType();
+    const auto jawPairType = Utils::isProductCaseType( caseType ) ? caseType : Application::type();
+    if ( jawPairType != caseType )
+        Logs::info(
+            "Case of type {} gets revision of type {} of application", magic_enum::enum_name( caseType ),
+            magic_enum::enum_name( jawPairType ) );
+    const auto jawPair = DataModel::Case::instance().addJawScans(
+        upper, lower, std::move( toothChart ), keepOriginalScansInCase, jawPairType );
     if ( jawPair )
     {
         jawPair->setTreatmentPlanStrategy( treatmentPlanStrategy );

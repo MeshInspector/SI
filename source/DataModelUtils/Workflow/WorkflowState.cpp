@@ -44,7 +44,7 @@ const std::vector<WorkflowType>& sConfiguredPath( const Utils::CaseType caseType
     case Utils::CaseType::Braces:
         return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Braces">();
     default:
-        // Next goes by type of jaw pair, which is one of those above: ModelPreparation is type of CMS case only
+        // Next goes by type of revision, a product's (Utils::isProductCaseType): ModelPreparation is of CMS case only
         return cNone;
     }
 }
