@@ -3,7 +3,6 @@
 #include "AlignIOScansToCBCTPlugin.h"
 #include "ArticulationPlugin.h"
 #include "CloseCasePlugin.h"
-#include "CompassPlugin.h"
 #include "CTBonesExtractionPlugin.h"
 #include "CustomMRVolumeRenderingPlugin.h"
 #include "ExportLazyPlugin.h"
@@ -308,21 +307,13 @@ class SmileInspectorPluginsManager : public IPluginsManager
             {
                 plugins.push_back( { plugin, { FinalPosPlugin::instance() } } );
             }
-            if ( const auto plugin = CompassPlugin::instance() )
-            {
-                plugins.push_back(
-                    { plugin, { MoveObjectByCursorPlugin::instance(), ExperimentalCompassPlugin::instance() } } );
-            }
             if ( const auto plugin = MoveObjectByCursorPlugin::instance() )
             {
-                plugins.push_back( { plugin, { CompassPlugin::instance(), ExperimentalCompassPlugin::instance() } } );
+                plugins.push_back( { plugin, { ExperimentalCompassPlugin::instance() } } );
             }
             if ( const auto plugin = ExperimentalCompassPlugin::instance() )
             {
-                plugins.push_back(
-                    { plugin,
-                      { MoveObjectByCursorPlugin::instance(), CompassPlugin::instance(),
-                        SculptingPlugin::instance() } } );
+                plugins.push_back( { plugin, { MoveObjectByCursorPlugin::instance(), SculptingPlugin::instance() } } );
             }
             if ( const auto plugin = PlaceAttachmentsPlugin::instance() )
             {
@@ -408,9 +399,13 @@ class SmileInspectorPluginsManager : public IPluginsManager
     const std::vector<MR::RibbonMenuItem*>& getPluginsNotAllowsWhenLocked() override
     {
         static std::vector<MR::RibbonMenuItem*> plugins = {
-            SaveMenuItem::instance(),       OcclusalFacialSetupPlugin::instance(), ArticulationPlugin::instance(),
-            SegmentationPlugin::instance(), MatchTeethPlugin::instance(),          SculptingPlugin::instance(),
-            CompassPlugin::instance(),      MoveObjectByCursorPlugin::instance() };
+            SaveMenuItem::instance(),
+            OcclusalFacialSetupPlugin::instance(),
+            ArticulationPlugin::instance(),
+            SegmentationPlugin::instance(),
+            MatchTeethPlugin::instance(),
+            SculptingPlugin::instance(),
+            MoveObjectByCursorPlugin::instance() };
         return plugins;
     }
 

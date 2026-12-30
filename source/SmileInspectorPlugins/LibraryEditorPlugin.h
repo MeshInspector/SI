@@ -39,10 +39,7 @@ private:
     virtual void createDialogStyle_() override;
 
     // function for compass callback process and setup basis to given tooth
-    void setupToothAnatomicalBasisByCompass( std::shared_ptr<DataModel::Tooth>& t );
-
-    // The same for experimental
-    void setupToothAnatomicalBasisByExperimentalCompass( std::shared_ptr<DataModel::Tooth>& t );
+    void setupToothAnatomicalBasisByCompass( DataModel::Tooth& tooth );
 
     // a very simple setters facial/occlusial direction.
     void setFacialDirection();
@@ -111,6 +108,11 @@ private:
     void drawDialogAdvancedGlobalOcclusialFacialSetup_();
     void drawDialogAdvancedTeethBasisSetup_();
 
+    // turns the compass on with its controls detached from the tooth
+    void startTeethBasisSetup_();
+    // a compass activation deferred by another plugin's close dialog: detach once it is on, forget it if declined
+    void applyDeferredTeethBasisSetup_();
+
     void updatePlanesGfx_();
 
     void clearPlanesGfx_();
@@ -144,4 +146,6 @@ private:
     ExperimentalCompassPlugin* compassPlugin_ = nullptr;
     int registeredCompassObject_ = -1;
     boost::signals2::scoped_connection compassConnection_;
+    // "Setup Teeth Basis" waits for another plugin's close dialog before the compass turns on
+    bool teethBasisSetupDeferred_ = false;
 };

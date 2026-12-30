@@ -109,7 +109,8 @@ public:
     COREPLUGINS_API void setTranslateTooltipCallback( std::function<void( float )> callback );
     COREPLUGINS_API void setRotateTooltipCallback( std::function<void( float )> callback );
 
-    COREPLUGINS_API void enableDetaching( bool enable ) { detachControls_ = enable; }
+    // Controls stay detached through every pick and rebuild, until this is called with false or the compass turns off
+    COREPLUGINS_API void keepControlsDetached( bool keep );
 
     COREPLUGINS_API void setAvailableCallback( AvailableCompassCallback availableCallback );
     COREPLUGINS_API AvailableCompassCallback getDefaultAvailableCallback() const;
@@ -246,6 +247,7 @@ private:
 
     float threshold_{ 0.f };
     bool detachControls_{ false };
+    bool keepControlsDetached_{ false };
 
     float scaleObjectX_ = 1.f;
     float scaleObjectY_ = 1.f;

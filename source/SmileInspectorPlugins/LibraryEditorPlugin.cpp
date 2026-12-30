@@ -1,24 +1,24 @@
 #include "LibraryEditorPlugin.h"
 
 #include "CloseCasePlugin.h"
-#include "CompassPlugin.h"
 #include "MoveObjectByCursorPlugin.h"
 
 #include "SmileInspectorCommonPlugins/ExperimentalMRS/ExperimentalCompassPlugin.h"
 #include "SmileInspectorCommonPlugins/OcclusalMidPlaneGraphics.h"
+#include "SmileInspectorCommonPlugins/PluginsManager.h"
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
 
 #include "SmileInspectorBasicUtils/CameraUtils.h"
 #include "SmileInspectorBasicUtils/DefaultAppearance.h"
-
-#include "DentalGeometry/MirrorTooth.h"
-#include "DentalGeometry/TeethCreationHelpers.h"
 
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
 #include "DataModelUtils/LibrariesTeethManager.h"
 #include "DataModelUtils/RecognizeFiles.h"
+
+#include "DentalGeometry/MirrorTooth.h"
+#include "DentalGeometry/TeethCreationHelpers.h"
 
 #include "DataModel/Library.h"
 
@@ -840,17 +840,10 @@ void LibraryEditorPlugin::drawDialogAdvancedTeethBasisSetup_()
     MR::UI::transparentText( _tr(
         "Setup teeth anatomical basis. One can copy one side to another one.\nGreen axis -- is buccal direction\nBlue axis -- occlusial directrion" ) );
 
-    if ( MR::UI::button( _tr( "Setup Teeth Basis" ), ( library != nullptr ) ) )
+    if ( MR::UI::button( _tr( "Setup Teeth Basis" ), ( library != nullptr ) && compassPlugin_ ) )
     {
         Logs::info( "Setup Basis mode" );
-        if ( const auto compassPlugin = CompassPlugin::instance() )
-        {
-            if ( !compassPlugin->isActive() && library )
-            {
-                compassPlugin->action();
-            }
-            compassPlugin->enableDetaching( true );
-        }
+        startTeethBasisSetup_();
     }
     ImGui::SameLine();
 
@@ -992,6 +985,8 @@ void LibraryEditorPlugin::drawDialogAdvanced_( ImGuiContext* )
 
 void LibraryEditorPlugin::drawDialogContent_( ImGuiContext* ctx )
 {
+    applyDeferredTeethBasisSetup_();
+
     auto library = getLibraryFromScene();
 
     MR::UI::transparentText( _tr( "Load / Save library" ) );
@@ -1303,22 +1298,30 @@ void LibraryEditorPlugin::copyLibraryTeethBasis( bool isLeftToRight )
     }
 }
 
-void LibraryEditorPlugin::setupToothAnatomicalBasisByCompass( std::shared_ptr<DataModel::Tooth>& t )
+void LibraryEditorPlugin::setupToothAnatomicalBasisByCompass( DataModel::Tooth& tooth )
 {
-    if ( const auto compassPlugin = CompassPlugin::instance() )
-    {
-        auto basis = compassPlugin->getCompassBasis();
-        t->setAnatomicalBasis( basis );
-    }
+    if ( compassPlugin_ )
+        tooth.setAnatomicalBasis( compassPlugin_->getCompassBasis() );
 }
 
-void LibraryEditorPlugin::setupToothAnatomicalBasisByExperimentalCompass( std::shared_ptr<DataModel::Tooth>& t )
+void LibraryEditorPlugin::startTeethBasisSetup_()
 {
-    if ( const auto experimentalCompassPlugin = ExperimentalCompassPlugin::instance() )
-    {
-        auto basis = experimentalCompassPlugin->getCompassBasis();
-        t->setAnatomicalBasis( basis );
-    }
+    teethBasisSetupDeferred_ = false;
+    if ( compassPlugin_->isActive() || PluginsManager::activatePlugin( compassPlugin_ ) )
+        compassPlugin_->keepControlsDetached( true );
+    else
+        teethBasisSetupDeferred_ = PluginsManager::isPluginCloseDialogShown();
+}
+
+void LibraryEditorPlugin::applyDeferredTeethBasisSetup_()
+{
+    if ( !teethBasisSetupDeferred_ || !compassPlugin_ )
+        return;
+    // the dialog runs the deferred activation before it goes, so once it is gone the compass is either on or declined
+    if ( compassPlugin_->isActive() )
+        compassPlugin_->keepControlsDetached( true );
+    if ( compassPlugin_->isActive() || !PluginsManager::isPluginCloseDialogShown() )
+        teethBasisSetupDeferred_ = false;
 }
 
 void LibraryEditorPlugin::createDialogStyle_()
@@ -1508,14 +1511,12 @@ void LibraryEditorPlugin::setupMRS_()
     if ( compassPlugin_ )
     {
         ExperimentalCompassPlugin::SetupObject object;
-        // we want to transform all jaw-related objects
+        // the compass is available here without a case, so a tooth of an open case must not be picked
         object.pick = []( const std::shared_ptr<MR::Object>& obj ) -> bool
         {
-            if ( std::dynamic_pointer_cast<DataModel::Tooth>( obj ) )
-            {
-                return true;
-            }
-            return false;
+            const auto tooth = std::dynamic_pointer_cast<DataModel::Tooth>( obj );
+            const auto library = DataModel::getLibraryFromScene();
+            return tooth && library && tooth == DataModel::getTooth( library, tooth->getToothID() );
         };
         object.setupCompassCallback = []( std::shared_ptr<MR::Object> obj, MR::Box3f& box, MR::AffineXf3f& controlsXf )
         {
@@ -1548,49 +1549,10 @@ void LibraryEditorPlugin::setupMRS_()
 
                 if ( event.type() == CompassEvent::Type::EndModify )
                 {
-                    setupToothAnatomicalBasisByExperimentalCompass( toothObj );
+                    setupToothAnatomicalBasisByCompass( *toothObj );
                 }
             } );
-    }
-
-    if ( const auto compassPlugin = CompassPlugin::instance() )
-    {
-        compassPlugin->setCustomStopModifyCallback(
-            [this]( std::shared_ptr<MR::VisualObject>& modifiedObject )
-            {
-                auto t = std::dynamic_pointer_cast<DataModel::Tooth>( modifiedObject );
-                if ( t )
-                    setupToothAnatomicalBasisByCompass( t );
-            } );
-        compassPlugin->setSetupCompassCallback(
-            []( std::shared_ptr<MR::VisualObject> obj, MR::Box3f& box, MR::AffineXf3f& xf )
-            {
-                if ( auto toothObj = std::dynamic_pointer_cast<DataModel::Tooth>( obj ) )
-                {
-                    xf = toothObj->worldXf() * toothObj->getBasis();
-                    MR::Vector3f size = box.size();
-                    box.min = MR::Vector3f{} - size / 2.f;
-                    box.max = box.min + size;
-                }
-            } );
-
-        compassPlugin->setAvailableCallback( []() { return ""; } );
-        compassPlugin->setPickObjectCallback(
-            []( std::shared_ptr<MR::VisualObject>& obj )
-            {
-                if ( const auto tooth = std::dynamic_pointer_cast<DataModel::Tooth>( obj ) )
-                {
-                    if ( const auto library = DataModel::getLibraryFromScene() )
-                    {
-                        if ( tooth == DataModel::getTooth( library, tooth->getToothID() ) )
-                            return true;
-                    }
-                }
-                return false;
-            } );
-
-        if ( compassPlugin->isActive() )
-            compassPlugin->action();
+        compassPlugin_->setAvailableCallback( [] { return std::string{}; } );
     }
 
     if ( const auto moveObjectPlugin = MoveObjectByCursorPlugin::instance() )
@@ -1611,21 +1573,14 @@ void LibraryEditorPlugin::resetMRS_()
     if ( compassPlugin_ )
     {
         compassConnection_.disconnect();
+        teethBasisSetupDeferred_ = false;
+        compassPlugin_->keepControlsDetached( false );
+        compassPlugin_->setAvailableCallbackDefault();
         compassPlugin_->unregisterObject( registeredCompassObject_ );
         if ( !compassPlugin_->isAvailable() )
             compassPlugin_->enable( false );
     }
 
-    if ( const auto compassPlugin = CompassPlugin::instance() )
-    {
-        if ( compassPlugin->isActive() )
-            compassPlugin->action();
-
-        compassPlugin->setCustomStopModifyCallback( {} );
-        compassPlugin->setSetupCompassCallback( {} );
-        compassPlugin->setAvailableCallbackDefault();
-        compassPlugin->setPickObjectCallback( []( std::shared_ptr<MR::VisualObject>& ) { return false; } );
-    }
     if ( const auto moveObjectPlugin = MoveObjectByCursorPlugin::instance() )
     {
         moveObjectPlugin->setAvailableCallbackDefault();

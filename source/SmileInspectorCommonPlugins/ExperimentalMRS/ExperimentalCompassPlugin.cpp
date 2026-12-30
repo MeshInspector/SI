@@ -78,7 +78,7 @@ struct CompassPluginStyle : BaseDialogStyle
 {
     CompassPluginStyle()
     {
-        controlWidth_ = MLHelpers::getConfig<float, "technical.CompassPlugin.DialogStyle.controlWidth">();
+        controlWidth_ = MLHelpers::getConfig<float, "technical.ExperimentalCompass.DialogStyle.controlWidth">();
     }
     float controlWidth() { return scaleScreenPoint( controlWidth_ ); }
 protected:
@@ -189,6 +189,7 @@ bool ExperimentalCompassPlugin::onSmilePluginEnable_()
 
 bool ExperimentalCompassPlugin::onSmilePluginDisable_()
 {
+    keepControlsDetached_ = false;
     reset_();
     MR::FilterHistoryByCondition(
         []( const std::shared_ptr<MR::HistoryAction>& action ) { return action->name() == cChangeConrolXfActionName; },
@@ -220,7 +221,8 @@ void ExperimentalCompassPlugin::drawSettings()
             const bool detachDisabled = !picked_;
             if ( detachDisabled )
                 ImGui::BeginDisabled();
-            SI::UI::checkbox( _tr( "Detach controls" ), &detachControls_ );
+            if ( SI::UI::checkbox( _tr( "Detach controls" ), &detachControls_ ) && !detachControls_ )
+                keepControlsDetached_ = false;
             if ( detachDisabled )
             {
                 ImGui::EndDisabled();
@@ -693,7 +695,6 @@ ExperimentalCompassPlugin::Pick ExperimentalCompassPlugin::onPick_( const std::s
 namespace
 {
 
-// CompassPlugin has the same one, in SmileInspectorPlugins now, out of this DLL's reach
 std::shared_ptr<DataModel::Tooth> sGetSymmetricalTooth( const std::shared_ptr<MR::Object>& obj )
 {
     const auto tooth = std::dynamic_pointer_cast<DataModel::Tooth>( obj );
@@ -832,7 +833,7 @@ void ExperimentalCompassPlugin::setupCompass_( Pick picked )
     else
         reset_();
     picked_ = picked;
-    detachControls_ = false;
+    detachControls_ = keepControlsDetached_;
 
     auto objXf = picked_.obj->worldXf();
     MR::Box3f bbox;
@@ -1059,6 +1060,12 @@ void ExperimentalCompassPlugin::setupCompass()
 {
     if ( picked_ && !resetting_ )
         setupCompass_( picked_ );
+}
+
+void ExperimentalCompassPlugin::keepControlsDetached( bool keep )
+{
+    keepControlsDetached_ = keep;
+    detachControls_ = keep;
 }
 
 void ExperimentalCompassPlugin::moveLeftOnScreen_( Speed speed )

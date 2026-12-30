@@ -3829,6 +3829,9 @@
       "Scale": { // Allowed gizmo scale range
         "minScale": 0.2, // minimum interactive scale factor
         "maxScale": 5 // maximum interactive scale factor
+      },
+      "DialogStyle": { // dialog style of the compass settings
+        "controlWidth": 80 // width (px) of the numeric input fields in the compass settings
       }
     },
     "MarginLineEditor": { // Margin-line (veneer/crown prep edge) editor behaviour and appearance
@@ -4719,12 +4722,6 @@
     "MoveObjectByCursorPlugin": { // Move-object-by-cursor plugin config
       "DialogStyle": { // dialog style of the move-object-by-cursor tool
         "dialogWidth": 400 // dialog width (px)
-      }
-    },
-    "CompassPlugin": { // Orientation-compass plugin config
-      "DialogStyle": { // dialog style of the orientation compass tool
-        "dialogWidth": 400, // dialog width (px)
-        "controlWidth": 80 // width (px) of the numeric input fields in the compass dialog
       }
     },
     "RevisionsPlugin": { // Case-revisions plugin config

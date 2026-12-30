@@ -1,7 +1,6 @@
 #include "MatchTeethPlugin.h"
 
 #include "AnatomicalBasisShowerPlugin.h"
-#include "CompassPlugin.h"
 #include "CutRootsByGingivaPlugin.h"
 #include "DebugImGuiReflection.h"
 #include "LibrarySelector.h"
@@ -950,41 +949,6 @@ void MatchTeethPlugin::setupMRS_()
             } );
     }
 
-    if ( auto compassPlugin = CompassPlugin::instance() )
-    {
-        compassPlugin->setSetupCompassCallback(
-            []( std::shared_ptr<MR::VisualObject> obj, MR::Box3f& box, MR::AffineXf3f& xf )
-            {
-                if ( auto toothObj = std::dynamic_pointer_cast<DataModel::Tooth>( obj ) )
-                {
-                    xf = TeethTransforms::getToothCompassXf(
-                        DataModel::getJawPairFromChild( toothObj ), *toothObj, ToothAxes::get() );
-                    MR::Vector3f size = box.size();
-                    box.min = MR::Vector3f{} - size / 2.f;
-                    box.max = box.min + size;
-                }
-            } );
-        compassPlugin->setPickObjectCallback(
-            []( std::shared_ptr<MR::VisualObject>& obj ) -> bool
-            {
-                if ( std::dynamic_pointer_cast<DataModel::Tooth>( obj ) )
-                {
-                    return true;
-                }
-
-                return false;
-            } );
-        compassPlugin->setCustomStopModifyCallback(
-            []( std::shared_ptr<MR::VisualObject>& obj )
-            {
-                if ( auto toothObj = obj->asType<DataModel::Tooth>() )
-                {
-                    toothObj->setMatchedToLibraryTooth( false );
-                }
-            } );
-        compassPlugin->setAvailableCallback( []() -> std::string { return std::string{}; } );
-    }
-
     if ( auto movePluginInst = MoveObjectByCursorPlugin::instance() )
     {
         movePluginInst->setCustomStopModifyCallback(
@@ -1023,16 +987,6 @@ void MatchTeethPlugin::resetMRS_()
         compassPlugin_->unregisterObject( registeredCompassObject_ );
         if ( !compassPlugin_->isAvailable() )
             compassPlugin_->enable( false );
-    }
-
-    if ( auto compassPlugin = CompassPlugin::instance() )
-    {
-        compassPlugin->setSetupCompassCallback( nullptr );
-        compassPlugin->setPickObjectCallback( nullptr );
-        compassPlugin->setAvailableCallback( nullptr );
-        compassPlugin->setCustomStopModifyCallback( nullptr );
-        if ( compassPlugin->isEnabled() )
-            compassPlugin->enable( false );
     }
 
     if ( auto movePluginInst = MoveObjectByCursorPlugin::instance() )

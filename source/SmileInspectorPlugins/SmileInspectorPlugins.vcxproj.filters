@@ -50,7 +50,6 @@
     <ClCompile Include="SmileSplashWindow.cpp" />
     <ClCompile Include="SummaryPlugin.cpp" />
     <ClCompile Include="FinalPosTools.cpp" />
-    <ClCompile Include="CompassPlugin.cpp" />
     <ClCompile Include="TeethBBoxPlugin.cpp" />
     <ClCompile Include="AddCustomTheme.cpp" />
     <ClCompile Include="OpenCaseFolder.cpp" />
@@ -211,7 +210,6 @@
     <ClInclude Include="SmileSplashWindow.h" />
     <ClInclude Include="SummaryPlugin.h" />
     <ClInclude Include="FinalPosTools.h" />
-    <ClInclude Include="CompassPlugin.h" />
     <ClInclude Include="TeethBBoxPlugin.h" />
     <ClInclude Include="AddCustomTheme.h" />
     <ClInclude Include="CaseExportBilling.h" />
