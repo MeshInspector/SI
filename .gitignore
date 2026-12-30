@@ -81,6 +81,7 @@ compile_commands.json
 /test_suite/cases/ref_attachments/*.actual
 /.DS_Store
 .claude/
+CLAUDE.local.md
 
 # prepare-model-lambda local dev artifacts
 /linux/prepare-model-lambda/.venv-lambda/
