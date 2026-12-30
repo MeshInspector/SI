@@ -9,6 +9,6 @@
   "create_cms_case": true,
   "config": {
     "technical.Workflow.FastForward.Enabled.Orthodontical": [
-      "Segmentation", "Articulation", "MatchTeeth", "RealGingiva", "FinalPos", "Staging", "Attachments" ]
+      "Segmentation", "Articulation", "MatchTeeth", "FinalPos", "Staging", "Attachments" ]
   }
 }

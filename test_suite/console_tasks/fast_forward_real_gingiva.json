@@ -4,11 +4,10 @@
   "scan_lower": "../scans/P7235_lower.ctm",
   "output_directory": "output/fast_forward_real_gingiva",
   "output_status": "output/fast_forward_real_gingiva/report.json",
-  "caseName": "console run example, real gingiva on the path",
+  "caseName": "console run example, real gingiva in the run",
   "stop_after": "Attachments",
   "create_cms_case": true,
   "config": {
-    "technical.Gingiva.AllowRealGingiva": true,
     "technical.Workflow.FastForward.Enabled.Orthodontical": [
       "Segmentation", "Articulation", "MatchTeeth", "RealGingiva", "FinalPos", "Staging", "Attachments" ]
   }

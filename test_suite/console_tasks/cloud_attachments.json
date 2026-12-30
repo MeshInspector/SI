@@ -12,7 +12,7 @@
     "technical.Plugins.Save.SaveExportQualityGingiva": true,
     "technical.Plugins.Save.SerializeMeshFormat": ".ply",
     "technical.Workflow.FastForward.Enabled.Orthodontical": [
-      "Segmentation", "Articulation", "MatchTeeth", "RealGingiva", "FinalPos", "Staging", "Attachments" ]
+      "Segmentation", "Articulation", "MatchTeeth", "FinalPos", "Staging", "Attachments" ]
   },
   "metadata": { "caseName": "console run example, as cloud, whole path" }
 }

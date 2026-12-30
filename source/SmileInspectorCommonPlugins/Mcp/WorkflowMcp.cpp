@@ -39,7 +39,7 @@ std::string sUnavailableReason( const WorkflowType workflowType, const SmileBase
         reason = plugin->disableReason();
     else if (
         const auto dataAvailable = Workflow::checkWorkflowTypeAvailable(
-            DataModel::Case::instance().getCaseType(), workflowType, DataModel::getActiveJawPair() );
+            DataModel::getActiveJawPair()->getCaseType(), workflowType, DataModel::getActiveJawPair() );
         !dataAvailable )
         reason = dataAvailable.error();
     return reason;
@@ -83,7 +83,8 @@ bool sIsWhereWalkStands( const std::string& status )
 
 nlohmann::json sStepInfo( const WorkflowType workflowType, const StepState& stepState, const std::string& status )
 {
-    const auto caseType = DataModel::Case::instance().getCaseType();
+    // type of jaw pair, as Next goes by: case of CMS may be ModelPreparation
+    const auto caseType = DataModel::getActiveJawPair()->getCaseType();
     const std::string stepType( magic_enum::enum_name( workflowType ) );
     auto stepInfo = nlohmann::json::object( {
         { "step", stepType },
@@ -106,7 +107,7 @@ nlohmann::json sActiveRevisionWorkflow()
     const auto& activeJawPair = DataModel::getActiveJawPair();
     auto steps = nlohmann::json::array();
     bool currentFound = false;
-    for ( const auto workflowType : Workflow::getWorkflowPath( openCase.getCaseType(), activeJawPair ) )
+    for ( const auto workflowType : Workflow::getWorkflowPath( activeJawPair->getCaseType(), activeJawPair ) )
     {
         const auto stepState = sStepState( workflowType );
         const auto status = sStepStatus( stepState, currentFound );

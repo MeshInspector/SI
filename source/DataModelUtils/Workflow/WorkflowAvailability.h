@@ -46,8 +46,8 @@ DATAMODELUTILS_API void chooseFastForwardStep(
 DATAMODELUTILS_API Json::Value serializeFastForwardChoice( const FastForwardChoice& choice );
 DATAMODELUTILS_API FastForwardChoice parseFastForwardChoice( const Json::Value& root );
 
-// Steps user may switch, in order run takes them by configured list: automatic ones of path, and attachments where path
-// moves teeth. Without pair - those of case with both jaws
+// Steps user may switch, in order run takes them by configured list: those of cSwitchableSteps case has (canBeInRun),
+// whatever technical.Workflow.Path says. Without pair - those of case with both jaws
 DATAMODELUTILS_API std::vector<WorkflowType> getFastForwardOptions(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair );
 // Those of them run takes because of user's choice, or leaves because of it: configuration alone has it other way

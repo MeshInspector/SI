@@ -325,15 +325,13 @@ FastForwardChoice parseFastForwardChoice( const Json::Value& root )
 std::vector<WorkflowType> getFastForwardOptions(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    const auto path = getWorkflowPath( caseType, jawPair );
-    const bool movesTeeth = std::ranges::find( path, WorkflowType::FinalPos ) != path.end();
+    const auto stepsOfCaseType = getWorkflowSteps( caseType );
     std::map<WorkflowType, bool> options;
     for ( const auto step : cSwitchableSteps )
     {
-        // path of no jaws lacks Articulation, though case with both would have it
-        const bool goesWithMovedTeeth =
-            step == WorkflowType::Attachments || ( step == WorkflowType::Articulation && !jawPair );
-        if ( goesWithMovedTeeth ? movesTeeth : canBeInRun( path, step ) )
+        // without pair: case with both jaws
+        if ( jawPair ? canBeInRun( caseType, jawPair, step )
+                     : std::ranges::find( stepsOfCaseType, step ) != stepsOfCaseType.end() )
             options[step] = true;
     }
     // all switched on, they stand as run would take them

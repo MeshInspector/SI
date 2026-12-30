@@ -32,14 +32,13 @@ MR::Expected<WorkflowType> sResolveTarget(
         if ( last == WorkflowType::None )
             return MR::unexpected(
                 fmt::format(
-                    "no step of technical.Workflow.FastForward.Enabled.{} on the path of the case runs on its own",
+                    "no step of technical.Workflow.FastForward.Enabled.{} the case has runs on its own",
                     magic_enum::enum_name( caseType ) ) );
         return last;
     }
-    const auto path = Workflow::getWorkflowPath( caseType, jawPair );
-    if ( !Workflow::canBeInRun( path, *requestedStop ) )
+    if ( !Workflow::canBeInRun( caseType, jawPair, *requestedStop ) )
         return MR::unexpected(
-            fmt::format( "stop_after {} is not on the path of the case", magic_enum::enum_name( *requestedStop ) ) );
+            fmt::format( "stop_after {} is no step of the case", magic_enum::enum_name( *requestedStop ) ) );
     const auto listed = Workflow::getFastForwardSteps( caseType );
     if ( std::find( listed.begin(), listed.end(), *requestedStop ) == listed.end() )
         return MR::unexpected(

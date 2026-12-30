@@ -13,6 +13,7 @@
 #include <magic_enum/magic_enum.hpp>
 
 #include <algorithm>
+#include <mutex>
 #include <optional>
 
 namespace
@@ -26,24 +27,48 @@ size_t sGetCountOfJaws( const std::shared_ptr<DataModel::JawPair>& jawPair )
 
 std::vector<Workflow::IWorkflowState*> gSteps;
 
-// built once from the scan, so it needs a step of its own: after the teeth are placed, before staging asks for meshes
-void sInsertRealGingivaAfterMatchTeeth( std::vector<WorkflowType>& path )
+// Steps of Next this product walks, from technical.Workflow.Path
+const std::vector<WorkflowType>& sConfiguredPath( const Utils::CaseType caseType )
 {
-    const auto it = std::find( path.begin(), path.end(), WorkflowType::MatchTeeth );
-    if ( it == path.end() )
-        return;
-    path.insert( it + 1, WorkflowType::RealGingiva );
+    static const std::vector<WorkflowType> cNone;
+    switch ( caseType )
+    {
+    case Utils::CaseType::Orthodontical:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Orthodontical">();
+    case Utils::CaseType::Retainer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Retainer">();
+    case Utils::CaseType::Veneer:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Veneer">();
+    case Utils::CaseType::Nightguards:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Nightguards">();
+    case Utils::CaseType::Braces:
+        return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.Path.Braces">();
+    default:
+        // Next goes by type of jaw pair, which is one of those above: ModelPreparation is type of CMS case only
+        return cNone;
+    }
 }
 
-// A run that ran out of steps succeeded only if target is in path and its step has nothing left: a skipped or
+// Configured step left out of path, logged once per case type and step: path is asked for every frame
+void sWarnStepLeftOut( const Utils::CaseType caseType, const WorkflowType workflowType, const char* reason )
+{
+    static std::mutex warnedMutex;
+    static std::set<std::pair<Utils::CaseType, WorkflowType>> warned;
+    const std::scoped_lock lock( warnedMutex );
+    if ( warned.emplace( caseType, workflowType ).second )
+        Logs::warn(
+            "technical.Workflow.Path.{}: step {} is left out, {}", magic_enum::enum_name( caseType ),
+            magic_enum::enum_name( workflowType ), reason );
+}
+
+// A run that ran out of steps succeeded only if target is step of case and its step has nothing left: a skipped or
 // disabled target would otherwise end run as success with case short of it
 MR::Expected<void> sCheckTargetReached(
     const std::shared_ptr<DataModel::JawPair>& jawPair, const WorkflowType stopAfter )
 {
-    const auto path = Workflow::getWorkflowPath( jawPair->getCaseType(), jawPair );
-    if ( !Workflow::canBeInRun( path, stopAfter ) )
+    if ( !Workflow::canBeInRun( jawPair->getCaseType(), jawPair, stopAfter ) )
         return MR::unexpected(
-            fmt::format( "target stage {} is not in path of case", magic_enum::enum_name( stopAfter ) ) );
+            fmt::format( "target stage {} is no step of case", magic_enum::enum_name( stopAfter ) ) );
 
     // target with nothing to work on has no work either: no teeth is no final position
     const auto target = Workflow::getStep( stopAfter );
@@ -54,28 +79,12 @@ MR::Expected<void> sCheckTargetReached(
     return {};
 }
 
-// Place of a step in order run takes steps - that of list, not of path: articulation after segmentation. Listed step
-// is its index, doubled; unlisted one of path goes right after last listed step path puts before it; none if neither
-std::optional<size_t> sRunPosition(
-    const std::vector<WorkflowType>& listed, const std::vector<WorkflowType>& path, const WorkflowType step )
-{
-    if ( const auto it = std::find( listed.begin(), listed.end(), step ); it != listed.end() )
-        return 2 * size_t( it - listed.begin() ) + 2;
-    const auto onPath = std::find( path.begin(), path.end(), step );
-    if ( onPath == path.end() )
-        return std::nullopt;
-    size_t position = 1;
-    for ( auto before = path.begin(); before != onPath; ++before )
-        if ( const auto it = std::find( listed.begin(), listed.end(), *before ); it != listed.end() )
-            position = std::max( position, 2 * size_t( it - listed.begin() ) + 3 );
-    return position;
-}
-
-// Step a run takes itself: on path or Attachments, with automatic part, listed and permitted
+// Step run takes itself: step of case, with automatic part, listed and permitted
 bool sIsRunStep(
-    const Utils::CaseType caseType, const std::vector<WorkflowType>& path, const WorkflowType workflowType )
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair,
+    const WorkflowType workflowType )
 {
-    return Workflow::canBeInRun( path, workflowType ) && Workflow::isAutomaticStep( workflowType ) &&
+    return Workflow::canBeInRun( caseType, jawPair, workflowType ) && Workflow::isAutomaticStep( workflowType ) &&
         Workflow::checkFastForwardEnabled( caseType, workflowType );
 }
 
@@ -172,45 +181,64 @@ IWorkflowState* getStep( const WorkflowType workflowType )
 std::vector<WorkflowType> getWorkflowPath(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    if ( caseType == Utils::CaseType::Veneer )
+    const bool bothJaws = sGetCountOfJaws( jawPair ) >= 2;
+    const auto stepsOfCaseType = getWorkflowSteps( caseType );
+    std::vector<WorkflowType> path;
+    for ( const auto workflowType : sConfiguredPath( caseType ) )
     {
-        return {
-            WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation,    WorkflowType::MatchTeeth,
-            WorkflowType::VeneerTrimLine,      WorkflowType::VeneerGenerator, WorkflowType::VeneerExport,
-        };
+        if ( std::ranges::find( stepsOfCaseType, workflowType ) == stepsOfCaseType.end() )
+            sWarnStepLeftOut( caseType, workflowType, "it is no step of this case type" );
+        else if ( std::ranges::find( path, workflowType ) != path.end() )
+            sWarnStepLeftOut( caseType, workflowType, "it is listed twice" );
+        // articulation puts one jaw against another
+        else if ( bothJaws || workflowType != WorkflowType::Articulation )
+            path.push_back( workflowType );
     }
-    if ( caseType == Utils::CaseType::Nightguards )
+    return path;
+}
+
+std::vector<WorkflowType> getWorkflowSteps( const Utils::CaseType caseType )
+{
+    switch ( caseType )
     {
+    case Utils::CaseType::Orthodontical:
+    case Utils::CaseType::Braces:
+        return {
+            WorkflowType::OcclusalFacialSetup,
+            WorkflowType::Articulation,
+            WorkflowType::Segmentation,
+            WorkflowType::MatchTeeth,
+            WorkflowType::RealGingiva,
+            WorkflowType::FinalPos,
+            WorkflowType::Staging,
+            WorkflowType::Attachments,
+            WorkflowType::Export };
+    case Utils::CaseType::Retainer:
+        return {
+            WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation, WorkflowType::MatchTeeth,
+            WorkflowType::Export };
+    case Utils::CaseType::Veneer:
+        return { WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation,    WorkflowType::MatchTeeth,
+                 WorkflowType::VeneerTrimLine,      WorkflowType::VeneerGenerator, WorkflowType::VeneerExport };
+    case Utils::CaseType::Nightguards:
         return {
             WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation, WorkflowType::NightguardsGenerator,
             WorkflowType::NightguardsExport };
+    default:
+        // revision is of product type, ModelPreparation is of CMS case only
+        return {};
     }
+}
 
-    const bool bothJaws = sGetCountOfJaws( jawPair ) >= 2;
-    std::vector<WorkflowType> path;
-    if ( caseType == Utils::CaseType::Retainer )
-    {
-        // Articulation is no step of retainer, with one jaw or two
-        path = {
-            WorkflowType::OcclusalFacialSetup, WorkflowType::Segmentation, WorkflowType::MatchTeeth,
-            WorkflowType::Export };
-    }
-    else
-    {
-        path = {
-            WorkflowType::OcclusalFacialSetup,
-            WorkflowType::Segmentation,
-            WorkflowType::MatchTeeth,
-            WorkflowType::FinalPos,
-            WorkflowType::Staging,
-            WorkflowType::Export };
-        if ( bothJaws )
-            path.insert( path.begin() + 1, WorkflowType::Articulation );
-        if ( MLHelpers::getConfig<bool, "technical.Gingiva.AllowRealGingiva">() )
-            sInsertRealGingivaAfterMatchTeeth( path );
-    }
-
-    return path;
+bool canBeInRun(
+    const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair,
+    const WorkflowType workflowType )
+{
+    const auto steps = getWorkflowSteps( caseType );
+    if ( std::ranges::find( steps, workflowType ) == steps.end() )
+        return false;
+    // articulation puts one jaw against another
+    return workflowType != WorkflowType::Articulation || sGetCountOfJaws( jawPair ) >= 2;
 }
 
 WorkflowType getNextStep(
@@ -239,13 +267,11 @@ IWorkflowState* findFirstStepReadyToWork(
 IWorkflowState* findFirstStepForFastForward(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    // A run goes in the order the product listed, which is its own and not the path's: it articulates after
-    // the segmentation that sets the axes articulation needs, while a walk by hand still offers it first
-    const auto& path = getWorkflowPath( caseType, jawPair );
+    // run goes by its list alone, in its order: articulation after segmentation that sets axes it needs
     for ( const auto workflowType : getFastForwardSteps( caseType ) )
     {
-        // step off path, of user's or not permitted is never work of run
-        if ( !sIsRunStep( caseType, path, workflowType ) )
+        // step case has not, of user's or not permitted is never work of run
+        if ( !sIsRunStep( caseType, jawPair, workflowType ) )
             continue;
 
         const auto step = getStep( workflowType );
@@ -298,38 +324,29 @@ bool isStepPast(
     if ( !jawPair )
         return false;
     const auto listed = getFastForwardSteps( jawPair->getCaseType() );
-    const auto path = getWorkflowPath( jawPair->getCaseType(), jawPair );
-    const auto step = sRunPosition( listed, path, workflowType );
-    const auto stop = sRunPosition( listed, path, stopAfter );
-    return step && stop && *step > *stop;
+    const auto step = std::ranges::find( listed, workflowType );
+    const auto stop = std::ranges::find( listed, stopAfter );
+    return step != listed.end() && stop != listed.end() && step > stop;
 }
 
 WorkflowType getFastForwardLanding( const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    const auto& path = getWorkflowPath( caseType, jawPair );
     const auto steps = getFastForwardSteps( caseType );
     for ( auto it = steps.rbegin(); it != steps.rend(); ++it )
     {
-        if ( canBeInRun( path, *it ) )
+        if ( canBeInRun( caseType, jawPair, *it ) )
             return *it;
     }
     return WorkflowType::None;
 }
 
-bool canBeInRun( const std::vector<WorkflowType>& path, const WorkflowType workflowType )
-{
-    return workflowType == WorkflowType::Attachments ||
-        std::find( path.begin(), path.end(), workflowType ) != path.end();
-}
-
 WorkflowType getFastForwardLastAutomaticStep(
     const Utils::CaseType caseType, const std::shared_ptr<DataModel::JawPair>& jawPair )
 {
-    const auto& path = getWorkflowPath( caseType, jawPair );
     const auto steps = getFastForwardSteps( caseType );
     for ( auto it = steps.rbegin(); it != steps.rend(); ++it )
     {
-        if ( sIsRunStep( caseType, path, *it ) )
+        if ( sIsRunStep( caseType, jawPair, *it ) )
             return *it;
     }
     return WorkflowType::None;

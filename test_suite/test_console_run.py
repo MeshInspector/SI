@@ -802,7 +802,8 @@ def test_fast_forward_up_to_attachments(run_exe, tmp_path):
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
 def test_fast_forward_builds_real_gingiva(run_exe, tmp_path):
-    # technical.Gingiva.AllowRealGingiva puts Real Gingiva on the path: the run builds it after Matching, with no dialog
+    # Enabled lists Real Gingiva: the run builds it after Matching, with no dialog, though
+    # technical.Workflow.Path does not have it and Next would not go through it
     process, report = run_task(run_exe, tmp_path, example_task("fast_forward_real_gingiva.json"))
     output = output_text(process)
     assert process.returncode == SUCCESS, output
