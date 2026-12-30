@@ -176,6 +176,7 @@
     <ClInclude Include="Console\ConsoleTask.h" />
     <ClInclude Include="Console\AlveolarStatsMode.h" />
     <ClInclude Include="Console\CaseConsoleOps.h" />
+    <ClInclude Include="Console\CaseSession.h" />
     <ClInclude Include="Console\ConsoleModeArgs.h" />
     <ClInclude Include="Console\MlExportMode.h" />
     <ClInclude Include="AttachmentPresetsText.h" />
@@ -275,6 +276,7 @@
     <ClCompile Include="Console\FastForwardScenario.cpp" />
     <ClCompile Include="Console\AlveolarStatsMode.cpp" />
     <ClCompile Include="Console\CaseConsoleOps.cpp" />
+    <ClCompile Include="Console\CaseSession.cpp" />
     <ClCompile Include="Console\ImportCasesScenario.cpp" />
     <ClCompile Include="Console\MlExportMode.cpp" />
     <ClCompile Include="Console\ModeScenarios.cpp" />

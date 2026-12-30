@@ -139,12 +139,18 @@ A flag beside `--task` replaces its own key only and wins over it: `--log-level`
 run lives in the context:
 
 - `params()`: keys of the run, `cases` already resolved into `CaseSource { file | cmsId | scans }`, and `settings`;
-- `openCase` / `closeCase`: open and close a case; the lock the run took is held in `heldLock_`;
+- `openCase` / `closeCase`: open and close a case;
 - `afterHostSettles`: wait for the host before drawing or running steps;
 - `runFastForwardUntil`: workflow steps, after the libraries they need;
 - `prepareCase`, `createCaseInCms`, `storeResult`: the case in the CMS and the result of a run;
 - `uploadFiles`: files a scenario made of the case, into a folder of its case of the CMS, with `upload_result`;
 - `report()`: fields of the report; `succeed`, `fail` and `failOnHungWork` end the run through `finish_`.
+
+The case steps themselves - `openCase`, `prepareCase`, `createCaseInCms`, `storeResult`, `uploadFiles`, `closeCase` -
+are `ConsoleTask::CaseSession` (`Console/CaseSession.h`), which knows nothing of a run: it holds the lock it took, the
+case of the CMS and the files it saved, and answers on the main thread. `RunContext` owns one for the whole run and
+adds what is the run's: `case_id`, `output_url` and the warnings into the report, the lock given back by `finish_`
+through `releaseLockNow`. The MCP tools of the application open, store and close a case through the same class.
 
 ## Input, action, output
 
