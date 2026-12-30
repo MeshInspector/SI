@@ -14,11 +14,11 @@
       "upstream": "https://github.com/pantor/inja",
       "builds": ["windows", "macos", "wasm", "linux"]
     },
-    "thirdparty/nlohmann": {
+    "thirdparty/MeshLib/thirdparty/nlohmann-json": {
       "id": "nlohmann-json",
       "license": "MIT",
       "upstream": "https://github.com/nlohmann/json",
-      "builds": ["windows", "macos", "wasm", "linux"]
+      "builds": ["macos", "wasm", "linux"]
     },
     "thirdparty/MeshLib/thirdparty/parallel-hashmap": {
       "id": "parallel-hashmap",
