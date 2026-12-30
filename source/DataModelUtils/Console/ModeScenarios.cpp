@@ -179,13 +179,12 @@ MR::Expected<void> sFillOpenedCase( const ConsoleTask::ModeArgs& args )
 {
     if ( args.updateMainOnly )
         return ConsoleTask::updateMainRevision();
-    if ( auto r = ConsoleTask::addGingivaScans( args.upperGingiva, args.lowerGingiva ); !r )
-        return r;
-    ConsoleTask::setupOcclusalFacial();
-    ConsoleTask::activateMainJawPairForConsoleOpen();
-    if ( auto r = ConsoleTask::addTeethFromDirectory( args.teethDir ); !r )
-        return r;
-    if ( auto r = ConsoleTask::addLandmarksFromPath( args.landmarksPath ); !r )
+    if ( auto r = ConsoleTask::importIntoOpenCase(
+             { .upperGingiva = args.upperGingiva,
+               .lowerGingiva = args.lowerGingiva,
+               .teethDir = args.teethDir,
+               .landmarksFile = args.landmarksPath } );
+         !r )
         return r;
     if ( args.revisionsJsonPath )
         if ( auto r = ConsoleTask::addStagingFromRevisionsBundle( *args.revisionsJsonPath ); !r )

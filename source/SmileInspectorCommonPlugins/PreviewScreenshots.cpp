@@ -4,6 +4,7 @@
 #include "PluginsManager.h"
 
 #include "SmileInspectorBasicUtils/CameraUtils.h"
+#include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/CaseManagement.h"
 
@@ -14,6 +15,7 @@
 #include "MRMesh/MRImage.h"
 #include "MRViewer/MRCommandLoop.h"
 #include "MRViewer/MRViewportCornerController.h"
+#include "MRViewer/MRViewportGlobalBasis.h"
 
 namespace PreviewScreenshots
 {
@@ -432,6 +434,26 @@ CaptureResult captureOnGuiThread( const std::filesystem::path& outputFolder, con
         viewCube->enable( savedViewCubeMask );
 
     return result;
+}
+
+void applyPreviewVisibility( const std::shared_ptr<DataModel::JawPair>& jawPair )
+{
+    const auto mask = MR::ViewportMask::all();
+    Visibility::setJawScansVisible( !DataModel::hasTeeth( jawPair ), jawPair, mask );
+    Visibility::setGingivaScansVisible( false, jawPair, mask );
+    Visibility::setOriginalScansVisible( false, jawPair, mask );
+    Visibility::setTeethTreesVisible( true, jawPair, mask );
+    Visibility::setGingivasVisible( true, jawPair, mask );
+}
+
+CaptureResult capturePreviewLook( const std::filesystem::path& outputFolder, CaptureOptions options )
+{
+    auto& viewer = MR::Viewer::instanceRef();
+    if ( viewer.globalBasis )
+        for ( auto& viewport : viewer.viewport_list )
+            viewport.showGlobalBasis( false );
+    options.applyVisibility = &applyPreviewVisibility;
+    return captureOnGuiThread( outputFolder, options );
 }
 
 std::vector<std::filesystem::path> captureForSave(

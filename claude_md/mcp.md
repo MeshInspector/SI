@@ -63,6 +63,11 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `workflow_getState` | `Mcp/WorkflowMcp.cpp` | the workflow path of the active setup as the Next button walks it - the plugin's `disableReason()` and `hasWork`, the step's own where there is no plugin: each step done, current, to do, in progress or unavailable with the reason, the ribbon key of its plugin, and whether Fast Forward runs it |
 | `collisions_measure` | `Mcp/CollisionsMcp.cpp` | collisions between neighbouring teeth over the stages of the active setup and in its final position, with the problem teeth per jaw: `StagingCollisions::detectStageCollisions`, as the console report, and `StagingPlanState::summarize`, as the resolver |
 | `video_startRecording`, `video_stopRecording` | `Mcp/VideoMcp.cpp` | an H.264 mp4 of the whole window into the user's Videos folder, by `ScreenRecorder`: a frame is read by a callback an ImGui `RenderPre` hook puts last into the foreground draw list, so the frame is complete, UI included, and not yet swapped; at stop a frame not read yet comes from the front buffer; the deadline of a still window is a `SetTimer` message; an existing file is refused, never overwritten; the window title says a recording is going, and the title is not in the video; Windows only, Media Foundation (`Mp4Encoder`) on a `SerialWorker` |
+| `case_open`, `case_save`, `case_close` | `Mcp/CaseSessionMcp.cpp` | a case from a file, a CMS id or scans, stored locally or to the CMS, closed as Don't save of Close Case: the steps of `ConsoleTask::CaseSession`, the one a console run goes through; see below |
+| `workflow_fastForward` | `Mcp/FastForwardMcp.cpp` | the steps of the active setup without dialogs up to a target, by `ConsoleTask::FastForwardRun`, the run of the console's `fast-forward`; not the Fast Forward button, which opens the dialogs; see below |
+| `export_case` | `Mcp/ExportMcp.cpp` | the Final Position ML pack of the open case, as the console's `save` writes it: `ConsoleTask::exportOpenCaseForMl`; written under `MR::ProgressBar`; the files are those written since the start, by the clock of the file system as the report of a run takes it (`fileSystemNow`), but listed through the folders (`filesWrittenSince`); the case file and its viewer preview are `case_save` |
+| `case_importData`, `case_addRevision`, `case_resetToNew` | `Mcp/CaseImportMcp.cpp` | gingiva, teeth and landmarks loaded as the console's `open` loads them (`ConsoleTask::importIntoOpenCase`), a setup copied from the first, the case put back to its scans as `reset` does; these functions change the case around `MR::HistoryStore`, so the tools clear the history and say so; they run in the main thread, without a progress dialog, and answer when done; the console's functions skip a missing file with a warning and take a case as fresh, so the tools check every path, load into the main setup made active, refuse `teeth` where the main setup has teeth, a locked setup, the doctor viewer and a tool that keeps the case from saving (`checkSaveAvailable`) |
+| `case_screenshots` | `Mcp/ScreenshotsMcp.cpp` | the preview views of the open case, as the console's `screenshots` takes them: `PreviewScreenshots::capturePreviewLook`, shared with it; written into `folder`, or without it the main setup only, its images in the answer as `image` content beside `structuredContent`; the setup, the stage, the camera and the visibility of every object - containers included, which `Visibility::` switches - are put back after; a setup opened for the shots clears the undo history, as `openSetup` does; without `folder` the answer holds at most four images, the final stage from Facial unless asked otherwise; one image alone comes over the REST `/api/` path of MeshLib as raw bytes, without `files` |
 
 ## Adding a tool
 
@@ -93,6 +98,32 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
   MeshLib is bumped past #7870.
 - Errors and descriptions are English and untranslated: they are for the agent. A reason the application gives
   the user - a disabled plugin, a failed check - is passed on as it is, and the description says it may be translated.
+
+## Long operations on the case
+
+`case_open`, `case_save`, `case_close`, `workflow_fastForward`, `export_case` and the tools of `CaseImportMcp.cpp` go through `McpCaseOperation::run`: the operation is started on the main
+thread, the tool waits 20 s for it and answers its result or `busy`; the last one, with its error, is
+`lastOperation` of `case_getInfo`. One runs at a time, and none while a progress dialog is up. The steps that wait
+run under `MR::ProgressBar` - the session's background runner - so `ui_progressStatus` sees them and the user sees
+a dialog; a step that throws there fails the operation instead of leaving it running. The changes of `CaseImportMcp.cpp` and the shots of `case_screenshots`
+are the exception: they touch the scene, so they run in the main thread to the end and never answer `busy`.
+
+`case_open` makes a `CaseSession` with `lockCases` (not in the doctor viewer, whose close never unlocks) and
+`setKeepsLockAfterStore`: a save to the CMS keeps the lock. The session lives as long as its case: whoever closes
+the case - `case_close`, the user, the autosave - ends it on `CasePostClosed`, and the session gives its lock back
+itself where `closeCaseSync` does not, as for a case of the CMS saved into a folder, which is then no longer
+`isFromCMS`. `case_save` and the other tools that need the session refuse a case the user opened.
+`isCaseHasUnsavedChanges()` is true for any case that can be edited, so `case_close` asks for `discardChanges`
+unless `case_save` saved the case since it opened or a tool last changed it (`setSavedByAgent`).
+
+`workflow_fastForward` holds a modal `MR::ProgressBar` while the steps run on the main thread: the user can neither
+close the case nor open a step beside them, `ui_progressStatus` sees the run, and Cancel stops it before the next step
+(`HeadlessRun::stopRequested`). `runSteps` also ends a walk whose jaw pair is no longer the active one, so a step never
+reads, or bills, another case. The target is checked before any work as the console checks it
+(`resolveFastForwardTarget`). A step on the way that asks AI of the cloud (`asksCloudAi`) needs a sign-in before the
+run starts - without one it is not permitted, and the run would walk past it to fail short of the target - and, when
+permitted, a case opened from the CMS (`isCaseOpenedFromCMS`, the condition the steps bill under): the console run
+may let AI go unbilled, the agent may not. An open dialog of a step refuses the run.
 
 ## nlohmann json is the one MRMcp is built with
 

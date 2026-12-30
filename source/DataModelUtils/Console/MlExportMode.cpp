@@ -3,8 +3,6 @@
 
 #include "MlExportMode.h"
 
-#include "DataModelUtils/ml/FinalPosMlExport.h"
-
 #include "DataModel/MlBasis.h"
 
 namespace
@@ -20,25 +18,12 @@ struct MlExport
     std::filesystem::path outputDirectory;
 };
 
-// Exports opened case, in ML-model basis if asked
-MR::Expected<Ml::ExportOutcome> sExportCaseForMl(
-    const std::filesystem::path& exportFolder, const bool mlBasis, Ml::ExportForMlOptions options )
-{
-    if ( mlBasis )
-    {
-        const auto preXf = DataModel::buildCaseToMlBasisXf( DataModel::getMlBasisDirections() );
-        if ( !preXf )
-            return MR::unexpected( "cannot build ML-model basis transform: " + preXf.error() );
-        options.toMlBasisXf = *preXf;
-    }
-    return Ml::exportForFinalPosModelLearning( exportFolder, options );
-}
-
 ConsoleTask::CaseResult sExportOpenedCase(
     MlExport& mlExport, const ConsoleTask::CaseSource& source, const MR::Expected<void>& opened )
 {
-    const auto exported = opened ? sExportCaseForMl( mlExport.exportFolder, mlExport.mlBasis, mlExport.options )
-                                 : MR::Expected<Ml::ExportOutcome>( MR::unexpected( opened.error() ) );
+    const auto exported = opened
+        ? ConsoleTask::exportOpenCaseForMl( mlExport.exportFolder, mlExport.mlBasis, mlExport.options )
+        : MR::Expected<Ml::ExportOutcome>( MR::unexpected( opened.error() ) );
     if ( !exported )
     {
         Logs::error( "Export for ML: FAIL {}: {}", source.name(), exported.error() );
@@ -51,8 +36,7 @@ ConsoleTask::CaseResult sExportOpenedCase(
             ConsoleTask::CaseOutcome::Skipped,
             "no setup has any tooth with a non-identity final transform; nothing to write" };
     }
-    // export writes into folder of its own, named as case file
-    mlExport.outputDirectory = mlExport.exportFolder / DataModel::Case::instance().getCaseFileName();
+    mlExport.outputDirectory = ConsoleTask::mlExportFolderOfOpenCase( mlExport.exportFolder );
     return ConsoleTask::CaseOutcome::Ok;
 }
 
@@ -76,6 +60,24 @@ MR::Expected<void> sEndMlExport(
 
 namespace ConsoleTask
 {
+
+MR::Expected<Ml::ExportOutcome> exportOpenCaseForMl(
+    const std::filesystem::path& exportFolder, const bool mlBasis, Ml::ExportForMlOptions options )
+{
+    if ( mlBasis )
+    {
+        const auto preXf = DataModel::buildCaseToMlBasisXf( DataModel::getMlBasisDirections() );
+        if ( !preXf )
+            return MR::unexpected( "cannot build ML-model basis transform: " + preXf.error() );
+        options.toMlBasisXf = *preXf;
+    }
+    return Ml::exportForFinalPosModelLearning( exportFolder, options );
+}
+
+std::filesystem::path mlExportFolderOfOpenCase( const std::filesystem::path& exportFolder )
+{
+    return exportFolder / DataModel::Case::instance().getCaseFileName();
+}
 
 void exportForMl( const ModeArgs& args, ConsoleScenarioContext& ctx, std::function<void( MR::Expected<void> )> done )
 {

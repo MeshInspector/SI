@@ -163,6 +163,12 @@
     </ClInclude>
     <ClInclude Include="RecognizeFiles.h" />
     <ClInclude Include="MainThread.h" />
+    <ClInclude Include="Console\CaseSession.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Console\FastForwardRun.h">
+      <Filter>Console</Filter>
+    </ClInclude>
     <ClInclude Include="Console\ConsoleRun.h">
       <Filter>Console</Filter>
     </ClInclude>
@@ -377,6 +383,12 @@
     </ClCompile>
     <ClCompile Include="RecognizeFiles.cpp" />
     <ClCompile Include="MainThread.cpp" />
+    <ClCompile Include="Console\CaseSession.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Console\FastForwardRun.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
     <ClCompile Include="Console\ConsoleRun.cpp">
       <Filter>Console</Filter>
     </ClCompile>

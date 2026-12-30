@@ -33,6 +33,8 @@ struct HeadlessRun
 {
     // whether case is billed for AI it asks, as dialog bills it
     bool chargeMeteredAction = false;
+    // asked before each step: true ends walk as canceled
+    std::function<bool()> stopRequested;
 };
 
 // Interface for checking plugin's workflow state to determine plugin have had work to do or no

@@ -2276,6 +2276,19 @@ MR::Expected<void> updateMainRevision()
     return {};
 }
 
+MR::Expected<void> importIntoOpenCase( const CaseImport& import )
+{
+    if ( auto added = addGingivaScans( import.upperGingiva, import.lowerGingiva ); !added )
+        return added;
+    setupOcclusalFacial();
+    activateMainJawPairForConsoleOpen();
+    if ( auto added = addTeethFromDirectory( import.teethDir ); !added )
+        return added;
+    if ( auto added = addLandmarksFromDirectory( import.landmarksDir ); !added )
+        return added;
+    return addLandmarksFromPath( import.landmarksFile );
+}
+
 MR::Expected<void> addRevision()
 {
     if ( !DataModel::isCaseOpened() )

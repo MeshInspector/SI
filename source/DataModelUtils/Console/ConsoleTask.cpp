@@ -24,6 +24,8 @@
 namespace
 {
 
+constexpr std::string_view RUN_START_PROBE_PREFIX = ".run_start_";
+
 // console run waits so long for configuration and rights of account
 constexpr auto cAccountTimeout = std::chrono::minutes( 5 );
 
@@ -280,24 +282,47 @@ MR::Expected<void> Report::prepare()
     return {};
 }
 
+std::optional<std::filesystem::file_time_type> fileSystemNow( const std::filesystem::path& dir )
+{
+    std::optional<std::filesystem::file_time_type> now;
+    std::error_code ec;
+    if ( !std::filesystem::is_directory( dir, ec ) )
+        return std::filesystem::file_time_type::min();
+    const auto probe = dir /
+        fmt::format( "{}{}", RUN_START_PROBE_PREFIX, std::chrono::system_clock::now().time_since_epoch().count() );
+    if ( !std::ofstream( probe ) )
+        return now;
+    if ( const auto created = std::filesystem::last_write_time( probe, ec ); !ec )
+        now = created;
+    std::filesystem::remove( probe, ec );
+    return now;
+}
+
+std::vector<std::filesystem::path> filesWrittenSince(
+    const std::filesystem::path& dir, const std::filesystem::file_time_type since )
+{
+    std::vector<std::filesystem::path> files;
+    std::error_code ec;
+    // increment taking error code: range-for one throws on folder that cannot be read
+    for ( auto entry = std::filesystem::recursive_directory_iterator( dir, ec );
+          !ec && entry != std::filesystem::recursive_directory_iterator(); entry.increment( ec ) )
+    {
+        std::error_code entryError;
+        // probe whose remove failed is no file of run
+        if ( entry->is_regular_file( entryError ) && entry->last_write_time( entryError ) >= since &&
+             !entry->path().filename().string().starts_with( RUN_START_PROBE_PREFIX ) )
+            files.push_back( entry->path().lexically_relative( dir ) );
+    }
+    std::sort( files.begin(), files.end() );
+    return files;
+}
+
 void Report::markStart( const std::filesystem::path& dir )
 {
     if ( statusPath.empty() )
         return;
-    std::error_code ec;
-    if ( !std::filesystem::is_directory( dir, ec ) )
-    {
-        // folder is still to be made: all its files will be of this run
-        startedAt = std::filesystem::file_time_type::min();
-        return;
-    }
-    const auto probe =
-        dir / fmt::format( ".run_start_{}", std::chrono::system_clock::now().time_since_epoch().count() );
-    if ( !std::ofstream( probe ) )
-        return;
-    if ( const auto created = std::filesystem::last_write_time( probe, ec ); !ec )
-        startedAt = created;
-    std::filesystem::remove( probe, ec );
+    if ( const auto now = fileSystemNow( dir ) )
+        startedAt = *now;
 }
 
 void Report::write( const bool ok, const std::string& message ) const

@@ -62,6 +62,12 @@ COREPLUGINS_API std::filesystem::path folderInCaseFromConfig();
 COREPLUGINS_API CaptureResult
 captureOnGuiThread( const std::filesystem::path& outputFolder, const CaptureOptions& opts );
 
+// Visibility of a preview: crowns and generated gingiva, scans hidden, or the jaw scans while the setup has no teeth
+COREPLUGINS_API void applyPreviewVisibility( const std::shared_ptr<DataModel::JawPair>& jawPair );
+
+// captureOnGuiThread in preview visibility and without the global basis, as the screenshots console scenario shoots
+COREPLUGINS_API CaptureResult capturePreviewLook( const std::filesystem::path& outputFolder, CaptureOptions options );
+
 // The screenshots a save asked for in SaveCaseParams::previews; registered as CaseManagement::PreviewsTaker by the
 // application at its start. Which settings and setups:
 //   previews      settings (technical.Plugins.Save.)                       setups

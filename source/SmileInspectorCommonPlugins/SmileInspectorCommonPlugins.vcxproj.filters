@@ -173,13 +173,31 @@
     <ClCompile Include="Mcp\CollisionsMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\ExportMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="Mcp\FastForwardMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\CaseMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="Mcp\CaseImportMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="Mcp\CaseSessionMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
     <ClCompile Include="Mcp\McpHelpers.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\McpCaseOperation.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\McpToolGate.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
+    <ClCompile Include="Mcp\ScreenshotsMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
     <ClCompile Include="Mcp\StagingMcp.cpp">
@@ -251,6 +269,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Mcp\McpHelpers.h">
+      <Filter>MCP</Filter>
+    </ClInclude>
+    <ClInclude Include="Mcp\McpCaseOperation.h">
       <Filter>MCP</Filter>
     </ClInclude>
     <ClInclude Include="AuthorizationNativeWindow.h" />

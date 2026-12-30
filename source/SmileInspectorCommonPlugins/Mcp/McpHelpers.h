@@ -26,6 +26,12 @@ namespace McpHelpers
 // The error a tool answers when no case is open
 MR::Expected<void> checkCaseOpen();
 
+// The error a tool that changes the case answers while a dialog of a workflow step is open or running beside it
+MR::Expected<void> checkNoStepDialogOpen();
+
+// The error a tool answers when @p what needs the case management service and the application is not signed in
+MR::Expected<void> checkSignedIn( const std::string& what );
+
 struct SetupJaws
 {
     std::shared_ptr<DataModel::JawPair> jawPair;
