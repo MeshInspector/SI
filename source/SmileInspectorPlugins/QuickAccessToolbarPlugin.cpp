@@ -5,8 +5,6 @@
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
 #include "SmileInspectorCommonPlugins/UIStyleGuards.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "Utils/Utf8Stuff.h"
 
 #include "MRViewer/MRRibbonConstants.h"
@@ -250,7 +248,7 @@ void QuickAccessToolbarPlugin::drawToolbar_( MR::RibbonMenu& ribbonMenu )
             ImGui::GetCursorPosX() + ( itemSize.x - textSize.x ) / 2.f,
             ImGui::GetCursorPosY() + ( itemSize.y - textSize.y ) / 2.f };
 
-        if ( ImGui::Button( "##ToolbarCustomizeBtn", itemSize ) )
+        if ( ImGuiHelpers::plainButton( "##ToolbarCustomizeBtn", itemSize, "Customize toolbar" ) )
             ribbonMenu.getToolbar().openCustomize();
 
         ImGui::SetCursorPos( textPos );

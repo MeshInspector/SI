@@ -73,6 +73,18 @@ COREPLUGINS_API void distanceTooltipAtCursor( const float millimetres );
 
 // The clickable row of a table: spans every column, leaves the cells' buttons clickable; true on a click
 COREPLUGINS_API bool tableRowSelectable( const char* label, const bool selected );
+
+// ImGui::Button as ImGui draws it, known to the UI test engine by testEngineName, or by its label when that is null
+COREPLUGINS_API bool plainButton(
+    const char* label, const ImVec2& size = ImVec2(), const char* testEngineName = nullptr );
+// ImGui::Selectable as ImGui draws it, known to the UI test engine as a button
+COREPLUGINS_API bool selectable(
+    const char* label, const bool selected = false, const ImGuiSelectableFlags flags = 0,
+    const ImVec2& size = ImVec2() );
+// ImGui::InvisibleButton, known to the UI test engine by testEngineName, or by its id when that is null
+COREPLUGINS_API bool invisibleButton( const char* id, const ImVec2& size, const char* testEngineName = nullptr );
+// ImGui::CollapsingHeader as ImGui draws it, known to the UI test engine as a value open or closed
+COREPLUGINS_API bool collapsingHeader( const char* label, const ImGuiTreeNodeFlags flags = 0 );
 // Text of a table cell, with a tooltip repeating it when the column clips it
 COREPLUGINS_API void tableCellText( const std::string& text );
 

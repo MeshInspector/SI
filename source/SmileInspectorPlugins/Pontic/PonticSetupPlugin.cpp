@@ -25,7 +25,6 @@
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 
 #include "DataModel/CaseObjects.h"
 #include "DataModel/Pontic.h"
@@ -687,7 +686,7 @@ void PonticSetupPlugin::drawDialogContent_( ImGuiContext* )
     }
     ImGui::SameLine();
     drawCombo( _tr( "Lib ID" ), &toothIdx_, toothLabels( libraryToothIds_ ) );
-    if ( ImGui::Button( _tr( "Add pontic" ), buttonSize ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Add pontic" ), buttonSize ) )
         load_();
 
     SI::UI::checkbox( _tr( "Replace the tooth" ), &replaceTheTooth_ );

@@ -12,7 +12,6 @@
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/CommentsService.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
@@ -213,7 +212,7 @@ struct AttachedFilesRendererControl : public HelpersUI::Control
                 {
                     bool isSelected = selectedFileName_ == fileRecord.first;
                     const float xPos = ImGui::GetCursorPosX();
-                    if ( ImGui::Selectable(
+                    if ( ImGuiHelpers::selectable(
                              fmt::format( "###FILESID{}", fileRecord.first ).c_str(), isSelected,
                              ImGuiSelectableFlags_AllowOverlap ) )
                     {

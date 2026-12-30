@@ -13,9 +13,9 @@
 
 #include "SmileInspectorBasicUtils/ColorTeeth.h"
 
-#include "DentalGeometry/TeethContacts.h"
-
 #include "DataModelUtils/DataModelCheckers.h"
+
+#include "DentalGeometry/TeethContacts.h"
 
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRRibbonSchema.h"
@@ -777,7 +777,7 @@ void ToothChartPlugin::drawChart( float /*chartWidth*/, float chartHeight, ImVec
                             {
                                 if ( item.text != statusStrCurrent )
                                 {
-                                    if ( ImGui::Selectable( item.text.c_str() ) )
+                                    if ( ImGuiHelpers::selectable( item.text.c_str() ) )
                                     {
                                         setToothStatus_( toothID, item.status, item.extractedOnStage );
                                         ImGui::CloseCurrentPopup();

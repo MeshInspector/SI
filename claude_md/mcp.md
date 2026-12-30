@@ -25,6 +25,17 @@ agent reaches what a user sees. `tools_listAll` / `tools_getInfo` list every ite
 and MeshLib's that the application links but does not show (Open files, Save scene, ...). `viewer_*` but
 `viewer_shutdown`, and `system_log`, work as they do in MeshInspector.
 
+A control reaches the `ui_*` tools only by registering in `MR::UI::TestEngine` each frame it is drawn. `SI::UI`
+and `ImGuiHelpers` widgets do it; a raw ImGui widget does not, so a button, selectable, invisible button or
+collapsing header goes through `ImGuiHelpers::plainButton` / `selectable` / `invisibleButton` /
+`collapsingHeader`, which draw what ImGui draws. A control drawn by hand calls `createButton` / `createValue`
+itself, as the tabs of the bottom panel (`BottomPanel/…`) and the stage scale (`StagePlayer/Stage`) do. The engine
+knows a control by its name within its group, not by `PushID`: rows that repeat a label take a
+`TestEngine::TreeGuard` each, or Debug asserts and a press lands on the first. The header of a dialog gives
+`Close dialog`, `Dialog help` and `Collapse dialog` in the dialog's group. A name made of a translated caption
+changes with `ui_setLanguage`; a control that has a stable key registers by it and passes the translation as
+`caption`.
+
 ## The gate
 
 `Mcp/McpToolGate.cpp` gives the server a validator (`Server::setToolValidator`), asked before every call:

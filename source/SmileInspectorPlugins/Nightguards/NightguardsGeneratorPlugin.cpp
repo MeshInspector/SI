@@ -11,7 +11,6 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
-#include "DataModelUtils/i18n.h"
 
 #include "DataModel/Nightguard.h"
 
@@ -83,31 +82,31 @@ void clearAllTrimlines()
 
 void NightguardsGeneratorPlugin::drawDialogContent_( ImGuiContext* )
 {
-    if ( ImGui::Button( _tr( "All" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "All" ) ) )
     {
         range_ = 8;
         run_();
     }
     ImGui::SameLine();
-    if ( ImGui::Button( "6:6" ) )
+    if ( ImGuiHelpers::plainButton( "6:6" ) )
     {
         range_ = 6;
         run_();
     }
     ImGui::SameLine();
-    if ( ImGui::Button( "5:5" ) )
+    if ( ImGuiHelpers::plainButton( "5:5" ) )
     {
         range_ = 5;
         run_();
     }
     ImGui::SameLine();
-    if ( ImGui::Button( "4:4" ) )
+    if ( ImGuiHelpers::plainButton( "4:4" ) )
     {
         range_ = 4;
         run_();
     }
 
-    if ( ImGui::Button( _tr( "Reset Visible Line(s)" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Reset Visible Line(s)" ) ) )
     {
         const auto& jawPair = DataModel::getActiveJawPair();
         const auto& availableJaws = DataModel::getActiveJawTypes();
@@ -131,7 +130,7 @@ void NightguardsGeneratorPlugin::drawDialogContent_( ImGuiContext* )
             }
         }
     }
-    if ( ImGui::Button( _tr( "Rebuild Visible Line(s)" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Rebuild Visible Line(s)" ) ) )
     {
         const auto& jawPair = DataModel::getActiveJawPair();
         const auto& availableJaws = DataModel::getActiveJawTypes();
@@ -169,7 +168,7 @@ void NightguardsGeneratorPlugin::drawDialogContent_( ImGuiContext* )
     }
     ImGui::BeginDisabled( !usePlane_ );
     ImGui::SameLine();
-    if ( ImGui::Button( _tr( "Estimate plane" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Estimate plane" ) ) )
         estimatePlane_();
     if ( SI::UI::slider( _tr( "Plane position" ), planeLiftUp_, 0.f, 20.f, "%.1f mm" ) )
     {

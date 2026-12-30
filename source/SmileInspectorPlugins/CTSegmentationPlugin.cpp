@@ -16,7 +16,6 @@
 
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
 
 #include "DataModel/CTTooth.h"
@@ -384,23 +383,23 @@ void CTSegmentationPlugin::drawDialogContent_( ImGuiContext* ctx )
         // workflow-jobs-service has none of these
         if ( api == AICBCTSegmentationManager::Api::old )
         {
-            if ( ImGui::Button( _tr( "Dev: Check authorization" ) ) )
+            if ( ImGuiHelpers::plainButton( _tr( "Dev: Check authorization" ) ) )
             {
                 aiMgr.checkToken();
             }
 
-            if ( ImGui::Button( _tr( "Dev: Query active tasks (see log)" ) ) )
+            if ( ImGuiHelpers::plainButton( _tr( "Dev: Query active tasks (see log)" ) ) )
             {
                 aiMgr.queryActiveTasks();
             }
 
-            if ( ImGui::Button( _tr( "Dev: Get queue length (see log)" ) ) )
+            if ( ImGuiHelpers::plainButton( _tr( "Dev: Get queue length (see log)" ) ) )
             {
                 aiMgr.getQueueLength();
             }
         }
 
-        if ( ImGui::Button( _tr( "Dev: Check cache path" ) ) )
+        if ( ImGuiHelpers::plainButton( _tr( "Dev: Check cache path" ) ) )
         {
             aiMgr.checkCachePathAvailability();
         }
@@ -452,9 +451,9 @@ void CTSegmentationPlugin::drawDialogContent_( ImGuiContext* ctx )
     drawPerToothProcessingPart_();
     drawClipPlaneOptions_();
 
-    if ( ImGui::CollapsingHeader( _tr( "Advanced" ) ) )
+    if ( ImGuiHelpers::collapsingHeader( _tr( "Advanced" ) ) )
     {
-        if ( ImGui::CollapsingHeader( _tr( "Seeds visibility" ) ) )
+        if ( ImGuiHelpers::collapsingHeader( _tr( "Seeds visibility" ) ) )
         {
             drawSeedsVisibilityOptions_();
         }
@@ -1896,7 +1895,7 @@ void CTSegmentationPlugin::drawIncludeExcludeControl_()
     ImVec2 excludeStrPos = leftTop + ImVec2( 0.75f * width, 0.5f * h ) - 0.5f * excludeStrSize;
     drawList.AddText( excludeStrPos, txtColor, excludeStr.c_str() );
 
-    if ( ImGui::InvisibleButton( "##include_area", { 0.5f * width, h } ) )
+    if ( ImGuiHelpers::invisibleButton( "##include_area", { 0.5f * width, h } ) )
     {
         std::cout << "Include" << std::endl;
         // TODO - not supported by app yet
@@ -1908,7 +1907,7 @@ void CTSegmentationPlugin::drawIncludeExcludeControl_()
     }
 
     ImGui::SameLine();
-    if ( ImGui::InvisibleButton( "##exclude_area", { 0.5f * width, h } ) )
+    if ( ImGuiHelpers::invisibleButton( "##exclude_area", { 0.5f * width, h } ) )
     {
         std::cout << "Exclude" << std::endl;
         // TODO- not supported by app yet
@@ -2325,7 +2324,7 @@ void CTSegmentationPlugin::drawClipPlaneOptions_()
         clipPlaneGfx_->setGlobalAlpha( clipPlaneGlobalAlpha_ );
     }
 
-    if ( ImGui::CollapsingHeader( _tr( "Texture settings" ) ) )
+    if ( ImGuiHelpers::collapsingHeader( _tr( "Texture settings" ) ) )
     {
         bool changed = false;
 

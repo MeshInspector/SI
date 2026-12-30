@@ -3,7 +3,6 @@
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
 
 #include "DataModelUtils/Application.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "MRMesh/MRLog.h"
@@ -138,7 +137,10 @@ void drawModalCopyButton_( const std::string& name, const std::string& line )
     auto drawList = ImGui::GetWindowDrawList();
     const auto pos = ImGui::GetCursorScreenPos();
     const float buttonSize = 24.0f * menuScaling;
-    if ( ImGui::Button( ( std::string( "##CopyButton" ) + name ).c_str(), ImVec2( buttonSize, buttonSize ) ) )
+    const std::string copyButtonName = "Copy " + name;
+    if ( ImGuiHelpers::plainButton(
+             ( std::string( "##CopyButton" ) + name ).c_str(), ImVec2( buttonSize, buttonSize ),
+             copyButtonName.c_str() ) )
     {
         if ( name.find( "dir" ) == std::string::npos && name.find( "file" ) == std::string::npos )
             (void)SetClipboardText( name + " " + line ); // TODO: process potential error

@@ -1,6 +1,6 @@
 #include "CollisionSimulatorTestPlugin.h"
 
-#include "DataModelUtils/i18n.h"
+#include "SmileInspectorCommonPlugins/UIUtils.h"
 
 #include "Geometry/MechanicalArticulator/CollisionSimulator.h"
 #include "Geometry/MeshGeometryUtils.h"
@@ -72,18 +72,18 @@ void CollisionSimulatorTestPlugin::drawDialogContent_( ImGuiContext* )
     ImGui::Text( "%s", _tr( "Collision Simulator Test Plugin" ) );
     bool needUpdateLabel = false;
     ImGui::BeginDisabled( jawScan_ == nullptr );
-    if ( ImGui::Button( _tr( "Run step" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run step" ) ) )
     {
         moveIt_();
         needUpdateLabel = true;
     }
-    if ( ImGui::Button( _tr( "Run 10 steps" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run 10 steps" ) ) )
     {
         for ( size_t i = 0; i < 10; i++ )
             moveIt_();
         needUpdateLabel = true;
     }
-    if ( ImGui::Button( _tr( "Run inertion step" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run inertion step" ) ) )
     {
         jawScan_->setXf( collisionSimulator_->run( {} ) );
         needUpdateLabel = true;
@@ -91,17 +91,17 @@ void CollisionSimulatorTestPlugin::drawDialogContent_( ImGuiContext* )
 
     ImGui::Separator();
     // Animation
-    if ( ImGui::Button( _tr( "Run force animation" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run force animation" ) ) )
     {
         runForceAnimation_ = true;
         runInertionAnimation_ = false;
     }
-    if ( ImGui::Button( _tr( "Run inertion animation" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run inertion animation" ) ) )
     {
         runInertionAnimation_ = true;
         runForceAnimation_ = false;
     }
-    if ( ImGui::Button( _tr( "Stop" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Stop" ) ) )
     {
         runForceAnimation_ = false;
         runInertionAnimation_ = false;

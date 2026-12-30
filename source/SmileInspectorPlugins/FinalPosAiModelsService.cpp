@@ -26,7 +26,7 @@ void FinalPosAiModelsService::drawSelector( float width )
         [this]
         {
             const bool defaultSelected = selectedModelId_.empty();
-            if ( ImGui::Selectable( s_tr( "Default" ).c_str(), defaultSelected ) )
+            if ( ImGuiHelpers::selectable( s_tr( "Default" ).c_str(), defaultSelected ) )
                 selectedModelId_.clear();
             if ( defaultSelected )
                 ImGui::SetItemDefaultFocus();
@@ -39,7 +39,7 @@ void FinalPosAiModelsService::drawSelector( float width )
                 if ( m.deprecated )
                     label += s_tr( " [deprecated]" );
                 const bool selected = ( selectedModelId_ == m.modelId );
-                if ( ImGui::Selectable( ( label + "##" + m.modelId ).c_str(), selected ) )
+                if ( ImGuiHelpers::selectable( ( label + "##" + m.modelId ).c_str(), selected ) )
                     selectedModelId_ = m.modelId;
                 if ( !m.description.empty() )
                     ImGuiHelpers::setTooltipIfHovered( m.description.c_str() );

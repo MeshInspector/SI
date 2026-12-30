@@ -19,7 +19,6 @@
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/PermissionsUtils.h"
 #include "DataModelUtils/RecognizeFiles.h"
 #include "DataModelUtils/WebServices/CMSCommunication.h"
@@ -635,7 +634,8 @@ void NewCasePlugin::showNewCaseDialog()
                         const ImVec2 base = ImGui::GetCursorScreenPos();
                         const ImVec2 center = { base.x + rectScaled.x * 0.5f, base.y + rectScaled.y * 0.5f };
                         ImGui::SetCursorScreenPos( { center.x - radius, center.y - radius } );
-                        const bool pressed = ImGui::InvisibleButton( "##swapJaws", { radius * 2.f, radius * 2.f } );
+                        const bool pressed =
+                            ImGuiHelpers::invisibleButton( "##swapJaws", { radius * 2.f, radius * 2.f } );
                         const bool hovered = ImGui::IsItemHovered();
 
                         auto* drawList = ImGui::GetWindowDrawList();
@@ -1254,7 +1254,7 @@ bool NewCasePlugin::drawActionButton_( const std::string& name, const MR::Vector
     HelpersUI::WithStyle styleGuard( "NewCaseActionButton" );
 
     MR::Vector2f iconSize = { style_->typeButtonIconWidth(), style_->typeButtonIconHeight() };
-    return ImGui::Button( name.c_str(), convertToIm( size ) );
+    return ImGuiHelpers::plainButton( name.c_str(), convertToIm( size ) );
 }
 
 void NewCasePlugin::drawLabelForScanButton_(

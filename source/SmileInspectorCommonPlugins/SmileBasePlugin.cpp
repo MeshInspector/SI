@@ -14,7 +14,6 @@
 
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 
 #include "DataModel/Arch.h"
@@ -879,6 +878,16 @@ bool beginCustomStatePlugin(
     }
 
     window = context->CurrentWindow;
+
+    { // Create a group for the UI testing engine, before the header: its buttons belong to the dialog.
+        std::string_view strippedLabel = label;
+        auto sep = strippedLabel.find( "##" );
+        if ( sep != std::string_view::npos )
+            strippedLabel = strippedLabel.substr( 0, sep );
+
+        MR::UI::TestEngine::pushTree( strippedLabel );
+    }
+
     // Manually draw Y scroll bar if window cannot be big enough
     if ( params.allowScrollbar &&
          std::ceil( window->SizeFull.y ) + 1 < std::floor( window->ContentSizeIdeal.y + 2 * style.WindowPadding.y ) &&
@@ -963,9 +972,9 @@ bool beginCustomStatePlugin(
         {
             auto cursorScreenPos = ImGui::GetCursorScreenPos();
             cursorScreenPos.x += MR::cRibbonItemInterval; // design
-            if ( ImGui::Button(
-                     *params.collapsed ? "\xef\x84\x85" : "\xef\x84\x87",
-                     { buttonSize, buttonSize } ) ) // minimize/maximize button
+            if ( ImGuiHelpers::plainButton(
+                     *params.collapsed ? "\xef\x84\x85" : "\xef\x84\x87", { buttonSize, buttonSize },
+                     "Collapse dialog" ) ) // minimize/maximize button
             {
                 *params.collapsed = !*params.collapsed;
                 ImGui::PopStyleVar( 4 );
@@ -976,6 +985,7 @@ bool beginCustomStatePlugin(
                     ImGui::PopFont();
 
                 window->DrawList->PopClipRect();
+                MR::UI::TestEngine::popTree();
                 ImGui::End();
                 return false;
             }
@@ -1031,7 +1041,7 @@ bool beginCustomStatePlugin(
             ImGui::SetCursorScreenPos( { headerItemsRightX, window->Rect().Min.y + btnHelpOffset } );
             {
                 HelpersUI::WithStyle helpStyle( "DialogHelpButton" );
-                if ( ImGui::Button( "HELP", { btnHelpWidth, btnHelpHeight } ) )
+                if ( ImGuiHelpers::plainButton( "HELP", { btnHelpWidth, btnHelpHeight }, "Dialog help" ) )
                     params.helpBtnFn();
             }
 
@@ -1060,7 +1070,8 @@ bool beginCustomStatePlugin(
             !ImGui::IsPopupOpen( "", ImGuiPopupFlags_AnyPopup );
         if ( escapeClose && menu )
             escapeClose = window == menu->getLastFocusedPlugin();
-        if ( ImGui::Button( "\xef\x80\x8d", { buttonSize, buttonSize } ) || escapeClose ) // close button
+        if ( ImGuiHelpers::plainButton( "\xef\x80\x8d", { buttonSize, buttonSize }, "Close dialog" ) ||
+             escapeClose ) // close button
         {
             *open = false;
 
@@ -1071,6 +1082,7 @@ bool beginCustomStatePlugin(
             ImGui::PopStyleVar( 4 );
             headerStyle.reset();
             window->DrawList->PopClipRect();
+            MR::UI::TestEngine::popTree();
             ImGui::End();
             return false;
         }
@@ -1094,6 +1106,7 @@ bool beginCustomStatePlugin(
                 { window->Rect().Max.x, window->Rect().Max.y - borderSize }, borderColor, borderSize );
             headerStyle.reset();
             window->DrawList->PopClipRect();
+            MR::UI::TestEngine::popTree();
             ImGui::End();
             return false;
         }
@@ -1114,6 +1127,7 @@ bool beginCustomStatePlugin(
         ImGui::PopStyleVar( 2 );
         // EndCustomStatePlugin() is not reached on this path, so the clip rect is ours to drop
         ImGui::PopClipRect();
+        MR::UI::TestEngine::popTree();
         ImGui::End();
         return false;
     }
@@ -1126,16 +1140,6 @@ bool beginCustomStatePlugin(
     // appearing on top of the window titles). And some plugins like to draw very close to window borders, so we need
     // this here to extend the rect sideways to allow that.
     ImGui::PushClipRect( window->InnerRect.Min, window->InnerRect.Max, false );
-
-    { // Create a group for the UI testing engine.
-        // Strip `##...` from the label.
-        std::string_view strippedLabel = label;
-        auto sep = strippedLabel.find( "##" );
-        if ( sep != std::string_view::npos )
-            strippedLabel = strippedLabel.substr( 0, sep );
-
-        MR::UI::TestEngine::pushTree( strippedLabel );
-    }
 
     if ( window )
     {

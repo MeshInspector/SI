@@ -156,7 +156,7 @@ void MLPrepareSegmentationPlugin::drawDialog( ImGuiContext* )
 
     ImGui::Separator();
 
-    if ( ImGui::Button( "Select output folder" ) )
+    if ( ImGuiHelpers::plainButton( "Select output folder" ) )
     {
         MR::openFolderDialogAsync(
             [this]( const std::filesystem::path& folder )
@@ -177,7 +177,7 @@ void MLPrepareSegmentationPlugin::drawDialog( ImGuiContext* )
 
     auto caseLoaded = singleCaseUnavailableReason();
     ImGui::BeginDisabled( !caseLoaded.empty() || noOutput );
-    if ( ImGui::Button( "Run case" ) )
+    if ( ImGuiHelpers::plainButton( "Run case" ) )
     {
         const auto& jawPair = DataModel::getActiveJawPair();
         if ( const auto res = DentalGeometry::MLSegmentation::prepareSegmentationImages(
@@ -192,7 +192,7 @@ void MLPrepareSegmentationPlugin::drawDialog( ImGuiContext* )
     }
 
     ImGui::BeginDisabled( noOutput );
-    if ( ImGui::Button( "Process all cases" ) )
+    if ( ImGuiHelpers::plainButton( "Process all cases" ) )
     {
         const int resolution = kResolutions[resolutionIndex_];
         const int closeHops = closeHops_;
@@ -204,7 +204,7 @@ void MLPrepareSegmentationPlugin::drawDialog( ImGuiContext* )
             LastFolderHelper::getLastFolder( cLastMLDataProcessingFolderKey ) );
     }
 
-    if ( ImGui::Button( "Save color legend" ) )
+    if ( ImGuiHelpers::plainButton( "Save color legend" ) )
     {
         if ( const auto res = DentalGeometry::MLSegmentation::saveColorLegend( outputFolder_ ); !res )
             Logs::error( "{}", res.error() );

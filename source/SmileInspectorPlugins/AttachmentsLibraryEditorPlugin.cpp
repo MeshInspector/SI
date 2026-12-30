@@ -31,6 +31,7 @@
 #include "MRViewer/MRFileDialog.h"
 #include "MRViewer/MRRibbonMenu.h"
 #include "MRViewer/MRRibbonRegisterItem.h"
+#include "MRViewer/MRUITestEngine.h"
 
 #include <algorithm>
 #include <array>
@@ -474,12 +475,16 @@ void AttachmentsLibraryEditorPlugin::drawLibraryTable_()
 AttachmentsLibraryEditorPlugin::RowClick AttachmentsLibraryEditorPlugin::drawLibraryTableRow_(
     const LibraryShape& shape )
 {
-    ImGui::PushID( PathUtils::pathToString( shape.meshPath ).c_str() );
+    const std::string shapePath = PathUtils::pathToString( shape.meshPath );
+    ImGui::PushID( shapePath.c_str() );
+    // the test engine ignores PushID, and every shape of a library has the same label in the row
+    const MR::UI::TestEngine::TreeGuard rowGroup( shapePath );
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     const bool isOpen = shape.meshPath == pathToAttachment_;
     const std::string folderLabel = shape.libraryName.empty() ? std::string( "-" ) : shape.libraryName;
-    const bool rowClicked = ImGui::Selectable( folderLabel.c_str(), isOpen, ImGuiSelectableFlags_SpanAllColumns );
+    const bool rowClicked =
+        ImGuiHelpers::selectable( folderLabel.c_str(), isOpen, ImGuiSelectableFlags_SpanAllColumns );
     // the selectable spans the row, so the column under the mouse tells a click on the checks apart
     const bool checksClicked = rowClicked && ImGui::TableGetHoveredColumn() == LIBRARY_TABLE_CHECKS_COLUMN;
     ImGui::TableNextColumn();

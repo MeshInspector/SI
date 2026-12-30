@@ -22,7 +22,6 @@
 
 #include "DataModelUtils/AttachmentPresetsText.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/LibrariesAttachmentsManager.h"
 #include "DataModelUtils/Workflow/WorkflowStepAttachments.h"
 
@@ -1780,7 +1779,7 @@ void PlaceAttachmentsPlugin::drawPlacementTab_( const std::string& editingDisabl
                 }
 
                 const std::string itemStr = itemTxt( *shape, *lib );
-                if ( ImGui::Selectable( itemStr.c_str(), isSelected ) )
+                if ( ImGuiHelpers::selectable( itemStr.c_str(), isSelected ) )
                 {
                     clearAttachmentSelection_();
                     currentAttachmentShape_ = shape;

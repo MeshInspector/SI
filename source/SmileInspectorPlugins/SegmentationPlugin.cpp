@@ -21,7 +21,6 @@
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 #include "DataModelUtils/WebServices/WebApi.h"
 #include "DataModelUtils/WebServices/WebSettings.h"
 #include "DataModelUtils/Workflow/WorkflowStepSegmentation.h"
@@ -1568,7 +1567,7 @@ void SegmentationPlugin::drawDialogContent_( ImGuiContext* ctx )
             {
                 std::ostringstream labelStr;
                 labelStr << "Swap with " << candidate.fdi();
-                if ( ImGui::Selectable( toString( candidate ).c_str() ) )
+                if ( ImGuiHelpers::selectable( toString( candidate ).c_str() ) )
                 {
                     assert( mappedSelections_.index()[selectedTooth_] );
                     const size_t selectionIndex = mappedSelections_[selectedTooth_];

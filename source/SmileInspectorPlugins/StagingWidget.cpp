@@ -9,11 +9,10 @@
 #include "SmileInspectorCommonPlugins/UIStyleGuards.h"
 #include "SmileInspectorCommonPlugins/UIUtils.h"
 
+#include "DataModelUtils/DataModelCheckers.h"
+
 #include "DentalGeometry/StagingCollisions.h"
 #include "DentalGeometry/TeethContacts.h"
-
-#include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 
 #include "DataModel/TeethContact.h"
 #include "DataModel/TeethIPRUtils.h"
@@ -2771,7 +2770,7 @@ void StagingWidget::drawStageContextMenu_( const char* popupMenuName, const Stag
     const auto item = [&]( const std::string& caption, const std::string& id, const char* icon, const char* tooltip )
     {
         const ImVec2 pos = ImGui::GetCursorScreenPos();
-        const bool clicked = ImGui::Selectable(
+        const bool clicked = ImGuiHelpers::selectable(
             id.c_str(), false, ImGuiSelectableFlags_None,
             { iconColumn + ImGui::CalcTextSize( caption.c_str() ).x, iconSide } );
         ImGuiHelpers::setEnabledTooltipIfHovered( tooltip );

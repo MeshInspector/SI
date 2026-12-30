@@ -4,7 +4,6 @@
 #include "UIStyleGuards.h"
 
 #include "DataModelUtils/PermissionsUtils.h"
-#include "DataModelUtils/i18n.h"
 
 #include "DataModel/RoundingPrecision.h"
 
@@ -14,6 +13,7 @@
 #include "MRViewer/MRColorTheme.h"
 #include "MRViewer/MRImGuiImage.h"
 #include "MRViewer/MRRibbonConstants.h"
+#include "MRViewer/MRUITestEngine.h"
 
 #ifdef __EMSCRIPTEN__
 #include "UIStyleManager.h"
@@ -35,6 +35,15 @@ namespace
 
 constexpr char PERMISSION_PREFIX[] = "[permission_";
 constexpr int PERMISSION_PREFIX_SIZE = sizeof( PERMISSION_PREFIX ) - 1;
+
+// The test engine marks a widget under BeginDisabled itself, yet hands back a press of it all the same
+bool sRegisterTestEngineButton( const char* name, const bool disabledByFlags = false )
+{
+    const bool disabled = disabledByFlags || ( ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled );
+    const bool simulatedClick =
+        MR::UI::TestEngine::createButton( name, { .disabledReason = disabledByFlags ? "disabled" : "" } );
+    return simulatedClick && !disabled;
+}
 
 bool doUnderlineFirstLetter( const char* label, const ImGuiKey key )
 {
@@ -971,8 +980,38 @@ void setEnabledTooltipIfHovered( const char* tooltip )
 
 bool tableRowSelectable( const char* label, const bool selected )
 {
-    return ImGui::Selectable(
-        label, selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap );
+    return selectable( label, selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap );
+}
+
+bool plainButton( const char* label, const ImVec2& size, const char* testEngineName )
+{
+    const bool simulatedClick = sRegisterTestEngineButton( testEngineName ? testEngineName : label );
+    const bool pressed = ImGui::Button( label, size );
+    return pressed || simulatedClick;
+}
+
+bool selectable( const char* label, const bool selected, const ImGuiSelectableFlags flags, const ImVec2& size )
+{
+    const bool simulatedClick = sRegisterTestEngineButton( label, ( flags & ImGuiSelectableFlags_Disabled ) != 0 );
+    const bool pressed = ImGui::Selectable( label, selected, flags, size );
+    return pressed || simulatedClick;
+}
+
+bool invisibleButton( const char* id, const ImVec2& size, const char* testEngineName )
+{
+    const bool simulatedClick = sRegisterTestEngineButton( testEngineName ? testEngineName : id );
+    const bool pressed = ImGui::InvisibleButton( id, size );
+    return pressed || simulatedClick;
+}
+
+bool collapsingHeader( const char* label, const ImGuiTreeNodeFlags flags )
+{
+    // the open state goes to ImGui before the header is drawn, and the drawn state goes back to the test engine
+    if ( const auto simulatedOpen = MR::UI::TestEngine::createValueTentative<bool>( label ) )
+        ImGui::SetNextItemOpen( *simulatedOpen );
+    const bool open = ImGui::CollapsingHeader( label, flags );
+    (void)MR::UI::TestEngine::createValue( label, open, false, true );
+    return open;
 }
 
 void tableCellText( const std::string& text )
@@ -1015,8 +1054,11 @@ bool imagePushButton(
     const ImVec4 tint = hovered ? hoverColor : ImVec4( 1, 1, 1, 1 );
 
     // flipped the way MeshLib's ImGui::Image( const MR::ImGuiImage& ) draws every image, svg among them
-    const bool res = ImGui::ImageButton(
-        id, image->getImTextureId(), imageSize, ImVec2( 0, 1 ), ImVec2( 1, 0 ), ImVec4( 0, 0, 0, 0 ), tint );
+    const bool simulatedClick = sRegisterTestEngineButton( id );
+    const bool res =
+        ImGui::ImageButton(
+            id, image->getImTextureId(), imageSize, ImVec2( 0, 1 ), ImVec2( 1, 0 ), ImVec4( 0, 0, 0, 0 ), tint ) ||
+        simulatedClick;
 
     MLHELPERS_FINALLY( ImGui::PopStyleVar(2); );
     MLHELPERS_FINALLY( ImGui::PopStyleColor(3); );
@@ -1679,7 +1721,7 @@ TextFieldResult inputTextField(
         const ImVec2 eyeMin{ max.x - eyeWidth, min.y };
         ImGui::SetCursorScreenPos( eyeMin );
         const std::string eyeId = label + "Eye";
-        if ( ImGui::InvisibleButton( eyeId.c_str(), ImVec2( eyeWidth, sizeScaled.y ) ) )
+        if ( invisibleButton( eyeId.c_str(), ImVec2( eyeWidth, sizeScaled.y ) ) )
             *shownPassword = !*shownPassword;
         const bool hovered = ImGui::IsItemHovered();
         if ( hovered )

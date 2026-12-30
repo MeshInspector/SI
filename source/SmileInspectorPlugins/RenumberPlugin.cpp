@@ -13,7 +13,6 @@
 #include "DataModelUtils/Application.h"
 #include "DataModelUtils/CaseManagement.h"
 #include "DataModelUtils/DataModelCheckers.h"
-#include "DataModelUtils/i18n.h"
 
 #include "DataModel/DataModelUtils.h"
 #include "DataModel/Event.h"
@@ -186,7 +185,7 @@ void RenumberPlugin::drawDialogContent_( ImGuiContext* )
             if ( candidate == currentPending )
                 continue;
             const auto label = toString( candidate ) + "##" + std::to_string( candidate.fdi() );
-            if ( ImGui::Selectable( label.c_str() ) )
+            if ( ImGuiHelpers::selectable( label.c_str() ) )
             {
                 for ( const auto b : DentalBitset::Presets::jawTeeth( selectedTooth_.jawType() ) )
                 {

@@ -254,7 +254,7 @@ void ToothGuidesPlugin::drawDialogContent_( ImGuiContext* )
 
             // The row is the control: a press takes the compass to that tooth, and a second one lets it go
             const bool selected = pickedTooth == static_cast<const void*>( &*it->tooth );
-            if ( ImGui::Selectable( toothName.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns ) &&
+            if ( ImGuiHelpers::selectable( toothName.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns ) &&
                  compassPlugin )
             {
                 if ( !compassPlugin->isEnabled() )

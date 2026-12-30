@@ -1,10 +1,12 @@
 #include "MLRestoreSegmentationPlugin.h"
 
+#include "SmileInspectorCommonPlugins/UIUtils.h"
+
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DentalGeometry/MLSegmentation/MLPrepareRestoreSegmentation.h"
-
 #include "DataModelUtils/DataModelCheckers.h"
+
+#include "DentalGeometry/MLSegmentation/MLPrepareRestoreSegmentation.h"
 
 #include "MRViewer/MRFileDialog.h"
 #include "MRViewer/MRRibbonRegisterItem.h"
@@ -27,7 +29,7 @@ void restoreAndShow( const std::filesystem::path& imagePath )
 
 void MLRestoreSegmentationPlugin::drawDialog( ImGuiContext* )
 {
-    if ( ImGui::Button( "Restore from image" ) )
+    if ( ImGuiHelpers::plainButton( "Restore from image" ) )
     {
         MR::FileParameters params;
         params.filters = { { "Images", "*.png;*.bmp;*.jpg;*.jpeg" } };

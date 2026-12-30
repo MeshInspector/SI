@@ -1,10 +1,9 @@
 #include "MechanicalArticulatorPlugin.h"
 
 #include "SmileInspectorCommonPlugins/SIUIElements.h"
+#include "SmileInspectorCommonPlugins/UIUtils.h"
 
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
-
-#include "DataModelUtils/i18n.h"
 
 #include "Geometry/MechanicalArticulator/MechanicalArticulator.h"
 
@@ -171,20 +170,20 @@ void MechanicalArticulatorPlugin::drawDialogContent_( ImGuiContext* )
     }
     SI::UI::checkbox( _tr( "Use collider" ), &useCollider_ );
     ImGui::DragFloat( _tr( "Force" ), &forceCoeff_, 1.0f, 1.0f, 100.0f );
-    if ( ImGui::Button( _tr( "Run One Step" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run One Step" ) ) )
     {
         auto addXf = mechanicalArticulator_->run( useCollider_, forceCoeff_ );
         // SP:: here should be (initial) xf magic
         setJawScanUpperXf( addXf );
         needUpdateLabel = true;
     }
-    if ( ImGui::Button( _tr( "Run 10 Steps" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run 10 Steps" ) ) )
     {
         for ( size_t _ = 0; _ < 10; _++ )
             setJawScanUpperXf( mechanicalArticulator_->run( useCollider_, forceCoeff_ ) );
         needUpdateLabel = true;
     }
-    if ( ImGui::Button( _tr( "Run 1000 Steps" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run 1000 Steps" ) ) )
     {
         auto startTime = std::chrono::high_resolution_clock::now();
         for ( size_t _ = 1; _ < 1000; _++ )
@@ -197,12 +196,12 @@ void MechanicalArticulatorPlugin::drawDialogContent_( ImGuiContext* )
 
         performanceStatusStr_ = fmt::format( "{}", duration.count() * 1e-9f );
     }
-    if ( ImGui::Button( _tr( "Reset" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Reset" ) ) )
     {
         restart_();
         needUpdateLabel = true;
     }
-    if ( ImGui::Button( _tr( "Run/Stop Animation" ) ) )
+    if ( ImGuiHelpers::plainButton( _tr( "Run/Stop Animation" ) ) )
     {
         runAnimation_ = !runAnimation_;
     }

@@ -6,8 +6,6 @@
 #include "UIStyleManager.h"
 #include "UIUtils.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "MRPch/MRFmt.h"
 #include "MRViewer/MRImGuiImage.h"
 
@@ -564,7 +562,7 @@ bool drawIconPillButton(
     const std::string& label )
 {
     const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const bool pressed = ImGui::InvisibleButton( id.c_str(), size );
+    const bool pressed = ImGuiHelpers::invisibleButton( id.c_str(), size );
     const bool hovered = ImGui::IsItemHovered();
     auto* drawList = ImGui::GetWindowDrawList();
     const float rounding = scaleScreenPoint( 8.f );
