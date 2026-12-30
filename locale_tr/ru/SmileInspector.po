@@ -12636,6 +12636,15 @@ msgstr "Искусственная десна"
 msgid "Real gingiva, not built"
 msgstr "Реальная десна, не построена"
 
+msgid "Gingiva along a fixed trim line"
+msgstr "Десна по фиксированной линии отреза"
+
+msgid "The gingiva of this case type is cut along a fixed trim line: it has no real gingiva."
+msgstr "Десна этого типа кейса отрезается по фиксированной линии: реальной десны у неё нет."
+
+msgid "This jaw has no gingiva scan to build the real gingiva from."
+msgstr "У этой челюсти нет скана десны, по которому строится реальная десна."
+
 msgid "The artificial gingiva, generated around the teeth on every stage."
 msgstr "Искусственная десна, строится вокруг зубов на каждой стадии."
 
