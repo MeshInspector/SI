@@ -145,6 +145,7 @@
     <ClCompile Include="DevToolsPanelPlugin.cpp" />
     <ClCompile Include="IButtonsWidget.cpp" />
     <ClCompile Include="LastActivityTime.cpp" />
+    <ClCompile Include="Mcp\CaseImportMcp.cpp" />
     <ClCompile Include="Mcp\CaseMcp.cpp" />
     <ClCompile Include="Mcp\CaseSessionMcp.cpp" />
     <ClCompile Include="Mcp\CollisionsMcp.cpp" />

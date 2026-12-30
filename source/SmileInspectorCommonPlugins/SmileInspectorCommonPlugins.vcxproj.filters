@@ -182,6 +182,9 @@
     <ClCompile Include="Mcp\CaseMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\CaseImportMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\CaseSessionMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>

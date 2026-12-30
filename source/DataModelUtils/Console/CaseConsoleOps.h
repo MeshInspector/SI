@@ -1,4 +1,5 @@
 #pragma once
+#include "../exports.h"
 
 // Desktop only: wasm has no command line to run a mode
 #ifndef __EMSCRIPTEN__
@@ -27,6 +28,19 @@ MR::Expected<void> addLandmarksFromDirectory( const std::optional<std::filesyste
 /// Call after `addTeethFromDirectory` on the active (main) jaw pair.
 MR::Expected<void> addLandmarksFromPath( const std::optional<std::filesystem::path>& path );
 
+/// Meshes and points loaded into open case, as `open` scenario takes them; each is optional
+struct CaseImport
+{
+    std::optional<std::filesystem::path> upperGingiva;
+    std::optional<std::filesystem::path> lowerGingiva;
+    std::optional<std::filesystem::path> teethDir;
+    std::optional<std::filesystem::path> landmarksDir;
+    std::optional<std::filesystem::path> landmarksFile;
+};
+
+/// Gingiva, default occlusal/facial where none is set, main setup made active, teeth, then landmarks
+DATAMODELUTILS_API MR::Expected<void> importIntoOpenCase( const CaseImport& import );
+
 /// Error for @p caseName file cannot have
 MR::Expected<void> checkCaseName( const std::string& caseName );
 
@@ -42,7 +56,7 @@ MR::Expected<void> openCaseSync( const std::filesystem::path& casePath );
 /// Reset opened local case to its post-`createCaseFromScans`/`-new` state: single jaw pair, metadata unchanged,
 /// no teeth/trimline/staging/extra setups. Restores jaw meshes from embedded `OriginalScan`, reapplies default
 /// occlusal/facial. Case is not saved.
-MR::Expected<void> resetCaseToNewLocalState();
+DATAMODELUTILS_API MR::Expected<void> resetCaseToNewLocalState();
 
 /// Apply default facial/occlusal axis (as OcclusalFacialSetupPlugin), assuming initial mesh axes occlusal=+Y,
 /// facial=+Z, center 0. Existing teeth are transformed by the same affine, as are teeth later loaded for this jaw pair.
@@ -57,7 +71,7 @@ MR::Expected<void> addGingivaScans(
 MR::Expected<void> saveOpenedCaseLocally();
 
 /// Clone jaw pair **index 0** (default / main setup), append as a new jaw pair, switch active to the new pair.
-MR::Expected<void> addRevision();
+DATAMODELUTILS_API MR::Expected<void> addRevision();
 
 /// After `setupOcclusalFacial`, make the case's main (default) jaw pair active so teeth and landmarks load there.
 void activateMainJawPairForConsoleOpen();

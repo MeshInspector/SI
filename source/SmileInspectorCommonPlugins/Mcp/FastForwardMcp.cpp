@@ -3,9 +3,6 @@
 #include "McpCaseOperation.h"
 #include "McpHelpers.h"
 
-#include "SmileInspectorCommonPlugins/PluginsManager.h"
-#include "SmileInspectorCommonPlugins/SmileBasePlugin.h"
-
 #include "DataModelUtils/Console/FastForwardRun.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
@@ -16,11 +13,6 @@
 
 #include <magic_enum/magic_enum.hpp>
 #include <nlohmann/json.hpp>
-
-#include <algorithm>
-#include <atomic>
-#include <chrono>
-#include <thread>
 
 namespace
 {
@@ -60,22 +52,6 @@ MR::Expected<std::optional<WorkflowType>> sStopAfterFromArguments( const nlohman
     else
         stopAfter = workflowType;
     return stopAfter;
-}
-
-// Steps of the run go without dialogs: an open one would work on the same case beside them
-MR::Expected<void> sCheckNoStepDialogOpen()
-{
-    MR::Expected<void> noDialog;
-    const auto& plugins = PluginsManager::getAllWorkflowPlugins();
-    const auto openStepPlugin = std::find_if(
-        plugins.begin(), plugins.end(),
-        []( const SmileBasePlugin* plugin ) { return plugin->isActive() || plugin->isInProgress(); } );
-    if ( openStepPlugin != plugins.end() )
-        noDialog = MR::unexpected(
-            fmt::format(
-                "The step {} is open or running in SmileInspector: ask the user to finish or close it first.",
-                ( *openStepPlugin )->name() ) );
-    return noDialog;
 }
 
 bool sIsPermittedCloudStep( const WorkflowType workflowType )
@@ -134,7 +110,7 @@ MR::Expected<WorkflowType> sCheckRunCanStart( const std::optional<WorkflowType> 
 {
     if ( const auto editable = DataModel::checkCaseOpenedAndEditable(); !editable )
         return MR::unexpected( editable.error() );
-    if ( const auto noDialog = sCheckNoStepDialogOpen(); !noDialog )
+    if ( const auto noDialog = McpHelpers::checkNoStepDialogOpen(); !noDialog )
         return MR::unexpected( noDialog.error() );
     const auto jawPair = DataModel::getActiveJawPair();
     if ( !jawPair )

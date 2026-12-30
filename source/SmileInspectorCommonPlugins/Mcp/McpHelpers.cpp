@@ -2,6 +2,9 @@
 
 #include "McpHelpers.h"
 
+#include "SmileInspectorCommonPlugins/PluginsManager.h"
+#include "SmileInspectorCommonPlugins/SmileBasePlugin.h"
+
 #include "DataModelUtils/WebServices/WebAuthorization.h"
 
 #include "MRViewer/MRMcpCommon.h"
@@ -43,6 +46,21 @@ MR::Expected<void> checkCaseOpen()
             std::string(
                 "No case is open in SmileInspector. Open one first: `case_getInfo` tells whether one is open." ) );
     return caseOpen;
+}
+
+MR::Expected<void> checkNoStepDialogOpen()
+{
+    MR::Expected<void> noDialog;
+    const auto& plugins = PluginsManager::getAllWorkflowPlugins();
+    const auto openStepPlugin = std::find_if(
+        plugins.begin(), plugins.end(),
+        []( const SmileBasePlugin* plugin ) { return plugin->isActive() || plugin->isInProgress(); } );
+    if ( openStepPlugin != plugins.end() )
+        noDialog = MR::unexpected(
+            fmt::format(
+                "The step {} is open or running in SmileInspector: ask the user to finish or close it first.",
+                ( *openStepPlugin )->name() ) );
+    return noDialog;
 }
 
 MR::Expected<void> checkSignedIn( const std::string& what )
