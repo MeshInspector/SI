@@ -65,6 +65,7 @@ without a word: a new rule goes into `sCheckToolAllowed`, never into a second va
 | `video_startRecording`, `video_stopRecording` | `Mcp/VideoMcp.cpp` | an H.264 mp4 of the whole window into the user's Videos folder, by `ScreenRecorder`: a frame is read by a callback an ImGui `RenderPre` hook puts last into the foreground draw list, so the frame is complete, UI included, and not yet swapped; at stop a frame not read yet comes from the front buffer; the deadline of a still window is a `SetTimer` message; an existing file is refused, never overwritten; the window title says a recording is going, and the title is not in the video; Windows only, Media Foundation (`Mp4Encoder`) on a `SerialWorker` |
 | `case_open`, `case_save`, `case_close` | `Mcp/CaseSessionMcp.cpp` | a case from a file, a CMS id or scans, stored locally or to the CMS, closed as Don't save of Close Case: the steps of `ConsoleTask::CaseSession`, the one a console run goes through; see below |
 | `workflow_fastForward` | `Mcp/FastForwardMcp.cpp` | the steps of the active setup without dialogs up to a target, by `ConsoleTask::FastForwardRun`, the run of the console's `fast-forward`; not the Fast Forward button, which opens the dialogs; see below |
+| `export_case` | `Mcp/ExportMcp.cpp` | the Final Position ML pack of the open case, as the console's `save` writes it: `ConsoleTask::exportOpenCaseForMl`; written under `MR::ProgressBar`; the files are those written since the start, by the clock of the file system as the report of a run takes it (`fileSystemNow`), but listed through the folders (`filesWrittenSince`); the case file and its viewer preview are `case_save` |
 
 ## Adding a tool
 
@@ -98,7 +99,7 @@ the body through `MR::Mcp::runOnMainThread`, a failure thrown as `std::runtime_e
 
 ## Long operations on the case
 
-`case_open`, `case_save`, `case_close` and `workflow_fastForward` go through `McpCaseOperation::run`: the operation is started on the main
+`case_open`, `case_save`, `case_close`, `workflow_fastForward` and `export_case` go through `McpCaseOperation::run`: the operation is started on the main
 thread, the tool waits 20 s for it and answers its result or `busy`; the last one, with its error, is
 `lastOperation` of `case_getInfo`. One runs at a time, and none while a progress dialog is up. The steps that wait
 run under `MR::ProgressBar` - the session's background runner - so `ui_progressStatus` sees them and the user sees

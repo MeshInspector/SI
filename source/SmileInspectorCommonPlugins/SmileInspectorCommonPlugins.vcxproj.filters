@@ -173,6 +173,9 @@
     <ClCompile Include="Mcp\CollisionsMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>
+    <ClCompile Include="Mcp\ExportMcp.cpp">
+      <Filter>MCP</Filter>
+    </ClCompile>
     <ClCompile Include="Mcp\FastForwardMcp.cpp">
       <Filter>MCP</Filter>
     </ClCompile>

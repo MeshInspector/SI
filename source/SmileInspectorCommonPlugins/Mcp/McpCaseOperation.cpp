@@ -208,6 +208,12 @@ void setProgressTitle( const char* progressTitle )
     sState().progressTitle = progressTitle;
 }
 
+void runUnderProgress( const char* progressTitle, std::function<void()> work, std::function<void()> onMainThread )
+{
+    sState().progressTitle = progressTitle;
+    sRunUnderProgress( std::move( work ), std::move( onMainThread ) );
+}
+
 bool savedByAgent()
 {
     return sState().savedByAgent;

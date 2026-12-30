@@ -34,6 +34,8 @@ ConsoleTask::CaseSession& startSession( const char* progressTitle );
 void dropSession();
 // Title of dialogs of session's next steps
 void setProgressTitle( const char* progressTitle );
+// @p work on the thread of a progress dialog titled @p progressTitle, then @p onMainThread; a throw fails the operation
+void runUnderProgress( const char* progressTitle, std::function<void()> work, std::function<void()> onMainThread );
 
 // Whether case_save saved the open case since it opened or a tool changed it
 bool savedByAgent();

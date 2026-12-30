@@ -282,6 +282,13 @@ DATAMODELUTILS_API MR::Expected<WorkflowType> parseStopAfter( const std::string&
 // Status result saved to CMS is set to: any but NEW, whose case is made of scans again, and UNKNOWN, no status at all
 DATAMODELUTILS_API MR::Expected<CaseManagement::CaseStatus> parseCaseStatus( const std::string& name );
 
+// Now by clock of file system of @p dir, read off probe file; min if @p dir is absent, nullopt if not writable
+DATAMODELUTILS_API std::optional<std::filesystem::file_time_type> fileSystemNow( const std::filesystem::path& dir );
+
+// Files under @p dir and its folders written since @p since, relative to @p dir and sorted; probes left out
+DATAMODELUTILS_API std::vector<std::filesystem::path> filesWrittenSince(
+    const std::filesystem::path& dir, const std::filesystem::file_time_type since );
+
 // report.json of a run: written once it ends, well or not
 struct Report
 {
