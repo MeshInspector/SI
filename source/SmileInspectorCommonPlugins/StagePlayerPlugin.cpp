@@ -6,8 +6,6 @@
 #include "UIStyleManager.h"
 #include "UIUtils.h"
 
-#include "DataModelUtils/i18n.h"
-
 #include "DataModel/ToothStagesUtils.h"
 
 #include "MRViewer/MRCommandLoop.h"
@@ -15,6 +13,7 @@
 #include "MRViewer/MRProgressBar.h"
 #include "MRViewer/MRRibbonConstants.h"
 #include "MRViewer/MRRibbonFontManager.h"
+#include "MRViewer/MRUITestEngine.h"
 
 // #pragma optimize( "", off )
 
@@ -552,6 +551,23 @@ bool StageSliderDiscrete(
     return valueChanged;
 }
 
+// Drawn by hand, so no UI:: widget registers the scale with the test engine
+std::optional<int> sStageFromTestEngine(
+    const int activeStage, const int firstStage, const int lastStage, const std::string& disableReason )
+{
+    // equal bounds would mean no bounds to the test engine
+    const std::string disabledReason =
+        disableReason.empty() && firstStage == lastStage ? std::string( "The case has one stage." ) : disableReason;
+    const MR::UI::TestEngine::TreeGuard playerGroup( "StagePlayer" );
+    const auto simulatedStage = MR::UI::TestEngine::createValue(
+        "Stage", activeStage, firstStage, lastStage, true, { .disabledReason = disabledReason } );
+    std::optional<int> pickedStage;
+    if ( simulatedStage && disabledReason.empty() && *simulatedStage >= firstStage && *simulatedStage <= lastStage &&
+         *simulatedStage != activeStage )
+        pickedStage = *simulatedStage;
+    return pickedStage;
+}
+
 const StyleConfigParameters& getConfigParameters()
 {
     return MLHelpers::getConfig<StyleConfigParameters, "technical.StagePlayer">();
@@ -956,9 +972,16 @@ void StagePlayerPlugin::preDraw_()
             const int biteJumpIndex = maxVal + 1;
             int activeStage =
                 biteJump.isOnBiteJumpStage() ? biteJumpIndex : DataModel::StageController::instance().getActive().index;
-            if ( StageSliderDiscrete(
-                     sliderRect, totalWidgetRect, activeStage, minVal, maxVal, maxValUpper, maxValLower, biteJumpMark,
-                     sliderStyle_, doSwitchStageOnMouseRelease_ ) )
+            bool stagePicked = StageSliderDiscrete(
+                sliderRect, totalWidgetRect, activeStage, minVal, maxVal, maxValUpper, maxValLower, biteJumpMark,
+                sliderStyle_, doSwitchStageOnMouseRelease_ );
+            if ( const auto simulatedStage =
+                     sStageFromTestEngine( activeStage, minVal, biteJumpMark ? biteJumpIndex : maxVal, disableReason ) )
+            {
+                activeStage = *simulatedStage;
+                stagePicked = true;
+            }
+            if ( stagePicked )
             {
                 if ( biteJumpMark && activeStage == biteJumpIndex )
                 {
