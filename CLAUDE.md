@@ -31,6 +31,7 @@ Read on-demand when the area is in scope:
 
 ## General patterns
 
+- **Everything that becomes public is written in English.** This repository is public, so that covers code comments, code reviews and comments on GitHub, whatever language the conversation with the programmer is in.
 - **Do not modify `thirdparty/MeshLib/`** — it is an external submodule controlled by the platform team.
 - **Never reformat a file a change does not otherwise touch.** The tree is deliberately unformatted; a file gets formatted when a commit already touches it. Use `scripts\apply_clang_format.ps1 -Changed`, never the whole-tree default. See [claude_md/formatting.md](claude_md/formatting.md).
 - **Plugin names in constructors** (`SmileBasePlugin("X", ...)`, `RibbonMenuItem("X")`) are ribbon registration keys, matched by the `"Name"` field in `source/SmileInspectorApp/SmileInspectorItems.json` and the `OraCADItems.json` of the OraCad repository (the `*UI.json` layout files reference the same key). Never translate at the constructor site — the user-visible text is the separate `"Caption"` field. The key must also be unique against the items of the libraries we link: `RibbonSchemaHolder::addItem` keeps whichever registers first and drops the other with a `spdlog::warn`, which is how our "Nightguards Generator" once silently lost to a library's plugin and had to become "SI Nightguards Generator".
