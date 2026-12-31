@@ -579,11 +579,18 @@ else()
         endif()
 
         file(GLOB MESHLIB_WASM_FILES "${MESHLIB_DIR}/wasm/*.*")
-        # MeshLib's page is not ours: file(COPY) skips a file of equal timestamp, so it could stay over our index.html
-        list(FILTER MESHLIB_WASM_FILES EXCLUDE REGEX "/(index\\.html|compose_html\\.js)$")
         file(GLOB HTML_FILES "scripts/html/*.*")
         file(GLOB JS_FILES "scripts/js/*.*")
         file(GLOB CSS_FILES "scripts/css/*.*")
+        # A file of ours replaces MeshLib's of the same name, index.html and wasm_loader.js among them: file(COPY)
+        # skips a file of equal timestamp, and a checkout gives the repository and its submodule the same one, so
+        # MeshLib's could stay over ours. compose_html.js builds MeshLib's page, which is not ours
+        foreach(OWN_FILE ${HTML_FILES} ${JS_FILES} ${CSS_FILES})
+            get_filename_component(OWN_NAME "${OWN_FILE}" NAME)
+            string(REPLACE "." "\\." OWN_NAME_REGEX "${OWN_NAME}")
+            list(FILTER MESHLIB_WASM_FILES EXCLUDE REGEX "/${OWN_NAME_REGEX}$")
+        endforeach()
+        list(FILTER MESHLIB_WASM_FILES EXCLUDE REGEX "/compose_html\\.js$")
         file(GLOB IMAGE_FILES "scripts/favicon.ico")
 
         file(COPY ${MESHLIB_WASM_FILES} DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
