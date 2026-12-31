@@ -181,7 +181,6 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClCompile Include="CBCT\CbctToolAccess.cpp" />
     <ClCompile Include="CBCT\ChangeIsoPlugin.cpp" />
     <ClCompile Include="CloseCasePlugin.cpp" />
-    <ClCompile Include="CompassPlugin.cpp" />
     <ClCompile Include="CTBonesExtractionPlugin.cpp" />
     <ClCompile Include="CTSegmentationPlugin.cpp" />
     <ClCompile Include="CustomMRVolumeRenderingPlugin.cpp" />
@@ -290,7 +289,6 @@ copy $(PythonStableDllPath) $(TargetDir)python3.dll</Command>
     <ClInclude Include="CBCT\CbctToolAccess.h" />
     <ClInclude Include="CBCT\ChangeIsoPlugin.h" />
     <ClInclude Include="CloseCasePlugin.h" />
-    <ClInclude Include="CompassPlugin.h" />
     <ClInclude Include="CTBonesExtractionPlugin.h" />
     <ClInclude Include="CTSegmentationPlugin.h" />
     <ClInclude Include="CustomMRVolumeRenderingPlugin.h" />
