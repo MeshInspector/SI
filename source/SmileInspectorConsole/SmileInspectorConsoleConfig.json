@@ -1,8 +1,4 @@
 {
   "clinical": {},
-  "technical": {
-    "NewCase": {
-      "keepOriginalScansInCase": true
-    }
-  }
+  "technical": {}
 }

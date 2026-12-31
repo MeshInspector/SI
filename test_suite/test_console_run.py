@@ -1,14 +1,16 @@
 """Examples of `--run` and its task.json: each test runs a task of console_tasks/ and reads its report. A scenario of
-the workflow runs through both SmileInspectorApp and SmileInspectorConsole, the batch modes through the application.
+the workflow and a batch mode alike run through both SmileInspectorApp and SmileInspectorConsole.
 
 The tasks in console_tasks/ run by hand as they are (`SmileInspector --task test_suite/console_tasks/<name>.json`,
 output under console_tasks/output); a test takes the same file and sends its output into a temp folder. The
-Confluence page "Console applications: types, scenarios, task.json and testing" describes the keys, the report and
-the exit codes. These are examples to start from, not part of CI.
+public page "Console applications" describes the keys, the report and the exit codes:
+https://meshinspector.atlassian.net/wiki/external/ZDY1ZjliOGNkOGI2NGU3YThhNDdkNGE2YjAxMDJjMGI
+These are examples to start from, not part of CI; test_suite/README.md says how to run them.
 
 Disabled by default:
-- RUN_CONSOLE_RUN_TESTS=1 turns on the checks of the arguments, made before the application signs in;
-- RUN_CONSOLE_RUN_ONLINE=1 also turns on the runs: they need the session the application saved (sign in once in the
+- RUN_CONSOLE_RUN_TESTS=1 turns on the checks of the arguments, made before the application signs in, and the local
+  runs, which need no network;
+- RUN_CONSOLE_RUN_ONLINE=1 also turns on the runs that sign in: they need the session the application saved (sign in once in the
   window) and create cases in the CMS of that account - run them on dev.
 """
 import http.server
@@ -579,7 +581,7 @@ NEW_CASE_NAMES = {"caseName": "x", "patientFirstName": "a", "patientLastName": "
      ("scan_upper", "scan_lower"), "its case is always locked"),
     ("fast_forward_segmentation.json", {"case": "../cases/4_Matched.zip"}, (),
      "scans are only for case made of them"),
-    ("console_save_ml.json", {"scenario": "export-cases"}, (), "requires --out-dir"),
+    ("console_save_ml.json", {"scenario": "export-cases"}, (), "requires output_directory"),
 ], ids=["new-of-file", "new-of-nothing", "new-to-nowhere", "new-to-cms-without-sign-in", "two-pairs-of-scans",
         "cms-case-to-nowhere", "file-to-cms-without-record", "to-cms-unlocked", "file-and-scans", "export-to-nowhere"])
 def test_run_keys_refused(run_exe, tmp_path, name, overrides, dropped, error):
@@ -824,8 +826,9 @@ def test_fast_forward_builds_real_gingiva(run_exe, tmp_path):
 @online
 @pytest.mark.timeout(RUN_TIMEOUT)
 def test_matching_service_without_upload(run_exe, tmp_path):
-    # the run of the matching service, tried locally: up to MatchTeeth, the result kept in output_directory, the
-    # cloud articulation left out of the path
+    # the run of the matching service with its result kept in output_directory, not uploaded: up to MatchTeeth, the
+    # cloud articulation left out of the path. The case is still created in the CMS with its scans, as matching-service
+    # does by default: the cloud AI works on a case of the CMS only, so a run with create_cms_case false would fail
     process, report = run_task(run_exe, tmp_path, example_task("matching_service_local.json"))
     assert process.returncode == SUCCESS, output_text(process)
     assert report is not None

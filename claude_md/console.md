@@ -39,7 +39,7 @@ hosts in `SmileInspectorApp/ConsoleRunMode.cpp` and `SmileInspectorConsole/RunSc
         |                      once the window is initialized   |
         v                                                       |
  startRun                                                       |
-        |  - cases_root -> its *.zip into params.cases          | no folder -> exit 1
+        |  - cases_root -> its *.zip into params.cases          | unreadable folder -> exit 1
         |  - with account: sAuthorizeHeadless                   | -> exit 3
         |  - RunContext( params, host )                         |
         v                                                       |
@@ -81,7 +81,9 @@ Ctrl+C on Windows (`sOnCtrlEvent` of the console; Ctrl+Break is the same):
 - No keyboard to answer from (a service, a script, CI): the first one is `F`, the second is `K`.
 - No case in work, or the window of the console is closed: the process ends at once.
 
-Ended at once it is as a crash: code 0xC000013A, no report, the case in work stays locked in the CMS. That takes
+Ended at once it is as a crash: code 0xC000013A, the case in work stays locked in the CMS, and the report is what the
+cases done before it left (written after each case: `status: error`, "interrupted after ..."); a run of one case leaves
+none. That takes
 `TerminateProcess`: the default handler hangs in the destructors that wait for background tasks. On Linux Ctrl+C always
 ends the process at once.
 
@@ -103,8 +105,10 @@ every scenario, service and workflow step reaches it through `Threading::MainThr
 `fatalError`, so each host makes its `ViewerSetup` or `ConsoleTask::Loop` before it schedules a run. More in
 [architecture.md](architecture.md).
 
-`SmileInspectorConsoleConfig.json` holds only what differs in the console. A key both applications share, such as the
-clean-up of new scans (`technical.personal.InitialScansCleanUp`), stays in `GeneralConfig.json` alone.
+`SmileInspectorConsoleConfig.json` holds only what differs in the console, and today nothing does: a key both
+applications share, such as the clean-up of new scans (`technical.personal.InitialScansCleanUp`) or
+`technical.NewCase.keepOriginalScansInCase`, stays in `GeneralConfig.json` alone, so a case made of scans is the same
+from either.
 
 ## The configuration of a run
 
@@ -175,7 +179,7 @@ What each scenario sets, the rest being off:
 | `export-cases` | none; `output_directory` is required, not the folder of the case files | `storesCase` |
 | `import-cases` | none; its two keys of the CMS cannot be `false` | `storesCase`, `createCmsCase`, `uploadResult` |
 | `open` | fills the case from files | `storesCase` |
-| `reset` | back to the scans | `storesCase` |
+| `reset` | back to the scans: the meshes and axes only where the case kept its original scans (`keepOriginalScansInCase`), else teeth and setups dropped with a warning | `storesCase` |
 | `fast-forward` | steps of the workflow up to `stop_after` | `storesCase`, `runsWorkflow`, `lockCases`, `caseStatus = DONE` |
 | `matching-service` | the same steps, up to MatchTeeth | those of `fast-forward`, `createCmsCase`, `uploadResult`; the folder is not filled when the result goes to the CMS |
 | `screenshots` | shots into a folder, with `upload_result` into the case | `uploadsFiles` |

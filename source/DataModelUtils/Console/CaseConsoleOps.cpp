@@ -2560,7 +2560,7 @@ MR::Expected<std::vector<std::filesystem::path>> zipCases( const std::filesystem
             cases.push_back( it->path() );
     }
     if ( ec )
-        return MR::unexpected( "cannot read --cases-root " + PathUtils::pathToString( root ) + ": " + ec.message() );
+        return MR::unexpected( "cannot read cases_root " + PathUtils::pathToString( root ) + ": " + ec.message() );
     if ( cases.empty() )
         Logs::warn( "No .zip case files in {}", PathUtils::pathToString( root ) );
     std::sort( cases.begin(), cases.end() );
