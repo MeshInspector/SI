@@ -589,6 +589,8 @@ else()
             get_filename_component(OWN_NAME "${OWN_FILE}" NAME)
             string(REPLACE "." "\\." OWN_NAME_REGEX "${OWN_NAME}")
             list(FILTER MESHLIB_WASM_FILES EXCLUDE REGEX "/${OWN_NAME_REGEX}$")
+            # a copy an earlier configure left, MeshLib's or ours, would make file(COPY) skip ours by its timestamp
+            file(REMOVE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${OWN_NAME}")
         endforeach()
         list(FILTER MESHLIB_WASM_FILES EXCLUDE REGEX "/compose_html\\.js$")
         file(GLOB IMAGE_FILES "scripts/favicon.ico")
