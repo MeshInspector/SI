@@ -9,4 +9,7 @@
       <PreprocessorDefinitions>MRIOEXTRAS_NO_STEP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <VcpkgApplocalDeps>false</VcpkgApplocalDeps>
+  </PropertyGroup>
 </Project>
