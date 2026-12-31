@@ -10,7 +10,8 @@ struct NeighbourSet
 };
 
 NeighbourSet getNeighbourCandidates(
-    std::shared_ptr<DataModel::Pontic> pontic, DataModel::ExactToothType type = DataModel::ExactToothType::Tooth );
+    const std::shared_ptr<DataModel::Pontic>& pontic,
+    const DataModel::ExactToothType type = DataModel::ExactToothType::Tooth );
 void checkStagesVerifyNeighboursAndUpdateStaging( std::shared_ptr<DataModel::Pontic> pontic );
 } // namespace PonticHelpful
 

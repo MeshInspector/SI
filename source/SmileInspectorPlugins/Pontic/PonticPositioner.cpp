@@ -2,6 +2,7 @@
 
 #include "DataModel/Arch.h"
 #include "DataModel/Pontic.h"
+#include "DataModel/ToothStagesUtils.h"
 
 #include "Geometry/MeshGeometryUtils.h"
 
@@ -53,12 +54,17 @@ bool validStage(
     return true;
 }
 
-void clarifyKeyFramesToCalculate(
-    std::shared_ptr<DataModel::Pontic> pontic, std::shared_ptr<DataModel::Tooth> mesialNeighbor,
-    std::shared_ptr<DataModel::Tooth> distalNeighbor, MR::BitSet& keyFramesToUpdate )
+int sJawStagesCount( const JawType jawType )
 {
-    auto jawType = pontic->getJawType();
-    auto stagesCount = DataModel::StageController::instance().count( jawType );
+    return DataModel::getTeethFinalStageIndex( DataModel::getActiveJawPair(), jawType ) + 1;
+}
+
+void sClarifyKeyFramesToCalculate(
+    const std::shared_ptr<DataModel::Pontic>& pontic, const std::shared_ptr<DataModel::Tooth>& mesialNeighbor,
+    const std::shared_ptr<DataModel::Tooth>& distalNeighbor, MR::BitSet& keyFramesToUpdate )
+{
+    const auto jawType = pontic->getJawType();
+    const int stagesCount = sJawStagesCount( jawType );
 
     MR::BitSet validKeyFrames( stagesCount + 1 );
 
@@ -75,11 +81,11 @@ void clarifyKeyFramesToCalculate(
         }
     }
     keyFramesToUpdate &= validKeyFrames;
-    auto lastValid = validKeyFrames.find_last();
+    const auto lastValid = validKeyFrames.find_last();
     if ( lastValid == MR::BitSet::npos )
         return;
-    int finalStageIndex = pontic->getStages().getFinalStageIndex();
-    if ( finalStageIndex > int( lastValid ) )
+    const int finalStageIndex = pontic->getStages().getFinalStageIndex();
+    if ( finalStageIndex > int( lastValid ) && int( lastValid ) > pontic->getStages().getInitialStageIndex() )
     {
         pontic->getStages().moveKeyPoint( finalStageIndex, int( lastValid ) );
     }
@@ -408,7 +414,7 @@ void calculateStaging(
     keyFramesToUpdate.autoResizeSet( initalStageIndex, !preserveInitialAndFinal );
     keyFramesToUpdate.autoResizeSet( newFinal, !preserveInitialAndFinal );
 
-    clarifyKeyFramesToCalculate( pontic, mesialNeighbor, distalNeighbor, keyFramesToUpdate );
+    sClarifyKeyFramesToCalculate( pontic, mesialNeighbor, distalNeighbor, keyFramesToUpdate );
     for ( int i = initalStageIndex; i <= newFinal; i++ )
     {
         if ( keyFramesToUpdate.test( i ) )
@@ -445,13 +451,14 @@ void resetOrphanedPontics( const DentalBitset& ponticIds )
 namespace PonticHelpful
 {
 
-NeighbourSet getNeighbourCandidates( std::shared_ptr<DataModel::Pontic> pontic, DataModel::ExactToothType type )
+NeighbourSet getNeighbourCandidates(
+    const std::shared_ptr<DataModel::Pontic>& pontic, const DataModel::ExactToothType type )
 {
-    ToothID tid = pontic->getToothID();
+    const ToothID tid = pontic->getToothID();
     auto [stageStart, stageEnd] = pontic->getPresenceStages();
 
-    // the presence loop below excludes stageEnd, so a jaw with the single stage 0 still has to check that stage
-    const int lastStage = std::max( DataModel::StageController::instance().count( tid.jawType() ) - 1, 1 );
+    // presence loop below excludes stageEnd, so stage 0 is checked even for jaw without teeth
+    const int lastStage = std::max( sJawStagesCount( tid.jawType() ) - 1, 1 );
     stageStart = std::clamp( stageStart, 0, lastStage );
     stageEnd = std::clamp( stageEnd, 0, lastStage );
 
@@ -460,7 +467,7 @@ NeighbourSet getNeighbourCandidates( std::shared_ptr<DataModel::Pontic> pontic, 
         Logs::error( "getNeighbourCandidates:: Unexpected invalid tooth id" );
         return {};
     }
-    auto jawPair = DataModel::getActiveJawPair();
+    const auto jawPair = DataModel::getActiveJawPair();
     auto teethOrPonticIDs = DataModel::getTeethIds( jawPair, tid.jawType(), type );
     teethOrPonticIDs.set( tid, true );
 
