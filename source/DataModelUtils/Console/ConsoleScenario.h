@@ -9,6 +9,8 @@
 #include "DataModelUtils/CaseManagementStatus.h"
 #include "DataModelUtils/Workflow/WorkflowState.h"
 
+#include "Utils/CaseType.h"
+
 #include "MRMesh/MRExpected.h"
 
 #include <filesystem>
@@ -110,6 +112,8 @@ struct ConsoleScenarioParams
     std::string doctorFirstName;
     std::string doctorLastName;
     std::string caseName;
+    // of case made of local scans: product type or ModelPreparation; not given - CaseManagement::productCaseType
+    std::optional<Utils::CaseType> caseType;
 
     // case and case_id, case_ids, or scans, then *.zip of casesRoot, listed when run starts
     std::vector<CaseSource> cases;

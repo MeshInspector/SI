@@ -10,7 +10,7 @@
 #include "SmileInspectorCommonPlugins/UIUtils.h"
 #include "SmileInspectorCommonPlugins/ViewerSettingsPlugin.h"
 
-#include "DataModelUtils/Application.h"
+#include "DataModelUtils/CaseManagementCreateCase.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/Workflow/WorkflowAvailability.h"
 
@@ -159,7 +159,7 @@ public:
     virtual void draw() override
     {
         const auto jawPair = DataModel::checkCaseOpened() ? DataModel::getActiveJawPair() : nullptr;
-        const auto caseType = jawPair ? jawPair->getCaseType() : Application::type();
+        const auto caseType = jawPair ? jawPair->getCaseType() : CaseManagement::productCaseType( std::nullopt );
         const auto note = fmt::format(
             f_tr( "Steps Auto Prep runs in cases of type {}. A step switched off is left for manual work" ),
             Utils::getStringByCaseType( caseType ) );

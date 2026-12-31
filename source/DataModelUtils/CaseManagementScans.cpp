@@ -1,6 +1,6 @@
 #include "CaseManagementScans.h"
 
-#include "Application.h"
+#include "CaseManagementCreateCase.h"
 
 #include "Geometry/MeshFixingUtils.h"
 
@@ -38,7 +38,8 @@ const InitialScansCleanUpSettings& getInitialScansCleanUpSettingsDefault()
 
 MR::Expected<PrepareScansResult> prepareScans(
     const Utils::CaseType caseType, const std::filesystem::path& upperScan, const std::filesystem::path& lowerScan,
-    const bool initialCleanUp, const InitialScansCleanUpSettings& cleanUpSettings, MR::ProgressCallback progressCb )
+    const bool initialCleanUp, const InitialScansCleanUpSettings& cleanUpSettings,
+    const MR::ProgressCallback progressCb )
 {
     unsigned int numTasks = 0;
     for ( const auto& path : { upperScan, lowerScan } )
@@ -56,7 +57,6 @@ MR::Expected<PrepareScansResult> prepareScans(
     const float stepProgress = ( initialCleanUp ? 0.95f : 1.f ) / numTasks;
     float startProgress = 0.f;
     float endProgress = startProgress + stepProgress;
-    std::string error;
     std::vector<CaseManagement::Scan> scans;
     for ( auto jawType : { JawType::Upper, JawType::Lower } )
     {
@@ -64,47 +64,54 @@ MR::Expected<PrepareScansResult> prepareScans(
         if ( scanFile.empty() )
             continue;
 
-        auto res = sLoadScan( scanFile, MR::subprogress( progressCb, startProgress, endProgress ) );
-        if ( !res )
-            return MR::unexpected( res.error() );
+        auto loaded = sLoadScan( scanFile, MR::subprogress( progressCb, startProgress, endProgress ) );
+        if ( !loaded )
+            return MR::unexpected( loaded.error() );
 
-        scans.push_back( { scanFile, std::move( res.value() ), jawType } );
+        scans.push_back( { scanFile, std::move( loaded.value() ), jawType } );
         startProgress += stepProgress;
         endProgress += stepProgress;
     }
 
     if ( initialCleanUp )
     {
+        // type with no limit of its own, Braces of card of CMS, is not decimated
+        const auto& limits = cleanUpSettings.MaximumTrianglesNumberPerScanPerCaseType;
+        const auto limit = limits.find( caseType );
+        if ( limit == limits.end() )
+            Logs::warn(
+                "No limit of triangles for case type {}: scans are not decimated", magic_enum::enum_name( caseType ) );
         tbb::parallel_for_each(
             scans.begin(), scans.end(),
-            [&cleanUpSettings, caseType]( CaseManagement::Scan& scan )
+            [&cleanUpSettings,
+             maxTriangles = limit == limits.end() ? std::optional<int>{} : limit->second]( CaseManagement::Scan& scan )
             {
                 auto& mesh = scan.mesh;
-                int nvf0 = mesh->topology.numValidFaces();
+                const int facesBefore = mesh->topology.numValidFaces();
                 MeshFixingUtils::initialClean(
                     *mesh, cleanUpSettings.siFixIterations, cleanUpSettings.maxTunnelLength,
                     cleanUpSettings.expandTunnelArea, cleanUpSettings.fixTunnelsIterations );
-                MeshFixingUtils::decimate(
-                    *mesh, cleanUpSettings.MaximumTrianglesNumberPerScanPerCaseType.at( caseType ),
-                    cleanUpSettings.MaximumTriangleAspectRatioIfDecimate );
+                if ( maxTriangles )
+                    MeshFixingUtils::decimate(
+                        *mesh, *maxTriangles, cleanUpSettings.MaximumTriangleAspectRatioIfDecimate );
                 mesh->pack();
-                int nvf1 = mesh->topology.numValidFaces();
-                Logs::info( "Cleaning up complete. Num triangles changed from {} to {}", nvf0, nvf1 );
+                const int facesAfter = mesh->topology.numValidFaces();
+                Logs::info( "Cleaning up complete. Num triangles changed from {} to {}", facesBefore, facesAfter );
             } );
         if ( !MR::reportProgress( progressCb, 1.f ) )
             return MR::unexpectedOperationCanceled();
     }
 
-    PrepareScansResult result;
-    result.scans = std::move( scans );
-    return result;
+    PrepareScansResult prepared;
+    prepared.scans = std::move( scans );
+    return prepared;
 }
 
 bool createCaseFromScans(
     const std::string& fileName, DataModel::CaseMetadata&& caseMetadata, const PrepareScansResult& preparedScans,
-    DataModel::ToothChart&& toothChart, const bool keepOriginalScansInCase, std::string treatmentPlanStrategy,
-    DentalContainer<DataModel::ClinicalRestriction> treatmentRestrictions,
-    DentalContainer<DataModel::ClinicalRestriction> stageRestrictions )
+    DataModel::ToothChart&& toothChart, const bool keepOriginalScansInCase, const std::string& treatmentPlanStrategy,
+    const DentalContainer<DataModel::ClinicalRestriction>& treatmentRestrictions,
+    const DentalContainer<DataModel::ClinicalRestriction>& stageRestrictions )
 {
     if ( preparedScans.scans.empty() )
         return false;
@@ -128,12 +135,12 @@ bool createCaseFromScans(
             lower = scan.mesh;
     }
 
-    // case of CMS may be of type no product works by, ModelPreparation of console run: its revision is of application
+    // case of CMS may be of type no product works by, ModelPreparation of service: its revision is of default one
     const auto caseType = DataModel::Case::instance().getCaseType();
-    const auto jawPairType = Utils::isProductCaseType( caseType ) ? caseType : Application::type();
+    const auto jawPairType = productCaseType( caseType );
     if ( jawPairType != caseType )
         Logs::info(
-            "Case of type {} gets revision of type {} of application", magic_enum::enum_name( caseType ),
+            "Case of type {} gets revision of type {}", magic_enum::enum_name( caseType ),
             magic_enum::enum_name( jawPairType ) );
     const auto jawPair = DataModel::Case::instance().addJawScans(
         upper, lower, std::move( toothChart ), keepOriginalScansInCase, jawPairType );

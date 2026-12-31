@@ -2301,7 +2301,7 @@ void NewCasePlugin::showNewCaseDialogForRefinement( const WebServices::CaseDataR
 void NewCasePlugin::loadParentCase_()
 {
     const auto parentCode = parentCaseCode_();
-    // a failed Load must not leave the patient of a previously loaded parent in the fields
+    // failed Load must not leave patient of parent loaded before in fields
     const auto caseInfo = WebServices::getCaseInfo( parentCode );
     if ( !caseInfo )
     {
@@ -2311,8 +2311,7 @@ void NewCasePlugin::loadParentCase_()
         return;
     }
 
-    if ( const auto supported = CaseManagement::checkCaseSupportRefinement( *caseInfo, Application::type() );
-         !supported )
+    if ( const auto supported = CaseManagement::checkCaseSupportRefinement( *caseInfo ); !supported )
     {
         Logs::error( "Parent case {} cannot be refined", parentCode );
         error_ = supported.error();

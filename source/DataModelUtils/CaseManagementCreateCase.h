@@ -29,11 +29,14 @@ struct CbctUploadData
 
 // The code of the case this one refines, from the links of its card; empty when it is not a refinement
 DATAMODELUTILS_API std::string parentCaseCode( const WebServices::CaseDataResult& desc );
-// Whether a refinement can be created from this case. The error is user-facing text: the UI shows it
-// as the reason the action is unavailable. @p defaultAppType stands in when the case names no type of
-// its own - pass what the running application works with.
-DATAMODELUTILS_API MR::Expected<void> checkCaseSupportRefinement(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType defaultAppType );
+// Product type case of @p caseType is made as, its revision and clean-up of its scans: @p caseType where it is of
+// product, else technical.NewCase.defaultType, else type of application
+DATAMODELUTILS_API Utils::CaseType productCaseType( const std::optional<Utils::CaseType> caseType );
+// Product type of case of CMS by its card: productCaseType of type card names
+DATAMODELUTILS_API Utils::CaseType productCaseType( const WebServices::CaseDataResult& card );
+// Whether refinement can be created from case, by productCaseType of its card. Error is user-facing text: UI shows it
+// as reason action is unavailable
+DATAMODELUTILS_API MR::Expected<void> checkCaseSupportRefinement( const WebServices::CaseDataResult& caseInfo );
 
 // A worker: the case built in the scene gets its manifest, a record in the CMS with the lock when onServer, its scans
 // and supplementary files uploaded and its file saved, then IN_PROGRESS. The CBCT is uploaded by the caller after it
@@ -53,12 +56,11 @@ DATAMODELUTILS_API void collectJawScansCandidatesFilesOnServer(
     const std::string& codeCMSId, std::set<std::string>& recognizedUpper, std::set<std::string>& recognizedLower,
     const bool collectAllCandidates = false );
 
-// A New-status CMS case to be made the working case of the jaw scans it keeps under these names
+// New-status CMS case to be made working case of jaw scans it keeps under these names
 struct NewCaseFromScansOnServerParams
 {
-    WebServices::CaseDataResult caseInfo; // the case card as the server has it
-    Utils::CaseType caseType = Utils::CaseType::Orthodontical; // when the card names none
-    std::string upperScan; // names of the scans on the server; either may be empty, not both
+    WebServices::CaseDataResult caseInfo; // card of case as server has it: case is of its type
+    std::string upperScan; // names of scans on server; either may be empty, not both
     std::string lowerScan;
 };
 // A worker thread: downloads and prepares the scans - either may be stopped - then makes the case of them on the
@@ -67,10 +69,10 @@ DATAMODELUTILS_API MR::Expected<void> createCaseFromScansOnServerSync(
     const NewCaseFromScansOnServerParams& params, const OnProgressStage& onStage = {},
     const MR::ProgressCallback& progressCb = {} );
 
-// Open a New-status CMS case that has no saved .zip yet: recognize its jaw scans by name and build the working
-// case from them. Sync: a worker thread, as createCaseFromScansOnServerSync - the console run
+// Open New-status CMS case that has no saved .zip yet: recognize its jaw scans by name and build working case of
+// them. Sync: worker thread, as createCaseFromScansOnServerSync - console run
 DATAMODELUTILS_API MR::Expected<void> openNewCaseFromScansOnServerSync(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType, const OnProgressStage& onStage = {},
+    const WebServices::CaseDataResult& caseInfo, const OnProgressStage& onStage = {},
     const MR::ProgressCallback& progressCb = {} );
 
 } // namespace CaseManagement

@@ -262,6 +262,13 @@ const std::vector<ConsoleTask::Option<ConsoleTask::RunRequest>>& sCaseOptions()
               r.params.caseName = v;
               return std::string{};
           } },
+        { .flag = "--case-type",
+          .text =
+              []( Request& r, const std::string& v )
+          {
+              r.caseType = v;
+              return std::string{};
+          } },
     } );
     return options;
 }
@@ -287,11 +294,12 @@ std::filesystem::path sLoadScan(
         } );
 }
 
-// Name of case, key of every scenario; names read go to @p known
+// Name and type of case, keys of every scenario; names read go to @p known
 void sLoadCaseName( ConsoleTask::Reader& task, ConsoleTask::RunRequest& req, std::vector<std::string>& known )
 {
     req.params.caseName = sLoadName( task, "caseName", "case_name" );
-    known.insert( known.end(), { "caseName", "case_name" } );
+    req.caseType = sLoadName( task, "caseType", "case_type" );
+    known.insert( known.end(), { "caseName", "case_name", "caseType", "case_type" } );
 }
 
 // Scans of task, after its keys of case are read; names read go to @p known
@@ -555,8 +563,7 @@ public:
         // case continued keeps its status, as one opened in window does
         if ( continuedSavedCase_ )
             return onDone( {} );
-        // as record created here: type CMS and billing know workflow run by
-        DataModel::Case::instance().getCaseMetadataRef().caseType = Utils::CaseType::ModelPreparation;
+        // NEW case keeps type of its card, as one opened in window: its revision is of type its steps go by
         if ( !settings.uploadResult )
             return onDone( {} );
         setCmsCaseInProgress_( std::move( onDone ) );
@@ -594,12 +601,11 @@ private:
         return params_.settings.createCmsCase && ( params_.settings.uploadResult || !isCaseFile_ );
     }
 
-    // CMS and billing know case of workflow by its type; made of scans, it has names of matching service where run
-    // gives none
+    // Case of workflow made of scans has names of matching service where run gives none. Its type is kept: of case
+    // file, or productCaseType of one made of scans; charge alone is ModelPreparation
     void nameCaseOfWorkflow_()
     {
         auto& theCase = DataModel::Case::instance();
-        theCase.getCaseMetadataRef().caseType = Utils::CaseType::ModelPreparation;
         if ( isCaseFile_ )
             return;
         theCase.setCaseName( params_.caseName.empty() ? sCurrentDateString() : params_.caseName );
@@ -855,7 +861,10 @@ private:
     MR::Expected<void> createCaseFromLocalScans_( const ConsoleTask::CaseSource& source )
     {
         const ConsoleTask::CaseNames& names = source.names;
-        constexpr Utils::CaseType caseType = Utils::CaseType::Orthodontical;
+        // case is of type caseType asked, else as New Case preselects it; its scans and revision of product type,
+        // productCaseType of ModelPreparation
+        const Utils::CaseType productType = CaseManagement::productCaseType( params_.caseType );
+        const Utils::CaseType caseType = params_.caseType.value_or( productType );
 
         std::string treatmentPlanStrategy = DataModel::readDefaultStageRestrictionsPreset();
         const auto presetNames = DataModel::readStageRestrictionPresetNames();
@@ -874,7 +883,7 @@ private:
         const auto& cleanUp = CaseManagement::getInitialScansCleanUpSettingsDefault();
 
         auto prepared = CaseManagement::prepareScans(
-            caseType, resolvedUpper_, resolvedLower_, cleanUp.applyByDefault, cleanUp, {} );
+            productType, resolvedUpper_, resolvedLower_, cleanUp.applyByDefault, cleanUp, {} );
         if ( !prepared )
             return MR::unexpected( prepared.error() );
 
@@ -1072,19 +1081,13 @@ private:
             if ( res.lockedBefore )
                 Logs::warn( "Console run: CMS case {} is already locked by this account.", caseInfo.code );
         }
-        // steps run on Orthodontical case (enables fake gingiva) whatever its type in CMS is; without them it is
-        // opened as window does
-        auto caseData = caseInfo;
-        if ( settings.runsWorkflow )
-            caseData.caseType.reset();
-        // search by name may take input of AI job in case for scan
-        const auto opened = scans.empty()
-            ? CaseManagement::openNewCaseFromScansOnServerSync( caseData, Utils::CaseType::Orthodontical )
-            : CaseManagement::createCaseFromScansOnServerSync(
-                  { .caseInfo = caseData,
-                    .caseType = Utils::CaseType::Orthodontical,
-                    .upperScan = PathUtils::pathToString( scans.upper ),
-                    .lowerScan = PathUtils::pathToString( scans.lower ) } );
+        // made as Open Case makes it: of type of its card, its revision of product type productCaseType gives.
+        // Search by name may take input of AI job in case for scan
+        const auto opened = scans.empty() ? CaseManagement::openNewCaseFromScansOnServerSync( caseInfo )
+                                          : CaseManagement::createCaseFromScansOnServerSync(
+                                                { .caseInfo = caseInfo,
+                                                  .upperScan = PathUtils::pathToString( scans.upper ),
+                                                  .lowerScan = PathUtils::pathToString( scans.lower ) } );
         if ( !opened )
             res.error = "opening CMS case failed: " + opened.error();
         return res;
@@ -1279,6 +1282,25 @@ MR::Expected<void> sTakeCases( const ConsoleTask::IConsoleScenario& scenario, Co
     if ( auto scans = sCheckScans( request, ids->size() ); !scans )
         return scans;
     const bool files = !request.casePath.empty() || !request.casesRoot.empty();
+    // with no case at all, error is that none is given
+    if ( !request.caseType.empty() && ( !request.scans.empty() || files || !ids->empty() ) )
+    {
+        if ( request.scans.empty() || !ids->empty() )
+            return MR::unexpected(
+                name +
+                ": caseType is of a case made of local scans: a case of the CMS and a case file have their own." );
+        const auto type = Utils::getCaseTypeByString( request.caseType );
+        // ModelPreparation, as card of service, makes revision of productCaseType; Braces: product no application
+        // makes case of
+        if ( !type || *type == Utils::CaseType::Braces ||
+             !( Utils::isProductCaseType( *type ) || *type == Utils::CaseType::ModelPreparation ) )
+            return MR::unexpected(
+                fmt::format(
+                    "{}: caseType '{}' is not a type of case: give Orthodontical, Retainer, Veneer, Nightguards or "
+                    "ModelPreparation.",
+                    name, request.caseType ) );
+        params.caseType = *type;
+    }
     const bool onlyNew = params.settings.open == ConsoleTask::OpenStatus::New;
     if ( ids->empty() && request.scans.empty() )
     {

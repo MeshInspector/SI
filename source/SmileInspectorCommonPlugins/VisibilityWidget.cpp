@@ -7,7 +7,7 @@
 
 #include "SmileInspectorBasicUtils/VisibilityUtils.h"
 
-#include "DataModelUtils/Application.h"
+#include "DataModelUtils/CaseManagementCreateCase.h"
 #include "DataModelUtils/DataModelCheckers.h"
 #include "DataModelUtils/i18n.h"
 
@@ -215,19 +215,20 @@ JawType getJawType_( const VisibilityType type )
     };
 }
 
-// The grid of the per-jaw layout: the buttons the config lists for the case type, in its order. Which
-// application runs is not asked - each one says what it shows in its own config
+// Grid of per-jaw layout: buttons config lists for case type, in its order. Which application runs is not asked:
+// each says what it shows in its own config
 std::vector<VisibilityType> sGetVisibilityTypes()
 {
     const auto& activeJawPair = DataModel::getActiveJawPair();
-    const Utils::CaseType caseType = activeJawPair ? activeJawPair->getCaseType() : Application::type();
+    const Utils::CaseType caseType =
+        activeJawPair ? activeJawPair->getCaseType() : CaseManagement::productCaseType( std::nullopt );
 
     const auto& buttonsPerCaseType = MLHelpers::getConfig<
         std::map<Utils::CaseType, std::vector<std::string>>, "technical.Plugins.VisibilityWidget.buttonsPerCaseType">();
     auto it = buttonsPerCaseType.find( caseType );
     if ( it == buttonsPerCaseType.end() )
     {
-        // A case type the config forgot is no reason to stop: it gets the orthodontic buttons, as it always did
+        // case type config forgot is no reason to stop: it gets orthodontic buttons, as it always did
         Logs::warn(
             "Visibility: no buttons for case type {}, the orthodontic ones are shown",
             magic_enum::enum_name( caseType ) );
