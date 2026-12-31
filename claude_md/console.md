@@ -108,7 +108,8 @@ every scenario, service and workflow step reaches it through `Threading::MainThr
 `SmileInspectorConsoleConfig.json` holds only what differs in the console, and today nothing does: a key both
 applications share, such as the clean-up of new scans (`technical.personal.InitialScansCleanUp`) or
 `technical.NewCase.keepOriginalScansInCase`, stays in `GeneralConfig.json` alone, so a case made of scans is the same
-from either.
+from either. A task that wants the original scans kept, so that `reset` can bring them back, sets that key in its
+`config`.
 
 ## The configuration of a run
 

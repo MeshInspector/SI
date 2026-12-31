@@ -38,7 +38,8 @@ goes to the CMS with "create_cms_case": true beside "upload_result", or into a f
 of both. Relative paths are taken from the folder of the task.
 
 Scenarios ("scenario"):
-  new               a NEW case made of jaw scans, or of a NEW case of the CMS
+  new               a NEW case made of jaw scans, or of a NEW case of the CMS; it keeps its original scans, which
+                    reset goes back to, only with "technical.NewCase.keepOriginalScansInCase": true in "config"
   open              imports gingiva, teeth, landmarks and revisions into a case
   reset             drops teeth, setups and the rest; the scans and axes only of a case that kept its original scans
   export-cases      cases into a folder, as they are
