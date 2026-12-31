@@ -201,7 +201,7 @@ const std::vector<WorkflowType>& sConfiguredSteps( const Utils::CaseType caseTyp
         return MLHelpers::getConfig<std::vector<WorkflowType>, "technical.Workflow.FastForward.Enabled.Braces">();
     default:
         // Product nobody described automates nothing, safe way round for one that exports. Revision is never
-        // ModelPreparation, type of CMS case only: one made of scans takes type of application
+        // ModelPreparation, type of case only: its revision is of CaseManagement::productCaseType
         return none;
     }
 }

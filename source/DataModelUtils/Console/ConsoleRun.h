@@ -32,6 +32,8 @@ struct RunRequest
     std::string stopAfter;
     // name of CaseManagement::CaseStatus, parsed into params by checkRunRequest
     std::string caseStatus;
+    // name of Utils::CaseType of case made of scans, parsed into params by checkRunRequest
+    std::string caseType;
     // case of withCaseOptions, checked against scenario by checkRunRequest
     std::filesystem::path casePath;
     std::filesystem::path casesRoot;

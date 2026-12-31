@@ -1433,7 +1433,7 @@ void OpenCasePlugin::drawCasesListTable_(
                 {
                     ImGui::TableNextColumn();
 
-                    const auto supported = CaseManagement::checkCaseSupportRefinement( desc, Application::type() );
+                    const auto supported = CaseManagement::checkCaseSupportRefinement( desc );
                     // a refinement opens a case too: it waits for an opening under way, as Pull does
                     const std::string disableReason = supported ? openingBlocked : supported.error();
                     const std::string btnNameRefinement = fmt::format( "{}##{}", _tr( "Refinement" ), num );
@@ -2157,8 +2157,8 @@ void OpenCasePlugin::openNewCaseFromServer_( const WebServices::CaseDataResult& 
         // the case did not open: the lock taken when it was chosen is let go
         AutosavePlugin::releaseChosenBackup();
     };
-    CaseManagement::openNewCaseFromScansOnServerWithProgress(
-        desc, Application::type(), callbackSuccess, callbackError );
+    // of type of its card; its revision of product type productCaseType gives
+    CaseManagement::openNewCaseFromScansOnServerWithProgress( desc, callbackSuccess, callbackError );
 }
 
 void OpenCasePlugin::dragEntrance_( bool enter )

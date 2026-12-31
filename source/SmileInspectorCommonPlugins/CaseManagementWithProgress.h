@@ -82,10 +82,9 @@ COREPLUGINS_API void openCaseFromServerWithProgress(
     std::function<void( const std::string& )> callbackSuccess = nullptr,
     std::function<void( const std::string& )> callbackError = nullptr );
 
-// openNewCaseFromScansOnServerSync behind a progress dialog - the UI Open Case
+// openNewCaseFromScansOnServerSync behind progress dialog - Open Case of UI
 COREPLUGINS_API void openNewCaseFromScansOnServerWithProgress(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType,
-    std::function<void( const std::string& )> callbackSuccess = nullptr,
+    const WebServices::CaseDataResult& caseInfo, std::function<void( const std::string& )> callbackSuccess = nullptr,
     std::function<void( const std::string& )> callbackError = nullptr );
 
 // savePreviewPatientSync behind a progress dialog, savePreviewPatientAsync in the single threaded build;

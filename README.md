@@ -506,10 +506,15 @@ file is meant to be read the same by every application that runs a scenario.
 - `create_cms_case` (also `--create-cms-case`; `true` for `matching-service` and `import-cases`, `false` for the others
   where not given): a case that is not in the CMS is created there, locked, the scans it is made of uploaded. A case file
   is created only together with `upload_result`. For `fast-forward` and `matching-service` it is created before the
-  workflow starts, of type `MODEL_PREPARATION`: a cloud AI that takes only a case stored in the cloud needs it - where
-  Segmentation and Articulation are such services, a run without it fails at the first of them that has no cached
-  answer. For the others it is created when the result is saved, of the type of the case. With `case_id` the case is in
-  the CMS already and the field changes nothing.
+  workflow starts: a cloud AI that takes only a case stored in the cloud needs it - where Segmentation and Articulation
+  are such services, a run without it fails at the first of them that has no cached answer. For the others it is
+  created when the result is saved. A case is created of its own type: that of the case file, or for a case made of
+  scans the one `caseType` (also `--case-type`) names - Orthodontical, Retainer, Veneer, Nightguards or
+  ModelPreparation, whose revision is then of `technical.NewCase.defaultType` - and `technical.NewCase.defaultType`,
+  `Orthodontical` by default, where not given; a run writes `MODEL_PREPARATION` only where `caseType` asks it, and
+  `charge_export` charges as it. A NEW case of the CMS keeps the type of its card, as Open Case makes it: its steps are
+  those of `Enabled.<CaseType>` of that type, and a card of `MODEL_PREPARATION` or of no type runs those of
+  `technical.NewCase.defaultType`. With `case_id` the case is in the CMS already and the field changes nothing.
 - `upload_result` (also `--upload-result`; `true` for `matching-service` and `import-cases`, `false` for the others
   where not given): the result is saved to the CMS and the case is set to `case_status`, charged as `charge_export`
   says. It needs a case in the CMS: `case_id` or `create_cms_case`. `output_directory` is filled either way, when given -
@@ -554,10 +559,10 @@ run at once; a second Ctrl+C kills it, and a case of the CMS it worked on stays 
 made when the shots are taken, and one that cannot be made fails the run with code `1`.
 
 ### Scenarios
-- `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required), or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.
+- `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required) and of the type `caseType` names, or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.
 - `export-cases` — each case as it is into `output_directory` (required, not the folder the case files lie in), the case file `.zip` and, where a setup is ready for the viewer, the preview `.otps`; a case of the CMS is named `case_si_<id>`. The case is opened and saved anew: revisions of other people are merged into the file and an older format becomes the current one. Nothing is written to the CMS; the scans, CBCT and other files it keeps beside the case are not downloaded. The reverse is `import-cases`. (`save` is another thing: the export of a case for ML.)
 - `fast-forward` — run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold, not permitted to the account or with no automatic part fails the run with code `1`; `matching-service` refuses a step other than `MatchTeeth` with code `2`. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
-- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE` - what the matching service calls it for. The export is charged only with `charge_export`. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
+- `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS and the result uploaded there, status `DONE` - what the matching service calls it for. The export is charged only with `charge_export`. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
 - `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
   `case_id` and `case_ids`, or of the case made of the scans, into `output_directory`, `<cases_root>/screenshots` by
   default. The scans are shown where a case has no teeth yet. The files are named by the id of a case of the CMS, else by

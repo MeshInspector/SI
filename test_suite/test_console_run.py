@@ -324,6 +324,84 @@ def test_new_case_keeps_name_with_dot_and_has_no_teeth(run_exe, tmp_path):
     check.is_in("no teeth", report.get("error", ""))
 
 
+
+def case_types_in(case: Path) -> dict:
+    """Types a case file holds: "case", caseType of its card in Root.json, and "revision", CaseType of each revision."""
+    found = {"case": [], "revision": []}
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "caseType" and isinstance(value, str):
+                    found["case"].append(value)
+                elif key == "CaseType" and isinstance(value, str):
+                    found["revision"].append(value)
+                walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    with zipfile.ZipFile(case) as archive:
+        for name in archive.namelist():
+            if name.endswith(".json"):
+                walk(json.loads(archive.read(name)))
+    return found
+
+
+@pytest.mark.timeout(300)
+def test_new_case_of_scans_is_of_case_type_asked(run_exe, tmp_path):
+    # caseType of the task is the type of a case made of local scans, of the case and of its revision
+    scans_dir = Path(__file__).parent / "scans"
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "new", "no_sign_in": True, "scan_upper": str(scans_dir / "P7235_upper.ctm"),
+        "scan_lower": str(scans_dir / "P7235_lower.ctm"), "output_directory": "output", "caseName": "retainer",
+        "caseType": "Retainer", "patientFirstName": "a", "patientLastName": "b", "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    case = tmp_path / "output" / "retainer.zip"
+    assert case.is_file(), f"saved: {[p.name for p in (tmp_path / 'output').iterdir()]}"
+    types = case_types_in(case)
+    assert types["case"] and types["revision"], f"types in the case file: {types}"
+    check.equal(set(types["case"]), {"Retainer"}, f"types in the case file: {types}")
+    check.equal(set(types["revision"]), {"Retainer"}, f"types in the case file: {types}")
+
+
+@pytest.mark.timeout(300)
+def test_new_case_of_scans_of_model_preparation_has_revision_of_default_type(run_exe, tmp_path):
+    # ModelPreparation is the type of the case, as a card of the service; its revision is of technical.NewCase.defaultType
+    scans_dir = Path(__file__).parent / "scans"
+    process, report = run_task(run_exe, tmp_path, {
+        "scenario": "new", "no_sign_in": True, "scan_upper": str(scans_dir / "P7235_upper.ctm"),
+        "scan_lower": str(scans_dir / "P7235_lower.ctm"), "output_directory": "output", "caseName": "prepared",
+        "caseType": "MODEL_PREPARATION", "patientFirstName": "a", "patientLastName": "b",
+        "config": {"technical.NewCase.defaultType": "Veneer"}, "output_status": "report.json"})
+    assert process.returncode == SUCCESS, output_text(process)
+    case = tmp_path / "output" / "prepared.zip"
+    assert case.is_file(), f"saved: {[p.name for p in (tmp_path / 'output').iterdir()]}"
+    types = case_types_in(case)
+    check.equal(set(types["case"]), {"ModelPreparation"}, f"types in the case file: {types}")
+    check.equal(set(types["revision"]), {"Veneer"}, f"types in the case file: {types}")
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("extra, expected", [
+    ({"caseType": "Braces"}, "is not a type of case"),
+    ({"caseType": "NoSuchType"}, "is not a type of case"),
+    ({"caseType": "Retainer", "scan_upper": None, "scan_lower": None, "cases_root": "."},
+     "case made of local scans"),
+    ({"caseType": "Retainer", "scan_upper": None, "scan_lower": None}, "requires a case"),
+], ids=["braces", "unknown", "beside-case-file", "no-case"])
+def test_case_type_is_refused(run_exe, tmp_path, extra, expected):
+    scans_dir = Path(__file__).parent / "scans"
+    task = {
+        "scenario": "new", "no_sign_in": True, "scan_upper": str(scans_dir / "P7235_upper.ctm"),
+        "scan_lower": str(scans_dir / "P7235_lower.ctm"), "output_directory": "output", "caseName": "refused",
+        "patientFirstName": "a", "patientLastName": "b", "output_status": "report.json"}
+    task.update(extra)
+    task = {key: value for key, value in task.items() if value is not None}
+    process, report = run_task(run_exe, tmp_path, task)
+    assert process.returncode == WRONG_ARGUMENTS, output_text(process)
+    assert report is not None, "a refused task still writes its report"
+    check.is_in(expected, report.get("error", ""))
+
 class EmptyFileHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)

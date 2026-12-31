@@ -1,5 +1,6 @@
 #include "CaseManagementCreateCase.h"
 
+#include "Application.h"
 #include "CaseManagementFiles.h"
 #include "CaseManagementInternal.h"
 #include "CaseManagementOpenCase.h"
@@ -24,15 +25,13 @@ struct ScansOnServer
     WebServices::CMSFileDownloadResult lower;
 };
 
-// The jaw scans the CMS case keeps, recognized by their names: a request to the server, so not the main thread
-CaseManagement::NewCaseFromScansOnServerParams sRecognizedScansOnServer(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType )
+// Jaw scans CMS case keeps, recognized by their names: request to server, so not main thread
+CaseManagement::NewCaseFromScansOnServerParams sRecognizedScansOnServer( const WebServices::CaseDataResult& caseInfo )
 {
     std::set<std::string> recognizedUpper, recognizedLower;
     CaseManagement::collectJawScansCandidatesFilesOnServer( caseInfo.code, recognizedUpper, recognizedLower );
     return {
         .caseInfo = caseInfo,
-        .caseType = caseType,
         .upperScan = recognizedUpper.empty() ? std::string{} : *recognizedUpper.begin(),
         .lowerScan = recognizedLower.empty() ? std::string{} : *recognizedLower.begin() };
 }
@@ -60,32 +59,31 @@ MR::Expected<ScansOnServer> sDownloadAndPrepareScans(
 
     if ( onStage )
         onStage( { .name = _t( "Download jaw scans" ), .cancelable = true } );
-    // the case may be locked already - by this very run, say; the scans are read, not changed
-    const bool ignoreLock = true;
+    // case may be locked already, by this very run; scans are read, not changed
     const auto downloaded = CaseManagement::getFilesFromCaseOnServerSync(
-        params.caseInfo.code, folder, fileNames, ignoreLock, MR::subprogress( progressCb, 0.f, .5f ) );
+        params.caseInfo.code, folder, fileNames, /*ignoreLock=*/true, MR::subprogress( progressCb, 0.f, .5f ) );
     if ( !downloaded )
         return MR::unexpected( downloaded.error() );
 
-    ScansOnServer res;
+    ScansOnServer scansOnServer;
     for ( size_t i = 0; i < types.size(); ++i )
-        ( types[i] == JawType::Upper ? res.upper : res.lower ) = downloaded.value()[i];
+        ( types[i] == JawType::Upper ? scansOnServer.upper : scansOnServer.lower ) = downloaded.value()[i];
 
     if ( onStage )
         onStage( { .name = _t( "Prepare jaw scans" ), .cancelable = true } );
     const auto& cleanUp = CaseManagement::getInitialScansCleanUpSettingsDefault();
     auto prepared = CaseManagement::prepareScans(
-        params.caseType, res.upper.path, res.lower.path, cleanUp.applyByDefault, cleanUp,
-        MR::subprogress( progressCb, .5f, 1.f ) );
+        CaseManagement::productCaseType( params.caseInfo ), scansOnServer.upper.path, scansOnServer.lower.path,
+        cleanUp.applyByDefault, cleanUp, MR::subprogress( progressCb, .5f, 1.f ) );
     if ( !prepared )
         return MR::unexpected( prepared.error() );
     if ( prepared->scans.empty() )
         return MR::unexpected( s_tr( "No jaw scans are found in the case" ) );
-    res.prepared = std::move( *prepared );
-    return res;
+    scansOnServer.prepared = std::move( *prepared );
+    return scansOnServer;
 }
 
-// Main thread: the working case made of the prepared scans of the CMS case, its card and the files it keeps
+// Main thread: working case made of prepared scans of CMS case, its card and files it keeps
 MR::Expected<void> sMakeCaseOfScansOnServer(
     const CaseManagement::NewCaseFromScansOnServerParams& params, const ScansOnServer& scans,
     const std::optional<WebServices::ApplicationLinks>& links )
@@ -99,7 +97,7 @@ MR::Expected<void> sMakeCaseOfScansOnServer(
 
     DataModel::CaseMetadata caseMetadata;
     caseMetadata.caseName = caseInfo.caseName.value_or( "" );
-    caseMetadata.caseType = caseTypeOnServer.value_or( params.caseType );
+    caseMetadata.caseType = caseTypeOnServer.value_or( CaseManagement::productCaseType( std::nullopt ) );
     caseMetadata.doctorFirstName = caseInfo.doctorFirstName.value_or( "" );
     caseMetadata.doctorLastName = caseInfo.doctorLastName.value_or( "" );
     caseMetadata.patientFirstName = caseInfo.patientFirstName.value_or( "" );
@@ -113,23 +111,23 @@ MR::Expected<void> sMakeCaseOfScansOnServer(
         caseMetadata.viewerLink = links->viewerLink;
     }
 
-    std::vector<std::pair<std::string, WebServices::CMSFileDescription>> filesDesc;
+    std::vector<std::pair<std::string, WebServices::CMSFileDescription>> cmsFiles;
     for ( const auto& scan : scans.prepared.scans )
     {
         const bool upper = scan.jawType == JawType::Upper;
         const auto& file = upper ? scans.upper : scans.lower;
-        WebServices::CMSFileDescription desc;
-        desc.type =
+        WebServices::CMSFileDescription description;
+        description.type =
             upper ? WebServices::CMSFileType::OriginalJawScanUpper : WebServices::CMSFileType::OriginalJawScanLower;
-        desc.uuid = file.cmsFile.uuid;
-        filesDesc.push_back( { file.cmsFile.name, desc } );
+        description.uuid = file.cmsFile.uuid;
+        cmsFiles.push_back( { file.cmsFile.name, description } );
     }
-    caseMetadata.manifestJson = CaseManagement::createManifestJson( filesDesc );
+    caseMetadata.manifestJson = CaseManagement::createManifestJson( cmsFiles );
 
     const auto& treatmentPlanStrategy = DataModel::readDefaultStageRestrictionsPreset();
     const auto stageRestrictions = DataModel::readStageRestrictions( treatmentPlanStrategy );
-    const std::string treatmentRestrictionsProfile = "Normal";
-    const auto treatmentRestrictions = DataModel::readTreatmentRestrictions( treatmentRestrictionsProfile );
+    constexpr const char* TREATMENT_RESTRICTIONS_PROFILE = "Normal";
+    const auto treatmentRestrictions = DataModel::readTreatmentRestrictions( TREATMENT_RESTRICTIONS_PROFILE );
 
     if ( !CaseManagement::createCaseFromScans(
              DataModel::composeCaseFileNameForCMS( caseInfo.code, DataModel::CaseFileType::Default ),
@@ -157,14 +155,25 @@ std::string parentCaseCode( const WebServices::CaseDataResult& desc )
     return {};
 }
 
-MR::Expected<void> checkCaseSupportRefinement(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType defaultAppType )
+Utils::CaseType productCaseType( const std::optional<Utils::CaseType> caseType )
 {
-    std::optional<Utils::CaseType> caseType = Utils::getCaseTypeByString( caseInfo.caseType.value_or( "" ) );
-    if ( !caseType )
-        caseType = defaultAppType;
+    if ( caseType && Utils::isProductCaseType( *caseType ) )
+        return *caseType;
+    if ( const auto byDefault = MLHelpers::getConfig<Utils::CaseType, "technical.NewCase.defaultType">();
+         Utils::isProductCaseType( byDefault ) )
+        return byDefault;
+    return Application::type();
+}
 
-    if ( caseType != Utils::CaseType::Orthodontical )
+Utils::CaseType productCaseType( const WebServices::CaseDataResult& card )
+{
+    return productCaseType( Utils::getCaseTypeByString( card.caseType.value_or( "" ) ) );
+}
+
+MR::Expected<void> checkCaseSupportRefinement( const WebServices::CaseDataResult& caseInfo )
+{
+    // by type its revision has: ModelPreparation of service is refined as one of default type
+    if ( productCaseType( caseInfo ) != Utils::CaseType::Orthodontical )
         return MR::unexpected( s_tr( "Refinement is available for Aligners only" ) );
 
     const auto parentCode = parentCaseCode( caseInfo );
@@ -397,10 +406,10 @@ MR::Expected<void> createCaseFromScansOnServerSync(
 }
 
 MR::Expected<void> openNewCaseFromScansOnServerSync(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType, const OnProgressStage& onStage,
+    const WebServices::CaseDataResult& caseInfo, const OnProgressStage& onStage,
     const MR::ProgressCallback& progressCb )
 {
-    return createCaseFromScansOnServerSync( sRecognizedScansOnServer( caseInfo, caseType ), onStage, progressCb );
+    return createCaseFromScansOnServerSync( sRecognizedScansOnServer( caseInfo ), onStage, progressCb );
 }
 
 } // namespace CaseManagement

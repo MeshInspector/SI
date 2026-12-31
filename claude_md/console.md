@@ -164,7 +164,7 @@ the keys over them into `params().settings` before sign-in.
 | `open` | - | status of the cases taken: `Any`, `New`, `InProgress`, `Done` |
 | `storesCase` | - | the result is the case itself; the keys of output are read |
 | `uploadsFiles` | - | the result is files made of a case; `upload_result` is read and puts them into its case of the CMS |
-| `runsWorkflow` | - | steps of the workflow: the record is made before them, of type ModelPreparation; `stop_after` |
+| `runsWorkflow` | - | steps of the workflow: a record the run creates is made before them, of the type of the case (ModelPreparation only in the charge); `stop_after` |
 | `createCmsCase` | `create_cms_case` | a case not in the CMS is created there |
 | `uploadResult` | `upload_result` | the result is saved to the CMS |
 | `chargeExport` | `charge_export` | and charged; off in every scenario, the backend that calls the run charges it |
@@ -191,12 +191,18 @@ NEW is a case that is only scans: scans given, always; a case of the CMS, by its
 written in it. A case of a status not taken is skipped before it is locked or downloaded.
 
 The keys of cases: `case`, `cases_root`, `case_id`, `case_ids`, `lock_case`, `scan_upper`, `scan_lower` (`upper_scan` /
-`lower_scan` are their aliases), `scan_format`, `caseName` (alias `case_name`). A key and its alias given with different
-values is an error.
+`lower_scan` are their aliases), `scan_format`, `caseName` (alias `case_name`), `caseType` (alias `case_type`). A key
+and its alias given with different values is an error.
 
 A case made of scans is named by `caseName`, `console_run` where not given: the case file and the screenshots go by it,
 characters a file cannot have replaced, a long name cut to 150 bytes; `new` requires the name and refuses such
 characters. For any other case `caseName` only goes to the report.
+
+A case made of local scans is of the type `caseType` names (`--case-type`): Orthodontical, Retainer, Veneer,
+Nightguards, or ModelPreparation, as a card of the service - its revision and the clean-up of its scans are then of
+`CaseManagement::productCaseType`. Not given, the case is of `productCaseType`: `technical.NewCase.defaultType`, else the
+type of the application. Beside a case of the CMS or a case file, which have their type, and for any other value, it is
+refused with code 2.
 
 ### How keys are named
 
@@ -231,8 +237,11 @@ of them, the scenario does not know which. Scans beside `case_id` are files of t
                        - scans beside it are refused
                        its status and type are kept; work goes on from the first step with work left
      NEW            -> lock if asked, case made of the scans of the CMS (or of scan_upper / scan_lower);
-                       opening writes nothing to the CMS; before steps of the workflow it gets the type
-                       ModelPreparation and, with upload_result, is set IN_PROGRESS
+                       opening writes nothing to the CMS; the case keeps the type of its card, as Open Case
+                       makes it, and its revision and the clean-up of its scans the product type of
+                       CaseManagement::productCaseType: that of the card, else technical.NewCase.defaultType,
+                       else the type of the application; with upload_result the case is set IN_PROGRESS before
+                       the steps
   -> main thread: the lock the run took becomes heldLock_ and is given back; one the account already held stays,
      but for a run of the workflow, which takes over the lock a run that died has left: it is given back at the
      end, a case that did not open included

@@ -7,7 +7,7 @@ namespace
 {
 
 // Keys of task are described on public page only: text here names what runs, never options one by one, so it cannot
-// offer what a run refuses
+// offer what run refuses
 constexpr const char* cUsage =
     R"(SmileInspectorConsole - SmileInspector without a window: runs a scenario on cases and stores the result.
 

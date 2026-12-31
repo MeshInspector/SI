@@ -45,12 +45,12 @@ DATAMODELUTILS_API const InitialScansCleanUpSettings& getInitialScansCleanUpSett
 DATAMODELUTILS_API MR::Expected<PrepareScansResult> prepareScans(
     const Utils::CaseType caseType, const std::filesystem::path& upperScan, const std::filesystem::path& lowerScan,
     const bool initialCleanUp, const InitialScansCleanUpSettings& cleanUpSettings,
-    MR::ProgressCallback progressCb = {} );
+    const MR::ProgressCallback progressCb = {} );
 
 DATAMODELUTILS_API bool createCaseFromScans(
     const std::string& fileName, DataModel::CaseMetadata&& caseMetadata, const PrepareScansResult& scans,
-    DataModel::ToothChart&& toothChart, const bool keepOriginalScansInCase, std::string treatmentPlanStrategy,
-    DentalContainer<DataModel::ClinicalRestriction> treatmentRestrictions,
-    DentalContainer<DataModel::ClinicalRestriction> stageRestrictions );
+    DataModel::ToothChart&& toothChart, const bool keepOriginalScansInCase, const std::string& treatmentPlanStrategy,
+    const DentalContainer<DataModel::ClinicalRestriction>& treatmentRestrictions,
+    const DentalContainer<DataModel::ClinicalRestriction>& stageRestrictions );
 
 } // namespace CaseManagement

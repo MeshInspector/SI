@@ -481,17 +481,16 @@ void openCaseFromServerWithProgress(
 }
 
 void openNewCaseFromScansOnServerWithProgress(
-    const WebServices::CaseDataResult& caseInfo, const Utils::CaseType caseType,
-    std::function<void( const std::string& )> callbackSuccess, std::function<void( const std::string& )> callbackError )
+    const WebServices::CaseDataResult& caseInfo, std::function<void( const std::string& )> callbackSuccess,
+    std::function<void( const std::string& )> callbackError )
 {
     const auto onDone = sCallBack( std::move( callbackSuccess ), std::move( callbackError ) );
     MR::ProgressBar::orderWithMainThreadPostProcessing(
         _tr( "Initialize case" ),
-        [caseInfo, caseType, onDone]() -> std::function<void()>
+        [caseInfo, onDone]() -> std::function<void()>
         {
             ProgressBarStages stages;
-            const auto made =
-                openNewCaseFromScansOnServerSync( caseInfo, caseType, stages.onStage(), stages.progress() );
+            const auto made = openNewCaseFromScansOnServerSync( caseInfo, stages.onStage(), stages.progress() );
             const MR::Expected<std::string> done =
                 made ? MR::Expected<std::string>( std::string{} ) : MR::unexpected( made.error() );
             return [onDone, done]()
