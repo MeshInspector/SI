@@ -2,10 +2,12 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="RunScenarioMode.cpp" />
+    <ClCompile Include="SmileInspectorConsoleHelp.cpp" />
     <ClCompile Include="SmileInspectorConsoleMain.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="RunScenarioMode.h" />
+    <ClInclude Include="SmileInspectorConsoleHelp.h" />
     <ClInclude Include="SmileInspectorConsoleVersion.h" />
   </ItemGroup>
   <ItemGroup>

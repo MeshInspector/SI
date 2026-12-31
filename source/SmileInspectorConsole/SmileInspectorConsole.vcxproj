@@ -90,10 +90,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="RunScenarioMode.cpp" />
+    <ClCompile Include="SmileInspectorConsoleHelp.cpp" />
     <ClCompile Include="SmileInspectorConsoleMain.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="RunScenarioMode.h" />
+    <ClInclude Include="SmileInspectorConsoleHelp.h" />
     <ClInclude Include="SmileInspectorConsoleVersion.h" />
   </ItemGroup>
   <ItemGroup>

@@ -6,9 +6,10 @@ project (SmileInspectorConsole CXX)
 
 set(SOURCES
   SmileInspectorConsoleMain.cpp
+  SmileInspectorConsoleHelp.cpp
   RunScenarioMode.cpp
 )
-set(HEADERS RunScenarioMode.h SmileInspectorConsoleVersion.h)
+set(HEADERS RunScenarioMode.h SmileInspectorConsoleHelp.h SmileInspectorConsoleVersion.h)
 
 if(NOT MR_EMSCRIPTEN)
   add_executable(SmileInspectorConsole ${SOURCES} ${HEADERS})

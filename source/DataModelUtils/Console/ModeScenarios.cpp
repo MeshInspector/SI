@@ -146,9 +146,10 @@ MR::Expected<void> sCheckNew( const ConsoleTask::ModeArgs&, const ConsoleTask::C
              []( const auto& source ) { return source.cmsId.empty() && !source.scans.empty(); } ) )
         return {};
     if ( params.caseName.empty() )
-        return sUsage( "Mode -new requires --case-name for a case made of scans." );
+        return sUsage( "Mode -new requires caseName (--case-name) for a case made of scans." );
     if ( params.patientFirstName.empty() || params.patientLastName.empty() )
-        return sUsage( "Mode -new requires --patient-first and --patient-last for a case made of scans." );
+        return sUsage(
+            "Mode -new requires patientFirstName and patientLastName (--patient-first-name, --patient-last-name) for a case made of scans." );
     return ConsoleTask::checkCaseName( params.caseName );
 }
 
@@ -218,7 +219,7 @@ void sRunReset( const ConsoleTask::ModeArgs&, ConsoleTask::ConsoleScenarioContex
 MR::Expected<void> sCheckExportCases( const ConsoleTask::ModeArgs&, const ConsoleTask::ConsoleScenarioParams& params )
 {
     if ( params.outputDirectory.empty() )
-        return sUsage( "Mode -export-cases requires --out-dir (output_directory) to put the cases into." );
+        return sUsage( "Mode -export-cases requires output_directory (--output-directory) to put the cases into." );
     // case file would be saved over itself
     std::error_code ec;
     bool overSource = std::filesystem::equivalent( params.outputDirectory, params.casesRoot, ec );
@@ -228,7 +229,8 @@ MR::Expected<void> sCheckExportCases( const ConsoleTask::ModeArgs&, const Consol
               std::filesystem::equivalent(
                   params.outputDirectory, std::filesystem::absolute( source.file, ec ).parent_path(), ec ) );
     if ( overSource )
-        return sUsage( "Mode -export-cases: --out-dir (output_directory) is the folder the case files lie in." );
+        return sUsage(
+            "Mode -export-cases: output_directory (--output-directory) is the folder the case files lie in." );
     return {};
 }
 

@@ -547,15 +547,16 @@ scenario saved to the CMS; `stopped_after` is the step the workflow reached, in 
 `stop_after` it is the config's and the user's rights' to say. A run over several cases has `cases`, how many are
 `ok`, `skipped` and `failed`, and `case_results`, one entry for each: `case`, `status` (`ok`, `skipped`, `error`),
 `reason` or `error`, `case_id`, `output_url`, `stopped_after`; the report is written after each case, so a run that died tells
-which cases it has done. A run that crashes or is killed leaves no report: no report is a
+which cases it has done. A run over one case that crashes or is killed leaves no report: no report is a
 failure. Ctrl+C on Windows asks whether to finish the case in work and stop, with a report and code `1`, or to kill the
 run at once; a second Ctrl+C kills it, and a case of the CMS it worked on stays locked. The report of an earlier run is removed before the run starts. A report that cannot be written and an
-`output_directory` that cannot be made are refused with exit code `2` before any work.
+`output_directory` that cannot be made are refused with exit code `2` before any work; the folder of `screenshots` is
+made when the shots are taken, and one that cannot be made fails the run with code `1`.
 
 ### Scenarios
 - `new` — the case file of a NEW case: of the scans, named by `caseName`, `patientFirstName` and `patientLastName` (required), or of NEW cases of the CMS, named by their cards. Without `upload_result` a case of the CMS stays NEW.
 - `export-cases` — each case as it is into `output_directory` (required, not the folder the case files lie in), the case file `.zip` and, where a setup is ready for the viewer, the preview `.otps`; a case of the CMS is named `case_si_<id>`. The case is opened and saved anew: revisions of other people are merged into the file and an older format becomes the current one. Nothing is written to the CMS; the scans, CBCT and other files it keeps beside the case are not downloaded. The reverse is `import-cases`. (`save` is another thing: the export of a case for ML.)
-- `fast-forward` — run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold is refused before any work. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
+- `fast-forward` — run the steps of `technical.Workflow.FastForward.Enabled.<CaseType>` that run on their own, or up to and including the step of `stop_after` - the one way to stop earlier; with `output_directory` save `.zip` + `.otps`. `create_cms_case` and `upload_result` say whether the case lives in the CMS and whether the result goes there (see the task file). A `stop_after` step the list does not hold, not permitted to the account or with no automatic part fails the run with code `1`; `matching-service` refuses a step other than `MatchTeeth` with code `2`. `Staging` is listed in none by default - a task that stops after it lists it in its `config`; it runs the Simple strategy on a setup not staged yet, and a setup with nothing to stage is past it.
 - `matching-service` — `fast-forward` to `MatchTeeth` with the case created in the CMS (case type `MODEL_PREPARATION`) and the result uploaded there, status `DONE` - what the matching service calls it for. The export is charged only with `charge_export`. Metadata keys: `patientFirstName` / `patientLastName` / `caseName` (defaults: `MATCHING` / `SERVICE` / current date).
 - `screenshots` (`SmileInspector` only: it draws) — the PreviewScreenshots of each case of `cases_root`, `case`,
   `case_id` and `case_ids`, or of the case made of the scans, into `output_directory`, `<cases_root>/screenshots` by
@@ -654,7 +655,7 @@ SmileInspector --run fast-forward --stop-after MatchTeeth \
 ```
 
 ### Exit codes (`ConsoleRunExitCode`)
-`0` success, `1` failure, `2` wrong arguments (unknown scenario, a key refused, a case key the scenario does not take), `3` authorization failed, `4` requested run never completed (crash / abnormal exit).
+`0` success, `1` failure, `2` wrong arguments (unknown scenario, a key refused, keys that contradict each other), `3` authorization failed, `4` requested run never completed (crash / abnormal exit).
 
 </details>
 
